@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { generateCompany } from "@/lib/seed/generate";
 import { validateCompany } from "@/lib/seed/validate";
+import { HOLIDAYS_2026, HOLIDAYS_2027 } from "@/lib/seed/holidays";
 
 // One array per table, named and shaped like the tables in data-model.md.
 const TODAY = "2026-12-03";
@@ -200,5 +201,18 @@ describe("generateCompany, size 500", () => {
 describe("generateCompany output passes its own checks", () => {
   it.each([150, 500])("has no problems at size %i", (size) => {
     expect(validateCompany(generateCompany({ size, today: TODAY }))).toEqual([]);
+  });
+});
+
+describe("holidays", () => {
+  const dates = [...HOLIDAYS_2026, ...HOLIDAYS_2027].map((h) => h.holiday_date);
+
+  it("has 26 January in both years", () => {
+    expect(dates).toContain("2026-01-26");
+    expect(dates).toContain("2027-01-26");
+  });
+
+  it("repeats no date", () => {
+    expect(new Set(dates).size).toBe(dates.length);
   });
 });

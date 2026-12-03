@@ -130,3 +130,11 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 01:22 | reviewer | verdict batch 12 | PASS
 2026-12-04 01:22 | auditor | verdict batch 12 | IN SCOPE
 2026-12-04 01:22 | coordinator | close batch 12 | CLOSE: PASS
+2026-12-04 01:23 | coordinator | batch 13 start | T040, T042, T044, T045 (T040 may use web search for an official source; owner granted autonomy)
+2026-12-04 01:24 | coordinator | decision | PRD phase 4 planning starts: worktree ../people-hub-004 on feature/004-onboarding stacked on feature/003-leave; planner4 (fable)
+2026-12-04 01:27 | builder | batch 13 end | T040 (official DoPT lists cited), T042, T044, T045 ticked
+2026-12-04 01:27 | coordinator | decision | holiday Q1 combined 15 Aug 2027 name accepted; Q2 Delhi central-government gazetted list accepted (PRD §8: one location); Q3 reseed at T043
+2026-12-04 01:29 | reviewer | verdict batch 13 | PASS
+2026-12-04 01:29 | auditor | verdict batch 13 | IN SCOPE
+2026-12-04 01:29 | coordinator | close batch 13 | CLOSE: PASS
+2026-12-04 01:29 | coordinator | batch 14 start | T041, T037, T043, T046
