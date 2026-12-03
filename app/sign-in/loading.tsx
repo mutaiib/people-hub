@@ -9,8 +9,8 @@ export default function Loading() {
       <Skeleton height={48} index={1} />
       {[0, 1, 2, 3, 4, 5].map((row) => (
         <VStack key={row} gap={1}>
-          <Skeleton width={220} height={32} index={row + 2} />
-          <Skeleton width="70%" height={16} index={row + 2} />
+          <Skeleton width="100%" height={32} index={row + 2} />
+          <Skeleton width={160} height={16} index={row + 2} />
         </VStack>
       ))}
     </VStack>

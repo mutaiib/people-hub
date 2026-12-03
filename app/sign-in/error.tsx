@@ -11,6 +11,7 @@ export default function SignInError({ retry }: { error: unknown; retry: () => vo
       <Heading level={1}>Sign in to PeopleHub</Heading>
       <Banner
         status="error"
+        role="alert"
         title="We can't load the sample users. Try again."
         endContent={<Button label="Try again" onClick={() => retry()} />}
       />

@@ -144,3 +144,16 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 01:37 | auditor | verdict batch 14 | IN SCOPE
 2026-12-04 01:37 | coordinator | close batch 14 | CLOSE: PASS
 2026-12-04 01:37 | planner | constitution 1.0.1 | PATCH release gate: checks on release branch → merge main → exit criteria on live URL → tag; failures via hotfix before tag
+2026-12-04 01:38 | coordinator | phase end US2-US4 | /clear builder, reviewer, auditor; separate phase review skipped: T050 (security-review) and T051 (code-review + simplify) cover all feature code on Opus next
+2026-12-04 01:38 | coordinator | batch 15 start | T047, T048, T049
+2026-12-04 01:45 | coordinator | decision | PRD phase 5 planning starts: worktree ../people-hub-005 on feature/005-assistant stacked on feature/004-onboarding; planner5 (fable)
+2026-12-04 01:48 | builder | batch 15 end | T047 PASS (500 people, median ~0.4 s, slowest 1.23 s); T048 no change; T049 5 fixes, 5 open
+2026-12-04 01:48 | coordinator | decision | T049 open: #1 accept 'That person can't sign in. Choose someone else.'; #2 accept per-page titles '<heading> · PeopleHub' (WCAG 2.4.2, Principle VIII); #9 accept screen-reader 'Loading' text; #3 accept Astryx mobile menu, note in spec (desktop shows all, narrow behind menu button); #10 defer to design pass; placeholder 'phase N' text stays (FR-008). Planner amends contract/spec (A7), fixes ride in batch 16
+2026-12-04 01:51 | reviewer | verdict batch 15 | CHANGES: #1 MAJOR not-found lost its only main landmark (WCAG 1.3.1); #2 minor Astryx spoken loading text not in contract (A7); #3 minor measure.ts hard-codes time zone (Principle VI)
+2026-12-04 01:51 | auditor | verdict batch 15 | IN SCOPE
+2026-12-04 01:51 | coordinator | fix round 1 batch 15 | builder: #1, #3; planner: A7 contract amendment incl. #2
+2026-12-04 01:55 | coordinator | ruling | batch 15 #1 builder vs reviewer: evidence from the running app (accessibility tree) shows the shell keeps role=main and every not-found render is inside (app) via T034's catch-all, so round-0 (no as=main, one landmark) is right; builder reverts; reviewer to confirm in the running app
+2026-12-04 01:59 | reviewer | verdict batch 15 round 1 | PASS (one main landmark confirmed in running app)
+2026-12-04 01:59 | auditor | verdict batch 15 round 1 | IN SCOPE
+2026-12-04 01:59 | coordinator | close batch 15 | CLOSE: PASS
+2026-12-04 01:59 | planner | A7 applied | routes.md (#1 text, #2 titles, #9 Loading + Astryx busy text), spec FR-006 narrow-window note, new T049a; tasks.md commit also carries batch 15 ticks
