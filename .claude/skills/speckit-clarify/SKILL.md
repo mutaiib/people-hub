@@ -138,27 +138,54 @@ Execution steps:
 
 4. Sequential questioning loop (interactive):
     - Present EXACTLY ONE question at a time.
+    - **Explain before you ask (project rule).** The owner must be able to answer without opening the
+      spec. Write in plain language: short sentences, everyday words, what a user sees or what gets
+      built. No unexplained jargon. Every question, of either style, starts with this block:
+
+       ```markdown
+       ### Question [N] of [max 5]: [Topic in 3–6 words]
+
+       **Where this comes from**: [Name the spec part (user story, FR-ID, edge case, entity) and
+       quote or sum up the line in one sentence. If it comes from the PRD, give the § or ID.]
+
+       **What's unclear**: [1–2 sentences: what the spec doesn't say, or says two ways. Give a
+       concrete example with the sample people or data if that helps.]
+
+       **Why it matters**: [1–2 sentences: what this answer decides, and who it affects: which
+       role, screen, data, test or later phase.]
+
+       **If we leave it open**: [1 sentence: what goes wrong or gets guessed, for example "the plan
+       picks one and we may rebuild it in phase 3".]
+       ```
+
     - For multiple‑choice questions:
        - **Analyze all options** and determine the **most suitable option** based on:
           - Best practices for the project type
           - Common patterns in similar implementations
           - Risk reduction (security, performance, maintainability)
           - Alignment with any explicit project goals or constraints visible in the spec
-       - Present your **recommended option prominently** at the top with clear reasoning (1-2 sentences explaining why this is the best choice).
-       - Format as: `**Recommended:** Option [X] - <reasoning>`
-       - Then render all options as a Markdown table:
+       - After the context block, render all options as a Markdown table. The "What changes"
+         column is required: say what the user sees, what gets built, or what gets tested
+         differently. Write "nothing extra" rather than leave it blank. Name the cost too (more
+         work, more risk, scope moving to a later phase).
 
-       | Option | Description |
-       |--------|-------------|
-       | A | <Option A description> |
-       | B | <Option B description> |
-       | C | <Option C description> (add D/E as needed up to 5) |
-       | Short | Provide a different short answer (<=5 words) (Include only if free-form alternative is appropriate) |
+       | Option | Answer | What changes if you pick this |
+       |--------|--------|-------------------------------|
+       | A | <Option A, plain words> | <Effect on users, screens, data, tests or later phases> |
+       | B | <Option B> | <Effect> |
+       | C | <Option C> (add D/E as needed up to 5) | <Effect> |
+       | Short | Your own answer (<=5 words) (include only if a free-form answer makes sense) | — |
 
-       - After the table, add: `You can reply with the option letter (e.g., "A"), accept the recommendation by saying "yes" or "recommended", or provide your own short answer.`
+       - Then give your recommendation: `**Recommended:** Option [X]. <1–2 sentences on why, tied
+         to the spec, PRD or constitution, not to "best practice" alone.>`
+       - After that, add: `Reply with a letter (e.g., "A"), "yes" to take the recommendation, your own short answer, or "explain more" for a longer explanation.`
+       - If the owner replies "explain more" or asks a question, explain further in plain words
+         (an example with the sample people helps). Then ask again. This does not count as a new
+         question.
     - For short‑answer style (no meaningful discrete options):
-       - Provide your **suggested answer** based on best practices and context.
-       - Format as: `**Suggested:** <your proposed answer> - <brief reasoning>`
+       - After the context block, provide your **suggested answer** based on the spec, PRD and
+         context.
+       - Format as: `**Suggested:** <your proposed answer>. <Why, and what it changes, in 1–2 sentences.>`
        - Then output: `Format: Short answer (<=5 words). You can accept the suggestion by saying "yes" or "suggested", or provide your own answer.`
     - After the user answers:
        - If the user replies with "yes", "recommended", or "suggested", use your previously stated recommendation/suggestion as the answer.

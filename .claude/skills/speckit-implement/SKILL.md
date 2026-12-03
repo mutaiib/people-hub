@@ -8,6 +8,7 @@ metadata:
   source: "templates/commands/implement.md"
 user-invocable: true
 disable-model-invocation: false
+model: sonnet
 ---
 
 
@@ -144,7 +145,7 @@ You **MUST** consider the user input before proceeding (if not empty).
 5. Parse tasks.md structure and extract:
    - **Task phases**: Setup, Tests, Core, Integration, Polish
    - **Task dependencies**: Sequential vs parallel execution rules
-   - **Task details**: ID, description, file paths, parallel markers [P]
+   - **Task details**: ID, description, file paths, parallel markers [P], rule markers [Rule]
    - **Execution flow**: Order and dependency requirements
 
 6. Execute implementation following the task plan:
@@ -153,6 +154,22 @@ You **MUST** consider the user input before proceeding (if not empty).
    - **Follow TDD approach**: Execute test tasks before their corresponding implementation tasks
    - **File-based coordination**: Tasks affecting the same files must run sequentially
    - **Validation checkpoints**: Verify each phase completion before proceeding
+   - **`[Rule]` tasks run on Opus (project rule, see `AGENTS.md` → Models)**: This skill runs on
+     Sonnet. Never do a `[Rule]` task yourself unless you are on Opus or Fable. Hand each one to a
+     subagent with model `opus`. Send related `[Rule]` tasks together, for example a rule's failing
+     tests and then its code. Tell the subagent:
+       - The task IDs and their exact text from tasks.md.
+       - To read `AGENTS.md`, `.specify/memory/constitution.md`, and this feature's spec.md,
+         plan.md, data-model.md and contracts/.
+       - To write the tests first, run them, and show they fail before writing the code
+         (Principle III).
+       - To touch only the files those tasks name, and to report which files changed and the
+         test output.
+     Wait for it to finish. Check its test output yourself, mark the tasks [X], then go on.
+     Do not change a `[Rule]` task's code afterwards on Sonnet. If it needs a fix, send it back to
+     an Opus subagent.
+   - **Missing `[Rule]` tag**: If a task without the tag clearly fits the `[Rule]` list in
+     `AGENTS.md`, treat it as `[Rule]` and say so in your progress report.
 
 7. Implementation execution rules:
    - **Setup first**: Initialize project structure, dependencies, configuration
