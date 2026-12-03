@@ -27,6 +27,8 @@ Every address in phase 1, who may open it, and what everyone else sees.
 | Exited, or the person no longer exists | Sent to `/sign-in` | Sent to `/sign-in` | Sent to `/sign-in` |
 
 - No address ends in a crash or a blank page (FR-013, SC-004).
+- If something breaks while a page loads, the person sees "Something went wrong" and a
+  "Try again" button.
 - All signed-in pages are sent with `Cache-Control: no-store`.
 
 ## Every signed-in page shows (FR-006)
