@@ -62,6 +62,10 @@ and `lib/` and fails, naming the file, if (a) a file other than `lib/data/write.
 `` sql` `` template (writes must use the `tx` handle). `scripts/` is not scanned: the seed is not
 an app write path.
 
+What this test can't see, and the permission review (T060) checks by reading instead (amendment
+B2): `sql.unsafe(…)`; the client imported or passed on under another name; and `truncate` or
+`merge into` statements.
+
 ## 2. The four change functions
 
 **Live in**: `lib/data/people-changes.ts` (imports `server-only`). Each takes a grant first and
@@ -86,7 +90,9 @@ type ChangeResult =
       names?: { first?: string; last?: string; count?: number } };   // what a message needs
 ```
 
-`MessageKey` values and their words are in `contracts/routes.md` ("Messages").
+`MessageKey` values and their words are in `contracts/routes.md` ("Messages"). The `MessageKey`
+and `FieldName` types are written once, in `lib/domain/employee-input.ts`. Every other file
+imports them from there, `components/people/text.ts` included (amendment B2).
 
 ### `addEmployee(grant, input)` · grant `employee.create`
 
@@ -170,8 +176,17 @@ decideOwnContact(current: EmployeeRow, raw)
   → Refusal | { ok: true; changed: false } | { ok: true; changed: true; set: Partial<EmployeeRow>; log: LogEntry }
 ```
 
-- `names` carries what a message needs: the two names for `manager_loop`, the count and first
-  name for `role_has_reports` and `exit_has_reports`.
+- `names` carries what a message needs (amendment B2 names every case):
+
+  | Key | `names.first` | `names.last` | `names.count` |
+  |---|---|---|---|
+  | `manager_loop` | the chosen manager's full name | the employee's full name | – |
+  | `role_has_reports`, `exit_has_reports` | the person's first name | – | how many report to them |
+  | `already_exited` | the person's first name | – | – |
+  | `exited_read_only` | the person's full name | – | – |
+
+  `first` is the text for the first blank in the message in `contracts/routes.md`, which is why
+  it is sometimes a first name and sometimes a full name. Every other key needs no `names`.
 - A refusal lists every field error it finds, not only the first.
 - They never read the clock or make ids: `today` and `newId` are passed in.
 
@@ -183,13 +198,15 @@ decideOwnContact(current: EmployeeRow, raw)
   an Exited person → `email_taken`; an unknown department → `department_required`; a manager whose
   role is Employee → `manager_not_allowed`; "No manager" → ok; an empty template → ok with no
   tasks and `checklist_tasks` 0.
-- `decideEdit`: `current` null → `not_found`; Exited → `exited_read_only`; nothing changed →
+- `decideEdit`: `current` null → `not_found`; Exited → `exited_read_only` with the full name in
+  `names.first`; nothing changed →
   `changed: false`; one field changed → `set` and the log hold only that field; own email kept →
   ok; email of another person → `email_taken`; own manager → `manager_self`; a loop →
   `manager_loop` with both names; manager unchanged but no longer allowed, job title changed →
   ok; role to Employee with reports → `role_has_reports` with the count; status in `raw` is
   ignored.
-- `decideExit`: `current` null → `not_found`; already Exited → `already_exited`; 1 and 12 reports
+- `decideExit`: `current` null → `not_found`; already Exited → `already_exited` with the first
+  name in `names.first`; 1 and 12 reports
   → `exit_has_reports` with the count; 0 reports → `set` holds `status`, `exit_date` = `today`
   and the two cleared `demo_login` fields; the log holds `demo_login_order` only when it was set.
 - `decideOwnContact`: a new phone → `set` and log hold only `phone`; nothing changed →
@@ -233,13 +250,17 @@ checkExit(status: EmployeeStatus, directReportCount: number)
   uses the first and the last.
 - The walk stops after `people.length` steps, so bad data that already has a loop can't hang it.
 
+`checkExit` checks in this order (amendment B2): status `exited` → `already_exited`; then a count
+above 0 → `exit_has_reports`. `count` is the number it was given, in both cases.
+
 **Required tests** (`reporting.test.ts`): no manager; a valid move; own manager; a loop of two
 (A's manager set to B, where B reports to A); a loop of three; a loop of five; a move to an
 unrelated branch that is not a loop; a manager who is Exited; a manager whose role is Employee; a
 manager whose role is HR Admin (ok); an id that is not in the list; data that already holds a
 loop (returns, does not hang); an add (`employeeId` null). `checkRoleChange`: to Employee with 0
 reports (ok), with 1, with 12; to Manager with 12 (ok); HR Admin to Employee with 3. `checkExit`:
-0 reports (ok), 1, 12, already Exited, an Onboarding person with 0 (ok).
+0 reports (ok), 1, 12, already Exited, an Onboarding person with 0 (ok), an Exited person with 2
+reports → `already_exited` (B2).
 
 ### `onboarding-copy.ts`
 
@@ -275,10 +296,14 @@ ignored.
 ### `dates.ts` (add to 001's file)
 
 `isCalendarDate(text)`: true only for a real date written `YYYY-MM-DD`. `addDays(date, n)`:
-calendar-day maths on `YYYY-MM-DD` text, done in UTC so no time zone can shift it.
+calendar-day maths on `YYYY-MM-DD` text, done in UTC so no time zone can shift it. `addDays`
+throws if `date` is not a real calendar date (`isCalendarDate(date)` is false). It never returns
+a wrong date. Callers check the date first: `checkEmployeeInput` does, before `buildChecklist`
+runs (amendment B2).
 
 **Required tests**: `2026-02-29` → false; `2028-02-29` → true; `2026-13-01`, `2026-1-5`, `''`,
-`'tomorrow'` → false; the `addDays` cases listed under `onboarding-copy.ts`.
+`'tomorrow'` → false; the `addDays` cases listed under `onboarding-copy.ts`; `addDays('tomorrow', 1)`
+and `addDays('2026-02-30', 1)` → throw (B2).
 
 ### `employee-input.ts`
 
@@ -287,6 +312,13 @@ checkEmployeeInput(raw: Record<string, string | undefined>)
   → { ok: true; value: EmployeeInput } | { ok: false; fieldErrors: … }
 checkContactInput(raw) → the same shape, for phone and emergency contact
 ```
+
+`FieldName` is one of `fullName`, `workEmail`, `jobTitle`, `departmentId`, `managerId`, `role`,
+`joinDate`, `phone`, `emergencyContact`. The keys of `raw`, the keys of `EmployeeInput`, the keys
+of `fieldErrors` and the `name` of each form field are these same nine names (amendment B2).
+`EmployeeInput` always holds `phone` and `emergencyContact`; they are null when the form has no
+such field (Add) or the field is empty. Column names (`full_name`, …) appear only in the queries
+and in the log's `before` and `after` (`data-model.md`).
 
 Trims every value, turns empty optional text into null, lower-cases nothing, and applies the
 field rules in `data-model.md`. The manager value `none` becomes null; an empty manager value is
@@ -388,7 +420,10 @@ and `lib/` except `lib/auth/guard.ts`, `lib/types.ts` (where the `Target` type i
 files. It fails, naming the file, if a file contains
 `kind: "employee"` or `kind: 'employee'` (a hand-made employee target). It also reads
 `lib/data/people.ts` and `lib/data/people-changes.ts` and fails if any exported function has a
-parameter named `employeeId` or `managerId`.
+parameter named `employeeId` or `managerId`. A name bound by destructuring in the parameter list
+counts too: `({ employeeId })` and `({ id: employeeId })` both fail. While one of the two files
+does not exist yet, its check is skipped; once the file exists the check must run, and a missing
+file must fail: T028 makes it so for `people.ts`, T033 for `people-changes.ts` (amendment B2).
 
 ### `employeeTarget`
 

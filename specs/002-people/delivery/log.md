@@ -28,3 +28,4 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 04:59 | coordinator | fix round 1 batch 02 | remove helper branch; if T033/T042 need it, the planner adds it to their task text first
 2026-12-04 05:00 | reviewer/auditor | verdict batch 02 round 1 | PASS / IN SCOPE
 2026-12-04 05:00 | coordinator | close batch 02 | CLOSE: PASS
+2026-12-04 05:01 | planner | B2 | 11 answers: 1,3,6,7,10,11 docs changed; 2,4,5,8 accepted; 9 helper call is needed by T033/T042 — removed in fix round, re-added when T033 does, per its task text
