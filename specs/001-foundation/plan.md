@@ -187,7 +187,7 @@ scripts/
 └── measure.ts                  # npm run measure
 
 supabase/
-├── config.toml
+├── config.jsonc
 └── migrations/<timestamp>_foundation.sql
 
 tests/
