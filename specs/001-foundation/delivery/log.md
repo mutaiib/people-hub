@@ -46,3 +46,14 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-03 23:41 | auditor | verdict batch 03 | IN SCOPE
 2026-12-03 23:41 | planner | answer batch 03 | 'Something went wrong'/'Try again' was in research.md:123, plan.md:140, tasks.md:90 but not contracts/routes.md; added one line (approved), analyze clean
 2026-12-03 23:41 | coordinator | close batch 03 | test, lint, build pass
+2026-12-03 23:41 | owner | decision | full autonomy for MVP delivery; phase-by-phase screen + function review; per-phase walkthrough video; final motion walkthrough for sharing
+2026-12-03 23:41 | coordinator | push | second attempt to create private repo blocked by auto-mode classifier; owner must run it or allow it
+2026-12-03 23:41 | coordinator | decision | re-batch remaining phase 1 into batches 04-18 (see batch-plan.md); test-first gate unchanged
+2026-12-03 23:41 | coordinator | batch 04 start | T010, T015, T018, T020 (TEST)
+2026-12-03 23:41 | coordinator | decision | PRD phase 2 planning starts in parallel: worktree ../people-hub-002 on feature/002-people, stacked on feature/001-foundation (develop lacks AGENTS.md/skills from 847690a; Gitflow deviation, docs-only, merges cleanly after 001 lands in develop); planner2 (fable) runs specify→plan→tasks→analyze there; coordinator answers clarify questions from the PRD (owner delegated), each logged
+2026-12-03 23:43 | owner | push | owner created private repo github.com/mutaiib/people-hub and pushed main, develop, feature/001-foundation; coordinator pushes the feature branch after each batch commit
+2026-12-03 23:45 | owner | decision | commit identity → mutaiib <20807459+mutaiib@users.noreply.github.com>; rewrite all 13 earlier commits keeping original dates, then force-push (after batch 04 commit, clean tree)
+2026-12-03 23:46 | builder | batch 04 end | T010, T015, T018, T020 tests written (95), all fail on missing modules; stub runs prove tests compile and run; build red until 05/06
+2026-12-03 23:48 | reviewer | verdict batch 04 | PASS; TEST-FIRST: FAILS FOR THE RIGHT REASON
+2026-12-03 23:48 | auditor | verdict batch 04 | IN SCOPE
+2026-12-03 23:48 | coordinator | close batch 04 | lint passes; test and build red by design (tests ahead of code); committing the red step on purpose
