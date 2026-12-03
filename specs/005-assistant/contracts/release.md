@@ -1,0 +1,140 @@
+# Contract: Release work (Phase 5)
+
+The three pieces of release work PRD §7 names for phase 5, besides the README
+(`contracts/readme.md`): the permission review, the testing, and the release checklist. Spec
+FR-039 to FR-052.
+
+## 1. The permission review
+
+**Who**: one reviewer on Opus or Fable, with the `security-review` skill. Never a weaker model
+than the one that wrote the code (AGENTS.md).
+**Over**: all code from phases 1 to 5 on the branch, not only this phase's diff.
+**Written to**: `specs/005-assistant/delivery/permission-review.md`.
+
+### What it checks
+
+Each line gets "pass" or a finding. The reviewer may add lines; none may be dropped.
+
+**The one check (Principle II; PRD §5)**
+
+1. Every `page.tsx`, `route.ts` and `actions.ts` under `app/` calls `authorize(` or
+   `requireUser(` before it reads or writes (`tests/guard-coverage.test.ts` is green, and each
+   file is read by eye).
+2. `can()` is called only in `lib/auth/guard.ts`. No page, action or data function decides
+   access by looking at `user.role` itself. A role check that only picks wording or layout is
+   listed and judged.
+3. Every exported function under `lib/data/` takes a grant first and checks it, except the
+   grant-free reads the plans name: the sign-in list, the session lookup, the database ping,
+   `getEmployeeFacts`, `getLeaveRequestFacts` and `getOnboardingTaskFacts`. Only
+   `lib/auth/guard.ts` imports the last three.
+4. No data function about one person, request or task takes an id. Targets of kind `employee`,
+   `leave_request` and `onboarding_task` are made only in `lib/auth/guard.ts`
+   (`tests/target-source.test.ts` is green).
+5. Every server action checks with the guard again, whatever the page did. No action trusts a
+   hidden form field for who or what it acts on.
+6. For each of the 27 actions in `ACTIONS`, the rule in `lib/domain/permissions.ts` matches its
+   contract table (001 to 005), and `lib/domain/permissions.test.ts` has a row for every role.
+7. For each of the 7 rows of PRD §5, name the actions that enforce it and confirm the three
+   answers. Write the table into the review file.
+8. Every button, link, menu entry and part of Home that is hidden for a role is also refused by
+   the server for that role (a typed address or a forced request).
+9. An Exited person can't sign in, and every action answers no for them.
+
+**Writes (Principles IV and V)**
+
+10. Every `insert`, `update` and `delete` runs inside `saveChange` with its `tx` handle
+    (`tests/write-coverage.test.ts` is green). Nothing updates or deletes `activity_log`.
+11. Approval and its balance check run in one transaction under the lock (003).
+
+**Secrets and the browser (Principle II)**
+
+12. No `NEXT_PUBLIC_` variable exists (`tests/no-public-env.test.ts`). `ANTHROPIC_API_KEY`,
+    `DATABASE_URL` and `SESSION_SECRET` are read only in `lib/config.ts`.
+13. No client component imports `lib/data/`, `lib/auth/` or `lib/assistant/`. `npm run build`
+    succeeds, which proves no `server-only` file is in the browser bundle.
+14. `git grep` finds no key, password or connection string in the repository, the README or the
+    spec folders. `.env*` files are ignored by git.
+15. Search the built browser files (`.next/static`) for `ANTHROPIC`, `sk-ant` and `postgres://`.
+    No hit.
+
+**The assistant (Principle VII)**
+
+16. `tests/assistant-surface.test.ts` is green, and its eight checks are read by eye against the
+    code.
+17. The balance tool can only ever be handed the signed-in person's own grant: read
+    `askAction` and `makeToolRunner` together.
+18. Nothing the AI returns is rendered as HTML. Nothing the AI returns is used as an id, a query
+    or an address.
+19. The server log line for a failed question holds no question, reply, user or key.
+
+**Data (Principle IX; PRD §3)**
+
+20. No table, column, sample record, screen or log entry holds salary or a government ID number
+    (`npm run db:check`; a search of `supabase/migrations/` and `lib/seed/`).
+
+### How a finding is written
+
+```markdown
+### F<n>: <one line>
+- **Where**: `path/to/file.ts:<line>`
+- **What**: what the code does, and what the spec or contract says it should do.
+- **Breaks**: the requirement, by spec and ID (for example `003-leave` FR-045), or "none: new behaviour".
+- **Route**: A or B (below).
+- **Done**: the task that fixed it, or the owner's decision and its date.
+```
+
+### The two routes (spec FR-042)
+
+- **Route A: the code departs from an approved spec.** The fix is done in this phase. It gets a
+  task that names the earlier requirement it restores. For `[Rule]` code the test comes first,
+  fails, and then the fix makes it pass. The fix changes nothing the earlier spec didn't ask
+  for.
+- **Route B: the fix needs new or changed behaviour**, or the spec itself is wrong or silent.
+  Nothing is changed in code. The finding goes to the owner through the coordinator. The owner
+  either accepts it as it is (recorded in the finding), or asks for a spec change first.
+
+The review is done when every finding has its "Done" line (SC-015).
+
+The `code-review` and `simplify` passes (spec FR-046) follow the same two routes. Their findings
+go in the same file, under their own headings.
+
+## 2. Testing
+
+| Check | Command or skill | It passes when |
+|---|---|---|
+| All automated tests | `npm test` | Type checking passes and every test from phases 1 to 5 is green |
+| The four rule tests PRD §9 names | part of `npm test` | These files exist and are green: `lib/domain/leave-days.test.ts` (day counting), `lib/domain/leave-overlap.test.ts` (overlap), `lib/domain/leave-balance.test.ts` (balance) and `lib/domain/reporting.test.ts` (reporting loops) |
+| Lint | `npm run lint` | No errors |
+| Build | `npm run build` | The build succeeds |
+| The database | `npm run db:check` | Nine tables, no balance column |
+| Speed | `npm run measure` at size 500 | Every address under 2 seconds, `/assistant` included |
+| The question sets | by hand, quickstart 4 | 44 of 44 as expected, on the local app and on the live URL |
+| The AI switched off | by hand, quickstart 5 | Every other page works; the assistant shows its message |
+| Each role in a browser | the `run` skill | quickstart 4 and 5 locally; the release checklist on the live URL |
+
+The count of tests and the date go on the release checklist (part C).
+
+If one of these files has another name on the branch, the task that fills in part C writes the
+real file name there. It does not move or rename tests.
+
+## 3. The release checklist
+
+**File**: `specs/005-assistant/release-checklist.md`. It is written already, with every line
+PRD §9 asks for. The release tasks fill in the "Seen" and "Result" columns and nothing else.
+
+- **Where**: the live URL, in a browser, signed in through the sign-in list. Never by calling the
+  database.
+- **A line passes** when what was seen matches the "Expect" column. Anything else is a fail,
+  with what was seen written down.
+- **A "No" cell of PRD §5** needs two things: the screen doesn't offer the action, and the server
+  refuses it by a typed address or a forced request.
+- **Order**: part B (permissions) first, because it changes nothing. Then part A in the order
+  given, which follows the PRD's demo. Part D (the timed demo) is run last, after the owner has
+  loaded the sample data again.
+- **A failed line**: stop that part, write the finding into `delivery/permission-review.md` or
+  the task report, and take route A or B above. If the same line fails twice, stop and explain
+  the cause before changing more (AGENTS.md).
+- **The live data changes** while parts A and D run. It is sample data (PRD §8). Loading it again
+  is an owner step, because agents never touch the live database.
+- **Signing**: the owner writes their name and the date in part E. Then the owner merges, tags
+  `v1.0.0` and deploys. No agent does.
