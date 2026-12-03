@@ -17,7 +17,7 @@ Story 3, scenario 2. Setup is the same as `specs/001-foundation/quickstart.md` s
 | `npm test` | Type checking passes and every test is green | FR-042, FR-043, FR-048, SC-005, SC-006, US2-5 to US2-10, US3-9 to US3-12, US4-3, US4-4 |
 | `npm run lint` | No errors | Only `lib/data/` reaches the database |
 | `npm run build` | The build succeeds | No server-only code in the browser bundle |
-| `npm run db:check` | As in phase 1 | Nine tables, no balance column (FR-004) |
+| `npm run db:check` | Every line says PASS, including the three "made later" lines | Nine tables, no balance column (FR-004). No Data API role, and not PUBLIC, can run a function in `public`, now or later (`contracts/database.md`) |
 
 ## 3. Two approvals at once (real database)
 

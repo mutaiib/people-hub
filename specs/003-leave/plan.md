@@ -26,14 +26,16 @@ The main design choices (details in [research.md](./research.md)):
 - Every leave change runs through phase 2's `saveChange()`, under one lock. So "check the balance
   and approve" is one step, and two approvals can't overspend.
 - The apply form shows the working-day count with the same pure function the server uses.
-- No table, column, migration or new package.
+- No table, column or new package. One migration, which only removes rights: it closes the
+  function lockdown gap that 001's code review found (`contracts/database.md`).
 
 ## Technical Context
 
 **Language/Version**: TypeScript 5 in strict mode, on Node.js 22 (unchanged)
 **Primary Dependencies**: Next.js 16 (App Router), React 19, Astryx, Tailwind for spacing only,
 `postgres` (postgres.js). No new package
-**Storage**: Supabase Postgres through `lib/data/` only. No migration in this phase
+**Storage**: Supabase Postgres through `lib/data/` only. One migration, which removes rights and
+changes no table (`contracts/database.md`)
 **Testing**: Vitest (`npm test`) for rules, `can()`, the guard and the change functions; one
 real-database race test run on request (`npm run test:race`); `npm run measure` for speed; a
 browser walkthrough per role ([quickstart.md](./quickstart.md))
@@ -44,7 +46,7 @@ browser walkthrough per role ([quickstart.md](./quickstart.md))
 `saveChange()`; no balance is stored; no secret reaches the browser; nine tables; one database
 serves the laptop and the live site
 **Scale/Scope**: 10 new addresses and 4 changed, 10 server actions, 1 new permission action (18
-in all), 6 new rule files, 0 schema changes, 1 new npm script (`test:race`)
+in all), 6 new rule files, 0 table changes, 1 migration that only removes rights, 1 new npm script (`test:race`)
 
 **Depends on**: `specs/001-foundation` and `specs/002-people` being built in full. Phase 3 uses
 001's guard, `can()`, shell, shared screens, `todayInZone`, seed and `scripts/measure.ts`, and
@@ -62,7 +64,7 @@ questions.
 | Principle | Before design | After design | How this plan meets it |
 |---|---|---|---|
 | I. Spec-Driven Development | Pass | Pass | Spec clarified. PRD IDs LV-1 to LV-7 named. Every FR and SC is mapped below. This plan writes no app code |
-| II. Server-Enforced Permissions | Pass | Pass | One new action in the one `can()`. Every page and action calls the guard. Grants for one request carry the request. The Approvals list is filtered by `can()` itself (`contracts/permissions.md`) |
+| II. Server-Enforced Permissions | Pass | Pass | One new action in the one `can()`. Every page and action calls the guard. Grants for one request carry the request. The Approvals list is filtered by `can()` itself (`contracts/permissions.md`). One migration stops every Data API role, and PUBLIC, from running functions in `public`, now and later; `db:check` proves it with a probe (`contracts/database.md`) |
 | III. Test-First Business Rules | Pass | Pass | Working days, half days, overlap, balances, apply, approve, reject, cancel and the settings rules are pure, with tests written first, both sides of each boundary (`contracts/changes.md` §1) |
 | IV. Data Integrity by Design | Pass | Pass | No balance or day count is stored (research 5). The approval and its balance check run in one transaction under one lock (research 6). Dates are calendar dates. Input is checked on the server. The database's own checks stay |
 | V. Every Change Is Audited | Pass | Pass | All ten kinds of change go through `saveChange()`, which writes the change and one `activity_log` row together. 002's coverage test stops any write from skipping it |
@@ -72,10 +74,11 @@ questions.
 | IX. Ship Whole Phases | Pass | Pass | This is PRD phase 3, shipped as `release/0.3.0`. It builds no home page content, no log screen and no assistant |
 
 **Technology constraints**: no new table, package or variable. Nine tables. Render deploys `main`.
-No schema change, so the code already live keeps working on the shared database (001 log, A5 and
-Y1; research 11).
+No table, column or index changes. The one migration only removes rights from roles the app never
+uses, so the code already live keeps working on the shared database (001 log, A5 and Y1;
+research 11; `contracts/database.md`).
 
-**Result**: all gates pass, before and after design. Four points are recorded in Complexity
+**Result**: all gates pass, before and after design. Five points are recorded in Complexity
 Tracking.
 
 ## Requirement Map
@@ -157,7 +160,8 @@ specs/003-leave/
 ├── contracts/
 │   ├── permissions.md   # The new action, the request target, the guard additions, their tests
 │   ├── changes.md       # The pure rules, the change functions, the read functions
-│   └── routes.md        # Addresses, guard calls, screen text
+│   ├── routes.md        # Addresses, guard calls, screen text
+│   └── database.md      # The function lockdown migration and the new db:check lines
 ├── checklists/requirements.md
 ├── delivery/            # Reports
 └── tasks.md             # Made by /speckit-tasks
@@ -244,7 +248,11 @@ tests/
 └── approval-race.db.test.ts          + Two approvals at once, 100 rounds, real database, run on request
 
 scripts/
-└── measure.ts                        ~ The new addresses
+├── measure.ts                        ~ The new addresses
+└── db-check.ts                       ~ Lockdown lines widened; a probe function and table (contracts/database.md)
+
+supabase/migrations/
+└── <timestamp>_function_lockdown.sql + Removes rights only: PUBLIC and the Data API roles can run no function in public
 
 package.json                          ~ One new script: test:race
 ```
@@ -254,13 +262,14 @@ sections in `app/(app)/`, `components/leave/`, `lib/domain/` and `lib/data/`.
 
 ## Complexity Tracking
 
-No constitution violation. Four points are recorded so nobody is surprised:
+No constitution violation. Five points are recorded so nobody is surprised:
 
 | Point | Why it is needed | Simpler choice turned down |
 |---|---|---|
 | A fifth grant-free read, `getLeaveRequestFacts()` | `can()` needs who asked and who their manager is before any grant exists. It returns three ids, and only the guard calls it. Same reason as 002's fourth | Passing the requester's id from the page: the page would be trusted with the facts `can()` depends on |
 | Phase 1 code changes: `requestId` on the `leave_request` target, one action name | A grant must name the one request it was given for (002 research 2a). `can()` ignores the new field; no answer changes | A request id argument on approve, reject and cancel: one wrong argument would decide someone else's request |
 | A test that writes to the shared database (`npm run test:race`) | SC-007 and PRD §6 are about two approvals at the same moment. Only a real database can show that. It runs on request, deletes nothing (it never deletes an activity log row), ends by reloading the sample data, and `npm test` skips it | Unit tests only: they prove the rule, not the lock |
+| A migration in a phase that changes no table (`<timestamp>_function_lockdown.sql`) | 001's code review found that a function added later could be run through the Data API, because every role gets that right through PUBLIC (CR9), and that `service_role` keeps rights on later objects (CR9b). Routed to this phase by the coordinator. It only removes rights | Leaving it for the first phase that adds a function: the gap would open the moment that function is created, and `db:check` passes today only because there is nothing to check |
 | The weekend is fixed in code as Saturday and Sunday | LV-3 says "weekends"; LV-7 and PRD §8 don't list the weekend as a setting. It lives in one pure function | A weekend setting: a new field and screen the PRD doesn't ask for |
 
 ## Open Points for the Owner
@@ -284,3 +293,9 @@ No constitution violation. Four points are recorded so nobody is surprised:
    the home page is built here.
 8. **Phase 5 note.** The assistant's balance tool should call `buildCards` through a read that
    takes a `leave.view` grant for the asker. Nothing for the assistant is built here.
+9. **After the lockdown migration is applied (T002b)**, `npm run db:seed` and
+   `npm run db:migrate` stop on every branch and worktree that lacks the new file. The
+   coordinator should get the migration file onto `develop` and the other worktrees soon after,
+   or time T002b for when nobody else needs to reload the sample data.
+10. **`service_role` gets no rights in `public`, now or later** (`contracts/database.md`,
+    decision 3). This is my reading of 001 research section 0. Say if the owner wants it kept.

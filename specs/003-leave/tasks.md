@@ -40,7 +40,8 @@ Other tests are included only where the plan asks for them.
 - Never write `{ kind: 'employee', … }` or `{ kind: 'leave_request', … }` outside
   `lib/auth/guard.ts`. Use `employeeTarget()` and `leaveRequestTarget()`.
 - Never store a balance or a day count: not in a table, not in a log row, not in a cache.
-- Never add a `NEXT_PUBLIC_*` variable, a package, a table, a column or a migration. Never import
+- Never add a `NEXT_PUBLIC_*` variable, a package, a table, a column or a migration. The one
+  exception is the migration in T002b, which only removes rights. Never import
   `lib/data/` or `lib/auth/` from a client component. Client components may import `lib/domain/`.
 - The pure rules never read the clock. `today` and `now` are passed in by the page or action:
   `todayInZone(getConfig().COMPANY_TIME_ZONE, new Date())` and `new Date().toISOString()`.
@@ -53,9 +54,12 @@ Other tests are included only where the plan asks for them.
 
 ## Phase 1: Setup (Shared Infrastructure)
 
-**Purpose**: Confirm phases 1 and 2 are in place, and put the screen text in one file.
+**Purpose**: Confirm phases 1 and 2 are in place, close the function lockdown gap from 001's
+review (`contracts/database.md`), and put the screen text in one file.
 
 - [ ] T001 Confirm 001 and 002 are built: tasks T001 to T053 in `specs/001-foundation/tasks.md` and T001 to T063 in `specs/002-people/tasks.md` are ticked; these files exist: `lib/data/write.ts`, `lib/domain/change-log.ts`, `lib/data/people.ts`, `tests/helpers/fake-tx.ts`, `tests/target-source.test.ts`, `tests/write-coverage.test.ts`, `app/(app)/people/[id]/page.tsx`; and `npm test`, `npm run lint`, `npm run build` and `npm run db:check` all pass on this branch. Run `npm run db:seed`. If anything is missing or red, stop and report; do not fix phase 1 or phase 2 code here.
+- [ ] T002a [Rule] Widen the lockdown part of `scripts/db-check.ts` as `contracts/database.md` section 4 says, and change nothing else in the script: add `service_role` to the role list of the sequence line and of the function line, and to the grantee list of the default-rights line, and rename the three lines word for word; after the shape checks, create the probe function `public.db_check_probe()` and the probe table `public.db_check_probe_table` inside the same rolled-back transaction, and add the three probe lines with the names, queries and pass conditions in the contract. The script still connects with `DATABASE_ADMIN_URL` and still always rolls back. Run `npm run db:check`. Done when it FAILS on exactly the five names listed in `contracts/database.md` section 5, step 1, and every other line passes; put the output in the report. If it fails on other names, or passes, stop and report. This is the test for T002b.
+- [ ] T002b [Rule] Add the function lockdown migration. Run `npx supabase migration new function_lockdown` and fill `supabase/migrations/<timestamp>_function_lockdown.sql` with the SQL in `contracts/database.md` section 3, word for word, and nothing else: no `create`, no `grant`, no `drop`. Keep the global line without `in schema` exactly as written. Before applying it, tell the coordinator: it changes the one shared database, and from then on `npm run db:seed` and `npm run db:migrate` stop on any branch that lacks this file. Then run `npm run db:migrate` and `npm run db:check`. Done when `db:check` passes every line, `npm run db:seed` runs to the end, and `npm test` is still green. Do not edit the two migrations from 001.
 - [ ] T002 [P] Create `components/leave/text.ts` (no `"use client"`, no imports from `lib/data` or `lib/auth`). Export, word for word from `contracts/routes.md`: the request status labels; `formatDate(isoDate)` ("3 December 2026") and `formatDateWithWeekday(isoDate)` ("Tuesday, 26 January 2027"), both with `Intl.DateTimeFormat('en-GB', { …, timeZone: 'UTC' })` on the date parsed as UTC; `formatRequestDates(start, end, halfDay)` (the three forms under "Dates of a request"); `formatDays(n)` ("1 day", otherwise "<n> days"); `formatNumber(n)` ("18", "0.5"); `firstName(fullName)`; `workingDaysLine(n)` (the two count texts and the zero text); `waitingCount(n)`; every page title, heading, label, option, help text, button, caption and state text for the thirteen screens; the notices of the three sections; and `messageText(key, details?)` covering every key in the "Messages" table, with `over_balance` using "day" only when available is 1, `approve_over_balance` built from `details.firstName`, `details.available`, `details.typeName`, `details.year` and `details.needed`, `overlap` from `details.start` and `details.end`, and `year_not_allowed` and `holiday_year_not_allowed` from `details.thisYear` and `details.nextYear`. Add `components/leave/text.test.ts`: every message key returns non-empty text; `messageText('over_balance', { available: 2, needed: 3, typeName: 'Annual' })` gives "You have 2 Annual days available. This request needs 3."; with available 1 it says "1 Annual day available"; `formatDays(0.5)` gives "0.5 days" and `formatDays(1)` gives "1 day"; `formatRequestDates('2026-03-03', '2026-03-05', false)` gives "3 March 2026 to 5 March 2026"; a half day gives "3 March 2026 (half day)"; `workingDaysLine(1)` gives "This request uses 1 working day".
 
 ---
@@ -227,7 +231,7 @@ counts one day fewer.
 - [ ] T060 [Rule] Run the `code-review` skill, then the `simplify` skill, over all code in this feature, on Opus or Fable (never a weaker model than the one that wrote the code). Fix real problems; changes to `[Rule]` code stay test-first. Report one line per finding.
 - [ ] T061 [Rule] Confirm Principles IV and V hold: `tests/write-coverage.test.ts` and `tests/target-source.test.ts` are green; search `app/` and `lib/` for `.begin(`, `insert into`, `update ` and `delete from` and confirm every hit is in `lib/data/write.ts` or uses the `tx` handle inside a `saveChange` call; confirm every function in `lib/data/leave-changes.ts` and `lib/data/leave-settings-changes.ts` takes the lock 7003 as its first query; run `npm run db:check` (nine tables, no balance column); then do quickstart.md section 4, "The log", and report the counts (SC-008).
 - [ ] T062 Run `npm test`, `npm run lint`, `npm run build`, `npm run db:check` and `npm run test:race`, then every line of quickstart.md sections 4 and 5 on the local app, as Sara, Arjun and Priya, with the `run` skill. Reload the sample data at the end. Report each box as pass or fail.
-- [ ] T063 (owner) Release: merge `feature/003-leave` into `develop`, cut `release/0.3.0`, merge into `main` so Render deploys it, tag `v0.3.0`, and reload the live sample data if wanted. No migration is needed. The agent stops here until the owner says the deploy is done.
+- [ ] T063 (owner) Release: merge `feature/003-leave` into `develop`, cut `release/0.3.0`, merge into `main` so Render deploys it, tag `v0.3.0`, and reload the live sample data if wanted. No migration step is needed at release: the one migration (T002b) is already applied, because there is one database. The agent stops here until the owner says the deploy is done.
 - [ ] T064 After the deploy, do quickstart.md section 6 on the live URL: the version, the full flow as Sara and Arjun (SC-001), the three settings changes as Priya (SC-009), the refusals as Arjun and Sara (SC-010), and `npm run measure -- --url <live URL>` on a warm app (SC-011). Report each box as pass or fail.
 
 ---
@@ -236,7 +240,8 @@ counts one day fewer.
 
 ### Phase Dependencies
 
-- **Setup (Phase 1)**: T001 first. T002 can run beside the Foundational tasks.
+- **Setup (Phase 1)**: T001 first, then T002a → T002b. Both finish before any later task runs
+  `npm run db:seed` or `npm run db:check`. T002 and the Foundational tasks can run beside them.
 - **Foundational (Phase 2)**: needs T001. Blocks every story.
 - **US1 (Phase 3)**: needs Foundational and T002.
 - **US2 (Phase 4)**: needs US1 (the My leave page and `lib/data/leave.ts`).
@@ -263,13 +268,15 @@ counts one day fewer.
 
 T003 → T004 · T005 → T006 · T007 → T008 · T009 → T010 · T011 → T012 · T013 → T014 ·
 T019 → T020 · T021 → T022 · T026 → T027 · T028 → T029 · T035 → T036 · T042 → T043 ·
-T044 → T045 · T050 → T051
+T044 → T045 · T050 → T051 · T002a → T002b
+
+T002a is the failing database check for the migration in T002b.
 
 T030 is itself a test, for the code T029 wrote.
 
 ### `[Rule]` tasks (run on Opus)
 
-T003 to T014, T019 to T022, T026 to T030, T035, T036, T042 to T045, T050, T051, T059, T060, T061
+T002a, T002b, T003 to T014, T019 to T022, T026 to T030, T035, T036, T042 to T045, T050, T051, T059, T060, T061
 
 Pages and actions (T017, T024, T033, T037, T039, T040, T048, T054) are not `[Rule]`: they change
 no rule, no guard code and no write. They only call the guard and one tested function. They are
@@ -381,13 +388,18 @@ in part (constitution, Principle IX).
 | SC-012 No crash on refusal | T025, T034, T062 | browser |
 
 Constitution checks with no FR of their own: tests first (the pairs above), one guard (001's
-guard-coverage test, T059), no write outside `saveChange` (002's coverage test, T061), plain
+guard-coverage test, T059), the Data API can reach nothing (Principle II; 001 review CR9 and
+CR9b; T002a, T002b, `db:check` in T062), no write outside `saveChange` (002's coverage test, T061), plain
 language and UI review (T057, T058), and the pre-release reviews (T059, T060).
 
 ## Notes
 
 - **Owner step**: T063 (merge, release, deploy). The agent stops and asks.
-- **No migration, no new package, no new variable.** If a task seems to need one, stop and report.
+- **One migration, and it only removes rights** (T002b, `contracts/database.md`). No table,
+  column, index or function. No new package, no new variable. If a task seems to need another
+  migration, stop and report.
+- **After T002b is applied**, `npm run db:seed` and `npm run db:migrate` stop on any branch or
+  worktree that lacks the new migration file, until the file is on that branch.
 - **One database.** It also serves the live site. Every browser check and `npm run test:race`
   changes what the live site shows until `npm run db:seed` is run again.
 - **Phase 1 and 2 code changed by this phase**, and only this: `lib/types.ts` (one action name,
@@ -395,7 +407,8 @@ language and UI review (T057, T058), and the pre-release reviews (T059, T060).
   `lib/auth/guard.ts` and its test (three functions), `tests/target-source.test.ts` (two more
   checks), `app/(app)/my-leave/page.tsx`, `app/(app)/approvals/page.tsx` and
   `app/(app)/leave-settings/page.tsx` (the real screens), `app/(app)/people/[id]/page.tsx` (one
-  link), `scripts/measure.ts` (new addresses), `package.json` (one script).
+  link), `scripts/measure.ts` (new addresses), `scripts/db-check.ts` (lockdown lines, T002a),
+  `package.json` (one script). 001's two migrations are not edited; one new migration is added.
 - **Not built here**: home page content, "who is off this week", the log screen, notifications, a
   team calendar, editing a request, undoing a decision, one person's allocation, a weekend
   setting, removing or reordering leave types. Put ideas in

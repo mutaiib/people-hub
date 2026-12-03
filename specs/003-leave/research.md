@@ -201,17 +201,31 @@ what a pure function does).
 - Another person's leave is at `/people/[id]/leave`, reached by "View leave" on the profile
   (Clarifications, Q5). It reuses the My leave components with no buttons.
 
-## 11. No schema change
+## 11. No table change; one migration that removes rights
 
-**Decision**: phase 3 adds no table, no column, no index and no migration.
+**Decision**: phase 3 adds no table, no column, no index and no database function. It adds one
+migration, which only removes rights (see "The function lockdown" below).
 
 **Why**: `leave_types`, `leave_allocations`, `leave_requests` and `holidays` already have every
 field and check this phase needs (001 data-model). The index `(employee_id, start_date)` serves
 the per-person reads. The Approvals list reads Pending rows only; with a few hundred requests a
 scan takes under a millisecond.
 
-**One database** (001 log, A5 and Y1): because nothing in the schema changes, the code already
-live keeps working while phase 3 is built. Rows that phase 3 writes during development (requests,
+**The function lockdown** (Round 3; 001 review CR9 and CR9b): one migration takes the right to
+run functions in `public` from PUBLIC and from the three Data API roles, for functions that exist
+and for functions made later. It also stops `service_role` getting rights on later tables and
+sequences. `db:check` creates a probe function and table in its rolled-back transaction to prove
+it. Details and the exact SQL are in `contracts/database.md`.
+
+- The later-functions line is set for the role, with no `in schema`. A schema-level line can't
+  remove a right Postgres gives globally; it would run and change nothing.
+- No grant is added. The app connects as the owning role, which keeps its rights.
+- *Turned down*: leave it to the phase that first adds a function (the gap would open at that
+  moment); keep `service_role`'s default rights (the app never uses the Data API, so no key
+  should open anything).
+
+**One database** (001 log, A5 and Y1): no table changes, and the migration only removes rights
+from roles the app never uses. So the code already live keeps working while phase 3 is built. Rows that phase 3 writes during development (requests,
 leave types, holidays) are data the live code already reads safely: phase 2's "On leave today"
 reads Approved requests only. `npm run db:seed` puts the sample company back.
 

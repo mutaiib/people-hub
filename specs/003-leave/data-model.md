@@ -2,7 +2,8 @@
 
 **Feature**: `specs/003-leave` | **Date**: 2026-12-04
 
-Phase 3 adds **no table, no column, no index and no migration**. It uses six of the nine tables
+Phase 3 adds **no table, no column, no index and no database function**. Its one migration only
+removes rights (`contracts/database.md`). It uses six of the nine tables
 from `specs/001-foundation/data-model.md`. This file says how phase 3 reads and writes them.
 
 ## Tables used
