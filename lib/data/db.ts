@@ -16,6 +16,21 @@ function createClient(): postgres.Sql {
   });
 }
 
-export const sql = store.peopleHubSql ?? createClient();
+let client: postgres.Sql | undefined;
 
-if (process.env.NODE_ENV !== "production") store.peopleHubSql = sql;
+// Makes the client the first time it is needed, so importing this file reads no settings.
+// If the settings are missing it throws, and the next use tries again.
+function getClient(): postgres.Sql {
+  if (client) return client;
+  client = store.peopleHubSql ?? createClient();
+  if (process.env.NODE_ENV !== "production") store.peopleHubSql = client;
+  return client;
+}
+
+// Stands in for the client: calling it or reading a property makes the client, then passes
+// the call or the property through unchanged. The target is a function so it can be called.
+export const sql = new Proxy((() => {}) as unknown as postgres.Sql, {
+  apply: (_target, _thisArg, args) => Reflect.apply(getClient(), undefined, args),
+  get: (_target, property) => Reflect.get(getClient(), property),
+  has: (_target, property) => Reflect.has(getClient(), property),
+});

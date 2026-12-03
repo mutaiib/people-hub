@@ -79,3 +79,9 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 00:15 | planner | A5 applied | plan, research, quickstart, contracts/seed.md, tasks (T022 lazy client; one DB; live scripts/vars cleanup moved into T041; T054 no project creation); spec unchanged (design-only); analyze 0 critical
 2026-12-04 00:15 | coordinator | decision | Y1: later phases' migrations must be compatible with the live code or be applied at release (carry into 003+ plans); Y2-Y7 accepted as proposed
 2026-12-04 00:15 | coordinator | batch 07 start | T022, T023 ([Rule])
+2026-12-04 00:21 | builder | batch 07 end | T022, T023 by Opus subagent; lazy sql client; Q: non-UUID session id raises DB error instead of null
+2026-12-04 00:21 | coordinator | decision | Q: no change now (only server-signed ids reach it; sign-in checks UUID shape); listed for T050 security review
+2026-12-04 00:23 | reviewer | verdict batch 07 | PASS, no findings
+2026-12-04 00:23 | auditor | verdict batch 07 | IN SCOPE (db.test.ts named by amended T022)
+2026-12-04 00:23 | coordinator | close batch 07 | test, lint, build pass
+2026-12-04 00:23 | coordinator | batch 08 start | T024 (TEST, [Rule])
