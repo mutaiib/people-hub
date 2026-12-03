@@ -85,3 +85,8 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 00:23 | auditor | verdict batch 07 | IN SCOPE (db.test.ts named by amended T022)
 2026-12-04 00:23 | coordinator | close batch 07 | test, lint, build pass
 2026-12-04 00:23 | coordinator | batch 08 start | T024 (TEST, [Rule])
+2026-12-04 00:27 | builder | batch 08 end | T024 guard tests (16) + grant type-test by Opus; red on missing guard.ts; stub run proves tests and brand check
+2026-12-04 00:28 | reviewer | verdict batch 08 | PASS; TEST-FIRST: FAILS FOR THE RIGHT REASON
+2026-12-04 00:28 | auditor | verdict batch 08 | IN SCOPE
+2026-12-04 00:28 | coordinator | close batch 08 | lint passes; red by design; red step committed
+2026-12-04 00:28 | coordinator | batch 09 start | T025 ([Rule] guard)

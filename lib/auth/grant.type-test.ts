@@ -1,0 +1,15 @@
+// Checked by `tsc --noEmit` only; Vitest runs `*.test.ts` files, so it never runs this one.
+// A grant can only be made in guard.ts (research.md section 3). If guard.ts stops branding Grant,
+// the @ts-expect-error line below has no error to expect, and tsc fails.
+
+import type { Grant } from "@/lib/auth/guard";
+import type { CurrentUser } from "@/lib/types";
+
+declare const user: CurrentUser;
+
+// A Grant carries `user` and `action` (task T025), so these two fields alone type-check.
+// That leaves the brand as the only thing the hand-made object below can be missing.
+export const fields: Pick<Grant, "user" | "action"> = { user, action: "section.view" };
+
+// @ts-expect-error A grant can only be made in guard.ts
+export const forged: Grant = { user, action: "section.view" };
