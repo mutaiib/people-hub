@@ -143,3 +143,4 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 01:37 | reviewer | verdict batch 14 | PASS
 2026-12-04 01:37 | auditor | verdict batch 14 | IN SCOPE
 2026-12-04 01:37 | coordinator | close batch 14 | CLOSE: PASS
+2026-12-04 01:37 | planner | constitution 1.0.1 | PATCH release gate: checks on release branch → merge main → exit criteria on live URL → tag; failures via hotfix before tag

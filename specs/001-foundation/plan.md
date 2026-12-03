@@ -221,11 +221,12 @@ surprised later:
 
 ## Open Points for the Owner
 
-1. **Release gate and Render.** The constitution says a release merges into `main` once the exit
+1. **Release gate and Render. Resolved by constitution 1.0.1 (2026-12-04), which adopts the order
+   below.** The constitution said a release merges into `main` once the exit
    checks pass on the live URL. But Render deploys only `main`, so the live URL cannot show a
    release before it merges. Proposed order: test a production build of `release/0.1.0` against the
    database; merge into `main`; run the quickstart checks on the live URL; tag `v0.1.0` only
-   when they pass. If you agree, the constitution needs a small wording change (a PATCH).
+   when they pass.
 2. **Cold starts.** Render's free plan sleeps after 15 idle minutes. The 2-second target is for a
    warm app. For the client demo, open the site a minute early or use a paid plan.
 3. **Holiday dates.** The moveable Indian holidays for 2026 and 2027 must come from an official
