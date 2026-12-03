@@ -12,9 +12,11 @@ description: "Task list template for feature implementation"
 
 **Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
 
-## Format: `[ID] [P?] [Story] Description`
+## Format: `[ID] [P?] [Rule?] [Story] Description`
 
 - **[P]**: Can run in parallel (different files, no dependencies)
+- **[Rule]**: Touches permissions, sign-in, the domain rules module, a one-transaction write, or
+  the HR assistant's data access. Runs on Opus; other tasks run on Sonnet (see `AGENTS.md` → Models)
 - **[Story]**: Which user story this task belongs to (e.g., US1, US2, US3)
 - Include exact file paths in descriptions
 
@@ -247,6 +249,7 @@ With multiple developers:
 ## Notes
 
 - [P] tasks = different files, no dependencies
+- [Rule] tasks = run on Opus, in a subagent if needed
 - [Story] label maps task to specific user story for traceability
 - Each user story should be independently completable and testable
 - Verify tests fail before implementing

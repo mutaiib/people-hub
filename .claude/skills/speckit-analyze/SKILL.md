@@ -141,6 +141,11 @@ Focus on high-signal findings. Limit to 50 findings total; aggregate remainder i
 
 - Any requirement or plan element conflicting with a MUST principle
 - Missing mandated sections or quality gates from constitution
+- Tasks that fit the `[Rule]` list in `AGENTS.md` → Models but have no `[Rule]` tag: permissions,
+  sign-in, domain rules, one-transaction writes, or HR assistant data access. Rate this HIGH,
+  because the task would run on a smaller model.
+- Tasks too vague for a smaller model to do without guessing: no file path, or no clear "done"
+  (MEDIUM)
 
 #### E. Coverage Gaps
 

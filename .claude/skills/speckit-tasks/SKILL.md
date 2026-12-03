@@ -141,7 +141,7 @@ The tasks.md should be immediately executable - each task must be specific enoug
 Every task MUST strictly follow this format:
 
 ```text
-- [ ] [TaskID] [P?] [Story?] Description with file path
+- [ ] [TaskID] [P?] [Rule?] [Story?] Description with file path
 ```
 
 **Format Components**:
@@ -149,13 +149,22 @@ Every task MUST strictly follow this format:
 1. **Checkbox**: ALWAYS start with `- [ ]` (markdown checkbox)
 2. **Task ID**: Sequential number (T001, T002, T003...) in execution order
 3. **[P] marker**: Include ONLY if task is parallelizable (different files, no dependencies on incomplete tasks)
-4. **[Story] label**: REQUIRED for user story phase tasks only
+4. **[Rule] marker** (project rule, see `AGENTS.md` → Models): Include if the task writes or changes
+   any of these, or their tests: `can()` or the server-side permission guard; how the server knows
+   who is signed in; the domain rules module (working days, half days, overlaps, balances,
+   reporting loops, exit rules, onboarding completion); a write that must happen in one transaction
+   (approval with balance check, activity log row); the HR assistant's tools or what data they can
+   reach. `/speckit-implement` runs `[Rule]` tasks on Opus and everything else on Sonnet. When
+   unsure, tag it. Keep `[Rule]` tasks small and focused, so they don't drag ordinary work onto Opus.
+5. **[Story] label**: REQUIRED for user story phase tasks only
    - Format: [US1], [US2], [US3], etc. (maps to user stories from spec.md)
    - Setup phase: NO story label
    - Foundational phase: NO story label  
    - User Story phases: MUST have story label
    - Polish phase: NO story label
-5. **Description**: Clear action with exact file path
+6. **Description**: Clear action with exact file path. Write it so a smaller model can do it
+   without guessing: name the files, the function or component, and what "done" means (which test
+   passes, or what the user sees).
 
 **Examples**:
 
@@ -163,6 +172,7 @@ Every task MUST strictly follow this format:
 - ✅ CORRECT: `- [ ] T005 [P] Implement authentication middleware in src/middleware/auth.py`
 - ✅ CORRECT: `- [ ] T012 [P] [US1] Create User model in src/models/user.py`
 - ✅ CORRECT: `- [ ] T014 [US1] Implement UserService in src/services/user_service.py`
+- ✅ CORRECT: `- [ ] T020 [P] [Rule] [US2] Write failing tests for can() covering every §5 cell in src/domain/permissions.test.ts`
 - ❌ WRONG: `- [ ] Create User model` (missing ID and Story label)
 - ❌ WRONG: `T001 [US1] Create model` (missing checkbox)
 - ❌ WRONG: `- [ ] [US1] Create User model` (missing Task ID)
