@@ -57,3 +57,9 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-03 23:48 | reviewer | verdict batch 04 | PASS; TEST-FIRST: FAILS FOR THE RIGHT REASON
 2026-12-03 23:48 | auditor | verdict batch 04 | IN SCOPE
 2026-12-03 23:48 | coordinator | close batch 04 | lint passes; test and build red by design (tests ahead of code); committing the red step on purpose
+2026-12-03 23:49 | coordinator | history rewrite | 14 commits on main, develop, feature/001, feature/002 re-authored to mutaiib <noreply>; dates, messages and trees verified identical; force-pushed with lease (main/develop 80c9a7f, feature/001 8785e42)
+2026-12-03 23:49 | coordinator | batch 05 start | T011, T019, T021 ([Rule] code, makes batch 04 rule tests pass)
+2026-12-03 23:52 | builder | batch 05 end | T011, T019, T021 by fresh Opus subagent; 73/73 domain tests pass; tests unchanged (checksums); seed test still red (T016 next)
+2026-12-03 23:54 | reviewer | verdict batch 05 | PASS, no findings
+2026-12-03 23:54 | auditor | verdict batch 05 | IN SCOPE
+2026-12-03 23:54 | coordinator | close batch 05 | lint passes; domain tests 73/73 green; seed test red by design until T016
