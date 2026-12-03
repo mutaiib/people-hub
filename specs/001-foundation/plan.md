@@ -28,7 +28,8 @@ The main design choices (details in [research.md](./research.md)):
 layout only (Astryx's documented "Next.js + Tailwind" setup), `postgres` (postgres.js). Dev only:
 Vitest, `tsx`, Supabase CLI, `@astryxdesign/cli`, ESLint
 **Storage**: Supabase Postgres, reached only from server code. Schema through Supabase CLI
-migrations in `supabase/migrations/`. Two projects: `peoplehub-dev` and `peoplehub-live`
+migrations in `supabase/migrations/`. One project, `peoplehub-dev`: the laptop and the live site
+both use it
 **Testing**: Vitest for unit tests (`npm test`); `npm run db:check` for database rules;
 `npm run measure` for speed; a browser walkthrough per role ([quickstart.md](./quickstart.md))
 **Target Platform**: one Render web service (Node), deploying `main`; modern desktop browsers
@@ -221,7 +222,7 @@ surprised later:
 1. **Release gate and Render.** The constitution says a release merges into `main` once the exit
    checks pass on the live URL. But Render deploys only `main`, so the live URL cannot show a
    release before it merges. Proposed order: test a production build of `release/0.1.0` against the
-   dev database; merge into `main`; run the quickstart checks on the live URL; tag `v0.1.0` only
+   database; merge into `main`; run the quickstart checks on the live URL; tag `v0.1.0` only
    when they pass. If you agree, the constitution needs a small wording change (a PATCH).
 2. **Cold starts.** Render's free plan sleeps after 15 idle minutes. The 2-second target is for a
    warm app. For the client demo, open the site a minute early or use a paid plan.

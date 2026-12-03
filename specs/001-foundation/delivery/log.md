@@ -75,3 +75,7 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 00:10 | auditor | verdict batch 06 | IN SCOPE
 2026-12-04 00:10 | coordinator | close batch 06 | test, lint, build pass
 2026-12-04 00:10 | coordinator | decision | F1: make the client lazy (option 2), folded into amendment A5 and fixed in batch 07
+2026-12-04 00:11 | coordinator | amendment A5 → planner | one Supabase instance; lazy db client
+2026-12-04 00:15 | planner | A5 applied | plan, research, quickstart, contracts/seed.md, tasks (T022 lazy client; one DB; live scripts/vars cleanup moved into T041; T054 no project creation); spec unchanged (design-only); analyze 0 critical
+2026-12-04 00:15 | coordinator | decision | Y1: later phases' migrations must be compatible with the live code or be applied at release (carry into 003+ plans); Y2-Y7 accepted as proposed
+2026-12-04 00:15 | coordinator | batch 07 start | T022, T023 ([Rule])
