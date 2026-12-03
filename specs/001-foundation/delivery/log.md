@@ -67,3 +67,11 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 00:00 | builder | batch 06 paused | T014, T016 done (95/95 tests); T012/T013/T017 written not applied: Supabase CLI requires consent for hosted mutation; Q2 no TLS on db connections; Q3 lockdown misses sequence/functions/service_role
 2026-12-04 00:00 | coordinator | decision | Q1 consent to apply migrations to DEV only, under owner's standing approval for dev db commands (brief §7) and full autonomy; builder may run SUPABASE_YES=true npm run db:migrate (dev). Q2 require TLS in code: ssl:'require' in lib/data/db.ts and scripts/seed.ts. Q3 lockdown also revokes anon/authenticated on all sequences and functions (incl. default privileges) and revokes service_role on the 9 tables, so research §0 'even if a key leaks' holds; db:check (T042) checks it. Planner amends T013/T014/T017/T042 + research first
 2026-12-04 00:01 | coordinator | decision | A4 X2 apply (T042 connects with ssl:'require'); X3 migrations not yet applied (0 tables) → edit the same lockdown file; X4-X6 no change
+2026-12-04 00:02 | coordinator | note | commit 74f43f7 also carries batch 06's ticks for T014 and T016 (same file); their code lands in the batch 06 commit
+2026-12-04 00:02 | coordinator | batch 06 resume | amended T013/T014/T017 (74f43f7); dev-only migrate consent given
+2026-12-04 00:06 | builder | batch 06 end | migrations applied to dev (F5 settled: config.jsonc works); T013 checks pass; seed 150 people in 14 s; T012-T017 ticked
+2026-12-04 00:06 | owner | decision | one Supabase instance only (peoplehub-dev serves local and live); Fable for planning/tasks; coordinator manages Supabase/Render via Chrome
+2026-12-04 00:10 | reviewer | verdict batch 06 | PASS; F1 minor: lib/data/db.ts calls getConfig() on import, so builds need secrets (undoes T004 'lazily')
+2026-12-04 00:10 | auditor | verdict batch 06 | IN SCOPE
+2026-12-04 00:10 | coordinator | close batch 06 | test, lint, build pass
+2026-12-04 00:10 | coordinator | decision | F1: make the client lazy (option 2), folded into amendment A5 and fixed in batch 07
