@@ -90,3 +90,8 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 00:28 | auditor | verdict batch 08 | IN SCOPE
 2026-12-04 00:28 | coordinator | close batch 08 | lint passes; red by design; red step committed
 2026-12-04 00:28 | coordinator | batch 09 start | T025 ([Rule] guard)
+2026-12-04 00:32 | builder | batch 09 end | T025 guard by fresh Opus subagent; all tests green; 3 security questions on grants
+2026-12-04 00:32 | coordinator | decision | grant Q1 (grant not bound to target) → planner2: 002 contracts bind grants to their target before any per-person read ships; Q2 (mutable grant) and Q3 (cast forgery, no runtime brand check) → T050 security review, fix test-first
+2026-12-04 00:34 | reviewer | verdict batch 09 | PASS
+2026-12-04 00:34 | auditor | verdict batch 09 | IN SCOPE
+2026-12-04 00:34 | coordinator | close batch 09 | test, lint, build pass
