@@ -37,3 +37,12 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-03 23:35 | reviewer | verdict batch 02b | PASS
 2026-12-03 23:35 | auditor | verdict batch 02b | IN SCOPE
 2026-12-03 23:35 | coordinator | close batch 02b | npm test, lint, build pass
+2026-12-03 23:35 | coordinator | commit batch 02b | 3d8b4ca
+2026-12-03 23:35 | coordinator | push | no remote exists; creating private GitHub repo blocked by auto-mode classifier; asked owner
+2026-12-03 23:35 | coordinator | batch 03 start | T009, T026
+2026-12-03 23:37 | builder | batch 03 end | T009, T026 ticked; screens checked in builder's own browser session; Q: 'Something went wrong'/'Try again' not in contracts/routes.md
+2026-12-03 23:37 | coordinator | question → planner | batch 03 Q
+2026-12-03 23:41 | reviewer | verdict batch 03 | PASS
+2026-12-03 23:41 | auditor | verdict batch 03 | IN SCOPE
+2026-12-03 23:41 | planner | answer batch 03 | 'Something went wrong'/'Try again' was in research.md:123, plan.md:140, tasks.md:90 but not contracts/routes.md; added one line (approved), analyze clean
+2026-12-03 23:41 | coordinator | close batch 03 | test, lint, build pass

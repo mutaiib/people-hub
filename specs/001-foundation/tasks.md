@@ -59,7 +59,7 @@ III). Other tests are included only where the plan asks for them.
 
 ### Shared types and small rules
 
-- [ ] T009 [P] Create `lib/types.ts` with the shared types from data-model.md (Enums) and contracts/permissions.md (Inputs): `Role`, `EmployeeStatus`, `LeaveRequestStatus`, `OnboardingOwner`, `SectionId` (the 8 ids), `CurrentUser` (`id`, `fullName`, `role`, `status`, `managerId`), `Action` (the 12 action names as a union, plus an exported `ACTIONS` array), and `Target` (a union of the 5 target kinds with the fields in the contract). Types only; no logic.
+- [X] T009 [P] Create `lib/types.ts` with the shared types from data-model.md (Enums) and contracts/permissions.md (Inputs): `Role`, `EmployeeStatus`, `LeaveRequestStatus`, `OnboardingOwner`, `SectionId` (the 8 ids), `CurrentUser` (`id`, `fullName`, `role`, `status`, `managerId`), `Action` (the 12 action names as a union, plus an exported `ACTIONS` array), and `Target` (a union of the 5 target kinds with the fields in the contract). Types only; no logic.
 - [ ] T010 [P] [Rule] Write failing tests for two small rules. (1) `lib/domain/sign-in.test.ts` for `checkSignIn(employeeId, demoUsers)`, where `demoUsers` is a list of `{ id, status }` and the result is `{ ok: true }` or `{ ok: false }`: one of the listed people who is not Exited → ok; a valid UUID that is not listed → refused; a non-UUID string, an empty string and `undefined` → refused; a listed person whose status is `exited` → refused. (2) `lib/domain/dates.test.ts` for `todayInZone(zone, now)`, which returns `YYYY-MM-DD`: with zone `Asia/Kolkata`, `2026-12-03T18:00:00Z` (23:30 IST) gives `2026-12-03` and `2026-12-03T19:00:00Z` (00:30 IST) gives `2026-12-04`. Run `npm test` and confirm they fail.
 - [ ] T011 [Rule] Create `lib/domain/sign-in.ts` (`checkSignIn`) and `lib/domain/dates.ts` (`todayInZone`, using `Intl.DateTimeFormat` with the `timeZone` option) to make T010 pass. Both pure: no database, no cookies, no reading the clock inside.
 ### Data
@@ -87,7 +87,7 @@ III). Other tests are included only where the plan asks for them.
 
 ### Shared screens
 
-- [ ] T026 Create the shared screens with Astryx components and the exact text in contracts/routes.md: `components/no-access.tsx` ("You don't have access to this" and a "Go to Home" link to `/`); `components/placeholder.tsx` (a title and one line of phase text); `app/not-found.tsx` ("Page not found" and "Go to Home"); `app/global-error.tsx` ("Something went wrong" and a "Try again" button); and `components/reload-on-restore.tsx`, a client component that reloads the page when a `pageshow` event has `persisted === true`. Done when `npm run build` passes.
+- [X] T026 Create the shared screens with Astryx components and the exact text in contracts/routes.md: `components/no-access.tsx` ("You don't have access to this" and a "Go to Home" link to `/`); `components/placeholder.tsx` (a title and one line of phase text); `app/not-found.tsx` ("Page not found" and "Go to Home"); `app/global-error.tsx` ("Something went wrong" and a "Try again" button); and `components/reload-on-restore.tsx`, a client component that reloads the page when a `pageshow` event has `persisted === true`. Done when `npm run build` passes.
 
 **Checkpoint**: `npm test`, `npm run lint` and `npm run build` pass, and the dev database holds the sample company.
 
