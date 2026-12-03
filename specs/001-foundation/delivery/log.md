@@ -95,3 +95,11 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 00:34 | reviewer | verdict batch 09 | PASS
 2026-12-04 00:34 | auditor | verdict batch 09 | IN SCOPE
 2026-12-04 00:34 | coordinator | close batch 09 | test, lint, build pass
+2026-12-04 00:34 | coordinator | phase end | Foundational (T009-T026) done; /clear sent to builder, reviewer, auditor; phase review started on 3d8b4ca..652d1ac
+2026-12-04 00:34 | coordinator | batch 10 start | T027, T028, T029, T030, T031 (US1 screens + browser check)
+2026-12-04 00:43 | reviewer | phase review Foundational | CHANGES: F1 major TLS without cert check + cleartext/MD5 password possible (T014/T017/T042 text gap); F2 minor session.ts untested; F3 minor wrong comment in sign-in.ts
+2026-12-04 00:43 | coordinator | decision | F1 fix: verify Supabase CA (rejectUnauthorized) + SCRAM-only auth on every client; F2 add test task for session.ts; F3 fix comment; planner amends after batch 10, fix batch 09b follows
+2026-12-04 00:43 | builder | batch 10 end | T027-T030 ticked, T031 run: all pass except signed-out unknown address (needs T034); Q1 server-action redirect is not a full page load (docs say it is); 16 screenshots in people-hub-media/phase-1/raw
+2026-12-04 00:45 | reviewer | verdict batch 10 | PASS; D1 minor docs: 'full page load' wording vs in-page navigation
+2026-12-04 00:45 | auditor | verdict batch 10 | IN SCOPE
+2026-12-04 00:45 | coordinator | close batch 10 | test, lint, build pass; T031 left unticked until its one line (signed-out unknown address) is closed by T034

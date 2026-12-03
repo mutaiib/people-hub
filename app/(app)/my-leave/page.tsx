@@ -1,0 +1,13 @@
+import { NoAccess } from "@/components/no-access";
+import { Placeholder } from "@/components/placeholder";
+import { authorize } from "@/lib/auth/guard";
+import { SECTIONS } from "@/lib/domain/sections";
+
+const section = SECTIONS.find(({ id }) => id === "my_leave")!;
+
+export default async function MyLeavePage() {
+  const gate = await authorize("section.view", { kind: "section", section: "my_leave" });
+  if (!gate.ok) return <NoAccess />;
+
+  return <Placeholder title={section.label} text={section.phaseText} />;
+}
