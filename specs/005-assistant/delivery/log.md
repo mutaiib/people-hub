@@ -1,0 +1,9 @@
+# Delivery log: 005-assistant
+
+One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detail`
+
+2026-12-04 02:00 | coordinator | setup | worktree ../people-hub-005 on feature/005-assistant stacked on feature/004-onboarding 607b7b1
+2026-12-04 02:00 | planner5 | specify | spec.md; 5 clarify questions
+2026-12-04 02:00 | coordinator | clarify answers (owner delegated) | Q1 A each question stands alone (AI-1 examples are single questions); Q2 A balances only (AI-2 says "only"); Q3 A no policy edit screen (same Principle VI reading as 004 Q1; FLAG to owner); Q4 B 20 questions/hour per signed-in person, in memory, plus provider spending limit (protects the one shared key; small); Q5 A newcomer README, no audience section (AGENTS.md: audience only in pitch/demo script/README phase-5 note — pitch kept outside the repo product docs)
+2026-12-04 02:22 | planner5 | plan+tasks+analyze | 43 tasks; analyze 0 critical; owner points C1, model, fallback
+2026-12-04 02:22 | coordinator | decisions | C1 same Principle VI reading as 004 (FLAG owner); model Opus 5.5 low effort kept (latest capable, ~1 cent/question); no fallback model (fixed 'ask HR' reply is the safe behaviour, AI-3); T015 tagged [Rule] (client wrapper carries the tools); owner tasks T004 key, T037/T041/T043 release steps raised to owner at phase 5
