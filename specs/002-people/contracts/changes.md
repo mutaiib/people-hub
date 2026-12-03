@@ -43,6 +43,11 @@ Rules:
   query. No such query uses the shared `sql` client.
 - `saveChange` never calls `can()`. The caller already holds a grant from the guard, and each
   change function checks it with `assertGrant` or `grantedEmployeeId` (section 5).
+- Before it opens the transaction, `saveChange` checks that `authorize()` made the grant:
+  `assertGrant(grant, grant.action)` (amendment B4). The grant's `user.id` becomes the log's
+  `actor_id`, so a forged or copied grant must never reach the log, even if a later change
+  function forgets its own check (Principles II and V). This does not replace the change
+  function's check, which also says which action is allowed.
 - One call writes at most one log row.
 
 **Required tests** (`lib/data/write.test.ts`, with `@/lib/data/db` mocked by a fake `begin` that
@@ -55,6 +60,8 @@ records queries and can be told to fail; written first). The grant in each test 
 - `no_change` and `refused`: no `activity_log` insert, and the transaction is rolled back.
 - `work` throws: no `activity_log` insert; the error reaches the caller.
 - The log insert fails: `saveChange` rejects, and the fake transaction was not committed.
+- A grant forged with a cast, and a copy of a real grant (`{ ...grant }`): `saveChange` throws,
+  `begin` is never called, and `work` never runs (B4).
 
 **Coverage test** (`tests/write-coverage.test.ts`): reads every `.ts` and `.tsx` file under `app/`
 and `lib/` and fails, naming the file, if (a) a file other than `lib/data/write.ts` contains
@@ -315,11 +322,13 @@ ignored.
 calendar-day maths on `YYYY-MM-DD` text, done in UTC so no time zone can shift it. `addDays`
 throws if `date` is not a real calendar date (`isCalendarDate(date)` is false). It never returns
 a wrong date. Callers check the date first: `checkEmployeeInput` does, before `buildChecklist`
-runs (amendment B2).
+runs (amendment B2). `addDays` also throws if its result is not a real `YYYY-MM-DD` date (past
+year 9999), instead of returning broken text (amendment B4). The join date's year limit
+(`data-model.md`) keeps a person's typing from ever reaching that.
 
 **Required tests**: `2026-02-29` → false; `2028-02-29` → true; `2026-13-01`, `2026-1-5`, `''`,
 `'tomorrow'` → false; the `addDays` cases listed under `onboarding-copy.ts`; `addDays('tomorrow', 1)`
-and `addDays('2026-02-30', 1)` → throw (B2).
+and `addDays('2026-02-30', 1)` → throw (B2); `addDays('9999-12-20', 30)` → throws (B4).
 
 ### `employee-input.ts`
 
@@ -343,7 +352,8 @@ field rules in `data-model.md`. The manager value `none` becomes null; an empty 
 **Required tests**: each required field empty → its key; a name of 120 (ok) and 121 characters; an
 email with no `@`, with a space, with no dot after `@`, of 255 characters; a good email with
 spaces around it (ok, trimmed); role not one of the three; manager empty, `none`, an id; join date
-through `isCalendarDate`; phone of 30 (ok) and 31; emergency contact of 200 (ok) and 201; empty
+through `isCalendarDate`; join dates `1899-12-31` and `2101-01-01` → `join_date_invalid`,
+`1900-01-01` and `2100-12-31` → ok (B4); phone of 30 (ok) and 31; emergency contact of 200 (ok) and 201; empty
 phone → null.
 
 ## 4. Read functions

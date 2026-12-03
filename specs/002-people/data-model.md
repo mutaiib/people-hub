@@ -44,7 +44,7 @@ No row is ever deleted.
 | `department_id` | an existing department | `department_required` |
 | `manager_id` | answered: a person, or the value `none`. A person must pass `checkManager` | `manager_required`, and the rule messages below |
 | `role` | `hr_admin`, `manager` or `employee`. Must pass `checkRoleChange` on edit | `role_required`, `role_has_reports` |
-| `join_date` | a real calendar date as `YYYY-MM-DD`, past or future | `join_date_required`, `join_date_invalid` |
+| `join_date` | a real calendar date as `YYYY-MM-DD`, past or future, with a year from 1900 to 2100 (amendment B4: a mistyped year such as 9999 gets a field message, and due dates can't run past what a date can hold) | `join_date_required`, `join_date_invalid` |
 | `phone` | optional; trimmed; at most 30 characters; empty is stored as null | `phone_too_long` |
 | `emergency_contact` | optional; trimmed; at most 200 characters; empty is stored as null | `emergency_contact_too_long` |
 

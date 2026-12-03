@@ -39,3 +39,6 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 05:20 | planner | B3 | direct report = manager is X and not Exited, everywhere; countDirectReports() (pure, test-first) amends ticked T014/T015 and reads in T022; filter form client component recorded; quickstart uses company date
 2026-12-04 05:20 | coordinator | decisions | B3 code built in batch 04 (re-opened parts of T014/T015/T022 as 'B3'); U1 one Assumptions line in spec.md (planner); U2 accept data-model email rule as is
 2026-12-04 05:20 | coordinator | close batch 03 | CLOSE: PASS
+2026-12-04 05:20 | reviewer | phase review foundational | CHANGES: 1-3 minor B2 lines not built (addDays bad-text tests, destructured id check, Exited-with-reports test); 4 isCalendarDate accepts year 9999 then addDays overflows; 5 saveChange does not assertGrant (defence in depth)
+2026-12-04 05:20 | coordinator | routing | 1-3 into batch 04 as B2 catch-up (test-first); 4, 5 → planner B4
+2026-12-04 05:21 | planner | B4 | join_date year 1900-2100 in checkEmployeeInput (join_date_invalid); addDays throws on unreal result; saveChange calls assertGrant
