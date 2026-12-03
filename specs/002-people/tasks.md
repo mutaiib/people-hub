@@ -1,0 +1,364 @@
+---
+
+description: "Task list for People (Phase 2)"
+---
+
+# Tasks: People (Phase 2)
+
+**Input**: Design documents from `specs/002-people/`
+**Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/, quickstart.md
+**Written on**: Claude Fable 5.2, as the constitution requires.
+
+**Tests**: Tests for `can()`, the guard, the pure rules and the one-transaction writes are
+MANDATORY and come first: write them, run them, see them fail, then write the code (constitution,
+Principles II, III and V). Other tests are included only where the plan asks for them.
+
+**Organization**: Tasks are grouped by user story. Paths are from the repository root. "001" means
+`specs/001-foundation`.
+
+## Format: `[ID] [P?] [Rule?] [Story] Description`
+
+- **[P]**: Can run in parallel (different files, no dependencies)
+- **[Rule]**: Touches `can()`, the guard, the domain rules, or a write that must happen in one
+  transaction with its activity log row. Runs on Opus; other tasks run on Sonnet (see `AGENTS.md`
+  → Models)
+- **[Story]**: The user story the task belongs to (US1 to US6)
+- **(owner)**: A step only the owner can do. Stop and ask; do not guess or skip it
+
+## Rules for every task
+
+- Read the named contract or section before writing code. Do not invent behaviour.
+- Screen text comes from `contracts/routes.md`, word for word, through `components/people/text.ts`.
+- Before using an Astryx component, look it up: `npx astryx component <Name>`. Use Astryx
+  components only; no custom CSS where Astryx has a component.
+- Every page and action calls the guard first. Every data function takes a grant first and checks
+  it with `assertGrant`. Every `insert` or `update` goes through `saveChange` and its `tx` handle.
+- Never add a `NEXT_PUBLIC_*` variable, a package, a table, a column or a migration. Never import
+  `lib/data/` or `lib/auth/` from a client component.
+- A test task is done only when `npm test` has been run and the new tests fail for the right
+  reason. Put the failing output in the report.
+- Do not commit. The coordinator commits.
+
+---
+
+## Phase 1: Setup (Shared Infrastructure)
+
+**Purpose**: Confirm phase 1 is in place, and put the screen text in one file.
+
+- [ ] T001 Confirm 001 is built: tasks T001 to T053 in `specs/001-foundation/tasks.md` are ticked, and `npm test`, `npm run lint`, `npm run build` and `npm run db:check` all pass on this branch. Run `npm run db:seed`. If anything is missing or red, stop and report; do not fix phase 1 code here.
+- [ ] T002 [P] Create `components/people/text.ts` (no `"use client"`, no imports from `lib/data` or `lib/auth`). Export, word for word from `contracts/routes.md`: the role and status labels; `formatDate(isoDate)` giving "3 December 2026" (use `Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })` on the date parsed as UTC); `firstName(fullName)`; `peopleCount(n)` ("1 person" or "<n> people"); every page title, label, option, help text, button and state text for the six screens; the four notices; and `messageText(key, names?)` covering every key in the "Messages" table, with the singular and plural forms of `role_has_reports` and `exit_has_reports` and both names in `manager_loop`. Add `components/people/text.test.ts`: every `MessageKey` returns non-empty text; 1 gives "1 person reports to", 12 gives "12 people report to"; `formatDate('2026-12-03')` gives "3 December 2026".
+
+---
+
+## Phase 2: Foundational (Blocking Prerequisites)
+
+**Purpose**: The new permission answers, the guard helper, the one way to save, and the pure
+rules. Every story needs them.
+
+**⚠️ CRITICAL**: No user story work can begin until this phase is complete.
+
+### Permissions and guard
+
+- [ ] T003 [Rule] Add the five new action names to `ACTIONS` in `lib/types.ts`, in this order after `employee.exit`: `employee.list`, `employee.view`, `employee.view_contact`, `employee.view_today_status`, `employee.edit_own_contact`. Change nothing else there. Then extend the data table in `lib/domain/permissions.test.ts` with failing rows for every new action, role and relation (self, direct report, indirect report, someone else, or none), exactly as the "New actions" table in `contracts/permissions.md` says, plus every named case under "Required tests" there. Run `npm test` and confirm the new rows fail and 001's rows still pass.
+- [ ] T004 [Rule] Add the five rules to `can()` in `lib/domain/permissions.ts` to make T003 pass, exactly as `contracts/permissions.md` says. Keep the order of checks (Exited → no; unknown action → no; then the rule). "Self" is `target.employeeId === user.id`; "direct report" is `target.managerId === user.id`; look nothing up. Do not change any existing rule. Done when `npm test` is green.
+- [ ] T005 [Rule] Extend `lib/auth/guard.test.ts` with failing tests for `employeeTarget(employeeId)`, as `contracts/changes.md` §5 lists: not signed in → `redirect('/sign-in')` and `getEmployeeFacts` not called; a non-UUID string → null with no lookup; an unknown id → null; a known id → `{ kind: 'employee', employeeId, managerId }`; a person with no manager → `managerId` null. Mock `getEmployeeFacts` from `@/lib/data/employees` the same way the file mocks `getSessionUser`. Run `npm test` and confirm they fail.
+- [ ] T006 [Rule] Add `getEmployeeFacts(id)` to `lib/data/employees.ts`: one primary-key query returning `{ id, managerId }` or null; no grant; update the file's comment to say that four functions take no grant and that this one is for the guard only (research.md 2). Add `employeeTarget(employeeId)` to `lib/auth/guard.ts`, following the four steps in `contracts/changes.md` §5 (check the UUID shape with a regular expression before any query). Do not change `authorize()`, `requireUser()` or `Grant`. Done when T005 passes.
+
+### The one way to save
+
+- [ ] T007 [P] [Rule] Write failing tests in `lib/domain/change-log.test.ts` for `diffFields(before, after)`, with every case under "`change-log.ts`" in `contracts/changes.md` §3. Run `npm test` and confirm they fail.
+- [ ] T008 [Rule] Create `lib/domain/change-log.ts` (`diffFields`, pure) to make T007 pass.
+- [ ] T009 [Rule] Create `tests/helpers/fake-tx.ts`: a fake for the `sql` client whose `begin(fn)` calls `fn` with a tagged-template function that records each query's text and values in order, returns rows queued by the test (matched by a text fragment), can be told to throw on a query that contains a given fragment (with an optional Postgres `code` and `constraint_name`), and records whether the transaction committed (`fn` resolved) or rolled back (`fn` threw). Then write failing tests in `lib/data/write.test.ts` for `saveChange(grant, work)`, mocking `@/lib/data/db` with the fake: every case under "Required tests" in `contracts/changes.md` §1. Make the test grant with a cast (`as unknown as Grant`); tests are the only place that may do this. Run `npm test` and confirm they fail.
+- [ ] T010 [Rule] Create `lib/data/write.ts` (imports `server-only`) to make T009 pass, exactly as `contracts/changes.md` §1 says: the `LogEntry` and `WorkResult` types; `WriteTx`, a branded type made only here (a `unique symbol` field; do not export the symbol); `saveChange`, which calls `sql.begin`, hands `work` the handle, inserts the `activity_log` row (`actor_id`, `action`, `entity_type`, `entity_id`, `before`, `after` as `jsonb` via `tx.json`) on `saved`, and rolls back on `no_change` and `refused` by throwing a private marker error inside `begin` and catching it outside so the caller still gets `result`. Done when `npm test` is green.
+- [ ] T011 [Rule] Create `tests/write-coverage.test.ts` as `contracts/changes.md` §1 ("Coverage test") says: scan every `.ts` and `.tsx` file under `app/` and `lib/` (not test files, not `tests/`); fail, naming the file, if a file other than `lib/data/write.ts` contains `.begin(`, or if any file contains `insert into`, `update <word> set` or `delete from` (any letter case) inside a `` sql` `` template. Prove it works: add a temporary file `lib/data/zz-bad.ts` with `` sql`update employees set phone = null` ``, see the test fail naming it, delete the file, and see the test pass. Report both runs.
+
+### Pure rules
+
+- [ ] T012 [P] [Rule] Extend `lib/domain/dates.test.ts` with failing tests for `isCalendarDate(text)` and `addDays(date, n)`: the cases under "`dates.ts`" and the date cases under "`onboarding-copy.ts`" in `contracts/changes.md` §3. Run `npm test` and confirm they fail.
+- [ ] T013 [Rule] Add `isCalendarDate` and `addDays` to `lib/domain/dates.ts` to make T012 pass. Both work on `YYYY-MM-DD` text with `Date.UTC`; neither reads the clock or a time zone. Do not change `todayInZone`.
+- [ ] T014 [P] [Rule] Write failing tests in `lib/domain/reporting.test.ts` for `checkManager`, `checkRoleChange` and `checkExit`: every case under "`reporting.ts`" in `contracts/changes.md` §3, including loops of two, three and five, data that already holds a loop, and exit with 0, 1 and 12 reports. Build the test company by hand in the file (about 8 people). Run `npm test` and confirm they fail.
+- [ ] T015 [Rule] Create `lib/domain/reporting.ts` to make T014 pass, with the types and the order of checks in `contracts/changes.md` §3. Pure. The loop walk stops after `people.length` steps.
+- [ ] T016 [P] [Rule] Write failing tests in `lib/domain/onboarding-copy.test.ts` for `buildChecklist(template, joinDate)`: every case under "`onboarding-copy.ts`" in `contracts/changes.md` §3. Run `npm test` and confirm they fail.
+- [ ] T017 [Rule] Create `lib/domain/onboarding-copy.ts` to make T016 pass (needs T013). Pure; it does not change its input and never assumes 8 tasks.
+- [ ] T018 [P] [Rule] Write failing tests in `lib/domain/employee-input.test.ts` for `checkEmployeeInput(raw)` and `checkContactInput(raw)`: every case under "`employee-input.ts`" in `contracts/changes.md` §3 and every field rule in `data-model.md` ("Field rules"). Run `npm test` and confirm they fail.
+- [ ] T019 [Rule] Create `lib/domain/employee-input.ts` to make T018 pass (needs T013). Pure. It returns every field error at once, with the message keys from `data-model.md`. Export the `EmployeeInput`, `FieldName` and `MessageKey` types that the other files use.
+
+**Checkpoint**: `npm test` is green. Nothing on screen has changed yet.
+
+---
+
+## Phase 3: User Story 1 - Find anyone in the directory (Priority: P1) 🎯 MVP
+
+**Goal**: Anyone signed in can search the directory and filter it by department and status.
+
+**Independent Test**: Sign in as Sara, open People, find Arjun by name and by email, then filter
+by Finance and by Exited (quickstart.md section 3, "Sara", first eight lines).
+
+- [ ] T020 [P] [Rule] [US1] Write failing tests in `lib/domain/directory-query.test.ts` for `parseDirectoryQuery(searchParams, departmentIds)`, which returns `{ q, departmentId, status, isFiltered }`: `q` is trimmed and cut to 100 characters, empty becomes null; `status` is one of `onboarding`, `active`, `exited`, anything else null; `departmentId` is kept only if it is in `departmentIds`; an array value uses its first item; `isFiltered` is true when any of the three is set. Run `npm test` and confirm they fail.
+- [ ] T021 [Rule] [US1] Create `lib/domain/directory-query.ts` (`parseDirectoryQuery`, pure) to make T020 pass.
+- [ ] T022 [US1] Create `lib/data/people.ts` (imports `server-only`) with `listDepartments(grant)` and `listDirectory(grant, { q, departmentId, status })`, as `contracts/changes.md` §4 and research.md 6 say. `listDirectory` runs one query: `employees` joined to `departments` and left-joined to the manager; `q` matches `full_name` or `work_email` with `ilike '%…%'` after escaping `\`, `%` and `_`; a null status means `status in ('onboarding','active')`; ordered by `full_name`, then `work_email`. It returns the directory columns in `data-model.md` and nothing more (no phone, no emergency contact). Check each grant with `assertGrant` and the grants listed in the contract.
+- [ ] T023 [P] [US1] Create `components/people/status-badge.tsx`, `components/people/directory-filters.tsx` (a plain `<form method="get" action="/people">` with the search field, the two selects, the "Search" button and, when filtered, the "Clear search" link; values filled from the current query) and `components/people/directory-table.tsx` (the count, the table with its caption and five columns, names and managers as links, "No manager", and the two empty states). Server components. Text from `components/people/text.ts`.
+- [ ] T024 [US1] Replace `app/(app)/people/page.tsx` with the directory, as `contracts/routes.md` ("Directory") says. Keep the first line `authorize('section.view', { kind: 'section', section: 'people' })` so 001's guard-coverage test still passes; then `authorize('employee.list', { kind: 'none' })`; show `<NoAccess />` if either refuses. Load departments, parse the query with `parseDirectoryQuery`, load the rows, render the filters and table. Do not add the "Add employee" button yet (T037). Add `app/(app)/people/loading.tsx` (skeleton) and `app/(app)/people/error.tsx` (client component: "We can't load the directory." and "Try again"). `searchParams` is a Promise in Next.js 16.
+- [ ] T025 [US1] Check the story in a browser (`npm run dev`, with `chrome-devtools-axi` if available). Tick quickstart.md section 3, "Sara", lines 1 and 3 to 8 (US1-1 to US1-7). Also check as Priya and Arjun that the directory opens. Fix what fails. Report each line as pass or fail.
+
+**Checkpoint**: The directory works for all three roles. Names link to profiles that do not exist yet.
+
+---
+
+## Phase 4: User Story 2 - See a person's profile (Priority: P1)
+
+**Goal**: Anyone can open a profile. Contact details and today's status show only to the right people.
+
+**Independent Test**: As Priya, find Sara and read her manager's name. As Arjun, see "Working" or
+"On leave" beside his team. As Sara, see neither on Arjun's profile.
+
+- [ ] T026 [US2] Add to `lib/data/people.ts`: `getProfile(grant, employeeId)`, `getContact(grant, employeeId)` and `listReportsOnLeave(grant, managerId, today)`, with the grants and columns in `contracts/changes.md` §4 and `data-model.md` ("What the directory and profile read"). `getProfile` must not select `phone` or `emergency_contact`. `listReportsOnLeave` returns the ids of direct reports with an `approved` request where `start_date <= today <= end_date`.
+- [ ] T027 [P] [US2] Create `components/people/profile.tsx` (server component) as `contracts/routes.md` ("Profile") says: the back link, heading, job title and status badge, the notice, a slot for buttons, "Job details", "Contact details" (rendered only when a `contact` prop is given), and "Direct reports" (each row shows "Working" or "On leave" only when an `onLeaveIds` prop is given; "Nobody reports to <first name>." when empty). The component decides nothing about access: it shows what it is handed.
+- [ ] T028 [Rule] [US2] Create `app/(app)/people/[id]/page.tsx`, `loading.tsx` and `error.tsx` ("We can't load this profile." and "Try again"). In the page, in this order: `const target = await employeeTarget(id)`; if null, `notFound()`; `authorize('employee.view', target)`, `<NoAccess />` if refused; `getProfile`; then `authorize('employee.view_contact', target)` and call `getContact` only if it allows; then, only if there is at least one direct report, `authorize('employee.view_today_status', { kind: 'employee', employeeId: <first report's id>, managerId: target.employeeId })` and call `listReportsOnLeave` only if it allows, with `today` from `todayInZone(getConfig().COMPANY_TIME_ZONE, new Date())`. Read `?notice=` and show only the four known values. Show no buttons yet (T037, T044, T051 and T055 add them). `params` and `searchParams` are Promises in Next.js 16.
+- [ ] T029 [US2] Check the story in a browser. Tick quickstart.md section 3: "Sara" lines 9, 10 and 16; "Arjun" lines 1, 2, 3, 5 and 6; "Priya" lines 1 and 2, timing line 1 (US2-1 to US2-8, FR-009, FR-010, SC-001). For "On leave", run the SQL in the quickstart, then `npm run db:seed` afterwards. Fix what fails. Report each line as pass or fail.
+
+**Checkpoint**: Directory and profiles work. Nothing can be changed yet.
+
+---
+
+## Phase 5: User Story 3 - HR adds an employee (Priority: P1)
+
+**Goal**: Priya adds a person. They start as Onboarding with their checklist copied, and one log row is written.
+
+**Independent Test**: As Priya, add a person and find them. Check 8 tasks and 1 log row in the
+database. As Arjun, confirm there is no button and the address is refused.
+
+- [ ] T030 [Rule] [US3] Write failing tests in `lib/domain/people-decisions.test.ts` for `decideAdd(raw, snapshot, newId)`: every `decideAdd` case under "`people-decisions.ts`" in `contracts/changes.md` §3. Build a small company and an 8-row template by hand in the file. Run `npm test` and confirm they fail.
+- [ ] T031 [Rule] [US3] Create `lib/domain/people-decisions.ts` with the shared types (`Snapshot`, `Refusal`, `EmployeeRow`, `NewEmployeeRow`) and `decideAdd`, to make T030 pass. It uses `checkEmployeeInput`, `checkManager` (with `employeeId` null) and `buildChecklist`, and builds the log entry described in `data-model.md` ("`activity_log`"). Pure: no clock, no id making, no database.
+- [ ] T032 [Rule] [US3] Write failing tests in `lib/data/people-changes.test.ts` for `addEmployee(grant, input)`, mocking `@/lib/data/db` with `tests/helpers/fake-tx.ts`: a grant for another action throws before any query; the first query is the lock (`pg_advisory_xact_lock`); a refusal runs no `insert` and no `activity_log` insert and returns the field errors; a good input runs one `insert into employees`, one insert of the checklist rows and exactly one `activity_log` insert, all through the same handle, and returns `{ ok: true, employeeId, changed: true }`; error `23505` on the email index returns `email_taken`. Run `npm test` and confirm they fail.
+- [ ] T033 [Rule] [US3] Create `lib/data/people-changes.ts` (imports `server-only`) with `addEmployee`, to make T032 pass, following the five steps in `contracts/changes.md` §2. Private helpers in this file, each taking the `WriteTx`: `lockPeople(tx)` (`select pg_advisory_xact_lock(7002)`), `loadSnapshot(tx)` (all employees' `id`, `manager_id`, `role`, `status`, `full_name`, `work_email`; department ids; template rows where `employee_id is null`, by `sort_order`). Make the new id with `crypto.randomUUID()` and pass it to `decideAdd`. Insert the checklist rows in one statement. Catch error code `23505` and turn it into `email_taken`. Every query uses `tx`, never `sql`.
+- [ ] T034 [US3] Add `listManagerChoices(grant)` to `lib/data/people.ts` (`contracts/changes.md` §4): people who are not Exited with role `manager` or `hr_admin`, by name.
+- [ ] T035 [P] [US3] Create `components/people/employee-form.tsx` (`"use client"`): one form for add and edit, using `useActionState` with an `action` prop. Props: `mode` (`add` or `edit`), `departments`, `managers`, `initial` values, `cancelHref`. It renders the fields, options, help text and buttons from `contracts/routes.md` ("Add employee", "Edit employee", "Forms: how errors show"); shows each field's message tied to the field with `aria-describedby` and `aria-invalid`; shows the summary line above the form and moves focus to it when errors arrive; and refills every field from the values the action returns. In `edit` mode it also shows the two optional fields. It imports nothing from `lib/data` or `lib/auth`.
+- [ ] T036 [Rule] [US3] Create `app/(app)/people/actions.ts` (`"use server"`) with `addEmployeeAction(prevState, formData)`: `authorize('employee.create', { kind: 'none' })`; if refused, return the `no_access` form error; call `addEmployee(gate.grant, <the form fields as plain text>)`; on errors return them with the typed values; on success `revalidatePath('/people', 'layout')` then `redirect('/people/<id>?notice=added')`. Export the `FormState` type the forms use. Never trust a hidden field for who is acting.
+- [ ] T037 [US3] Create `app/(app)/people/new/page.tsx`: `authorize('employee.create', { kind: 'none' })`, `<NoAccess />` if refused; load `listDepartments` and `listManagerChoices` with that grant; render the heading, the "New employees start as Onboarding." line and `<EmployeeForm mode="add" action={addEmployeeAction} />`. Then add the "Add employee" button to `app/(app)/people/page.tsx`: call `authorize('employee.create', { kind: 'none' })` and show the button only when it allows.
+- [ ] T038 [US3] Check the story in a browser. Tick quickstart.md section 3: "Sara" line 2; "Priya" lines 3 to 7 (US3-1 to US3-7, SC-003). Confirm in the dev database that the new person has one checklist row per template row with the right due dates, and that `activity_log` gained exactly one row with `before` null and `checklist_tasks` in `after`. As Arjun and Sara, type `/people/new` and confirm "You don't have access to this". Fix what fails. Report each line as pass or fail.
+
+**Checkpoint**: Search, profile and add work. This is a usable slice.
+
+---
+
+## Phase 6: User Story 4 - HR edits an employee (Priority: P2)
+
+**Goal**: Priya edits any field of a person who is not Exited. Reporting rules are enforced.
+
+**Independent Test**: As Priya, move Sara to Meera and check both profiles. Try to make Arjun
+report to Sara and see the loop message.
+
+- [ ] T039 [Rule] [US4] Extend `lib/domain/people-decisions.test.ts` with failing tests for `decideEdit(current, raw, snapshot)`: every `decideEdit` case in `contracts/changes.md` §3. Run `npm test` and confirm they fail.
+- [ ] T040 [Rule] [US4] Add `decideEdit` to `lib/domain/people-decisions.ts` to make T039 pass. It uses `checkEmployeeInput`, `checkManager` (only when the manager changed), `checkRoleChange` (with the count of people whose `managerId` is this person) and `diffFields`. The email check ignores the person's own row. `status`, `exit_date` and the `demo_login` fields are never in `set`.
+- [ ] T041 [Rule] [US4] Extend `lib/data/people-changes.test.ts` with failing tests for `editEmployee(grant, employeeId, input)`: wrong grant throws; the lock comes first; a refusal and a no-change save run no `update` and no `activity_log` insert; a real change runs one `update employees` that sets only the changed columns and `updated_at`, and exactly one `activity_log` insert; `23505` becomes `email_taken`. Run `npm test` and confirm they fail.
+- [ ] T042 [Rule] [US4] Add `editEmployee` to `lib/data/people-changes.ts` to make T041 pass, following `contracts/changes.md` §2. Load the current row through `tx` after the lock. Build the `update` from the keys of `set` only.
+- [ ] T043 [Rule] [US4] Add `getEmployeeForEdit(grant, employeeId)` to `lib/data/people.ts` (`contracts/changes.md` §4). Add `editEmployeeAction(employeeId, prevState, formData)` to `app/(app)/people/actions.ts`: `employeeTarget(employeeId)` (null → `not_found` form error), `authorize('employee.edit', target)` (refused → `no_access`), `editEmployee`, then `revalidatePath` and `redirect('/people/<id>?notice=saved')`, or `/people/<id>` with no notice when `changed` is false.
+- [ ] T044 [US4] Create `app/(app)/people/[id]/edit/page.tsx`: `employeeTarget`, `notFound()` if null, `authorize('employee.edit', target)`, `<NoAccess />` if refused; load the person, departments and manager choices; if the person is Exited, show the `exited_read_only` text and the back link and no form; otherwise render `<EmployeeForm mode="edit" action={editEmployeeAction.bind(null, id)} />`. The manager list leaves out the person and keeps their current manager even if that manager is no longer a valid choice (`contracts/routes.md`, "Edit employee"). Then add the "Edit" button to `app/(app)/people/[id]/page.tsx`: shown only when `authorize('employee.edit', target)` allows and the person is not Exited.
+- [ ] T045 [US4] Check the story in a browser. Tick quickstart.md section 3: "Sara" line 11 (Edit only); "Priya" lines 8 to 11 (US4-1 to US4-8). Confirm in the dev database that each edit added one `activity_log` row holding only the changed fields, and that a save with no change added none. As Arjun and Sara, type an edit address and confirm it is refused. Fix what fails. Report each line as pass or fail.
+
+**Checkpoint**: Add and edit work, with the reporting rules.
+
+---
+
+## Phase 7: User Story 5 - HR exits an employee (Priority: P2)
+
+**Goal**: Priya exits a person after confirming. A person with direct reports can't be exited.
+
+**Independent Test**: As Priya, exit a person with no reports. Try Meera and see the refusal.
+
+- [ ] T046 [Rule] [US5] Extend `lib/domain/people-decisions.test.ts` with failing tests for `decideExit(current, directReportCount, today)`: every `decideExit` case in `contracts/changes.md` §3. Run `npm test` and confirm they fail.
+- [ ] T047 [Rule] [US5] Add `decideExit` to `lib/domain/people-decisions.ts` to make T046 pass, using `checkExit` and `diffFields`. `set` is `status`, `exit_date`, `demo_login_order` (null) and `demo_login_note` (null), as research.md 8 and `data-model.md` say.
+- [ ] T048 [Rule] [US5] Extend `lib/data/people-changes.test.ts` with failing tests for `exitEmployee(grant, employeeId, today)`: wrong grant throws; the lock comes first; a refusal (reports, or already Exited) runs no `update` and no log insert; a good exit runs one `update employees` and exactly one `activity_log` insert, and touches no other table. Run `npm test` and confirm they fail.
+- [ ] T049 [Rule] [US5] Add `exitEmployee` to `lib/data/people-changes.ts` to make T048 pass, following `contracts/changes.md` §2: count the direct reports through `tx` after the lock, call `decideExit`, and run the one `update`.
+- [ ] T050 [Rule] [US5] Add `exitEmployeeAction(employeeId, prevState, formData)` to `app/(app)/people/actions.ts`: `employeeTarget` (null → `not_found`), `authorize('employee.exit', target)` (refused → `no_access`), `exitEmployee` with `today` from `todayInZone(getConfig().COMPANY_TIME_ZONE, new Date())`; on a refusal return the form error with the names and count for its message; on success `revalidatePath` and `redirect('/people/<id>?notice=exited')`.
+- [ ] T051 [US5] Create `components/people/exit-confirm.tsx` (`"use client"`, `useActionState`): the confirmation text, the "Exit employee" button, the "Cancel" link, and the form error if the action returns one. Create `app/(app)/people/[id]/exit/page.tsx` as `contracts/routes.md` ("Confirm exit") says: `employeeTarget`, `notFound()` if null, `authorize('employee.exit', target)`, `<NoAccess />` if refused; then `authorize('employee.view', target)` and `getProfile` to get the name, status and direct reports; show the `already_exited` or `exit_has_reports` message with no button when they apply, otherwise `<ExitConfirm />`. Then add the "Exit employee" button to the profile page: shown only when `authorize('employee.exit', target)` allows and the person is not Exited.
+- [ ] T052 [US5] Check the story in a browser. Tick quickstart.md section 3: "Priya" lines 12 to 16 and "Exit while signed in" (US5-1 to US5-7). Confirm the exit log row holds `status` and `exit_date` before and after. Exit Sara as Priya and confirm she leaves the sign-in list; then `npm run db:seed`. As Arjun and Sara, type an exit address and confirm it is refused. Fix what fails. Report each line as pass or fail.
+
+**Checkpoint**: Add, edit, exit and search all work: the phase 2 exit criteria.
+
+---
+
+## Phase 8: User Story 6 - Edit my own phone and emergency contact (Priority: P3)
+
+**Goal**: Anyone can change their own phone and emergency contact, and nothing else.
+
+**Independent Test**: As Sara, change her phone. Confirm she can't open Arjun's contact address.
+
+- [ ] T053 [Rule] [US6] Extend `lib/domain/people-decisions.test.ts` with failing tests for `decideOwnContact(current, raw)` (every case in `contracts/changes.md` §3), and `lib/data/people-changes.test.ts` with failing tests for `editOwnContact(grant, input)`: wrong grant throws; the lock comes first; the row loaded and updated is `grant.user.id`, even when `input` holds another `id` or `employeeId`; the `update` sets only `phone`, `emergency_contact` and `updated_at`; no change → no `update` and no log insert; a change → exactly one `activity_log` insert with action `employee.edit_own_contact`. Run `npm test` and confirm they fail.
+- [ ] T054 [Rule] [US6] Add `decideOwnContact` to `lib/domain/people-decisions.ts` and `editOwnContact` to `lib/data/people-changes.ts` to make T053 pass, following `contracts/changes.md` §2 and §3. Then add `editOwnContactAction(employeeId, prevState, formData)` to `app/(app)/people/actions.ts`: `employeeTarget` (null → `not_found`), `authorize('employee.edit_own_contact', target)` (refused → `no_access`), `editOwnContact(gate.grant, { phone, emergencyContact })` — pass no id — then `revalidatePath` and `redirect('/people/<id>?notice=contact_saved')`, or `/people/<id>` when nothing changed.
+- [ ] T055 [US6] Create `components/people/contact-form.tsx` (`"use client"`, `useActionState`; the two optional fields, help text, "Save changes", "Cancel", errors as in "Forms: how errors show"). Create `app/(app)/people/[id]/contact/page.tsx`: `employeeTarget`, `notFound()` if null, `authorize('employee.edit_own_contact', target)`, `<NoAccess />` if refused; load the current values with `getContact` and that grant; render the form. Then add the "Edit my contact details" button to the profile page: shown only when `authorize('employee.edit_own_contact', target)` allows.
+- [ ] T056 [US6] Check the story in a browser. Tick quickstart.md section 3: "Sara" lines 12 to 15 (US6-1 to US6-5). As Arjun, type the contact address of one of his direct reports and confirm it is refused. As Priya, confirm she edits her own contact here and other people's through "Edit". Confirm one log row per change. Fix what fails. Report each line as pass or fail.
+
+**Checkpoint**: All six stories work.
+
+---
+
+## Phase 9: Polish & Cross-Cutting Concerns
+
+**Purpose**: Speed, wording, UI and security checks, then the release.
+
+- [ ] T057 Add the People addresses to `scripts/measure.ts` (research.md 11): for each of the six users, `/people`, `/people?q=an`, `/people?status=exited`, `/people/<their own id>` and `/people/<Meera's id>`. Change nothing else in the script. Then run quickstart.md section 4 at size 500 and report the slowest time per address (SC-008). Reload size 150 afterwards.
+- [ ] T058 [P] Plain-language pass with the `plain-language` skill on every text in `components/people/text.ts`. The text must still match `contracts/routes.md`; if a better wording is found, change the contract and the file together and say so in the report.
+- [ ] T059 [P] UI review with the `better-interface` skill on the directory, a profile, the add form, the edit form, the exit confirmation and the contact form: loading, empty, no-results and error states; keyboard use and focus order; form errors announced and tied to their fields; table caption and headers; WCAG 2.2 AA contrast and labels; Astryx components only. Fix what it finds.
+- [ ] T060 [Rule] Permission review with the `security-review` skill, on Opus or Fable: every new page and action calls the guard before any data function; each action re-checks with the guard; `getProfile` and `listDirectory` never return phone or emergency contact; no page reads contact details or today's status without its own grant; `editOwnContact` can't touch another person's row; `getEmployeeFacts` is called only from `lib/auth/guard.ts`; no client component imports `lib/data` or `lib/auth`; search text can't change the query (escaping and parameters). Also check, call by call, that no page or action uses a grant it got for one person to read or change another: a grant names a user and an action, not a target, so for every data function call that takes an employee id (`getProfile`, `getContact`, `listReportsOnLeave`, `getEmployeeForEdit`, `editEmployee`, `exitEmployee`), confirm the id passed is the same `target.employeeId` the grant was authorised for (for `listReportsOnLeave`, the `managerId` the grant's target named), and that it never comes from a form field or a second address value. Fix what it finds, test-first. Report one line per finding.
+- [ ] T061 [Rule] Run the `code-review` skill, then the `simplify` skill, over all code in this feature, on Opus or Fable (never a weaker model than the one that wrote the code). Fix real problems; changes to `[Rule]` code stay test-first. Report one line per finding: what it was and what changed.
+- [ ] T062 [Rule] Confirm Principle V holds: `tests/write-coverage.test.ts` is green; search `app/` and `lib/` for `.begin(`, `insert into`, `update ` and `delete from` and confirm every hit is in `lib/data/write.ts` or uses the `tx` handle inside `lib/data/people-changes.ts`; then do quickstart.md section 3, "The log": the count rises by exactly 5 for the seven actions listed (SC-006). Report the counts.
+- [ ] T063 Run `npm test`, `npm run lint`, `npm run build` and `npm run db:check`, then every line of quickstart.md sections 2 to 4 on the local app, as all three roles. Report each box as pass or fail.
+- [ ] T064 (owner) Release: merge `feature/002-people` into `develop`, cut `release/0.2.0`, merge into `main` so Render deploys it, and reload the live sample data if wanted. No migration is needed. The agent stops here until the owner says the deploy is done.
+- [ ] T065 After the deploy, do quickstart.md section 5 on the live URL: the version, then add, edit, exit and search as Priya (SC-002), the refusals as Arjun and Sara (SC-007), and `npm run measure -- --url <live URL>` on a warm app (SC-008). Report each line as pass or fail.
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- **Setup (Phase 1)**: T001 first. It needs phase 1 of the PRD to be built.
+- **Foundational (Phase 2)**: needs Setup. Blocks every story.
+- **US1 (Phase 3)**: needs Foundational.
+- **US2 (Phase 4)**: needs Foundational and T022 (`lib/data/people.ts` exists). Links from US1.
+- **US3 (Phase 5)**: needs US1 (directory page, for the button) and US2 (profile, to land on).
+- **US4 (Phase 6)**: needs US3 (`employee-form.tsx`, `actions.ts`, `people-decisions.ts`).
+- **US5 (Phase 7)**: needs US2 and US3's files. Can run beside US4 only if one agent owns
+  `people-decisions.ts`, `people-changes.ts`, `actions.ts` and the profile page at a time.
+- **US6 (Phase 8)**: the same as US5.
+- **Polish (Phase 9)**: needs all six stories.
+
+Stories share four files (`people-decisions.ts`, `people-changes.ts`, `actions.ts`, the profile
+page). Build them in order: US1 → US2 → US3 → US4 → US5 → US6.
+
+### Order inside the phases
+
+- Setup: T001, then T002.
+- Foundational, three lines in parallel after T001:
+  - permissions and guard: T003 → T004 → T005 → T006;
+  - saving: T007 → T008 → T009 → T010 → T011;
+  - rules: T012 → T013, then T014 → T015, T016 → T017 and T018 → T019 in parallel.
+- US1: T020 → T021; T022 and T023 in parallel with those; then T024 → T025.
+- US2: T026 and T027 in parallel → T028 → T029.
+- US3: T030 → T031 → T032 → T033; T034 and T035 in parallel with those; then T036 → T037 → T038.
+- US4: T039 → T040 → T041 → T042 → T043 → T044 → T045.
+- US5: T046 → T047 → T048 → T049 → T050 → T051 → T052.
+- US6: T053 → T054 → T055 → T056.
+- Polish: T057, T058 and T059 in parallel → T060 → T061 → T062 → T063 → T064 (owner) → T065.
+
+### Test-first pairs (the test task must fail before its partner starts)
+
+T003 → T004 · T005 → T006 · T007 → T008 · T009 → T010 · T012 → T013 · T014 → T015 ·
+T016 → T017 · T018 → T019 · T020 → T021 · T030 → T031 · T032 → T033 · T039 → T040 ·
+T041 → T042 · T046 → T047 · T048 → T049 · T053 → T054
+
+T011 is a test of the codebase itself; its proof is the temporary bad file.
+
+T028 (the profile page) is `[Rule]` because it decides which personal fields are loaded. It has no
+unit test of its own: it only calls the guard and passes each grant to its data function. Its
+check is the guard-coverage test from 001, the browser task T029 and the permission review (T060).
+
+Three `[Rule]` tasks write server actions and have no unit test of their own: T036, T043 and
+T050 (T054 adds the fourth action beside its tested code). An action only calls the guard and a
+tested change function. Their check is the guard-coverage test from 001 (every `actions.ts` calls
+`authorize(`), the typed-address lines in the browser tasks, and the permission review (T060).
+
+### `[Rule]` tasks (Opus)
+
+T003 to T021, T028, T030, T031, T032, T033, T036, T039, T040, T041, T042, T043, T046, T047, T048, T049,
+T050, T053, T054, T060, T061, T062
+
+---
+
+## Parallel Example: Foundational
+
+```bash
+# After T001, start these together (different files):
+Task: "T003 [Rule] Failing permission rows in lib/domain/permissions.test.ts"
+Task: "T007 [Rule] Failing diffFields tests in lib/domain/change-log.test.ts"
+Task: "T012 [Rule] Failing date tests in lib/domain/dates.test.ts"
+Task: "T002 Screen text in components/people/text.ts"
+```
+
+## Parallel Example: User Story 1
+
+```bash
+Task: "T020 [Rule] Failing parseDirectoryQuery tests in lib/domain/directory-query.test.ts"
+Task: "T022 listDepartments and listDirectory in lib/data/people.ts"
+Task: "T023 Directory components in components/people/"
+```
+
+---
+
+## Implementation Strategy
+
+1. Setup and Foundational. Stop at the checkpoint: `npm test` green, nothing on screen changed.
+2. US1, then US2: a read-only directory. Safe to show.
+3. US3: the first write. Check the log row and the checklist copy before going on.
+4. US4, US5: the phase 2 exit criteria ("add, edit, exit and search work").
+5. US6, then Polish, then the owner releases (T064) and the live checks run (T065).
+
+PRD phase 2 is done when T065 passes on the live URL.
+
+## Requirement Coverage
+
+| Requirement | Tasks | Checked by |
+|---|---|---|
+| FR-001, FR-002 Directory and rows | T022, T023, T024, T025 | browser |
+| FR-003, FR-004 Search and filters | T020, T021, T022, T024, T025 | test + browser |
+| FR-005 Exited hidden by default | T020, T021, T022, T025 | test + browser |
+| FR-006 Directory states | T023, T024, T059 | browser + review |
+| FR-007, FR-008 Profile and links | T026, T027, T028, T029 | browser |
+| FR-009 Contact visibility | T003, T004, T026, T028, T029, T060 | test + browser + review |
+| FR-010, FR-011 Working or On leave | T003, T004, T026, T028, T029 | test + browser |
+| FR-012 Add with required fields | T018, T019, T030 to T038 | test + browser |
+| FR-013 Unique, valid email | T018, T019, T030, T032, T038 | test + browser |
+| FR-014 Onboarding and checklist copy | T016, T017, T030 to T033, T038 | test + database |
+| FR-014a No checklist screens | – (nothing built); T063 | walkthrough |
+| FR-015 Department from the list | T022, T035, T037 | browser |
+| FR-016 Edit | T039 to T045 | test + browser |
+| FR-017 Status not editable | T039, T040, T044 | test + browser |
+| FR-018 Exited is read-only | T039, T040, T044, T052 | test + browser |
+| FR-019 Exit with confirmation | T046 to T052 | test + browser |
+| FR-020 Exit date is today | T046, T047, T050, T052 | test + browser |
+| FR-021 No exit with reports | T014, T015, T046, T047, T051, T052 | test + browser |
+| FR-022 Exit changes nothing else | T048, T049 | test |
+| FR-023, FR-024 Own manager, loops | T014, T015, T039, T040, T045 | test + browser |
+| FR-025 Who can be a manager; role change | T014, T015, T030, T034, T039, T045 | test + browser |
+| FR-026 Rule tests first | T012, T014, T016, T030, T039, T046 | test |
+| FR-027 Own contact edit | T053, T054, T055, T056 | test + browser |
+| FR-028 Nobody else changes a record | T003, T004, T053, T056, T060 | test + browser + review |
+| FR-029 One server-side check | T004, T006, T024, T028, T036, T043, T050, T054 | 001 guard-coverage test + review |
+| FR-030 Permission table | T003, T004 | test |
+| FR-031 Hidden buttons, refused anyway | T037, T044, T051, T055, T025 to T056 browser tasks | browser |
+| FR-032 Permission tests first | T003 | test |
+| FR-033 One log row per change | T009, T010, T032, T041, T048, T053, T062 | test + database |
+| FR-034 Change and log together; one shared way | T009, T010, T011, T062 | test |
+| FR-035 No row for refused or unchanged | T009, T032, T041, T048, T053, T062 | test + database |
+| FR-036 Only changed fields | T007, T008, T030, T039, T046, T062 | test + database |
+| FR-037 No log screen | – (nothing built) | walkthrough |
+| FR-038 Server checks input | T018, T019, T030, T039 | test |
+| FR-039 Form errors keep input | T035, T055, T038, T059 | browser + review |
+| FR-040 No salary or ID numbers | T035 (fields from the contract only), T060 | review |
+| SC-001 Find in under 10 seconds | T029, T063 | browser, timed |
+| SC-002 Works on the live URL | T065 | browser |
+| SC-003 Add in under 1 minute | T038 | browser, timed |
+| SC-004 Permission answers tested | T003, T004 | test |
+| SC-005 Rules tested both sides | T014, T016, T030, T039, T046 | test |
+| SC-006 Log count equals changes | T062 | database |
+| SC-007 HR-only actions refused | T038, T045, T052, T056, T065 | browser |
+| SC-008 Under 2 seconds at 500 | T057, T065 | script |
+| SC-009 No crash on refusal | T025, T029, T063 | browser |
+
+Constitution checks with no FR of their own: tests first (the pairs above), one guard (001's
+guard-coverage test, T060), no write outside `saveChange` (T011, T062), plain language and UI
+review (T058, T059), and the pre-release reviews (T060, T061).
+
+## Notes
+
+- **Owner step**: T064 (merge, release, deploy). The agent stops and asks.
+- **No migration, no new package, no new variable.** If a task seems to need one, stop and report.
+- **Phase 1 code changed by this phase**, and only this: `lib/types.ts` (five action names),
+  `lib/domain/permissions.ts` and its test (five rules), `lib/domain/dates.ts` and its test (two
+  functions), `lib/auth/guard.ts` and its test (`employeeTarget`), `lib/data/employees.ts`
+  (`getEmployeeFacts`), `app/(app)/people/page.tsx` (the directory), `scripts/measure.ts` (new
+  addresses).
+- **Not built here**: a department screen, checklist screens, the log screen, a team move, undo
+  for exit, paging, search as you type. Put ideas in `specs/002-people/delivery/parking-lot.md`.
