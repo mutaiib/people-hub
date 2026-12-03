@@ -174,3 +174,5 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 04:20 | reviewer | verdict batch 17 | PASS
 2026-12-04 04:20 | auditor | verdict batch 17 | IN SCOPE
 2026-12-04 04:20 | coordinator | close batch 17 | CLOSE: PASS
+2026-12-04 04:20 | coordinator | release 0.1.0 | feature/001-foundation → develop 18cbe38 (--no-ff); release/0.1.0 cut; gate step 1: tree identical to d94c1d1 (close + db:check + quickstart passed)
+2026-12-04 04:20 | coordinator | release 0.1.0 | release/0.1.0 → main 1cc73ad pushed; next Render service (T054)
