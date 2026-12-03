@@ -38,6 +38,31 @@ Every address in phase 1, who may open it, and what everyone else sees.
 - The menu: only sections that `can(user, 'section.view', section)` allows, in the order above.
 - A "Switch user" button.
 
+On a narrow window, all four sit behind the design system's menu button. One press or Enter
+opens it.
+
+## Browser tab titles
+
+Each page's tab title is its heading, then " · PeopleHub". The sign-in page uses the short form
+"Sign in":
+
+| Page | Tab title |
+|---|---|
+| `/sign-in` | "Sign in · PeopleHub" |
+| A section page | The section's title, for example "People · PeopleHub" or "Home · PeopleHub" |
+| Unknown address | "Page not found · PeopleHub" |
+
+A page that shows "You don't have access to this" or "Something went wrong" keeps the title of
+its address. The screen that replaces the whole app after a crash is titled "PeopleHub".
+
+## Loading, and text the design system supplies
+
+- While a page loads, the loading screen carries the text "Loading" for screen readers only. It
+  is not shown on screen.
+- Astryx supplies some text itself. It is allowed and is not listed word for word here: "Skip to
+  content", the labels of the navigation and its menu button, and "Loading", which a button
+  speaks to screen readers while its form is being sent.
+
 ## Placeholder pages (FR-008)
 
 Each section shows its title and one line naming the phase that adds it:
@@ -57,7 +82,7 @@ Each section shows its title and one line naming the phase that adds it:
 
 | Action | From | What it does | Refusals |
 |---|---|---|---|
-| Sign in | `/sign-in`, one button per person: "Sign in as Priya, HR Admin" | Sets the session, goes to `/` | An id that is not one of the six, or an Exited person: back to `/sign-in` with "That person can't sign in." |
+| Sign in | `/sign-in`, one button per person: "Sign in as Priya, HR Admin" | Sets the session, goes to `/` | An id that is not one of the six, or an Exited person: back to `/sign-in` with "That person can't sign in. Choose someone else." |
 | Switch user | Every signed-in page | Ends the session, goes to `/sign-in` | – |
 
 Both are form posts. The new page appears without a full page load. Because each action sets or
