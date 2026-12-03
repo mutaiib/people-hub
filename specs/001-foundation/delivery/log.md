@@ -32,3 +32,8 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-03 23:26 | planner | docs A1-A3 applied | tasks.md T001/T005/T007, plan.md tree; analyze: 0 critical; F1 T005 tick stale until 02b; F2 T005 [Rule]?; F3 postgres/ subpath; F4 dynamic import; F5 db push reads config.jsonc unproven
 2026-12-03 23:26 | coordinator | decision | F2: tag T005 [Rule] (guard layer 2, research.md:102-106) → 02b on Opus; F3: add postgres subpath failing case to T005 done-check; F4: leave to T050 security review; F5: watch at T012
 2026-12-03 23:26 | planner | docs round 2 | T005 tagged [Rule], postgres subpath case added
+2026-12-03 23:26 | coordinator | batch 02b start | T005 (amended, [Rule]) redo + tick T007
+2026-12-03 23:33 | coordinator | decision | 02b Q1 odd path spellings (../lib/./data/db): leave to T050 security review with F4; no rule change
+2026-12-03 23:35 | reviewer | verdict batch 02b | PASS
+2026-12-03 23:35 | auditor | verdict batch 02b | IN SCOPE
+2026-12-03 23:35 | coordinator | close batch 02b | npm test, lint, build pass
