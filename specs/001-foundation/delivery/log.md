@@ -114,3 +114,11 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 01:08 | reviewer | verdict batch 09b | PASS
 2026-12-04 01:08 | auditor | verdict batch 09b | IN SCOPE
 2026-12-04 01:08 | coordinator | close batch 09b | test, lint, build pass
+2026-12-04 01:08 | coordinator | process slip | batch 09b committed (bc62033) before close-check output was read (helper regex missed indented line); output then confirmed exit 0 for test, lint, build; helper fixed. No bad commit
+2026-12-04 01:08 | coordinator | batch 11 start | T032 ([Rule] TEST: full §5 matrix), T038 (TEST: validateCompany)
+2026-12-04 01:08 | coordinator | phase end US1 | /clear reviewer, auditor; builder /clear missed before batch 11 (slip, it will be cleared after batch 11); US1 phase review on 652d1ac..bc62033
+2026-12-04 01:13 | builder | batch 11 end | T032 (Opus): 267 new tests, 58 fail on can()=false (right reason); T038: validate.test fails on missing module
+2026-12-04 01:13 | coordinator | decision | Q1 banned names salary/aadhaar_number/pan_number/passport_number accepted (FR-020); Q2 T038/T039 stay non-[Rule] (seed self-check, not the domain rules module); Q3 HR Admin may edit/exit own record and complete own hr/it task, per contract and PRD §5
+2026-12-04 01:15 | reviewer | verdict batch 11 | PASS; TEST-FIRST: FAILS FOR THE RIGHT REASON
+2026-12-04 01:15 | auditor | verdict batch 11 | IN SCOPE
+2026-12-04 01:15 | coordinator | close batch 11 | lint passes; red by design
