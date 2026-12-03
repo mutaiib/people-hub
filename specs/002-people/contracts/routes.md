@@ -21,6 +21,9 @@ Words in `<angle brackets>` are filled in. `<first name>` is the first word of t
 - The edit, exit and contact pages make further guard calls to load what they show: the exit page
   also asks `employee.view` to read the name and direct reports. Each data function gets the grant
   for its own action (`contracts/changes.md` §4).
+- Every `target` on this page comes from `employeeTarget(id)`. A grant carries its target, and the
+  data functions about one person take the id from the grant, not from the page
+  (`contracts/changes.md` §5).
 - `employeeTarget(id)` returns null → "Page not found" (call `notFound()`).
 - The guard refuses → "You don't have access to this" (`<NoAccess />`), as in phase 1.
 - Not signed in → `/sign-in`, as in phase 1.
@@ -99,7 +102,7 @@ Rows: everyone the filters allow, by name. With no status chosen, Onboarding and
   - An empty value shows "Not added".
 - Section, heading 2: "Direct reports"
   - One row per direct report, by name: the name as a link, and the job title.
-  - When `employee.view_today_status` is allowed, each row also shows "Working" or "On leave".
+  - When `employee.view_team_today` is allowed, each row also shows "Working" or "On leave".
   - With no direct reports: "Nobody reports to <first name>."
 
 | State | Text |
@@ -229,7 +232,7 @@ again, whatever the page did.
 - The guard refuses → the action returns the `no_access` form error. Nothing is saved.
 - `employeeTarget` returns null → the `not_found` form error.
 - The change function returns errors → the action returns them with the typed values.
-- `editOwnContactAction` ignores any id in the form for the save. `editOwnContact` uses the
-  signed-in person's own id.
+- No action passes an employee id to a change function. `editEmployee`, `exitEmployee` and
+  `editOwnContact` act on the person in the grant.
 - Each action calls `revalidatePath('/people', 'layout')` before it redirects.
 - Something unexpected → the phase 1 error screen, "Something went wrong" and "Try again".

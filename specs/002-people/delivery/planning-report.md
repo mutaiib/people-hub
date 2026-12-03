@@ -161,3 +161,81 @@ No constitution conflict. No requirement lost its coverage. No task lost or gain
 2. **N1**: say if you want the two stale open points in `plan.md` reworded.
 3. **M2**: repoint `CLAUDE.md` to `specs/002-people/plan.md` before `/speckit-implement`.
 4. **H1**: start at T001 only after 001 is merged into `feature/002-people`.
+
+---
+
+## Round 3 (grants carry their target)
+
+**Date**: 2026-12-04 | **Input**: 001 `delivery/batch-09-builder.md` section 5, question 1, and
+my own finding L5. Decided by the coordinator: close it before any per-person read ships.
+Nothing was committed.
+
+### The change, in short
+
+- A grant now holds the **target** `can()` said yes to, as well as the user and the action.
+  `authorize()` freezes the grant and its copy of the target. Its arguments and result shape stay
+  the same, so phase 1's pages do not change.
+- A new guard function, `grantedEmployeeId(grant, …actions)`, returns the person in the grant. It
+  throws for the wrong action or a target that is not a person.
+- Data functions about one person **take no id**. They read it from the grant. There is no id
+  argument left to get wrong. This covers `getProfile`, `getContact`, `listReportsOnLeave`,
+  `getEmployeeForEdit`, `editEmployee`, `exitEmployee` and `editOwnContact`.
+- A target for a person is made only by `employeeTarget()`. No page writes one by hand.
+- A new coverage test, `tests/target-source.test.ts`, fails if a file writes a person target by
+  hand, or if a per-person data function has an id parameter.
+
+### One thing that had to change with it
+
+The "Working or On leave" check used a target the page built by hand: `{ employeeId: <first
+direct report>, managerId: <profile person> }`. `can()` trusts the `managerId` it is given, so a
+grant that carries such a target proves nothing. I changed the action so it takes the profile
+person as its target and asks "may I see this person's team's status?":
+
+| | Before | Now |
+|---|---|---|
+| Name | `employee.view_today_status` | `employee.view_team_today` |
+| Target | one direct report, built by the page | the profile person, from `employeeTarget()` |
+| HR Admin | anyone | anyone's team |
+| Manager | direct reports | own team only |
+| Employee | no | no |
+
+What each role sees on screen is the same as before, and FR-030 in the spec is unchanged: a
+Manager's direct reports are listed only on the Manager's own profile. The spec needed no edit.
+
+### Files changed
+
+| File | Change |
+|---|---|
+| `research.md` | New section 2a: the decision, why, what changes with it, what was turned down, and what is not done. Section 1's table row for the renamed action |
+| `contracts/changes.md` | §5 "Guard additions": the new `Grant` shape, `grantedEmployeeId`, the two rules, required tests, the coverage test. §2 and §4: every per-person function loses its id argument |
+| `contracts/permissions.md` | The renamed action, its new target and notes, and its named test cases |
+| `contracts/routes.md` | The renamed action; one line saying every target comes from `employeeTarget()`; actions pass no id |
+| `plan.md` | Summary line, file list (`guard.ts`, the new test), FR-029 map. Smallest edits only |
+| `tasks.md` | Two new tasks, **T066** (failing guard tests and the coverage test) and **T067** (the guard change). Both `[Rule]`, a test-first pair, in Foundational after T006. T009, T026, T028, T041, T042, T043, T048, T049, T050, T051, T053, T055 and T060 reworded to match. Lists and coverage table updated |
+
+I numbered the new tasks T066 and T067 so no committed task id changes. They sit in the
+Foundational section and the order line says where they run.
+
+### Analyze, third run
+
+**Counts**: 41 functional requirements, 9 success criteria, **67 tasks**, **42 `[Rule]`**, **17
+test-first pairs**. Every FR and SC still has a task (L1 excepted). No constitution conflict.
+Critical: 0. High: 1. Medium: 2. Low: 6.
+
+| ID | Severity | Status | Finding | What to do |
+|---|---|---|---|---|
+| H1 | High | Open, accepted | Building waits until 001 is merged into this branch | As before |
+| L5 | – | **Closed** | A grant could be used for another person | Now impossible for per-person data functions. T060 checks the rule held |
+| N4 | Medium | New | **This changes phase 1 code**: `lib/auth/guard.ts` (`Grant`, `authorize`) and `lib/auth/guard.test.ts`. I read the guard as built in the main checkout: the change is three small edits and `authorize()` keeps its shape. 001's own docs still describe a grant with user and action only | Coordinator: if 001's security review (its T050) wants this in 001 instead, T066 and T067 move there unchanged and 002 drops them. Either way it must land before T026 |
+| N5 | Low | New | The new action name `employee.view_team_today` replaces `employee.view_today_status` everywhere in 002's docs. The round 1 and round 2 sections of this report still use the old name, as a record | None |
+| N6 | Low | New | Task ids are no longer in running order: T066 and T067 run between T006 and T007 | Accepted, to keep committed ids stable. Say if you would rather renumber |
+| N7 | Low | New | Two more of the 001 builder's questions stay open: a cast in app code can still forge a grant, and a kept grant never expires. `research.md` 2a records both. T060 checks for casts and stored grants by review, not by a test | Owner decides whether review is enough. The third question (a grant could be changed after it was made) is closed by the freeze |
+| N2 | Medium | Open | Spec wording "they type … and the list narrows" against search on Search or Enter | Still needs a yes or no on the one-clause spec edit |
+| N1, N3, L1, L3, L6 | Low | Open, no action | As in round 2 | – |
+
+### Still open for the owner or coordinator
+
+1. **N4**: confirm the guard change lands through 002 (T066, T067), or move it into 001.
+2. **N7**: is review enough for forged and stored grants, or do you want a runtime check?
+3. **N2**: the one-clause spec wording change.
+4. **H1** and **M2** as before: 001 merged first; `CLAUDE.md` repointed at build start.

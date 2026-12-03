@@ -39,7 +39,7 @@ Rules:
 - Every function that runs `insert`, `update` or `delete` takes a `WriteTx` and uses it for the
   query. No such query uses the shared `sql` client.
 - `saveChange` never calls `can()`. The caller already holds a grant from the guard, and each
-  change function checks it with `assertGrant`.
+  change function checks it with `assertGrant` or `grantedEmployeeId` (section 5).
 - One call writes at most one log row.
 
 **Required tests** (`lib/data/write.test.ts`, with `@/lib/data/db` mocked by a fake `begin` that
@@ -59,8 +59,10 @@ an app write path.
 
 ## 2. The four change functions
 
-**Live in**: `lib/data/people-changes.ts` (imports `server-only`). Each takes a grant first,
-checks it with `assertGrant`, and does all its work inside one `saveChange` call.
+**Live in**: `lib/data/people-changes.ts` (imports `server-only`). Each takes a grant first and
+does all its work inside one `saveChange` call. `addEmployee` checks the grant with `assertGrant`.
+The other three act on one person: they take **no employee id**. They get it from the grant with
+`grantedEmployeeId` (section 5), so a grant for one person can't change another.
 
 Each one is thin. It locks, loads what the rules need through `tx`, and hands that to a pure
 **decide** function in `lib/domain/people-decisions.ts` (section 3). The decide function returns
@@ -95,7 +97,7 @@ type ChangeResult =
 
 The employee, the tasks and the log row are saved together or not at all (FR-014).
 
-### `editEmployee(grant, employeeId, input)` · grant `employee.edit`
+### `editEmployee(grant, input)` · grant `employee.edit`
 
 1. Lock. Load the current row. If there is none → `formError: 'not_found'`. If Exited →
    `formError: 'exited_read_only'`.
@@ -110,7 +112,7 @@ The employee, the tasks and the log row are saved together or not at all (FR-014
 The manager is checked only when it changed. So HR can still edit the job title of someone whose
 manager no longer qualifies.
 
-### `exitEmployee(grant, employeeId, today)` · grant `employee.exit`
+### `exitEmployee(grant, today)` · grant `employee.exit`
 
 1. Lock. Load the current row and its direct reports. None → `formError: 'not_found'`.
 2. `checkExit`. Refuse with `formError: 'already_exited'` or `'exit_has_reports'`.
@@ -123,7 +125,9 @@ Nothing else changes: leave requests, allocations and checklist tasks stay (FR-0
 
 ### `editOwnContact(grant, input)` · grant `employee.edit_own_contact`
 
-1. Lock. Load the row for `grant.user.id`. The id never comes from the form.
+1. Lock. Load the row for `grantedEmployeeId(grant, 'employee.edit_own_contact')`. `can()` allows
+   that action only on yourself, so this is always the signed-in person. The id never comes from
+   the form.
 2. Check `phone` and `emergency_contact`. Refuse with field errors if either is too long.
 3. `diffFields`. Nothing changed → `no_change`.
 4. Update the two columns and `updated_at`. Return `saved` with `employee.edit_own_contact`.
@@ -187,10 +191,14 @@ decideOwnContact(current: EmployeeRow, raw)
   `changed: false`; a phone of 31 characters → `phone_too_long`; any other key in `raw` (job
   title, role, manager, an id) is ignored.
 
+Test grants in the data tests are cast objects, and each must hold a `target`, as a real grant
+does.
+
 **Required tests for the change functions** (`lib/data/people-changes.test.ts`, with
 `@/lib/data/db` mocked by the fake transaction in `tests/helpers/fake-tx.ts`, the same one
-`write.test.ts` uses): a grant for another action throws before any query; the lock is the first
-query; a refusal runs no `insert` or `update` and writes no log row; a save runs its writes and
+`write.test.ts` uses): a grant for another action throws before any query; for `editEmployee`, `exitEmployee`
+and `editOwnContact`, the row loaded and updated is the grant's target and a grant whose target
+is not an employee throws; the lock is the first query; a refusal runs no `insert` or `update` and writes no log row; a save runs its writes and
 exactly one `activity_log` insert through the same handle; error `23505` on the email index
 becomes `email_taken`.
 
@@ -287,23 +295,74 @@ phone → null.
 
 ## 4. Read functions
 
-**Live in**: `lib/data/people.ts` (imports `server-only`). Each takes a grant first and checks it
-with `assertGrant`.
+**Live in**: `lib/data/people.ts` (imports `server-only`). Each takes a grant first. A function
+about no one person checks it with `assertGrant`. A function about one person takes **no id**: it
+calls `grantedEmployeeId(grant, …allowed actions)` and reads that person only.
 
 | Function | Grant | Returns |
 |---|---|---|
 | `listDirectory(grant, { q, departmentId, status })` | `employee.list` | Directory rows (data-model), by name |
 | `listDepartments(grant)` | `employee.list`, `employee.create` or `employee.edit` | `id`, `name`, by name |
-| `getProfile(grant, employeeId)` | `employee.view` | The profile fields and direct reports, or null |
-| `getContact(grant, employeeId)` | `employee.view_contact`, `employee.edit` or `employee.edit_own_contact` | `phone`, `emergencyContact` |
-| `listReportsOnLeave(grant, managerId, today)` | `employee.view_today_status` | The ids of direct reports on leave today |
+| `getProfile(grant)` | `employee.view` | The granted person's profile fields and direct reports, or null |
+| `getContact(grant)` | `employee.view_contact`, `employee.edit` or `employee.edit_own_contact` | `phone`, `emergencyContact` |
+| `listReportsOnLeave(grant, today)` | `employee.view_team_today` | The ids of the granted person's direct reports who are on leave today |
 | `listManagerChoices(grant)` | `employee.create` or `employee.edit` | `id`, `fullName`, `jobTitle`, by name |
-| `getEmployeeForEdit(grant, employeeId)` | `employee.edit` | Every editable field, plus `status` |
+| `getEmployeeForEdit(grant)` | `employee.edit` | The granted person's editable fields, plus `status` |
 
 And one grant-free read in `lib/data/employees.ts`, used only by the guard (research 2):
 `getEmployeeFacts(id)` → `{ id, managerId }` or null.
 
-## 5. Guard addition
+## 5. Guard additions
+
+### Grants carry their target
+
+In phase 1 a grant names the user and the action only. A grant Sara gets for her own record would
+also pass a data function asked about someone else. Phase 2 has the first per-person reads, so it
+closes this before any of them ships (coordinator decision, 2026-12-04; 001 batch-09 builder
+report, section 5, question 1).
+
+```ts
+export type Grant = {
+  readonly [GRANT_BRAND]: true;
+  readonly user: CurrentUser;
+  readonly action: Action;
+  readonly target: Target;        // new: the exact target can() said yes to
+};
+
+// new
+export function grantedEmployeeId(grant: Grant, ...allowedActions: Action[]): string;
+```
+
+- `authorize(action, target)` puts a frozen copy of `target` in the grant and freezes the grant
+  (`Object.freeze`), so neither can be changed after `can()` has answered. Its arguments and its
+  result shape do not change.
+- `grantedEmployeeId` throws unless the grant's action is in `allowedActions` **and** the grant's
+  target has kind `employee`. It returns `grant.target.employeeId`.
+- `assertGrant` does not change. It stays the check for functions about no one person.
+- **Rule for data functions**: a function in `lib/data/` that reads or changes one employee has no
+  employee id parameter. The id comes only from `grantedEmployeeId`.
+- **Rule for targets**: a target of kind `employee` is made only by `employeeTarget()` below.
+  Pages and actions never write `{ kind: 'employee', … }` by hand, because `can()` trusts the
+  `managerId` it is given.
+
+**Required tests** (add to `lib/auth/guard.test.ts`, first):
+
+- `authorize()` on success returns a grant whose `target` equals the target passed in.
+- The grant and its target are frozen: assigning to `grant.action`, `grant.target` or
+  `grant.target.employeeId` throws in strict mode, and the values stay the same.
+- Changing the caller's own target object after `authorize()` does not change the grant.
+- `grantedEmployeeId`: the right action and an employee target → that id; a grant for another
+  action → throws; a grant whose target kind is `none` or `section` → throws.
+- Sara's grant for `employee.view_contact` on herself returns Sara's id, never another id.
+
+**Coverage test** (`tests/target-source.test.ts`): reads every `.ts` and `.tsx` file under `app/`
+and `lib/` except `lib/auth/guard.ts`, `lib/types.ts` (where the `Target` type is written) and test
+files. It fails, naming the file, if a file contains
+`kind: "employee"` or `kind: 'employee'` (a hand-made employee target). It also reads
+`lib/data/people.ts` and `lib/data/people-changes.ts` and fails if any exported function has a
+parameter named `employeeId` or `managerId`.
+
+### `employeeTarget`
 
 `employeeTarget(employeeId: string)` in `lib/auth/guard.ts`:
 

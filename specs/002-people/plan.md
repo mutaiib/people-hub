@@ -16,7 +16,9 @@ The main design choices (details in [research.md](./research.md)):
 - Five new `can()` actions cover the new reads and the own-contact edit. The three HR actions from
   phase 1 are used as they are.
 - The guard gains `employeeTarget(id)`, which loads "whose record" and "who is their manager".
-  `authorize()` does not change.
+  `authorize()` keeps its arguments and result.
+- A grant now carries its target. Data functions about one person take no id; they read it from
+  the grant. So a grant for one person can't reach another (research 2a).
 - `saveChange()` is the only code that opens a transaction. Writes need a handle only it can make,
   so no write can skip the log.
 - The reporting, exit and checklist-copy rules are pure functions, tested first. One pure "decide"
@@ -76,7 +78,7 @@ questions.
 | FR-001 to FR-006 Directory | `contracts/routes.md` (Directory); research 6; `listDirectory` (`contracts/changes.md` §4) |
 | FR-007, FR-008 Profile | `contracts/routes.md` (Profile); `getProfile` |
 | FR-009 Contact visibility | `contracts/permissions.md` (`employee.view_contact`); `getContact` |
-| FR-010, FR-011 Working or On leave | `contracts/permissions.md` (`employee.view_today_status`); research 9; `listReportsOnLeave` |
+| FR-010, FR-011 Working or On leave | `contracts/permissions.md` (`employee.view_team_today`); research 9; `listReportsOnLeave` |
 | FR-012, FR-013 Add, unique email | `contracts/changes.md` §2 (`addEmployee`); data-model (field rules) |
 | FR-014, FR-014a Onboarding status and checklist copy | `contracts/changes.md` §2 and §3 (`buildChecklist`); data-model (`onboarding_tasks`) |
 | FR-015 Department from the list | `contracts/routes.md` (Add); `listDepartments`; no department screen |
@@ -85,7 +87,7 @@ questions.
 | FR-023, FR-024, FR-025 Reporting rules | `contracts/changes.md` §3 (`reporting.ts`); research 4 |
 | FR-026 Rule tests first | `contracts/changes.md` §3 (required tests) |
 | FR-027, FR-028 Own contact only | `contracts/permissions.md` (`employee.edit_own_contact`); `editOwnContact` |
-| FR-029 One server-side check | research 1 and 2; `contracts/routes.md` (guard calls) |
+| FR-029 One server-side check | research 1, 2 and 2a; `contracts/routes.md` (guard calls); `contracts/changes.md` §5 |
 | FR-030 Permission table | `contracts/permissions.md` |
 | FR-031 Hidden buttons, refused anyway | `contracts/permissions.md` (which screen asks); `contracts/routes.md` (Actions) |
 | FR-032 Permission tests first | `contracts/permissions.md` (required tests) |
@@ -175,7 +177,7 @@ lib/
 │   ├── people-decisions.ts   + decideAdd, decideEdit, decideExit, decideOwnContact (+ test)
 │   └── directory-query.ts    + parseDirectoryQuery: trims and checks q, department, status (+ test)
 ├── auth/
-│   └── guard.ts              ~ employeeTarget() (+ its test file)
+│   └── guard.ts              ~ employeeTarget(), grants carry a target, grantedEmployeeId() (+ its test file)
 └── data/
     ├── employees.ts          ~ getEmployeeFacts() (grant-free, guard only)
     ├── write.ts              + saveChange(), WriteTx (+ test)
@@ -184,6 +186,7 @@ lib/
 
 tests/
 ├── helpers/fake-tx.ts        + A fake transaction for the write tests
+├── target-source.test.ts     + No hand-made employee target; no id argument on per-person data functions
 └── write-coverage.test.ts    + No transaction or write outside saveChange
 
 scripts/

@@ -15,7 +15,7 @@ decide. Each point has a decision, a reason, and what we turned down. "001" mean
 | `employee.list` | none | The directory (ER-2). Every signed-in person |
 | `employee.view` | employee | A profile's job details, manager and direct reports (ER-3) |
 | `employee.view_contact` | employee | Phone and emergency contact: self and HR only (Clarifications) |
-| `employee.view_today_status` | employee | Working or On leave today: HR for all, a Manager for direct reports (ER-3) |
+| `employee.view_team_today` | employee | Working or On leave for a person's direct reports: HR for anyone's team, a Manager for their own team (ER-3) |
 | `employee.edit_own_contact` | employee | Self only, any role (ER-3) |
 
 The full table is in `contracts/permissions.md`. That makes 17 actions.
@@ -67,6 +67,39 @@ Why a fourth is needed, and why it is safe:
   the manager, and it invites a wrong check later.
 - *A new `authorizeEmployee()` wrapper.* 001's guard-coverage test looks for the text
   `authorize(`. Keeping the same call means that test still covers every new page.
+
+## 2a. A grant carries its target
+
+**Decision**: a grant now holds the target that `can()` said yes to, as well as the user and the
+action. `authorize()` freezes the grant and its copy of the target. Data functions about one
+person take no id: they call `grantedEmployeeId(grant, …actions)` and use the id inside the grant.
+A target of kind `employee` is made only by `employeeTarget()`. The contract is in
+`contracts/changes.md` §5.
+
+**Why**: in phase 1 a grant named the action but not the target. The 001 builder's security review
+asked about it (001 `delivery/batch-09-builder.md`, section 5, question 1), and phase 2 is where
+it starts to matter: with a grant for her own contact details, a page bug could have read someone
+else's. Now the wrong person can't be asked for, because there is no id argument to get wrong. The
+coordinator decided on 2026-12-04 that this must be closed before any per-person read ships.
+
+**What changes with it**: `employee.view_team_today` takes the profile person as its target ("may I
+see this person's team's status?") instead of a hand-built target for one direct report. The
+answers for each role are the same as before (FR-030). Without this, the page would still have to
+write a `managerId` by hand, and `can()` would trust it.
+
+**This changes phase 1 code**: `lib/auth/guard.ts` (`Grant`, `authorize`, one new function) and its
+tests. `authorize()` keeps its arguments and result shape, so phase 1's pages do not change.
+
+**Not done here** (the same report, questions 3 and 4): a cast in app code can still forge a
+grant, and a grant kept after the request never expires. Both stay with code review and the
+permission review. Question 2 (a grant could be changed after it was made) is closed by the
+freeze.
+
+**Turned down**:
+- *Keep the id argument and compare it with the grant inside each function.* It works, but every
+  new function must remember the comparison. No argument is safer than a checked one.
+- *Leave it to the permission review (the round 1 plan).* A review finds mistakes after they are
+  written. The type stops them from being written.
 
 ## 3. One way to save: the change and its log entry together
 
