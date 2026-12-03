@@ -1,16 +1,45 @@
 import type { Metadata } from "next";
+import { Heading } from "@astryxdesign/core/Heading";
+import { VStack } from "@astryxdesign/core/VStack";
 import { NoAccess } from "@/components/no-access";
-import { Placeholder } from "@/components/placeholder";
+import { DirectoryFilters } from "@/components/people/directory-filters";
+import { DirectoryTable } from "@/components/people/directory-table";
+import { DIRECTORY_TEXT } from "@/components/people/text";
 import { authorize } from "@/lib/auth/guard";
-import { SECTIONS } from "@/lib/domain/sections";
+import { listDepartments, listDirectory } from "@/lib/data/people";
+import { parseDirectoryQuery } from "@/lib/domain/directory-query";
 
-const section = SECTIONS.find(({ id }) => id === "people")!;
+export const metadata: Metadata = { title: DIRECTORY_TEXT.title };
 
-export const metadata: Metadata = { title: section.label };
-
-export default async function PeoplePage() {
+export default async function PeoplePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const gate = await authorize("section.view", { kind: "section", section: "people" });
   if (!gate.ok) return <NoAccess />;
+  const listGate = await authorize("employee.list", { kind: "none" });
+  if (!listGate.ok) return <NoAccess />;
 
-  return <Placeholder title={section.label} text={section.phaseText} />;
+  const departments = await listDepartments(listGate.grant);
+  const query = parseDirectoryQuery(
+    await searchParams,
+    departments.map(({ id }) => id),
+  );
+  const rows = await listDirectory(listGate.grant, query);
+
+  return (
+    <VStack gap={4} padding={6}>
+      <Heading level={1}>{DIRECTORY_TEXT.title}</Heading>
+      <DirectoryFilters
+        key={JSON.stringify(query)}
+        departments={departments.map(({ id, name }) => ({ id, name }))}
+        q={query.q}
+        departmentId={query.departmentId}
+        status={query.status}
+        isFiltered={query.isFiltered}
+      />
+      <DirectoryTable rows={rows} isFiltered={query.isFiltered} />
+    </VStack>
+  );
 }

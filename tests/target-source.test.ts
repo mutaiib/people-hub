@@ -18,8 +18,15 @@ const SKIPPED_FILES = ["lib/auth/guard.ts", "lib/types.ts"];
 /** A hand-made employee target, in any quote style. */
 const HAND_MADE_TARGET = /kind\s*:\s*["'`]employee["'`]/;
 
-/** The data functions about one person. Later tasks write them; each is checked once it exists. */
-const PER_PERSON_FILES = ["lib/data/people.ts", "lib/data/people-changes.ts"];
+/**
+ * The data functions about one person. A file marked `mustExist` is always checked, so a missing
+ * one fails instead of being skipped. One not yet written is checked once it exists: T033 marks
+ * people-changes.ts (amendment B2).
+ */
+const PER_PERSON_FILES = [
+  { file: "lib/data/people.ts", mustExist: true },
+  { file: "lib/data/people-changes.ts", mustExist: false },
+];
 const ID_PARAMETERS = new Set(["employeeId", "managerId"]);
 
 /** Every code file under dir, as repo paths with forward slashes. */
@@ -113,10 +120,11 @@ describe("an employee target is made only by employeeTarget()", () => {
 });
 
 describe("a data function about one person takes no id", () => {
-  for (const file of PER_PERSON_FILES) {
-    it.skipIf(!existsSync(join(ROOT, file)))(
+  for (const { file, mustExist } of PER_PERSON_FILES) {
+    it.skipIf(!mustExist && !existsSync(join(ROOT, file)))(
       `${file}: no exported function has a parameter named employeeId or managerId`,
       () => {
+        expect(existsSync(join(ROOT, file)), `${file} is missing`).toBe(true);
         const offenders = idParameters(file);
         expect(offenders, `${file} has id parameters: ${offenders.join(", ")}`).toEqual([]);
       },
