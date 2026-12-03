@@ -1,0 +1,269 @@
+import { describe, expect, it } from "vitest";
+import { checkExit, checkManager, checkRoleChange, type Person } from "@/lib/domain/reporting";
+
+// Reporting rules: own manager, loops of any length, who can be a manager, role change and exit
+// (002 contracts/changes.md §3 "reporting.ts"; data-model.md "Reporting rules";
+// FR-021, FR-023 to FR-026; ER-4).
+
+// A small company, built by hand. One line of managers runs from Priya down to Tara:
+//
+//   Priya (HR Admin)
+//   ├── Arjun (Manager)
+//   │   ├── Sara (Employee)
+//   │   └── Dev (Manager)
+//   │       └── Kiran (Manager)
+//   │           └── Tara (Manager)
+//   ├── Meera (Manager)
+//   │   └── Nina (Employee, Onboarding)
+//   └── Ravi (Manager, Exited)
+
+function person(
+  id: string,
+  fullName: string,
+  managerId: string | null,
+  role: Person["role"],
+  status: Person["status"] = "active",
+): Person {
+  return { id, managerId, role, status, fullName };
+}
+
+const company: Person[] = [
+  person("priya", "Priya Sharma", null, "hr_admin"),
+  person("arjun", "Arjun Mehta", "priya", "manager"),
+  person("sara", "Sara Khan", "arjun", "employee"),
+  person("dev", "Dev Patel", "arjun", "manager"),
+  person("kiran", "Kiran Rao", "dev", "manager"),
+  person("tara", "Tara Singh", "kiran", "manager"),
+  person("meera", "Meera Iyer", "priya", "manager"),
+  person("nina", "Nina Das", "meera", "employee", "onboarding"),
+  person("ravi", "Ravi Nair", "priya", "manager", "exited"),
+];
+
+describe("checkManager", () => {
+  it("accepts No manager", () => {
+    expect(checkManager("arjun", null, company)).toEqual({ ok: true });
+  });
+
+  it("accepts a valid move to another manager", () => {
+    // Sara moves from Arjun to Meera.
+    expect(checkManager("sara", "meera", company)).toEqual({ ok: true });
+  });
+
+  it("refuses a person as their own manager", () => {
+    expect(checkManager("arjun", "arjun", company)).toEqual({ ok: false, reason: "manager_self" });
+  });
+
+  it("refuses a loop of two, naming the chosen manager first and the employee last", () => {
+    // Dev reports to Arjun. Making Arjun report to Dev is a loop.
+    expect(checkManager("arjun", "dev", company)).toEqual({
+      ok: false,
+      reason: "manager_loop",
+      chain: ["Dev Patel", "Arjun Mehta"],
+    });
+  });
+
+  it("refuses a loop of three", () => {
+    // Kiran → Dev → Arjun. Making Arjun report to Kiran is a loop.
+    expect(checkManager("arjun", "kiran", company)).toEqual({
+      ok: false,
+      reason: "manager_loop",
+      chain: ["Kiran Rao", "Dev Patel", "Arjun Mehta"],
+    });
+  });
+
+  it("refuses a loop of five", () => {
+    // Tara → Kiran → Dev → Arjun → Priya. Making Priya report to Tara is a loop.
+    expect(checkManager("priya", "tara", company)).toEqual({
+      ok: false,
+      reason: "manager_loop",
+      chain: ["Tara Singh", "Kiran Rao", "Dev Patel", "Arjun Mehta", "Priya Sharma"],
+    });
+  });
+
+  it("accepts a move to an unrelated branch that is not a loop", () => {
+    // Arjun, with his whole team, moves under Meera. Meera reports to Priya, not to Arjun.
+    expect(checkManager("arjun", "meera", company)).toEqual({ ok: true });
+  });
+
+  it("accepts a move higher up the same line", () => {
+    // Tara moves from Kiran to Arjun, who is above her already.
+    expect(checkManager("tara", "arjun", company)).toEqual({ ok: true });
+  });
+
+  it("refuses a manager who is Exited", () => {
+    expect(checkManager("sara", "ravi", company)).toEqual({
+      ok: false,
+      reason: "manager_not_allowed",
+    });
+  });
+
+  it("refuses a manager whose role is Employee", () => {
+    expect(checkManager("nina", "sara", company)).toEqual({
+      ok: false,
+      reason: "manager_not_allowed",
+    });
+  });
+
+  it("accepts a manager whose role is HR Admin", () => {
+    expect(checkManager("sara", "priya", company)).toEqual({ ok: true });
+  });
+
+  it("accepts an Onboarding manager whose role is Manager", () => {
+    const withNewManager = [...company, person("lee", "Lee Wong", "priya", "manager", "onboarding")];
+    expect(checkManager("sara", "lee", withNewManager)).toEqual({ ok: true });
+  });
+
+  it("refuses a manager id that is not in the list", () => {
+    expect(checkManager("sara", "nobody", company)).toEqual({
+      ok: false,
+      reason: "manager_required",
+    });
+  });
+
+  it("checks that the manager exists before anything else", () => {
+    // The employee is not in the list either; the unknown manager is the first thing refused.
+    expect(checkManager("nobody", "nobody", company)).toEqual({
+      ok: false,
+      reason: "manager_required",
+    });
+  });
+
+  it("checks own manager before the manager's role", () => {
+    // Sara is an Employee, so she could not be a manager anyway; own manager is reported first.
+    expect(checkManager("sara", "sara", company)).toEqual({ ok: false, reason: "manager_self" });
+  });
+
+  it("checks the manager's role before a loop", () => {
+    // Sara reports to Arjun, so Arjun → Sara would be a loop, but Sara can't be a manager at all.
+    expect(checkManager("arjun", "sara", company)).toEqual({
+      ok: false,
+      reason: "manager_not_allowed",
+    });
+  });
+
+  it("returns, and does not hang, on data that already holds a loop", () => {
+    // Xavi and Yara already report to each other (bad data). Zoe is outside that loop.
+    const badData: Person[] = [
+      person("xavi", "Xavi Roy", "yara", "manager"),
+      person("yara", "Yara Bose", "xavi", "manager"),
+      person("zoe", "Zoe Paul", null, "employee"),
+    ];
+    expect(checkManager("zoe", "xavi", badData)).toEqual({ ok: true });
+  });
+
+  it("still finds the person when the data already holds a loop through them", () => {
+    const badData: Person[] = [
+      person("xavi", "Xavi Roy", "yara", "manager"),
+      person("yara", "Yara Bose", "xavi", "manager"),
+    ];
+    expect(checkManager("xavi", "yara", badData)).toEqual({
+      ok: false,
+      reason: "manager_loop",
+      chain: ["Yara Bose", "Xavi Roy"],
+    });
+  });
+
+  it("stops at a manager id that is not in the list", () => {
+    const broken: Person[] = [
+      person("ana", "Ana Gill", "gone", "manager"),
+      person("ben", "Ben Cho", null, "employee"),
+    ];
+    expect(checkManager("ben", "ana", broken)).toEqual({ ok: true });
+  });
+
+  describe("an add (employeeId null)", () => {
+    it("accepts a manager anywhere, since the new person has no reports", () => {
+      expect(checkManager(null, "tara", company)).toEqual({ ok: true });
+    });
+
+    it("accepts No manager", () => {
+      expect(checkManager(null, null, company)).toEqual({ ok: true });
+    });
+
+    it("still refuses a manager whose role is Employee", () => {
+      expect(checkManager(null, "sara", company)).toEqual({
+        ok: false,
+        reason: "manager_not_allowed",
+      });
+    });
+
+    it("still refuses a manager who is Exited", () => {
+      expect(checkManager(null, "ravi", company)).toEqual({
+        ok: false,
+        reason: "manager_not_allowed",
+      });
+    });
+
+    it("still refuses a manager id that is not in the list", () => {
+      expect(checkManager(null, "nobody", company)).toEqual({
+        ok: false,
+        reason: "manager_required",
+      });
+    });
+  });
+});
+
+describe("checkRoleChange", () => {
+  it("accepts a change to Employee with 0 reports", () => {
+    expect(checkRoleChange("employee", 0)).toEqual({ ok: true });
+  });
+
+  it("refuses a change to Employee with 1 report", () => {
+    expect(checkRoleChange("employee", 1)).toEqual({
+      ok: false,
+      reason: "role_has_reports",
+      count: 1,
+    });
+  });
+
+  it("refuses a change to Employee with 12 reports", () => {
+    expect(checkRoleChange("employee", 12)).toEqual({
+      ok: false,
+      reason: "role_has_reports",
+      count: 12,
+    });
+  });
+
+  it("accepts a change to Manager with 12 reports", () => {
+    expect(checkRoleChange("manager", 12)).toEqual({ ok: true });
+  });
+
+  it("refuses an HR Admin with 3 reports changing to Employee", () => {
+    // The rule looks only at the new role: an HR Admin moving to Employee is refused the same way.
+    expect(checkRoleChange("employee", 3)).toEqual({
+      ok: false,
+      reason: "role_has_reports",
+      count: 3,
+    });
+  });
+
+  it("accepts a change to HR Admin with reports", () => {
+    expect(checkRoleChange("hr_admin", 3)).toEqual({ ok: true });
+  });
+});
+
+describe("checkExit", () => {
+  it("accepts an Active person with 0 reports", () => {
+    expect(checkExit("active", 0)).toEqual({ ok: true });
+  });
+
+  it("refuses a person with 1 report", () => {
+    expect(checkExit("active", 1)).toEqual({ ok: false, reason: "exit_has_reports", count: 1 });
+  });
+
+  it("refuses a person with 12 reports", () => {
+    expect(checkExit("active", 12)).toEqual({ ok: false, reason: "exit_has_reports", count: 12 });
+  });
+
+  it("refuses a person who is already Exited", () => {
+    expect(checkExit("exited", 0)).toEqual({ ok: false, reason: "already_exited", count: 0 });
+  });
+
+  it("accepts an Onboarding person with 0 reports", () => {
+    expect(checkExit("onboarding", 0)).toEqual({ ok: true });
+  });
+
+  it("refuses an Onboarding person with reports", () => {
+    expect(checkExit("onboarding", 2)).toEqual({ ok: false, reason: "exit_has_reports", count: 2 });
+  });
+});

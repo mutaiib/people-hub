@@ -20,3 +20,11 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 04:44 | auditor | verdict batch 01 | IN SCOPE
 2026-12-04 04:44 | coordinator | close batch 01 | CLOSE: PASS
 2026-12-04 04:44 | planner | B1 | contracts/changes.md §5 + T005 text: employeeTarget returns the stored id
+2026-12-04 04:49 | coordinator | batch 02 start | T007-T019 (+ B1 in T005/T006 code, test-first)
+2026-12-04 04:56 | builder | batch 02 end | T007-T019 + B1, 8 Opus subagents in 3 waves, test-first; 24 files green; 11 questions for the planner
+2026-12-04 04:56 | coordinator | routing | batch 02 questions 1-11 → planner (answer from docs, amend where needed: B2), before batch 03
+2026-12-04 04:59 | reviewer | verdict batch 02 | PASS; TEST-FIRST re-ran
+2026-12-04 04:59 | auditor | verdict batch 02 | OUT OF SCOPE: fake-tx helper call ahead of T033/T042
+2026-12-04 04:59 | coordinator | fix round 1 batch 02 | remove helper branch; if T033/T042 need it, the planner adds it to their task text first
+2026-12-04 05:00 | reviewer/auditor | verdict batch 02 round 1 | PASS / IN SCOPE
+2026-12-04 05:00 | coordinator | close batch 02 | CLOSE: PASS

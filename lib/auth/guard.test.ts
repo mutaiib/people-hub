@@ -347,6 +347,18 @@ describe("employeeTarget", () => {
     });
     expect(mocks.getEmployeeFacts).toHaveBeenCalledWith(priya.id);
   });
+
+  it("gives the id as stored, not as typed, for a known id typed in upper case (B1)", async () => {
+    signedInAs(priya);
+    const typed = sara.id.toUpperCase();
+    mocks.getEmployeeFacts.mockResolvedValue({ id: sara.id, managerId: ARJUN_ID });
+    await expect(employeeTarget(typed)).resolves.toEqual({
+      kind: "employee",
+      employeeId: sara.id,
+      managerId: ARJUN_ID,
+    });
+    expect(mocks.getEmployeeFacts).toHaveBeenCalledWith(typed);
+  });
 });
 
 // A grant carries the target can() said yes to, so a data function about one person gets the id

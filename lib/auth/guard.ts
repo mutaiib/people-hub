@@ -68,7 +68,8 @@ export async function employeeTarget(
   if (!UUID_PATTERN.test(employeeId)) return null;
   const facts = await getEmployeeFacts(employeeId);
   if (!facts) return null;
-  return { kind: "employee", employeeId, managerId: facts.managerId };
+  // The id as stored, not as typed, so "self" in can() never depends on letter case (B1).
+  return { kind: "employee", employeeId: facts.id, managerId: facts.managerId };
 }
 
 /** Asks can() whether the signed-in person may do this action on this target. */
