@@ -1,0 +1,215 @@
+# Research: People (Phase 2)
+
+**Feature**: `specs/002-people` | **Date**: 2026-12-03
+
+Phase 1 fixed the stack, the guard and the tables. This file records only what phase 2 must
+decide. Each point has a decision, a reason, and what we turned down. "001" means
+`specs/001-foundation`.
+
+## 1. New permission actions
+
+**Decision**: add five actions to `can()`. Keep the three HR actions from 001 as they are.
+
+| Action | Target | Why a new action |
+|---|---|---|
+| `employee.list` | none | The directory (ER-2). Every signed-in person |
+| `employee.view` | employee | A profile's job details, manager and direct reports (ER-3) |
+| `employee.view_contact` | employee | Phone and emergency contact: self and HR only (Clarifications) |
+| `employee.view_today_status` | employee | Working or On leave today: HR for all, a Manager for direct reports (ER-3) |
+| `employee.edit_own_contact` | employee | Self only, any role (ER-3) |
+
+The full table is in `contracts/permissions.md`. That makes 17 actions.
+
+**Why**: 001's data functions demand a grant for a named action, so each kind of read needs its
+own name. The 001 completeness test then forces a test row for every new action and role.
+
+**Turned down**:
+- *Reuse `section.view` `people` for the directory data.* A section grant would then open
+  employee data, and the grant check in the data function would mean nothing.
+- *Reuse `leave.view` for "On leave today".* `leave.view` lets an Employee see their own leave.
+  Sara would then see her own status on Arjun's profile, and FR-030 says an Employee sees none.
+- *One `employee.view` with a "fields" argument.* `can()` answers yes or no. A field list would be
+  a second rule set hidden in an argument.
+
+## 2. How a page gets the facts about a person
+
+**Decision**: the guard gains one function, `employeeTarget(employeeId)`. It calls
+`requireUser()` first. Then it returns `{ kind: 'employee', employeeId, managerId }`, or `null`
+when the id is not a UUID or no such person exists. Pages and actions pass that target to the
+existing `authorize(action, target)`. `authorize()` does not change.
+
+It reads through one new grant-free function in `lib/data/employees.ts`,
+`getEmployeeFacts(id)`, which returns only `id` and `manager_id`.
+
+**Why**: `can()` needs "whose record" and "who is their manager" before it can answer, and 001
+says "the guard loads those two ids before it asks" (001 research 2). A data function that needs a
+grant can't supply the facts the grant depends on. Because `requireUser()` runs first, a
+signed-out visitor never learns whether an id exists.
+
+**This extends 001's fixed list of grant-free reads.** 001 research 3 names three functions that
+take no grant (the sign-in list, the session lookup and the database ping) and says "the list is
+fixed". Phase 2 adds a fourth, `getEmployeeFacts()`. From phase 2 on, the list is these four and
+no more. The 001 documents are not edited; this section is the record of the change (coordinator
+decision, 2026-12-03, `delivery/log.md`).
+
+Why a fourth is needed, and why it is safe:
+
+- A grant comes from `can()`. For a person, `can()` must first know whose record it is and who
+  their manager is. So the read that supplies those two facts can't itself ask for a grant.
+- 001 research 2 already says "the guard loads those two ids before it asks". 001 had no page
+  about one person, so it never needed the function. Phase 2 has the first such pages.
+- It returns only `id` and `manager_id`. No name, email, status or contact detail.
+- Only `lib/auth/guard.ts` may call it, and only after `requireUser()`. The permission review
+  (T060) checks that no other file imports it.
+
+**Turned down**:
+- *Authorise with a made-up target, then load the real one.* It works only for actions that ignore
+  the manager, and it invites a wrong check later.
+- *A new `authorizeEmployee()` wrapper.* 001's guard-coverage test looks for the text
+  `authorize(`. Keeping the same call means that test still covers every new page.
+
+## 3. One way to save: the change and its log entry together
+
+**Decision**: one function, `saveChange(grant, work)` in `lib/data/write.ts`, is the only code
+that opens a transaction.
+
+- It opens a transaction and hands `work` a **write handle** (`WriteTx`, a branded type that only
+  `write.ts` can make).
+- `work` does its reads, rule checks and writes with that handle. It returns one of:
+  `{ outcome: 'saved', result, log }`, `{ outcome: 'no_change', result }` or
+  `{ outcome: 'refused', result }`.
+- On `saved`, `saveChange` inserts the `activity_log` row with the same handle, with the actor
+  taken from the grant, then commits. On `no_change` or `refused` it writes no log row and rolls
+  back. If anything throws, including the log insert, everything rolls back.
+- Every function that inserts or updates takes a `WriteTx`, never the shared `sql` client. So a
+  write outside `saveChange` does not compile.
+
+Three things stop a later phase from skipping the log:
+1. The `WriteTx` type: no handle, no write (compile time).
+2. `saved` can't be returned without a `log` value (compile time).
+3. A test, `tests/write-coverage.test.ts`: it fails if any file except `lib/data/write.ts` calls
+   `.begin(`, or if any file under `app/` or `lib/` writes with the shared client (an `insert`,
+   `update` or `delete` inside a `` sql` `` template).
+
+The contract is in `contracts/changes.md`.
+
+**Why**: Principle V says no write path may skip the log, and the 001 plan promised this helper
+for phase 2. Phases 3 and 4 will reuse it for approvals and task changes.
+
+**Turned down**:
+- *A database trigger that writes the log.* It can't know who acted without extra session
+  settings, and it hides the rule in SQL, away from the tests.
+- *Each action writes its own log row.* One forgotten line and a change goes unlogged.
+
+## 4. Rules checked at the moment of saving
+
+**Decision**: every people change runs inside `saveChange` and starts by taking one lock for
+"people changes" (`pg_advisory_xact_lock` with a fixed key). It then reads what the rules need
+through the write handle, runs the pure rules, and writes.
+
+- The lock ends with the transaction, so it is safe with the pooler in transaction mode.
+- For an add or an edit, it reads every employee's `id`, `manager_id`, `role`, `status` and
+  `full_name` (500 small rows at most) and passes them to the pure rules.
+- The unique email is checked in the rules for a clear message. The database's unique index stays
+  as the backstop; error `23505` on that index maps to the same message.
+
+**Why**: two HR admins saving at once could each pass the loop check and together make a loop. One
+lock makes people changes happen one at a time. With 2 HR admins, nobody will notice the wait.
+
+**Turned down**: *serializable transactions with retries* (more code for the same result);
+*a recursive SQL query for loops* (the rule would live in SQL, not in the tested module).
+
+## 5. The pure rules
+
+**Decision**: new rule files in `lib/domain/`, each with its test file beside it, and one
+addition to `dates.ts`. One more file, `people-decisions.ts`, has one pure function per change
+(`decideAdd`, `decideEdit`, `decideExit`, `decideOwnContact`). Each takes the form input and a
+snapshot of the data, and returns the errors or exactly what to write and log. The code that
+talks to the database only loads, calls it, and writes the answer.
+
+| File | Rules | PRD |
+|---|---|---|
+| `reporting.ts` | `checkManager` (own manager, loop of any length, manager must exist, not Exited, role Manager or HR Admin); `checkRoleChange` (no change to Employee while people report to them); `checkExit` (not already Exited; nobody reports to them) | ER-4, Clarifications |
+| `onboarding-copy.ts` | `buildChecklist(templateTasks, joinDate)`: one copy per template task, same title, owner and order, due date = join date + offset | OB-1 (copy only), Principle IV |
+| `change-log.ts` | `diffFields(before, after)`: only the fields that changed; `null` when nothing did | DA-2, FR-035, FR-036 |
+| `dates.ts` (add) | `isCalendarDate(text)` and `addDays(date, n)` on `YYYY-MM-DD` text, with no time zone maths | §6 |
+
+Input checks (required fields, email shape, lengths) are in `employee-input.ts`, also pure and
+tested first. `directory-query.ts` cleans the three search values from the address. Exact inputs, outputs and required tests are in `contracts/changes.md`.
+
+**Why**: Principle III. Loops and exit rules are named there. All of these need no database, so
+their tests are fast and cover both sides of each boundary.
+
+## 6. Search and filters
+
+**Decision**: the directory is a server-rendered page. Search and filters are a plain form that
+sends `q`, `department` and `status` in the address (`/people?q=arj&status=exited`).
+
+- Search: trim the text; match `full_name` or `work_email` with a case-insensitive "contains".
+  `%`, `_` and `\` in the text are escaped, so they match themselves.
+- Status: empty means Onboarding and Active. Otherwise exactly one of the three.
+- Department: empty means all. Otherwise one department id.
+- Unknown filter values are treated as empty. The page never fails on a typed address.
+- Order: by name, then by email.
+- No paging. The page shows every match and a count ("142 people").
+
+**Why**: a form with an address works without browser code, can be bookmarked, and the Back
+button works. With 500 rows, a "contains" search needs no special index and takes a few
+milliseconds. One page of 500 rows is well inside the 2-second target and `measure` checks it.
+
+**Turned down**: *search as you type* (needs browser code and a debounce, for a gain nobody asked
+for); *paging* (more screens and text, and HR finds people by search, not by page 7).
+
+## 7. Forms, errors and what the person typed
+
+**Decision**: add, edit and own-contact are forms that post to server actions. Each form is one
+small client component that uses React's `useActionState`. The action returns the field errors
+and the typed values, and the form shows both. Exit is a separate confirmation page with a plain
+form post.
+
+- The page (server) calls the guard, loads the lists, and passes the action to the form as a prop.
+  Client components import nothing from `lib/data/` or `lib/auth/` (001's test checks this).
+- Every action calls `employeeTarget()` and `authorize()` again. The page's check is not trusted.
+- On success the action calls `revalidatePath('/people', 'layout')` and redirects to the profile.
+- A refusal from the guard returns "You don't have access to this" in the form.
+
+**Why**: FR-039 asks that a form with an error keeps what was typed. `useActionState` does that
+with no custom state code. A confirmation page for exit needs no dialog code and works with the
+keyboard by default.
+
+**Turned down**: *a dialog for exit* (focus handling to get right, for one button);
+*checking in the browser first* (the server is the check; a second copy of the rules would drift).
+
+## 8. Exit and the sign-in list
+
+**Decision**: exit sets `status = 'exited'`, `exit_date = today` (company time zone), and clears
+`demo_login_order` and `demo_login_note`, all in one update.
+
+**Why**: the database refuses an Exited person with a `demo_login_order` (001 data-model §2). So
+exiting Sara, who is a sign-in user, would fail without this. The cleared fields are in the log
+entry's before and after values, because they changed. Reloading the sample data restores them.
+
+## 9. Working or On leave today
+
+**Decision**: one query returns the direct reports who have an `approved` leave request with
+`start_date <= today <= end_date`. Everyone else in the list is "Working". "Today" comes from
+`todayInZone()` and the company time zone setting.
+
+**Why**: FR-011 defines it this way. It is a filter, not leave maths: no day counts, no balances.
+Phase 3 owns those. A half day today still shows "On leave" (spec, Edge Cases).
+
+## 10. No schema change
+
+**Decision**: phase 2 adds no table, no column and no migration.
+
+**Why**: `employees` already has every field, `onboarding_tasks` already holds templates and
+copies, and `activity_log` already has its final shape (001 data-model). The existing indexes
+(`manager_id`, `department_id`, `status`) serve the directory and the profile.
+
+## 11. Speed
+
+**Decision**: add the new addresses to 001's `scripts/measure.ts`: `/people`,
+`/people?q=an`, `/people?status=exited`, the signed-in person's own profile, and Meera's profile
+(12 direct reports). Same limit: every address under 2 seconds at size 500.
+
+**Why**: SC-008. The directory is one query with two joins. A profile is three small queries.

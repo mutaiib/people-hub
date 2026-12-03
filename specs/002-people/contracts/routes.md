@@ -1,0 +1,235 @@
+# Contract: Routes and screen text for People (Phase 2)
+
+Every address phase 2 adds or changes, who may open it, and the exact words on screen. Copy the
+text word for word. Everything in `specs/001-foundation/contracts/routes.md` still holds: the
+shell, "You don't have access to this", "Page not found", "Something went wrong", and
+`Cache-Control: no-store` on every signed-in page.
+
+Words in `<angle brackets>` are filled in. `<first name>` is the first word of the full name.
+
+## Addresses
+
+| Address | What it is | Who may open it | Guard calls, in order |
+|---|---|---|---|
+| `/people` | Directory (replaces the phase 1 placeholder) | Any signed-in person | `authorize('section.view', people)`, then `authorize('employee.list', none)` |
+| `/people/new` | Add employee | HR Admin | `authorize('employee.create', none)` |
+| `/people/[id]` | Profile | Any signed-in person | `employeeTarget(id)`, then `authorize('employee.view', target)` |
+| `/people/[id]/edit` | Edit employee | HR Admin | `employeeTarget(id)`, then `authorize('employee.edit', target)` |
+| `/people/[id]/exit` | Confirm exit | HR Admin | `employeeTarget(id)`, then `authorize('employee.exit', target)` |
+| `/people/[id]/contact` | Edit my contact details | The person themselves | `employeeTarget(id)`, then `authorize('employee.edit_own_contact', target)` |
+
+- The edit, exit and contact pages make further guard calls to load what they show: the exit page
+  also asks `employee.view` to read the name and direct reports. Each data function gets the grant
+  for its own action (`contracts/changes.md` §4).
+- `employeeTarget(id)` returns null → "Page not found" (call `notFound()`).
+- The guard refuses → "You don't have access to this" (`<NoAccess />`), as in phase 1.
+- Not signed in → `/sign-in`, as in phase 1.
+- The People entry in the menu does not change. Its phase text in `SECTIONS` stays but is no
+  longer shown.
+
+## Labels used on every screen
+
+| Value | Shown as |
+|---|---|
+| Roles | "HR Admin", "Manager", "Employee" |
+| Statuses | "Onboarding", "Active", "Exited" |
+| A date | day, month name, year: "3 December 2026" |
+| No manager | "No manager" |
+| An empty phone or emergency contact | "Not added" |
+| Today's status | "Working", "On leave" |
+
+## Directory: `/people`
+
+- Page title (heading 1): "People"
+- HR Admin only, a button that links to `/people/new`: "Add employee"
+- A search form (method GET, address `/people`):
+  - Text field, label: "Search by name or work email". Parameter `q`.
+  - Select, label: "Department". First option: "All departments" (empty value), then each
+    department by name. Parameter `department`.
+  - Select, label: "Status". Options: "Onboarding and Active" (empty value, the default),
+    "Onboarding", "Active", "Exited". Parameter `status` (`onboarding`, `active`, `exited`).
+  - Button: "Search"
+  - Shown only when a search or filter is set, a link to `/people`: "Clear search"
+- Count, above the table: "1 person" or "<n> people"
+- Table columns: "Name", "Job title", "Department", "Manager", "Status"
+  - Name links to `/people/<id>`.
+  - Manager links to the manager's profile, or shows "No manager".
+  - Status is a badge with the status label.
+- The table has the caption "People" for screen readers.
+
+| State | Text |
+|---|---|
+| Loading | A skeleton in the shape of the form and table |
+| No results (a search or filter is set) | "No people match your search" and the link "Clear search" |
+| Empty (no search or filter) | "There are no people yet." |
+| Error | "We can't load the directory." and a button "Try again" |
+
+Rows: everyone the filters allow, by name. With no status chosen, Onboarding and Active only
+(FR-005).
+
+## Profile: `/people/[id]`
+
+- A link back: "Back to People"
+- Heading 1: `<full name>`. Under it: `<job title>` and the status badge.
+- A notice at the top, when the address has `?notice=`:
+
+  | Value | Text |
+  |---|---|
+  | `added` | "Employee added." |
+  | `saved` | "Changes saved." |
+  | `exited` | "<first name> has exited." |
+  | `contact_saved` | "Contact details saved." |
+
+  Any other value shows nothing.
+- Buttons, each shown only when the guard allows it:
+  - "Edit" → `/people/<id>/edit` (`employee.edit`, and the person is not Exited)
+  - "Exit employee" → `/people/<id>/exit` (`employee.exit`, and the person is not Exited)
+  - "Edit my contact details" → `/people/<id>/contact` (`employee.edit_own_contact`)
+- Section, heading 2: "Job details". A list of label and value:
+  - "Work email"
+  - "Department"
+  - "Role"
+  - "Status"
+  - "Join date"
+  - "Exit date" (only for an Exited person)
+  - "Manager": the manager's name as a link, or "No manager"
+- Section, heading 2: "Contact details". Only when `employee.view_contact` is allowed.
+  - "Phone"
+  - "Emergency contact"
+  - An empty value shows "Not added".
+- Section, heading 2: "Direct reports"
+  - One row per direct report, by name: the name as a link, and the job title.
+  - When `employee.view_today_status` is allowed, each row also shows "Working" or "On leave".
+  - With no direct reports: "Nobody reports to <first name>."
+
+| State | Text |
+|---|---|
+| Loading | A skeleton in the shape of the profile |
+| Unknown or badly formed id | "Page not found" and "Go to Home" (phase 1 screen) |
+| Error | "We can't load this profile." and a button "Try again" |
+
+## Add employee: `/people/new`
+
+- A link back: "Back to People"
+- Heading 1: "Add employee"
+- One line under it: "New employees start as Onboarding."
+- Fields, in order. All are required.
+
+  | Label | Kind | Notes |
+  |---|---|---|
+  | "Full name" | text | |
+  | "Work email" | email | |
+  | "Job title" | text | |
+  | "Department" | select | First option "Choose a department" (empty), then departments by name |
+  | "Manager" | select | First option "Choose a manager" (empty), then "No manager" (value `none`), then each choice as "<full name>, <job title>" |
+  | "Role" | select | First option "Choose a role" (empty), then "Employee", "Manager", "HR Admin" |
+  | "Join date" | date | |
+
+- Help text under "Manager": "Only managers and HR admins are listed. To choose someone else,
+  change their role first."
+- Buttons: "Add employee" (submit) and a link "Cancel" → `/people`
+- After a save: go to `/people/<new id>?notice=added`.
+
+## Edit employee: `/people/[id]/edit`
+
+- A link back: "Back to <first name>'s profile"
+- Heading 1: "Edit <full name>"
+- The same seven fields as Add, filled in, with the same labels, options and help text. Then:
+
+  | Label | Kind |
+  |---|---|
+  | "Phone (optional)" | text |
+  | "Emergency contact (optional)" | text |
+
+- Help text under "Emergency contact (optional)": "The name and phone number of someone to call
+  in an emergency."
+- The manager list leaves out the person being edited. If their current manager is not among the
+  choices, the list still includes that manager, so opening and saving the form changes nothing.
+- Status is not on the form.
+- Buttons: "Save changes" (submit) and a link "Cancel" → `/people/<id>`
+- After a save: go to `/people/<id>?notice=saved`. After a save that changed nothing: go to
+  `/people/<id>` with no notice.
+- If the person is Exited, the page shows no form. It shows: "<full name> has exited. Their record
+  can't be changed." and the link "Back to <first name>'s profile".
+
+## Confirm exit: `/people/[id]/exit`
+
+- A link back: "Back to <first name>'s profile"
+- Heading 1: "Exit <full name>?"
+- When nobody reports to the person:
+  - Text: "<first name> will no longer be able to sign in. Their record stays, and you can find it
+    with the Exited filter. You can't undo this."
+  - Buttons: "Exit employee" (submit) and a link "Cancel" → `/people/<id>`
+- When people report to them: no button. Show the `exit_has_reports` message and the link "Back to
+  <first name>'s profile".
+- When the person is already Exited: no button. Show the `already_exited` message and the same
+  link.
+- After the exit: go to `/people/<id>?notice=exited`. If HR exited herself, the guard then sends
+  her to `/sign-in`.
+
+## Edit my contact details: `/people/[id]/contact`
+
+- A link back: "Back to my profile"
+- Heading 1: "Edit my contact details"
+- Fields: "Phone (optional)" and "Emergency contact (optional)", with the same help text as on
+  Edit.
+- Buttons: "Save changes" (submit) and a link "Cancel" → `/people/<id>`
+- After a save: go to `/people/<id>?notice=contact_saved`. Nothing changed: `/people/<id>`.
+
+## Forms: how errors show (FR-039)
+
+- A message beside each field that needs fixing, tied to the field for screen readers.
+- Above the form, when any field has an error: "Check the fields below and try again."
+- A form error (one that is not about a single field) shows above the form in the same place.
+- Every field keeps what the person typed.
+- Focus moves to the message above the form.
+
+## Messages
+
+The change functions return these keys (`contracts/changes.md`). Show these words.
+
+| Key | Field | Text |
+|---|---|---|
+| `name_required` | Full name | "Enter a full name" |
+| `name_too_long` | Full name | "Full name must be 120 characters or fewer" |
+| `email_required` | Work email | "Enter a work email" |
+| `email_invalid` | Work email | "Enter a work email in the right format, like name@company.com" |
+| `email_taken` | Work email | "Someone already has this work email" |
+| `job_title_required` | Job title | "Enter a job title" |
+| `job_title_too_long` | Job title | "Job title must be 120 characters or fewer" |
+| `department_required` | Department | "Choose a department" |
+| `manager_required` | Manager | "Choose a manager, or choose \"No manager\"" |
+| `manager_self` | Manager | "A person can't be their own manager" |
+| `manager_loop` | Manager | "This would create a reporting loop: <chosen manager's full name> already reports up to <employee's full name>" |
+| `manager_not_allowed` | Manager | "Choose someone who is a manager or an HR admin and has not exited" |
+| `role_required` | Role | "Choose a role" |
+| `role_has_reports` | Role | "1 person reports to <first name>. Give them a new manager first." or "<n> people report to <first name>. Give them a new manager first." |
+| `join_date_required` | Join date | "Enter a join date" |
+| `join_date_invalid` | Join date | "Enter a real date" |
+| `phone_too_long` | Phone | "Phone must be 30 characters or fewer" |
+| `emergency_contact_too_long` | Emergency contact | "Emergency contact must be 200 characters or fewer" |
+| `exit_has_reports` | (form) | "1 person reports to <first name>. Give them a new manager first." or "<n> people report to <first name>. Give them a new manager first." |
+| `already_exited` | (form) | "<first name> has already exited." |
+| `exited_read_only` | (form) | "<full name> has exited. Their record can't be changed." |
+| `not_found` | (form) | "We can't find this person." |
+| `no_access` | (form) | "You don't have access to this" |
+
+## Actions
+
+All four are server actions in `app/(app)/people/actions.ts`. Each one checks with the guard
+again, whatever the page did.
+
+| Action | From | Guard calls | Calls | On success |
+|---|---|---|---|---|
+| `addEmployeeAction` | `/people/new` | `authorize('employee.create', none)` | `addEmployee` | `/people/<id>?notice=added` |
+| `editEmployeeAction` | `/people/[id]/edit` | `employeeTarget`, `authorize('employee.edit', target)` | `editEmployee` | `/people/<id>?notice=saved` |
+| `exitEmployeeAction` | `/people/[id]/exit` | `employeeTarget`, `authorize('employee.exit', target)` | `exitEmployee` | `/people/<id>?notice=exited` |
+| `editOwnContactAction` | `/people/[id]/contact` | `employeeTarget`, `authorize('employee.edit_own_contact', target)` | `editOwnContact` | `/people/<id>?notice=contact_saved` |
+
+- The guard refuses → the action returns the `no_access` form error. Nothing is saved.
+- `employeeTarget` returns null → the `not_found` form error.
+- The change function returns errors → the action returns them with the typed values.
+- `editOwnContactAction` ignores any id in the form for the save. `editOwnContact` uses the
+  signed-in person's own id.
+- Each action calls `revalidatePath('/people', 'layout')` before it redirects.
+- Something unexpected → the phase 1 error screen, "Something went wrong" and "Try again".

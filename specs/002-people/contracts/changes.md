@@ -1,0 +1,321 @@
+# Contract: Saving changes (Phase 2)
+
+How a change is saved, which rules it must pass, and what goes in the activity log. Covers
+FR-012 to FR-028 and FR-033 to FR-038. Table details are in `data-model.md`.
+
+## 1. `saveChange(grant, work)`
+
+**Lives in**: `lib/data/write.ts` (imports `server-only`). The **only** code that opens a
+transaction. Phases 3 and 4 reuse it.
+
+```ts
+type LogEntry = {
+  action: string;                               // for example 'employee.edit'
+  entityType: string;                           // 'employee'
+  entityId: string;
+  before: Record<string, unknown> | null;       // null for a create
+  after: Record<string, unknown> | null;
+};
+
+type WorkResult<T> =
+  | { outcome: 'saved'; result: T; log: LogEntry }
+  | { outcome: 'no_change'; result: T }
+  | { outcome: 'refused'; result: T };
+
+function saveChange<T>(grant: Grant, work: (tx: WriteTx) => Promise<WorkResult<T>>): Promise<T>;
+```
+
+| `work` returns | `saveChange` does |
+|---|---|
+| `saved` | Inserts one `activity_log` row with `tx`: `actor_id` = `grant.user.id`, the rest from `log`. Commits. Returns `result` |
+| `no_change` | Writes no log row. Rolls back. Returns `result` |
+| `refused` | Writes no log row. Rolls back, so nothing `work` wrote is kept. Returns `result` |
+| throws | Rolls back. The error goes on to the caller |
+| (the log insert fails) | Rolls back. The change is not saved either |
+
+Rules:
+
+- `WriteTx` is a branded type. Only `write.ts` can make one, and it does not export the brand.
+- Every function that runs `insert`, `update` or `delete` takes a `WriteTx` and uses it for the
+  query. No such query uses the shared `sql` client.
+- `saveChange` never calls `can()`. The caller already holds a grant from the guard, and each
+  change function checks it with `assertGrant`.
+- One call writes at most one log row.
+
+**Required tests** (`lib/data/write.test.ts`, with `@/lib/data/db` mocked by a fake `begin` that
+records queries and can be told to fail; written first):
+
+- `saved`: exactly one `activity_log` insert, made with the same handle `work` got, after `work`'s
+  own queries, with `actor_id` from the grant.
+- `no_change` and `refused`: no `activity_log` insert, and the transaction is rolled back.
+- `work` throws: no `activity_log` insert; the error reaches the caller.
+- The log insert fails: `saveChange` rejects, and the fake transaction was not committed.
+
+**Coverage test** (`tests/write-coverage.test.ts`): reads every `.ts` and `.tsx` file under `app/`
+and `lib/` and fails, naming the file, if (a) a file other than `lib/data/write.ts` contains
+`.begin(`, or (b) a file contains `insert into`, `update … set` or `delete from` inside a
+`` sql` `` template (writes must use the `tx` handle). `scripts/` is not scanned: the seed is not
+an app write path.
+
+## 2. The four change functions
+
+**Live in**: `lib/data/people-changes.ts` (imports `server-only`). Each takes a grant first,
+checks it with `assertGrant`, and does all its work inside one `saveChange` call.
+
+Each one is thin. It locks, loads what the rules need through `tx`, and hands that to a pure
+**decide** function in `lib/domain/people-decisions.ts` (section 3). The decide function returns
+either the errors or exactly what to write and log. The change function then writes it. So every
+"refuse if" below is decided in pure, tested code; the steps here show the order.
+
+Every function starts its `work` with the people lock:
+`select pg_advisory_xact_lock(7002)` through `tx` (research 4).
+
+All four return the same shape:
+
+```ts
+type ChangeResult =
+  | { ok: true; employeeId: string; changed: boolean }
+  | { ok: false; fieldErrors: Partial<Record<FieldName, MessageKey>>; formError?: MessageKey;
+      names?: { first?: string; last?: string; count?: number } };   // what a message needs
+```
+
+`MessageKey` values and their words are in `contracts/routes.md` ("Messages").
+
+### `addEmployee(grant, input)` · grant `employee.create`
+
+1. Lock. Check the input (`checkEmployeeInput`). Load all employees' `id`, `manager_id`, `role`,
+   `status`, `full_name`, `work_email`, and the department ids.
+2. Refuse with field errors if: a field fails its rule; the email is taken; the department does
+   not exist; `checkManager` refuses the manager.
+3. Insert the employee with `status = 'onboarding'`.
+4. Load the template tasks. Build the copies with `buildChecklist(template, joinDate)`. Insert
+   them.
+5. Return `saved` with a log entry: `employee.create`, `before` null, `after` = the fields set
+   plus `checklist_tasks`.
+
+The employee, the tasks and the log row are saved together or not at all (FR-014).
+
+### `editEmployee(grant, employeeId, input)` · grant `employee.edit`
+
+1. Lock. Load the current row. If there is none → `formError: 'not_found'`. If Exited →
+   `formError: 'exited_read_only'`.
+2. Check the input. Load the same lists as for add.
+3. Refuse with field errors if: a field fails its rule; the email is taken by **another** person;
+   the department does not exist; `checkManager` refuses (only when the manager changed);
+   `checkRoleChange` refuses.
+4. `diffFields(current, new)`. If nothing changed → `no_change`.
+5. Update only the changed columns and `updated_at`. Return `saved` with `employee.edit` and the
+   diff.
+
+The manager is checked only when it changed. So HR can still edit the job title of someone whose
+manager no longer qualifies.
+
+### `exitEmployee(grant, employeeId, today)` · grant `employee.exit`
+
+1. Lock. Load the current row and its direct reports. None → `formError: 'not_found'`.
+2. `checkExit`. Refuse with `formError: 'already_exited'` or `'exit_has_reports'`.
+3. Update: `status = 'exited'`, `exit_date = today`, `demo_login_order = null`,
+   `demo_login_note = null`, `updated_at`. `today` is passed in by the caller from
+   `todayInZone(COMPANY_TIME_ZONE, new Date())`.
+4. Return `saved` with `employee.exit` and the diff of those four fields.
+
+Nothing else changes: leave requests, allocations and checklist tasks stay (FR-022).
+
+### `editOwnContact(grant, input)` · grant `employee.edit_own_contact`
+
+1. Lock. Load the row for `grant.user.id`. The id never comes from the form.
+2. Check `phone` and `emergency_contact`. Refuse with field errors if either is too long.
+3. `diffFields`. Nothing changed → `no_change`.
+4. Update the two columns and `updated_at`. Return `saved` with `employee.edit_own_contact`.
+
+## 3. Pure rules
+
+All in `lib/domain/`, with no database, clock or network. Tests are written first and seen to
+fail (Principle III).
+
+### `people-decisions.ts`
+
+One pure function per change. Each puts the smaller rules below together and returns either a
+refusal or the full list of what to write.
+
+```ts
+type Snapshot = {
+  people: (Person & { workEmail: string })[];   // every employee
+  departmentIds: string[];
+  template: TemplateTask[];                     // used by decideAdd only
+};
+
+type Refusal = { ok: false; fieldErrors: Partial<Record<FieldName, MessageKey>>; formError?: MessageKey;
+                 names?: { first?: string; last?: string; count?: number } };
+
+decideAdd(raw, snapshot, newId: string)
+  → Refusal | { ok: true; employee: NewEmployeeRow; tasks: ChecklistTask[]; log: LogEntry }
+
+decideEdit(current: EmployeeRow | null, raw, snapshot)
+  → Refusal | { ok: true; changed: false } | { ok: true; changed: true; set: Partial<EmployeeRow>; log: LogEntry }
+
+decideExit(current: EmployeeRow | null, directReportCount: number, today: string)
+  → Refusal | { ok: true; set: Partial<EmployeeRow>; log: LogEntry }
+
+decideOwnContact(current: EmployeeRow, raw)
+  → Refusal | { ok: true; changed: false } | { ok: true; changed: true; set: Partial<EmployeeRow>; log: LogEntry }
+```
+
+- `names` carries what a message needs: the two names for `manager_loop`, the count and first
+  name for `role_has_reports` and `exit_has_reports`.
+- A refusal lists every field error it finds, not only the first.
+- They never read the clock or make ids: `today` and `newId` are passed in.
+
+**Required tests** (`people-decisions.test.ts`), using a small hand-made company:
+
+- `decideAdd`: a good input → status `onboarding`, one task per template row with the right due
+  dates, a log entry with `before` null and `checklist_tasks` equal to the number of tasks; an
+  empty form → every required key at once; a taken email in another letter case, and one taken by
+  an Exited person → `email_taken`; an unknown department → `department_required`; a manager whose
+  role is Employee → `manager_not_allowed`; "No manager" → ok; an empty template → ok with no
+  tasks and `checklist_tasks` 0.
+- `decideEdit`: `current` null → `not_found`; Exited → `exited_read_only`; nothing changed →
+  `changed: false`; one field changed → `set` and the log hold only that field; own email kept →
+  ok; email of another person → `email_taken`; own manager → `manager_self`; a loop →
+  `manager_loop` with both names; manager unchanged but no longer allowed, job title changed →
+  ok; role to Employee with reports → `role_has_reports` with the count; status in `raw` is
+  ignored.
+- `decideExit`: `current` null → `not_found`; already Exited → `already_exited`; 1 and 12 reports
+  → `exit_has_reports` with the count; 0 reports → `set` holds `status`, `exit_date` = `today`
+  and the two cleared `demo_login` fields; the log holds `demo_login_order` only when it was set.
+- `decideOwnContact`: a new phone → `set` and log hold only `phone`; nothing changed →
+  `changed: false`; a phone of 31 characters → `phone_too_long`; any other key in `raw` (job
+  title, role, manager, an id) is ignored.
+
+**Required tests for the change functions** (`lib/data/people-changes.test.ts`, with
+`@/lib/data/db` mocked by the fake transaction in `tests/helpers/fake-tx.ts`, the same one
+`write.test.ts` uses): a grant for another action throws before any query; the lock is the first
+query; a refusal runs no `insert` or `update` and writes no log row; a save runs its writes and
+exactly one `activity_log` insert through the same handle; error `23505` on the email index
+becomes `email_taken`.
+
+### `reporting.ts`
+
+```ts
+type Person = { id: string; managerId: string | null; role: Role; status: EmployeeStatus; fullName: string };
+
+checkManager(employeeId: string | null, managerId: string | null, people: Person[])
+  → { ok: true } | { ok: false; reason: 'manager_self' | 'manager_loop' | 'manager_required' | 'manager_not_allowed'; chain?: string[] }
+
+checkRoleChange(newRole: Role, directReportCount: number)
+  → { ok: true } | { ok: false; reason: 'role_has_reports'; count: number }
+
+checkExit(status: EmployeeStatus, directReportCount: number)
+  → { ok: true } | { ok: false; reason: 'already_exited' | 'exit_has_reports'; count: number }
+```
+
+`checkManager`:
+
+- `managerId` null ("No manager") → ok.
+- `employeeId` is null for an add: the new person has no reports, so no loop is possible.
+- Checks in order: manager not in `people` → `manager_required`; same as `employeeId` →
+  `manager_self`; manager Exited or role `employee` → `manager_not_allowed`; walking up from the
+  manager through `managerId` reaches `employeeId` → `manager_loop`.
+- For a loop, `chain` holds the full names from the chosen manager up to the employee. The message
+  uses the first and the last.
+- The walk stops after `people.length` steps, so bad data that already has a loop can't hang it.
+
+**Required tests** (`reporting.test.ts`): no manager; a valid move; own manager; a loop of two
+(A's manager set to B, where B reports to A); a loop of three; a loop of five; a move to an
+unrelated branch that is not a loop; a manager who is Exited; a manager whose role is Employee; a
+manager whose role is HR Admin (ok); an id that is not in the list; data that already holds a
+loop (returns, does not hang); an add (`employeeId` null). `checkRoleChange`: to Employee with 0
+reports (ok), with 1, with 12; to Manager with 12 (ok); HR Admin to Employee with 3. `checkExit`:
+0 reports (ok), 1, 12, already Exited, an Onboarding person with 0 (ok).
+
+### `onboarding-copy.ts`
+
+```ts
+type TemplateTask = { title: string; owner: OnboardingOwner; sortOrder: number; dueOffsetDays: number };
+type ChecklistTask = { title: string; owner: OnboardingOwner; sortOrder: number; dueDate: string };
+
+buildChecklist(template: TemplateTask[], joinDate: string) → ChecklistTask[]
+```
+
+One copy per template task, in `sortOrder`. `dueDate` = `addDays(joinDate, dueOffsetDays)`.
+
+**Required tests**: 8 in gives 8 out with the same titles, owners and order; 0 in gives 0 out; an
+offset of 0 gives the join date; a due date that crosses a month end (`2026-01-30` + 5 →
+`2026-02-04`); a year end (`2026-12-30` + 5 → `2027-01-04`); a leap day (`2028-02-27` + 2 →
+`2028-02-29`); a negative offset (`2026-03-01` − 1 → `2026-02-28`); the input list is not changed.
+
+### `change-log.ts`
+
+```ts
+diffFields(before: Record<string, unknown>, after: Record<string, unknown>)
+  → { before: Record<string, unknown>; after: Record<string, unknown> } | null
+```
+
+Compares the keys of `after`. Returns only the keys whose values differ, with old and new values.
+Returns `null` when none differ. `null` and `undefined` count as the same; `''` is not used (empty
+text is stored as null before the compare).
+
+**Required tests**: one field changed; three changed; none changed → null; a value to null; null
+to a value; null against undefined → no change; keys in `before` that are not in `after` are
+ignored.
+
+### `dates.ts` (add to 001's file)
+
+`isCalendarDate(text)`: true only for a real date written `YYYY-MM-DD`. `addDays(date, n)`:
+calendar-day maths on `YYYY-MM-DD` text, done in UTC so no time zone can shift it.
+
+**Required tests**: `2026-02-29` → false; `2028-02-29` → true; `2026-13-01`, `2026-1-5`, `''`,
+`'tomorrow'` → false; the `addDays` cases listed under `onboarding-copy.ts`.
+
+### `employee-input.ts`
+
+```ts
+checkEmployeeInput(raw: Record<string, string | undefined>)
+  → { ok: true; value: EmployeeInput } | { ok: false; fieldErrors: … }
+checkContactInput(raw) → the same shape, for phone and emergency contact
+```
+
+Trims every value, turns empty optional text into null, lower-cases nothing, and applies the
+field rules in `data-model.md`. The manager value `none` becomes null; an empty manager value is
+`manager_required`. It does not check uniqueness or existence; the change function does.
+
+**Required tests**: each required field empty → its key; a name of 120 (ok) and 121 characters; an
+email with no `@`, with a space, with no dot after `@`, of 255 characters; a good email with
+spaces around it (ok, trimmed); role not one of the three; manager empty, `none`, an id; join date
+through `isCalendarDate`; phone of 30 (ok) and 31; emergency contact of 200 (ok) and 201; empty
+phone → null.
+
+## 4. Read functions
+
+**Live in**: `lib/data/people.ts` (imports `server-only`). Each takes a grant first and checks it
+with `assertGrant`.
+
+| Function | Grant | Returns |
+|---|---|---|
+| `listDirectory(grant, { q, departmentId, status })` | `employee.list` | Directory rows (data-model), by name |
+| `listDepartments(grant)` | `employee.list`, `employee.create` or `employee.edit` | `id`, `name`, by name |
+| `getProfile(grant, employeeId)` | `employee.view` | The profile fields and direct reports, or null |
+| `getContact(grant, employeeId)` | `employee.view_contact`, `employee.edit` or `employee.edit_own_contact` | `phone`, `emergencyContact` |
+| `listReportsOnLeave(grant, managerId, today)` | `employee.view_today_status` | The ids of direct reports on leave today |
+| `listManagerChoices(grant)` | `employee.create` or `employee.edit` | `id`, `fullName`, `jobTitle`, by name |
+| `getEmployeeForEdit(grant, employeeId)` | `employee.edit` | Every editable field, plus `status` |
+
+And one grant-free read in `lib/data/employees.ts`, used only by the guard (research 2):
+`getEmployeeFacts(id)` → `{ id, managerId }` or null.
+
+## 5. Guard addition
+
+`employeeTarget(employeeId: string)` in `lib/auth/guard.ts`:
+
+1. Calls `requireUser()` (a signed-out visitor is sent to `/sign-in` before anything is looked
+   up).
+2. Returns null if `employeeId` is not a UUID.
+3. Calls `getEmployeeFacts`. Returns null if there is no such person.
+4. Otherwise returns `{ kind: 'employee', employeeId, managerId }`.
+
+It never calls `can()`. The caller passes the target to `authorize()`.
+
+**Required tests** (add to `lib/auth/guard.test.ts`, first): not signed in → redirect to
+`/sign-in` and `getEmployeeFacts` is not called; a non-UUID → null and no lookup; an unknown id →
+null; a known id → the target with the right `managerId`; a person with no manager → `managerId`
+null.
