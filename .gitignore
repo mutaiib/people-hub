@@ -1,12 +1,28 @@
 # Secrets
 .env*
 !.env.example
+*.pem
 
 # Dependencies and build output
 node_modules/
+.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
 .next/
 out/
+build/
 coverage/
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+
+# Vercel
+.vercel
 
 # Supabase local state
 supabase/.temp/
