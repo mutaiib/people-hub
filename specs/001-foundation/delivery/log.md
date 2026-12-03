@@ -1,0 +1,30 @@
+# Delivery log: 001-foundation
+
+One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detail`
+
+2026-12-03 23:03 | coordinator | setup | start-up checks pass (HERDR_ENV, branch feature/001-foundation, analyze amendments present); role files and delivery files created
+2026-12-03 23:04 | coordinator | setup | team started: builder wQ:pD (sonnet, acceptEdits), shell wQ:pF, planner wQ:pE (fable), reviewer wQ:pG (opus), auditor wQ:pH (sonnet); batch plan written; waiting for owner go
+2026-12-03 23:05 | owner | decision | 'decide for me': coordinator runs batches 01-02 now; coordinator does T008 in owner's Chrome (owner delegated); may free Supabase slots (pause preferred over delete)
+2026-12-03 23:05 | coordinator | installs | installs named word for word in tasks.md treated as approved
+2026-12-03 23:05 | coordinator | batch 01 start | T001, T002, T003
+2026-12-03 23:08 | owner | decision | all agents auto-approved for work (auto permission mode); builder already showed auto mode on check
+2026-12-03 23:10 | coordinator | T008 done (delegated by owner) | Supabase peoplehub-dev ref mbdnavnrexczxvkxghwe, ap-southeast-1; .env.local written (600, git-ignored); DATABASE_URL (6543) and DATABASE_ADMIN_URL (5432) both connect, Postgres 17.12; no project deleted (interview-starter kept)
+2026-12-03 23:14 | builder | interruption | API connection lost mid batch 01; coordinator asked it to resume
+2026-12-03 23:16 | builder | batch 01 end | T001-T003 ticked; tests/build/lint pass; 6 deviations listed; Q1 eslint 10 peer warning, Q2 astryx init
+2026-12-03 23:16 | coordinator | question → planner | batch 01 Q1, Q2 and rulings on deviations 1-6
+2026-12-03 23:16 | coordinator | review+audit start | batch 01
+2026-12-03 23:18 | reviewer | verdict batch 01 | PASS, no findings; deviations 1-6 accepted
+2026-12-03 23:18 | auditor | verdict batch 01 | IN SCOPE; note: app/favicon.ico is the scaffold default
+2026-12-03 23:18 | planner | answer batch 01 | Q1 keep ESLint 10 (plan.md:28-29 names no version); Q2 do not run astryx init (tasks.md:43); dev 1,3-6 allowed; dev 2 NOT IN DOCS, design gap: proposes one sentence in T001 (tasks.md) — awaiting owner
+2026-12-03 23:18 | coordinator | close batch 01 | npm test, lint, build pass in shell pane
+2026-12-03 23:18 | coordinator | commit batch 01 | 7a635cf (plus bad55fa delivery setup)
+2026-12-03 23:18 | coordinator | batch 02 start | T004, T005, T006, T007
+2026-12-03 23:19 | owner | decision | approve planner's T001 sentence (no cacheComponents/partialPrefetching) PLUS sentence recording agentRules:false and experimental.agentUpgrade:false; planner applies after batch 02 commit, then /speckit-analyze
+2026-12-03 23:20 | owner | decision | coordinator decides routine process and doc-alignment questions itself, logging each; still asks for merge/tag/push, live data, destructive cloud actions, constitution conflicts, product-behaviour questions
+2026-12-03 23:21 | builder | batch 02 end | T004-T006 ticked; T007 not ticked (CLI 3.5 writes supabase/config.jsonc, docs say config.toml); Q: keep supabase/.gitignore?; note: lint rule misses relative imports of lib/data/db
+2026-12-03 23:21 | coordinator | decision | T007: accept config.jsonc (option A, doc rename via planner after commit); keep supabase/.gitignore (output of the init T007 names)
+2026-12-03 23:21 | coordinator | review+audit start | batch 02
+2026-12-03 23:24 | reviewer | verdict batch 02 | PASS; F1 major on TASK TEXT: T005 lint rule misses relative imports of lib/data/db (research.md:105, Principle II)
+2026-12-03 23:24 | auditor | verdict batch 02 | IN SCOPE; agrees F1 is a design gap in T005 text
+2026-12-03 23:24 | coordinator | decision | F1 → planner amends T005 (ban relative paths too) together with T001 sentences and T007 config.jsonc rename; then batch 02b fixes lint rule + ticks T007
+2026-12-03 23:24 | coordinator | close batch 02 | npm test, lint, build pass
