@@ -1,0 +1,70 @@
+# Contract: Route map
+
+Every address in phase 1, who may open it, and what everyone else sees.
+
+## Addresses
+
+| Address | What it is | Who may open it | Guard call |
+|---|---|---|---|
+| `/sign-in` | The list of six sample users | Everyone | public |
+| `/api/status` | Version and health | Everyone | public |
+| `/` | Home | Any signed-in person | `section.view` `home` |
+| `/people` | People (phase 2) | Any signed-in person | `section.view` `people` |
+| `/my-leave` | My leave (phase 3) | Any signed-in person | `section.view` `my_leave` |
+| `/approvals` | Approvals (phase 3) | HR Admin, Manager | `section.view` `approvals` |
+| `/leave-settings` | Leave settings (phase 3) | HR Admin | `section.view` `leave_settings` |
+| `/onboarding` | Onboarding (phase 4) | HR Admin, Manager, Employee while onboarding | `section.view` `onboarding` |
+| `/activity-log` | Activity log (phase 4) | HR Admin | `section.view` `activity_log` |
+| `/assistant` | HR assistant (phase 5) | Any signed-in person | `section.view` `assistant` |
+| anything else | – | – | signed-in check, then "Page not found" |
+
+## What a visitor sees
+
+| Visitor | Allowed address | Address their role may not open | Unknown address |
+|---|---|---|---|
+| Not signed in | – | Sent to `/sign-in` | Sent to `/sign-in` |
+| Signed in | The page | "You don't have access to this" + "Go to Home" | "Page not found" + "Go to Home" |
+| Exited, or the person no longer exists | Sent to `/sign-in` | Sent to `/sign-in` | Sent to `/sign-in` |
+
+- No address ends in a crash or a blank page (FR-013, SC-004).
+- All signed-in pages are sent with `Cache-Control: no-store`.
+
+## Every signed-in page shows (FR-006)
+
+- The app name, "PeopleHub".
+- The person's full name and role ("HR Admin", "Manager", "Employee").
+- The menu: only sections that `can(user, 'section.view', section)` allows, in the order above.
+- A "Switch user" button.
+
+## Placeholder pages (FR-008)
+
+Each section shows its title and one line naming the phase that adds it:
+
+| Section | Text |
+|---|---|
+| Home | "Your home page arrives in phase 4. For now, use the menu to look around." |
+| People | "The employee directory arrives in phase 2." |
+| My leave | "Leave balances and requests arrive in phase 3." |
+| Approvals | "Leave approvals arrive in phase 3." |
+| Leave settings | "Leave types and holidays arrive in phase 3." |
+| Onboarding | "Onboarding checklists arrive in phase 4." |
+| Activity log | "The activity log arrives in phase 4." |
+| HR assistant | "The HR assistant arrives in phase 5." |
+
+## Actions
+
+| Action | From | What it does | Refusals |
+|---|---|---|---|
+| Sign in | `/sign-in`, one button per person: "Sign in as Priya, HR Admin" | Sets the session, goes to `/` | An id that is not one of the six, or an Exited person: back to `/sign-in` with "That person can't sign in." |
+| Switch user | Every signed-in page | Ends the session, goes to `/sign-in` | – |
+
+Both are form posts followed by a full page load.
+
+## The sign-in page (FR-001, FR-002, FR-005)
+
+- Heading: "Sign in to PeopleHub".
+- A notice: "This is a demo. Everyone here is made up, and all data is sample data."
+- Six entries in `demo_login_order`: Priya, Arjun and Sara first, then the three edge-case users.
+  Each shows the button text "Sign in as <first name>, <role>" and the person's label.
+- States: loading; error ("We can't load the sample users. Try again."); empty ("No sample users
+  yet. Load the sample data first.").
