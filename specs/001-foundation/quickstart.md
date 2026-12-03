@@ -6,20 +6,23 @@ scenario in the spec. Scenario numbers such as "US1-2" mean User Story 1, scenar
 ## What you need
 
 - Node.js 22 and npm.
-- Two Supabase projects: `peoplehub-dev` and `peoplehub-live`, both in Singapore.
+- One Supabase project, `peoplehub-dev`, in Singapore. The laptop and the live site both use it.
+  "Enforce SSL on incoming connections" is switched on in its database settings.
 - A Render account, connected to this repository.
 
 ## 1. Set up (once)
 
 1. `npm ci`
 2. Copy `.env.example` to `.env.local` and fill in:
-   - `DATABASE_URL`: dev project → Connect → **Transaction pooler** string.
-   - `DATABASE_ADMIN_URL`: dev project → Connect → **Session pooler** string.
+   - `DATABASE_URL`: the project → Connect → **Transaction pooler** string.
+   - `DATABASE_ADMIN_URL`: the project → Connect → **Session pooler** string.
    - `SESSION_SECRET`: run `openssl rand -base64 32` and paste the result.
    - `COMPANY_TIME_ZONE=Asia/Kolkata`
-3. `npm run db:migrate` creates the nine tables in dev.
-4. `npm run db:seed` loads the sample company. It prints the target first, and refuses if your dev
-   and live settings point at the same database.
+3. `npm run db:migrate` creates the nine tables.
+4. `npm run db:seed` loads the sample company. It prints the target first, and refuses if
+   `DATABASE_ADMIN_URL` and `DATABASE_URL` name different projects.
+
+The live site reads the same database. A seed or a migration changes what it shows at once.
 
 ## 2. Check the rules (no browser needed)
 
@@ -101,7 +104,7 @@ Use one browser window. Tick each line.
 
 ## 6. Check an exit takes effect at once
 
-- [ ] Sign in as Sara. In the dev database, set her status to `exited` with an exit date. Reload.
+- [ ] Sign in as Sara. In the database, set her status to `exited` with an exit date. Reload.
       You are sent to the sign-in list, and Sara is no longer on it. (FR-012)
 - [ ] Run `npm run db:seed` to put the data back.
 
@@ -116,22 +119,23 @@ Use one browser window. Tick each line.
 
 1. `npm run db:seed -- --size 500`
 2. `npm run build && npm start`
-3. `npm run measure`
+3. Open `/sign-in` in the browser once, so the app is warm.
+4. `npm run measure`
 
 - [ ] Every address is under 2 seconds for all six users. (SC-006)
 - [ ] `npm run db:seed` again to return to 150 people.
 
 ## 9. Deploy and check the live site
 
-1. On Render, set `DATABASE_URL`, `SESSION_SECRET` and `COMPANY_TIME_ZONE` for the live project.
-   Put `LIVE_DATABASE_ADMIN_URL` and a copy of the same `SESSION_SECRET` as `LIVE_SESSION_SECRET`
-   in `.env.live.local`.
-2. `npm run db:migrate:live`, then `npm run db:seed:live -- --confirm <live project ref>`.
+1. On Render, set `DATABASE_URL`, `SESSION_SECRET` and `COMPANY_TIME_ZONE` to the same values as
+   `.env.local`.
+2. `npm run db:migrate`, then `npm run db:seed`, so the database is up to date and holds 150 people.
 3. Ship `release/0.1.0` to `main` (see "Open Points" in `plan.md`).
 
 - [ ] `/api/status` on the live URL shows the commit you shipped, within a minute of the deploy
       finishing. (SC-007, FR-022)
 - [ ] Repeat section 4 on the live URL.
-- [ ] `npm run measure -- --url <live URL>` passes on a warm app.
+- [ ] Open `/sign-in` on the live URL once, so the app is warm. Then
+      `npm run measure -- --url <live URL>` passes.
 
 Phase 1 is done when every box above is ticked on the live URL (PRD §7, phase 1 exit).

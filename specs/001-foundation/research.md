@@ -13,11 +13,26 @@ This decision comes first because the others build on it.
 Supabase's connection pooler. We do not use `supabase-js` or the Supabase Data API.
 
 - The app uses `DATABASE_URL`: the pooler in transaction mode, with prepared statements off.
+- Every connection the app and the scripts open is encrypted, and checks the server before it
+  sends the password. It checks the server's certificate against Supabase's public root
+  certificate, kept in git at `supabase/prod-ca-2021.crt` ("Supabase Root 2021 CA", valid to
+  2031), with `rejectUnauthorized: true`. It also sets `require_auth: 'scram-sha-256'`, so it
+  never answers a request for a plain or MD5 password. One helper, `connectionSecurity()` in
+  `lib/data/connection-security.ts`, gives every client the same settings.
+- Why not `ssl: 'require'`: in postgres.js that setting encrypts but does not check the
+  certificate, so an impostor server could ask for the password and get it.
+- Why not `channel_binding: 'require'`: it works only if the pooler offers SCRAM-SHA-256-PLUS, and
+  we have not shown that it does. `require_auth` needs only plain SCRAM. With the certificate
+  check it closes the same gap.
+- In the Supabase dashboard, "Enforce SSL on incoming connections" is switched on, so the server
+  refuses unencrypted connections too.
 - Migrations and the seed use `DATABASE_ADMIN_URL`: the pooler in session mode. It lives only on the
   owner's laptop, never on Render.
+- There is one database. The laptop and the live site both use it (section 7, Environments).
 - Every table has row level security turned on with no policies, and `anon` and `authenticated` have
-  no grants. So the Data API can read nothing, even if a key leaks. The app's own connection owns
-  the tables and is not affected.
+  no grants on the tables, sequences or functions in `public`, now or by default later.
+  `service_role` has no grants on the nine tables. So the Data API can read nothing, even if a key
+  leaks. The app's own connection owns the tables and is not affected.
 
 **Why**: Principles IV and V need real transactions: "approve and check the balance in one
 transaction" and "write the log row in the same transaction". The Data API cannot hold a transaction
@@ -131,8 +146,13 @@ slow or flaky.
 **No stale content after a switch**:
 - Every signed-in page reads the session cookie, so it is rendered fresh for each request and sent
   with `Cache-Control: no-store`.
-- Sign-in and "Switch user" are plain form posts followed by a redirect. That is a full page load,
-  which drops anything the browser's in-page router had kept.
+- Sign-in and "Switch user" are plain form posts to a server action that sets or deletes the
+  session cookie and then redirects. With JavaScript on, the redirect is an in-page navigation,
+  not a full page load. Because the action changed a cookie, Next drops every page the browser's
+  in-page router had kept, and draws the new page for the new person. (Next's own docs:
+  `node_modules/next/dist/docs/app/guides/redirecting.md:83` and
+  `node_modules/next/dist/docs/app/glossary.md:51`.) Without JavaScript the form post is a normal
+  full page load.
 - A small script reloads the page if the browser restores it from its back-forward cache
   (`pageshow` with `persisted`). So Back after a switch shows the new person's page or the sign-in
   list, never the previous person's content.
@@ -214,21 +234,21 @@ on the server's own time zone.
   onboarding employee; exactly 20 leave requests (data-model.md has every count); one leave policy; an empty activity log. Emails end in `@peoplehub.example`, a domain
   reserved for examples. No salary, no ID numbers, no real people.
 - **Speed**: about 2,500 rows in a few batched inserts. Expect seconds, far under 2 minutes.
-- **Safe on the live database**:
-  - It never runs against live by accident: the live run is a separate command
-    (`npm run db:seed:live`) that reads a separate setting.
+- **Safe on the one database**:
   - It always prints the target (host and project ref, never the password) before it writes.
-  - Dev needs no `--confirm`, because the dev database is remote too and the flag would become a
-    habit. Instead, dev refuses to run if `DATABASE_ADMIN_URL` and `LIVE_DATABASE_ADMIN_URL` point
-    at the same database. Supabase's pooler host is shared between projects, so "same database"
-    means the same host **and** the same user name (`postgres.<project ref>`).
-  - Live needs `--confirm <live project ref>`, matched exactly.
+  - It refuses to run against an unexpected project. The expected project is the one the app
+    reads: `DATABASE_ADMIN_URL` and `DATABASE_URL` must name the same project. Supabase's pooler
+    host is shared between projects, so "same project" means the same project ref in the user
+    name (`postgres.<project ref>`).
+  - It needs no `--confirm`: the flag would be typed on every run and become a habit.
   - It stops if the database is not on the latest migration
     (`supabase_migrations.schema_migrations`).
-  - `--size 500` (for the speed test) is refused on live.
 
-**Environments**: two free Supabase projects, `peoplehub-dev` for daily work and `peoplehub-live`
-for Render. No Docker is needed. Migrations go to each with the Supabase CLI.
+**Environments**: one free Supabase project, `peoplehub-dev`. The laptop and the Render site both
+use it, so there is one `.env.local` and no second set of settings. No Docker is needed.
+Migrations go to it with the Supabase CLI. What follows from sharing it: a seed or a migration
+run from the laptop changes what the live site shows at once. That is accepted, because all data
+is sample data and the seed restores it with one command.
 
 **Turned down**: *`supabase/seed.sql`* (it only runs with the local Docker setup, and SQL cannot
 easily generate 150 linked people); *seeding inside the Render build* (a deploy must never wipe data).
@@ -258,13 +278,14 @@ only" in Clarifications); *always answering 200* (a broken deploy would go live)
 
 **Decision**: measure it, with a script, on a production build.
 
-- Load the dev database with `npm run db:seed -- --size 500`.
+- Load the database with `npm run db:seed -- --size 500`. The live site shows 500 people until
+  the next `npm run db:seed`.
 - `npm run measure` acts as each of the six users and loads every address five times. It prints
   the median and the slowest time per address and fails if any is 2 seconds or more.
 - It does not post the sign-in form: a server action has a hidden id that changes with each build.
   Instead it makes each session cookie itself with `signSession(id, secret)`. The six ids come
-  from `generateCompany`, which gives the same ids every time. Locally the secret is
-  `SESSION_SECRET`; for the live URL it is `LIVE_SESSION_SECRET` from `.env.live.local`.
+  from `generateCompany`, which gives the same ids every time. The secret is `SESSION_SECRET`.
+  Render is given the same value as `.env.local`, so the same cookies work on the live URL.
 - Run it against a local production build and again against the live URL after deploy.
 - Why it will pass: each request makes one primary-key lookup for the session, and the sign-in
   list reads six rows through an index. Indexes on manager, department and status are in place for
@@ -282,13 +303,11 @@ region (Singapore).
 | Variable | Where | What it is |
 |---|---|---|
 | `DATABASE_URL` | Render, laptop | App connection (pooler, transaction mode). Secret |
-| `SESSION_SECRET` | Render, laptop | 32 or more random bytes for signing the cookie. Secret |
+| `SESSION_SECRET` | Render, laptop | 32 or more random bytes for signing the cookie. The same value in both places. Secret |
 | `COMPANY_TIME_ZONE` | Render, laptop | `Asia/Kolkata`. Not secret |
 | `NODE_VERSION` | Render | `22` |
 | `RENDER_GIT_COMMIT` | Render (set by Render) | The deployed version |
-| `DATABASE_ADMIN_URL` | laptop only | Migrations and seed for the dev project. Secret |
-| `LIVE_DATABASE_ADMIN_URL` | laptop only | Migrations and seed for the live project. Secret |
-| `LIVE_SESSION_SECRET` | laptop only | A copy of Render's `SESSION_SECRET`, for `measure` on the live URL. Secret |
+| `DATABASE_ADMIN_URL` | laptop only | Migrations, seed and `db:check`. Secret |
 
 - No variable starts with `NEXT_PUBLIC_`. A test scans the repo and fails if one appears.
 - `lib/config.ts` reads the variables once and stops the app with a clear message if one is

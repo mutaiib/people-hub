@@ -1,0 +1,92 @@
+// Times every address for all six sign-in users: npm run measure (research.md section 9, SC-006).
+// --url picks the site (default http://localhost:3000). It reads pages only and changes nothing.
+
+import { parseArgs } from "node:util";
+import { SECTIONS } from "@/lib/domain/sections";
+import { signSession } from "@/lib/domain/session-token";
+import { generateCompany } from "@/lib/seed/generate";
+
+const LOADS = 5;
+const LIMIT_MS = 2000;
+// A request that never answers must not hang the run.
+const GIVE_UP_MS = 30_000;
+
+// Every address in contracts/routes.md. The last one stands for "anything else".
+const PUBLIC_ADDRESSES = ["/sign-in", "/api/status"];
+const ADDRESSES = [...PUBLIC_ADDRESSES, ...SECTIONS.map((section) => section.href), "/no-such-page"];
+
+/** Loads one address and returns the time until the whole answer has arrived. */
+async function load(base: URL, path: string, cookie: string): Promise<number> {
+  const started = performance.now();
+  const response = await fetch(new URL(path, base), {
+    headers: { cookie },
+    redirect: "manual",
+    signal: AbortSignal.timeout(GIVE_UP_MS),
+  });
+  await response.arrayBuffer();
+  const time = performance.now() - started;
+
+  const location = response.headers.get("location");
+  const toSignIn = location !== null && new URL(location, base).pathname === "/sign-in";
+  if (!PUBLIC_ADDRESSES.includes(path) && toSignIn) {
+    throw new Error(
+      `${path} sent a signed-in person to /sign-in. SESSION_SECRET does not match the site's secret.`,
+    );
+  }
+  // A fast error or redirect is not a page, so its time would prove nothing.
+  const notFound = path === "/no-such-page" && response.status === 404;
+  if (response.status !== 200 && !notFound) {
+    throw new Error(`${path} answered ${response.status}.`);
+  }
+  return time;
+}
+
+function median(times: number[]): number {
+  const sorted = [...times].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
+async function main() {
+  const { values } = parseArgs({
+    options: { url: { type: "string", default: "http://localhost:3000" } },
+  });
+  const base = new URL(values.url);
+
+  const secret = process.env.SESSION_SECRET;
+  if (!secret) throw new Error("Missing setting: SESSION_SECRET. See .env.example.");
+
+  // The ids are the same at every size and on every day, so any date will do.
+  const users = generateCompany({ size: 150, today: "2026-01-01" })
+    .employees.filter((employee) => employee.demo_login_order !== null)
+    .sort((a, b) => a.demo_login_order! - b.demo_login_order!);
+
+  console.log(`Measuring ${base.origin}: ${ADDRESSES.length} addresses, ${users.length} users, ${LOADS} loads each.`);
+  const times = new Map<string, number[]>(ADDRESSES.map((path) => [path, []]));
+  for (const user of users) {
+    const cookie = `ph_session=${signSession(user.id, secret)}`;
+    for (const path of ADDRESSES) {
+      for (let i = 0; i < LOADS; i++) times.get(path)!.push(await load(base, path, cookie));
+    }
+  }
+
+  const ms = (time: number) => `${Math.round(time)} ms`.padStart(10);
+  console.log(`${"Address".padEnd(18)}${"Median".padStart(10)}${"Slowest".padStart(10)}`);
+  for (const [path, list] of times) {
+    console.log(`${path.padEnd(18)}${ms(median(list))}${ms(Math.max(...list))}`);
+  }
+
+  const slow = [...times].filter(([, list]) => Math.max(...list) >= LIMIT_MS).map(([path]) => path);
+  if (slow.length > 0) {
+    console.log(`FAIL: ${LIMIT_MS / 1000} seconds or more: ${slow.join(", ")}`);
+    process.exitCode = 1;
+  } else {
+    console.log(`PASS: every load took less than ${LIMIT_MS / 1000} seconds.`);
+  }
+}
+
+main().catch((error: unknown) => {
+  const cause = error instanceof Error && error.cause instanceof Error ? ` (${error.cause.message})` : "";
+  console.error(error instanceof Error ? `${error.message}${cause}` : error);
+  process.exitCode = 1;
+});
