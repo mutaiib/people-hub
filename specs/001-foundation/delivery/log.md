@@ -166,3 +166,11 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 02:42 | reviewer | verdict batch 16 | PASS
 2026-12-04 02:42 | auditor | verdict batch 16 | IN SCOPE
 2026-12-04 02:42 | coordinator | close batch 16 | CLOSE: PASS
+2026-12-04 02:42 | coordinator | process slip | eslint.config.test.ts missed by batch 16 commit path list; added in follow-up commit
+2026-12-04 02:42 | coordinator | batch 17 start | T052, T053
+2026-12-04 04:18 | owner | decision | coordinator runs the release flow for every phase (release/X.Y.0 → main → live checks → tag → develop), logs each step, reports after
+2026-12-04 04:19 | builder | batch 17 end | T052 (no write outside scripts/), T053 all quickstart 2-8 pass; SC-006 first cold /sign-in 3.5 s, warm run pass
+2026-12-04 04:19 | coordinator | decision | SC-006 measured on a warm app as plan.md Performance Goals says; A9: quickstart section 8 and 9 say 'open the app once before measuring' (planner, docs only)
+2026-12-04 04:20 | reviewer | verdict batch 17 | PASS
+2026-12-04 04:20 | auditor | verdict batch 17 | IN SCOPE
+2026-12-04 04:20 | coordinator | close batch 17 | CLOSE: PASS

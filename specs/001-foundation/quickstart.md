@@ -119,7 +119,8 @@ Use one browser window. Tick each line.
 
 1. `npm run db:seed -- --size 500`
 2. `npm run build && npm start`
-3. `npm run measure`
+3. Open `/sign-in` in the browser once, so the app is warm.
+4. `npm run measure`
 
 - [ ] Every address is under 2 seconds for all six users. (SC-006)
 - [ ] `npm run db:seed` again to return to 150 people.
@@ -134,6 +135,7 @@ Use one browser window. Tick each line.
 - [ ] `/api/status` on the live URL shows the commit you shipped, within a minute of the deploy
       finishing. (SC-007, FR-022)
 - [ ] Repeat section 4 on the live URL.
-- [ ] `npm run measure -- --url <live URL>` passes on a warm app.
+- [ ] Open `/sign-in` on the live URL once, so the app is warm. Then
+      `npm run measure -- --url <live URL>` passes.
 
 Phase 1 is done when every box above is ticked on the live URL (PRD §7, phase 1 exit).
