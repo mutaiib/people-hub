@@ -60,7 +60,8 @@ Each section shows its title and one line naming the phase that adds it:
 | Sign in | `/sign-in`, one button per person: "Sign in as Priya, HR Admin" | Sets the session, goes to `/` | An id that is not one of the six, or an Exited person: back to `/sign-in` with "That person can't sign in." |
 | Switch user | Every signed-in page | Ends the session, goes to `/sign-in` | – |
 
-Both are form posts followed by a full page load.
+Both are form posts. The new page appears without a full page load. Because each action sets or
+deletes the session cookie, the browser drops every page it had kept for the previous person.
 
 Sign-in decides with one pure rule, `checkSignIn(employeeId, demoUsers)` in
 `lib/domain/sign-in.ts`. It refuses a value that is not a UUID, an id that is not one of the six

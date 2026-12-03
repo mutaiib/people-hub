@@ -103,3 +103,7 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 00:45 | reviewer | verdict batch 10 | PASS; D1 minor docs: 'full page load' wording vs in-page navigation
 2026-12-04 00:45 | auditor | verdict batch 10 | IN SCOPE
 2026-12-04 00:45 | coordinator | close batch 10 | test, lint, build pass; T031 left unticked until its one line (signed-out unknown address) is closed by T034
+2026-12-04 00:46 | coordinator | amendment A6 → planner | Foundational review F1 (TLS verify + SCRAM; Supabase Root 2021 CA verified with verify-full on both URLs; enable Supabase 'Enforce SSL'), F2 (session.ts test task), F3 (comment), batch 10 D1 (in-page navigation wording)
+2026-12-04 00:53 | coordinator | media | phase 1 walkthrough v1: people-hub-media/phase-1/phase-1-sign-in-and-roles.mp4 (13 scenes, 51 s), shots retaken by coordinator at 1440x810 in its own browser session; builder's T031 raw shots replaced
+2026-12-04 00:53 | planner | A6 applied | T014a (connectionSecurity(): CA verify + require_auth scram-sha-256), T023a [Rule] session test, F3 comment, D1 wording (in-page navigation), T008 Enforce SSL step, T031 note; analyze 0 critical
+2026-12-04 00:53 | coordinator | decision | Z1 builder adds supabase/prod-ca-2021.crt from coordinator's verified download (fingerprint check); Z2 apply: T041 makes db-migrate.sh pass sslmode=verify-full + sslrootcert; Z3, Z4 accepted

@@ -13,7 +13,19 @@ This decision comes first because the others build on it.
 Supabase's connection pooler. We do not use `supabase-js` or the Supabase Data API.
 
 - The app uses `DATABASE_URL`: the pooler in transaction mode, with prepared statements off.
-- Every connection the app and the scripts open asks for an encrypted link (`ssl: 'require'`).
+- Every connection the app and the scripts open is encrypted, and checks the server before it
+  sends the password. It checks the server's certificate against Supabase's public root
+  certificate, kept in git at `supabase/prod-ca-2021.crt` ("Supabase Root 2021 CA", valid to
+  2031), with `rejectUnauthorized: true`. It also sets `require_auth: 'scram-sha-256'`, so it
+  never answers a request for a plain or MD5 password. One helper, `connectionSecurity()` in
+  `lib/data/connection-security.ts`, gives every client the same settings.
+- Why not `ssl: 'require'`: in postgres.js that setting encrypts but does not check the
+  certificate, so an impostor server could ask for the password and get it.
+- Why not `channel_binding: 'require'`: it works only if the pooler offers SCRAM-SHA-256-PLUS, and
+  we have not shown that it does. `require_auth` needs only plain SCRAM. With the certificate
+  check it closes the same gap.
+- In the Supabase dashboard, "Enforce SSL on incoming connections" is switched on, so the server
+  refuses unencrypted connections too.
 - Migrations and the seed use `DATABASE_ADMIN_URL`: the pooler in session mode. It lives only on the
   owner's laptop, never on Render.
 - There is one database. The laptop and the live site both use it (section 7, Environments).
@@ -134,8 +146,13 @@ slow or flaky.
 **No stale content after a switch**:
 - Every signed-in page reads the session cookie, so it is rendered fresh for each request and sent
   with `Cache-Control: no-store`.
-- Sign-in and "Switch user" are plain form posts followed by a redirect. That is a full page load,
-  which drops anything the browser's in-page router had kept.
+- Sign-in and "Switch user" are plain form posts to a server action that sets or deletes the
+  session cookie and then redirects. With JavaScript on, the redirect is an in-page navigation,
+  not a full page load. Because the action changed a cookie, Next drops every page the browser's
+  in-page router had kept, and draws the new page for the new person. (Next's own docs:
+  `node_modules/next/dist/docs/app/guides/redirecting.md:83` and
+  `node_modules/next/dist/docs/app/glossary.md:51`.) Without JavaScript the form post is a normal
+  full page load.
 - A small script reloads the page if the browser restores it from its back-forward cache
   (`pageshow` with `persisted`). So Back after a switch shows the new person's page or the sign-in
   list, never the previous person's content.

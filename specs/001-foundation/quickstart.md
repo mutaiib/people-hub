@@ -7,6 +7,7 @@ scenario in the spec. Scenario numbers such as "US1-2" mean User Story 1, scenar
 
 - Node.js 22 and npm.
 - One Supabase project, `peoplehub-dev`, in Singapore. The laptop and the live site both use it.
+  "Enforce SSL on incoming connections" is switched on in its database settings.
 - A Render account, connected to this repository.
 
 ## 1. Set up (once)

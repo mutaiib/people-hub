@@ -176,6 +176,7 @@ lib/
 │   └── guard.ts                # authorize(); the only maker of grants
 ├── data/                       # The only code that touches the database
 │   ├── db.ts                   # The postgres client
+│   ├── connection-security.ts  # Certificate check and SCRAM-only, for every client
 │   ├── employees.ts            # Sign-in list, session lookup
 │   └── status.ts               # Database ping
 └── seed/
@@ -189,6 +190,7 @@ scripts/
 
 supabase/
 ├── config.jsonc
+├── prod-ca-2021.crt            # Supabase's public root certificate
 └── migrations/<timestamp>_foundation.sql
 
 tests/
