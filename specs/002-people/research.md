@@ -203,8 +203,18 @@ sends `q`, `department` and `status` in the address (`/people?q=arj&status=exite
 - Order: by name, then by email.
 - No paging. The page shows every match and a count ("142 people").
 
-**Why**: a form with an address works without browser code, can be bookmarked, and the Back
-button works. With 500 rows, a "contains" search needs no special index and takes a few
+The filter form, `components/people/directory-filters.tsx`, is a small client component
+(amendment B3, coordinator ruling 2026-12-04 05:19). The Astryx text field and selects hold
+their value in React state, so in a server component they could not be changed. It still submits
+a plain GET form to `/people`, imports nothing from `lib/data` or `lib/auth`, and refills from
+the address. The page, the table and the query stay on the server. The cost: the fields need
+browser code to be changed; a typed or bookmarked address works without it.
+
+**Turned down for the form**: plain `<input>` and `<select>` elements, which would break "Astryx
+components only" (Principle VIII).
+
+**Why**: a form with an address can be bookmarked, the Back button works, and the search itself
+runs on the server. With 500 rows, a "contains" search needs no special index and takes a few
 milliseconds. One page of 500 rows is well inside the 2-second target and `measure` checks it.
 
 **Turned down**: *search as you type* (needs browser code and a debounce, for a gain nobody asked

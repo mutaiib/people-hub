@@ -56,9 +56,10 @@ Run `npm run dev` and open http://localhost:3000. Tick each line.
       (US2-5) To see "On leave", first run this in the database, then reload the page. It
       gives Sara one approved day of leave today:
       `insert into leave_requests (id, employee_id, leave_type_id, start_date, end_date, status,
-      decided_by, decided_at) select gen_random_uuid(), '<Sara's id>', id, current_date,
-      current_date, 'approved', '<Priya's id>', now() from leave_types where code = 'annual';`
-      Reload the sample data afterwards.
+      decided_by, decided_at) select gen_random_uuid(), '<Sara's id>', id, (now() at time zone 'Asia/Kolkata')::date,
+      (now() at time zone 'Asia/Kolkata')::date, 'approved', '<Priya's id>', now() from leave_types where code = 'annual';`
+      Reload the sample data afterwards. The date is today in the company time zone; if
+      `COMPANY_TIME_ZONE` is not `Asia/Kolkata`, put its value in both places.
 - [ ] Open Sara's profile. You don't see her phone or emergency contact. (FR-009)
 - [ ] Open Meera's profile. Her 12 direct reports show no "Working" or "On leave". (FR-010)
 - [ ] There is no "Add employee", "Edit" or "Exit employee" button anywhere. The four typed
@@ -95,6 +96,9 @@ Run `npm run dev` and open http://localhost:3000. Tick each line.
 - [ ] Type `/people/<their id>/edit`. It says their record can't be changed. (FR-018)
 - [ ] Move one manager's reports to someone else, one by one, then exit that manager. It works.
       (US5-3)
+- [ ] Open Amar Patel's profile. Aditi Reddy, who is Exited, is not in his direct reports, though
+      her own profile still names him as her manager. Exit a manager whose only remaining report
+      is Exited (move the others first). It works. (FR-021, ER-4, amendment B3)
 
 ### The log (in the database)
 

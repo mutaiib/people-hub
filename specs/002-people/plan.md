@@ -182,7 +182,7 @@ app/(app)/people/
 
 components/people/
 ├── text.ts                   + Labels, messages and notices from contracts/routes.md
-├── directory-filters.tsx     + The search form (plain GET form)
+├── directory-filters.tsx     + The search form (plain GET form; client component, B3)
 ├── directory-table.tsx       + The table and its empty states
 ├── status-badge.tsx          + Status label as a badge
 ├── profile.tsx               + Job details, contact details, direct reports

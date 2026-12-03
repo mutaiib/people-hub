@@ -29,3 +29,13 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 05:00 | reviewer/auditor | verdict batch 02 round 1 | PASS / IN SCOPE
 2026-12-04 05:00 | coordinator | close batch 02 | CLOSE: PASS
 2026-12-04 05:01 | planner | B2 | 11 answers: 1,3,6,7,10,11 docs changed; 2,4,5,8 accepted; 9 helper call is needed by T033/T042 — removed in fix round, re-added when T033 does, per its task text
+2026-12-04 05:01 | coordinator | phase end foundational | reviewer runs code-review + security-review on a399f2a..HEAD into phase-foundational-reviewer.md; builder /clear
+2026-12-04 05:01 | coordinator | batch 03 start | T020-T029 (US1 directory, US2 profile)
+2026-12-04 05:17 | builder | batch 03 end | T020-T029 ticked; 25 files green; 4 questions
+2026-12-04 05:17 | coordinator | routing | batch 03 Q1 (Exited people still counted as direct reports, blocks exit/role change of their managers) + Q2-Q4 → planner B3, answered before batch 05 (T042 onward)
+2026-12-04 05:19 | reviewer | verdict batch 03 | PASS; TEST-FIRST re-ran
+2026-12-04 05:19 | auditor | verdict batch 03 | OUT OF SCOPE: directory-filters is a client component (T023 says server)
+2026-12-04 05:19 | coordinator | ruling | accept the client component (Astryx inputs keep value in React state; still a GET form to /people, no lib/data or lib/auth import); planner records it in T023 + research.md 6 within B3 (docs follow, as deviation was declared)
+2026-12-04 05:20 | planner | B3 | direct report = manager is X and not Exited, everywhere; countDirectReports() (pure, test-first) amends ticked T014/T015 and reads in T022; filter form client component recorded; quickstart uses company date
+2026-12-04 05:20 | coordinator | decisions | B3 code built in batch 04 (re-opened parts of T014/T015/T022 as 'B3'); U1 one Assumptions line in spec.md (planner); U2 accept data-model email rule as is
+2026-12-04 05:20 | coordinator | close batch 03 | CLOSE: PASS

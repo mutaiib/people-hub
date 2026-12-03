@@ -115,7 +115,8 @@ The employee, the tasks and the log row are saved together or not at all (FR-014
 2. Check the input. Load the same lists as for add.
 3. Refuse with field errors if: a field fails its rule; the email is taken by **another** person;
    the department does not exist; `checkManager` refuses (only when the manager changed);
-   `checkRoleChange` refuses.
+   `checkRoleChange` refuses. The count it gets is `countDirectReports` (section 3): Exited
+   reports are not counted (B3).
 4. `diffFields(current, new)`. If nothing changed → `no_change`.
 5. Update only the changed columns and `updated_at`. Return `saved` with `employee.edit` and the
    diff.
@@ -125,8 +126,11 @@ manager no longer qualifies.
 
 ### `exitEmployee(grant, today)` · grant `employee.exit`
 
-1. Lock. Load the current row and its direct reports. None → `formError: 'not_found'`.
-2. `checkExit`. Refuse with `formError: 'already_exited'` or `'exit_has_reports'`.
+1. Lock. Load the current row. None → `formError: 'not_found'`. Load the `id`, `manager_id`,
+   `role`, `status` and `full_name` of every person whose `manager_id` is this person, Exited
+   ones included. The query does not filter by status: the pure rule decides who counts.
+2. `countDirectReports` (section 3) gives the count, leaving out Exited people (B3). Then
+   `checkExit`. Refuse with `formError: 'already_exited'` or `'exit_has_reports'`.
 3. Update: `status = 'exited'`, `exit_date = today`, `demo_login_order = null`,
    `demo_login_note = null`, `updated_at`. `today` is passed in by the caller from
    `todayInZone(COMPANY_TIME_ZONE, new Date())`.
@@ -203,7 +207,8 @@ decideOwnContact(current: EmployeeRow, raw)
   `changed: false`; one field changed → `set` and the log hold only that field; own email kept →
   ok; email of another person → `email_taken`; own manager → `manager_self`; a loop →
   `manager_loop` with both names; manager unchanged but no longer allowed, job title changed →
-  ok; role to Employee with reports → `role_has_reports` with the count; status in `raw` is
+  ok; role to Employee with reports → `role_has_reports` with the count; role to Employee when
+  the only reports are Exited → ok, and with 2 Active and 1 Exited → count 2 (B3); status in `raw` is
   ignored.
 - `decideExit`: `current` null → `not_found`; already Exited → `already_exited` with the first
   name in `names.first`; 1 and 12 reports
@@ -222,7 +227,9 @@ A cast object is refused by `assertGrant` and `grantedEmployeeId`.
 and `editOwnContact`, the row loaded and updated is the grant's target and a grant whose target
 is not an employee throws; the lock is the first query; a refusal runs no `insert` or `update` and writes no log row; a save runs its writes and
 exactly one `activity_log` insert through the same handle; error `23505` on the email index
-(`constraint_name` `employees_work_email_lower_key`) becomes `email_taken`.
+(`constraint_name` `employees_work_email_lower_key`) becomes `email_taken`; `exitEmployee` when
+the only report row loaded is Exited → the exit is saved, and when one Active and one Exited row
+are loaded → `exit_has_reports` with count 1 (B3).
 
 ### `reporting.ts`
 
@@ -231,6 +238,8 @@ type Person = { id: string; managerId: string | null; role: Role; status: Employ
 
 checkManager(employeeId: string | null, managerId: string | null, people: Person[])
   → { ok: true } | { ok: false; reason: 'manager_self' | 'manager_loop' | 'manager_required' | 'manager_not_allowed'; chain?: string[] }
+
+countDirectReports(personId: string, people: Person[]) → number     // B3: Exited people are not counted
 
 checkRoleChange(newRole: Role, directReportCount: number)
   → { ok: true } | { ok: false; reason: 'role_has_reports'; count: number }
@@ -250,6 +259,11 @@ checkExit(status: EmployeeStatus, directReportCount: number)
   uses the first and the last.
 - The walk stops after `people.length` steps, so bad data that already has a loop can't hang it.
 
+`countDirectReports(personId, people)` (amendment B3) is the one place that says who counts as a
+direct report: a person whose `managerId` is `personId` and whose status is not `exited`
+(`data-model.md`, "Who counts as a direct report"). `decideEdit` and `exitEmployee` get their
+count from it, and pass that count to `checkRoleChange` and `checkExit`. Those two do not change.
+
 `checkExit` checks in this order (amendment B2): status `exited` → `already_exited`; then a count
 above 0 → `exit_has_reports`. `count` is the number it was given, in both cases.
 
@@ -260,7 +274,9 @@ manager whose role is HR Admin (ok); an id that is not in the list; data that al
 loop (returns, does not hang); an add (`employeeId` null). `checkRoleChange`: to Employee with 0
 reports (ok), with 1, with 12; to Manager with 12 (ok); HR Admin to Employee with 3. `checkExit`:
 0 reports (ok), 1, 12, already Exited, an Onboarding person with 0 (ok), an Exited person with 2
-reports → `already_exited` (B2).
+reports → `already_exited` (B2). `countDirectReports` (B3): nobody reports → 0; 3 Active reports
+→ 3; 2 Active, 1 Onboarding and 1 Exited → 3; only Exited reports → 0; other people's reports
+and the person themselves are not counted.
 
 ### `onboarding-copy.ts`
 
@@ -340,9 +356,9 @@ calls `grantedEmployeeId(grant, …allowed actions)` and reads that person only.
 |---|---|---|
 | `listDirectory(grant, { q, departmentId, status })` | `employee.list` | Directory rows (data-model), by name |
 | `listDepartments(grant)` | `employee.list`, `employee.create` or `employee.edit` | `id`, `name`, by name |
-| `getProfile(grant)` | `employee.view` | The granted person's profile fields and direct reports, or null |
+| `getProfile(grant)` | `employee.view` | The granted person's profile fields and direct reports (not Exited ones: `status <> 'exited'`, B3), or null |
 | `getContact(grant)` | `employee.view_contact`, `employee.edit` or `employee.edit_own_contact` | `phone`, `emergencyContact` |
-| `listReportsOnLeave(grant, today)` | `employee.view_team_today` | The ids of the granted person's direct reports who are on leave today |
+| `listReportsOnLeave(grant, today)` | `employee.view_team_today` | The ids of the granted person's direct reports (not Exited ones, B3) who are on leave today |
 | `listManagerChoices(grant)` | `employee.create` or `employee.edit` | `id`, `fullName`, `jobTitle`, by name |
 | `getEmployeeForEdit(grant)` | `employee.edit` | The granted person's editable fields, plus `status` |
 

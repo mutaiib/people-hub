@@ -78,7 +78,8 @@ the first part.
     "Onboarding", "Active", "Exited". Parameter `status` (`onboarding`, `active`, `exited`).
   - Button: "Search"
   - Shown only when a search or filter is set, a link to `/people`: "Clear search"
-- Count, above the table: "1 person" or "<n> people"
+- Count, above the table: "1 person" or "<n> people". With no rows there is no count; the empty
+  or no-results text below stands alone.
 - Table columns: "Name", "Job title", "Department", "Manager", "Status"
   - Name links to `/people/<id>`.
   - Manager links to the manager's profile, or shows "No manager".
@@ -126,7 +127,8 @@ Rows: everyone the filters allow, by name. With no status chosen, Onboarding and
   - "Emergency contact"
   - An empty value shows "Not added".
 - Section, heading 2: "Direct reports"
-  - One row per direct report, by name: the name as a link, and the job title.
+  - One row per direct report, by name: the name as a link, and the job title. Exited people are
+    not listed (`data-model.md`, "Who counts as a direct report").
   - When `employee.view_team_today` is allowed, each row also shows "Working" or "On leave".
   - With no direct reports: "Nobody reports to <first name>."
 
@@ -188,7 +190,7 @@ Rows: everyone the filters allow, by name. With no status chosen, Onboarding and
   - Text: "<first name> will no longer be able to sign in. Their record stays, and you can find it
     with the Exited filter. You can't undo this."
   - Buttons: "Exit employee" (submit) and a link "Cancel" → `/people/<id>`
-- When people report to them: no button. Show the `exit_has_reports` message and the link "Back to
+- When people report to them (Exited people do not count): no button. Show the `exit_has_reports` message and the link "Back to
   <first name>'s profile".
 - When the person is already Exited: no button. Show the `already_exited` message and the same
   link.

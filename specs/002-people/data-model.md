@@ -59,9 +59,17 @@ The words shown for each key are in `contracts/routes.md`.
 | Manager exists | the chosen manager is not an employee | `manager_required` |
 | Manager not Exited | the chosen manager's status is `exited` | `manager_not_allowed` |
 | Manager's role | the chosen manager's role is `employee` | `manager_not_allowed` |
-| Role change | the new role is `employee` and at least one person reports to them | `role_has_reports` |
-| Exit | at least one person reports to them | `exit_has_reports` |
+| Role change | the new role is `employee` and at least one direct report (see below) | `role_has_reports` |
+| Exit | at least one direct report (see below) | `exit_has_reports` |
 | Exit twice | the person is already Exited | `already_exited` |
+
+**Who counts as a direct report** (amendment B3): a person whose `manager_id` is this person
+**and whose status is not `exited`**. This one meaning holds everywhere: the "Direct reports" list
+on a profile, "Working or On leave", the exit rule, the role-change rule and every count in a
+message. An exit keeps the Exited person's `manager_id` (FR-022), and their own profile still
+names that manager. But they are no longer counted or listed under the manager. Without this, a
+manager with an Exited report could never be exited or made an Employee, because an Exited record
+can't be edited to move it (FR-018, ER-4).
 
 The database still refuses `manager_id = id` by itself (001, the check
 `employees_not_own_manager`). Loops are refused only by the rule, which runs under the people lock
@@ -124,7 +132,8 @@ One row per saved change. `actor_id` is the signed-in person. `entity_type` is `
 | On leave today | ids of direct reports with an `approved` request where `start_date <= today <= end_date` |
 | Manager list | `id`, `full_name`, `job_title` of people who are not Exited and whose role is `manager` or `hr_admin`, by name |
 
-Direct reports on a profile exclude nobody: an Exited person has none, because of the exit rule.
+Direct reports on a profile leave out Exited people (see "Who counts as a direct report"). An
+Exited person's own profile lists none, because of the exit rule.
 
 ## Sample data
 

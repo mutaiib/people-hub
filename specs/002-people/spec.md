@@ -443,6 +443,10 @@ Phase 2 adds no new kind of record. It uses five of the nine from phase 1.
   same leave view for everyone, so HR gets it too.
 - **Reports are moved one at a time.** To exit a manager, HR edits each direct report's manager.
   A screen that moves a whole team at once is not in the PRD.
+- **An Exited person is no longer anyone's direct report.** They keep their manager on their own
+  profile, but they are not listed or counted under that manager. So an Exited report never
+  blocks a manager's exit or role change (FR-021, FR-025; an Exited record can't be moved,
+  FR-018).
 - **Direct reports only.** A profile lists direct reports, not their reports. A manager's rights
   cover direct reports only, as in phase 1.
 - **Rules as in phase 1.** An Exited person can't sign in and has no rights. The sign-in list and
