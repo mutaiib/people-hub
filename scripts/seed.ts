@@ -8,20 +8,8 @@ import { parseArgs } from "node:util";
 import postgres from "postgres";
 import { connectionSecurity } from "@/lib/data/connection-security";
 import { todayInZone } from "@/lib/domain/dates";
-import { generateCompany, type Company } from "@/lib/seed/generate";
+import { generateCompany, TABLES, type Company } from "@/lib/seed/generate";
 import { validateCompany } from "@/lib/seed/validate";
-
-const TABLES = [
-  "departments",
-  "employees",
-  "leave_types",
-  "leave_allocations",
-  "leave_requests",
-  "holidays",
-  "onboarding_tasks",
-  "activity_log",
-  "policy_documents",
-] as const;
 
 // Exit codes (contracts/seed.md).
 const BAD_DATA = 1;

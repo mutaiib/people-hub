@@ -13,14 +13,20 @@ const APP = join(ROOT, "app");
 /** The only files that may run without a signed-in person (contracts/routes.md). */
 const PUBLIC_FILES = ["app/sign-in/page.tsx", "app/sign-in/actions.ts", "app/api/status/route.ts"];
 
-const GUARDED_NAMES = new Set(["page.tsx", "route.ts", "actions.ts"]);
+// Pages and route handlers in any file type Next.js serves, and the server action files.
+const GUARDED_NAME = /^((page|route)\.[jt]sx?|actions\.ts)$/;
+const CODE_FILE = /\.[cm]?[jt]sx?$/;
+// A "use server" directive, at the top of a file or inside a function, on its own line or not.
+// Each one makes a server action: an address anyone can post to, whatever page it sits in.
+// It is found at the start of a line or just after "{" or ";". A false match only fails the test.
+const USE_SERVER = /(^|[{;])\s*["']use server["']/m;
 
-/** Every page.tsx, route.ts and actions.ts under app/, as repo paths with forward slashes. */
-function guardedFiles(dir: string): string[] {
+/** Every file under dir whose name matches, as repo paths with forward slashes. */
+function filesNamed(dir: string, name: RegExp): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) return guardedFiles(path);
-    if (!GUARDED_NAMES.has(entry.name)) return [];
+    if (entry.isDirectory()) return filesNamed(path, name);
+    if (!name.test(entry.name)) return [];
     return [relative(ROOT, path).split(sep).join("/")];
   });
 }
@@ -33,7 +39,7 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-const FILES = guardedFiles(APP);
+const FILES = filesNamed(APP, GUARDED_NAME);
 
 describe("guard coverage", () => {
   it("finds the pages to check", () => {
@@ -50,6 +56,27 @@ describe("guard coverage", () => {
     expect(unguarded, `These files call neither authorize( nor requireUser(: ${unguarded.join(", ")}`).toEqual(
       [],
     );
+  });
+
+  // The check above reads whole files. A server action written inside a page or a component would
+  // pass it on the page's own authorize( call, so server actions may live only in actions.ts (T050).
+  it('"use server" appears only in app/**/actions.ts, so the check above sees every server action', () => {
+    const misplaced = ["app", "components", "lib"]
+      .flatMap((dir) => filesNamed(join(ROOT, dir), CODE_FILE))
+      .filter((file) => USE_SERVER.test(read(file)))
+      .filter((file) => !(file.startsWith("app/") && file.endsWith("/actions.ts")));
+    expect(misplaced, `Server actions outside app/**/actions.ts: ${misplaced.join(", ")}`).toEqual([]);
+  });
+
+  // The search above is only as good as this pattern, so it must find every way Next.js accepts.
+  it.each([
+    ["at the top of a file", `"use server";\nexport async function a() {}`],
+    ["without a semicolon, single quotes", `'use server'\nexport async function a() {}`],
+    ["on its own line inside a function", `async function a() {\n  "use server";\n}`],
+    ["inside a one-line function", `export async function a() { "use server"; return 1; }`],
+    ["followed by a comment", `"use server" // the actions\nexport async function a() {}`],
+  ])('finds a "use server" directive %s', (_where, code) => {
+    expect(USE_SERVER.test(code)).toBe(true);
   });
 });
 

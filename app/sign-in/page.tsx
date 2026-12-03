@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Heading } from "@astryxdesign/core/Heading";
 import { VStack } from "@astryxdesign/core/VStack";
 import { SignInList } from "@/components/sign-in/sign-in-list";
 import { listDemoUsers } from "@/lib/data/employees";
+
+export const metadata: Metadata = { title: "Sign in" };
 
 export default async function SignInPage({
   searchParams,
@@ -18,7 +21,7 @@ export default async function SignInPage({
       <Heading level={1}>Sign in to PeopleHub</Heading>
       <Banner status="info" title="This is a demo. Everyone here is made up, and all data is sample data." />
       {error === "cant_sign_in" ? (
-        <Banner status="error" role="alert" title="That person can't sign in." />
+        <Banner status="error" role="alert" title="That person can't sign in. Choose someone else." />
       ) : null}
       <SignInList people={people} />
     </VStack>

@@ -3,6 +3,7 @@
 // Pure: the secret is a parameter; no cookies and no settings are read here.
 
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { UUID_PATTERN } from "@/lib/domain/sign-in";
 
 const VERSION = "v1";
 
@@ -16,13 +17,16 @@ export function signSession(employeeId: string, secret: string): string {
   return `${payload}.${sign(payload, secret)}`;
 }
 
-/** Returns the employee id if the token is well formed and its signature matches; otherwise null. */
+/**
+ * Returns the employee id if the token is well formed, the id is a UUID and the signature matches;
+ * otherwise null. Any other id would make the database lookup fail instead of finding no one.
+ */
 export function verifySession(token: string, secret: string): string | null {
   const parts = token.split(".");
   if (parts.length !== 3) return null;
 
   const [version, employeeId, signature] = parts;
-  if (version !== VERSION || !employeeId || !signature) return null;
+  if (version !== VERSION || !UUID_PATTERN.test(employeeId) || !signature) return null;
 
   // Compare the signature text itself, so only the one exact base64url string is accepted.
   const expected = Buffer.from(sign(`${VERSION}.${employeeId}`, secret));

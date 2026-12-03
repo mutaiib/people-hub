@@ -157,3 +157,12 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 01:59 | auditor | verdict batch 15 round 1 | IN SCOPE
 2026-12-04 01:59 | coordinator | close batch 15 | CLOSE: PASS
 2026-12-04 01:59 | planner | A7 applied | routes.md (#1 text, #2 titles, #9 Loading + Astryx busy text), spec FR-006 narrow-window note, new T049a; tasks.md commit also carries batch 15 ticks
+2026-12-04 01:59 | coordinator | decision | A7 W1 keep the address's title on refused pages (no extra code beside guard calls); W2 noted in T049a's browser check
+2026-12-04 01:59 | coordinator | batch 16 start | T049a, T050 ([Rule]), T051 ([Rule])
+2026-12-04 02:02 | builder | batch 16 stop | T049a one check fails: Next 16.5 ignores app/not-found.tsx metadata when [...rest] calls notFound(); unknown address title stays 'PeopleHub'
+2026-12-04 02:02 | coordinator | decision | A8: amend T049a to allow a static metadata export (title 'Page not found') in app/(app)/[...rest]/page.tsx; guard calls untouched, so not [Rule] logic; T050/T051 start now (independent)
+2026-12-04 02:38 | builder | batch 16 end | T049a, T050, T051 ticked; 480 tests; 7 security fixes test-first, CR3/4/6/12 fixed, S1-S3 simplified; CR9 (PUBLIC execute on future functions) routed
+2026-12-04 02:38 | coordinator | decision | CR9/CR9b → 003 planner: first 003 migration revokes EXECUTE on functions from PUBLIC by default and db:check widens; security headers (frame-ancestors) → parking lot for a spec; git remote set-head origin main so review skills start
+2026-12-04 02:42 | reviewer | verdict batch 16 | PASS
+2026-12-04 02:42 | auditor | verdict batch 16 | IN SCOPE
+2026-12-04 02:42 | coordinator | close batch 16 | CLOSE: PASS

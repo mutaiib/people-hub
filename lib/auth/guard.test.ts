@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { assertGrant, authorize, getCurrentUser, requireUser } from "@/lib/auth/guard";
+import { assertGrant, authorize, getCurrentUser, requireUser, type Grant } from "@/lib/auth/guard";
 import type { CurrentUser } from "@/lib/types";
 
 // The guard (research.md section 3; tasks T024 and T025). The session and the employee lookup are
@@ -212,5 +212,77 @@ describe("assertGrant", () => {
   it("throws when none of several allowed actions is the grant's action", async () => {
     const grant = await priyasGrant();
     expect(() => assertGrant(grant, "activity_log.view", "employee.edit")).toThrow();
+  });
+
+  // The brand type stops accidents at compile time; a cast gets past it. So assertGrant also checks
+  // at run time that authorize() made this very object (T050).
+  it("throws for a grant forged with a type cast", async () => {
+    const real = await priyasGrant();
+    const forged = { [Symbol("grant")]: true, user: priya, action: "section.view" } as unknown as Grant;
+    expect(() => assertGrant(forged, "section.view")).toThrow();
+    // The real one still passes, so the forged one failed for being forged.
+    expect(() => assertGrant(real, "section.view")).not.toThrow();
+  });
+
+  it("throws for a copy of a real grant", async () => {
+    const copy = { ...(await priyasGrant()) };
+    expect(() => assertGrant(copy, "section.view")).toThrow();
+  });
+
+  it("throws for something that is not a grant at all", () => {
+    expect(() => assertGrant(undefined as unknown as Grant, "section.view")).toThrow();
+  });
+});
+
+describe("a grant cannot be changed after authorize() makes it (T050)", () => {
+  it("is frozen, and so is the user it carries", async () => {
+    const grant = await priyasGrant();
+    expect(Object.isFrozen(grant)).toBe(true);
+    expect(Object.isFrozen(grant.user)).toBe(true);
+  });
+
+  it("refuses a new action or a new role", async () => {
+    const grant = await priyasGrant();
+    // Test files are ES modules, so they run in strict mode: writing to a frozen object throws.
+    expect(() => {
+      (grant as { action: string }).action = "employee.edit";
+    }).toThrow(TypeError);
+    expect(() => {
+      (grant.user as { role: string }).role = "employee";
+    }).toThrow(TypeError);
+    expect(grant.action).toBe("section.view");
+    expect(grant.user.role).toBe("hr_admin");
+  });
+
+  // getCurrentUser() is shared across one request, and every later authorize() in it asks can()
+  // about that same person. So the person it hands out cannot be changed either.
+  it("the signed-in person is a frozen copy, so a change cannot alter a later decision", async () => {
+    const person: CurrentUser = { ...sara };
+    signedInAs(person);
+
+    const user = await getCurrentUser();
+    expect(user).toEqual(sara);
+    expect(Object.isFrozen(user)).toBe(true);
+    // A copy: the object the lookup gave back is left as it was.
+    expect(Object.isFrozen(person)).toBe(false);
+
+    const result = await authorize("section.view", { kind: "section", section: "home" });
+    expect(Object.isFrozen(result.user)).toBe(true);
+    expect(() => {
+      (result.user as { role: string }).role = "hr_admin";
+    }).toThrow(TypeError);
+  });
+
+  it("keeps its own copy of the user, so a change to the request's user does not reach it", async () => {
+    const person: CurrentUser = { ...sara };
+    signedInAs(person);
+    const result = await authorize("section.view", { kind: "section", section: "home" });
+    if (!result.ok) throw new Error("Sara should be allowed to view home");
+
+    person.role = "hr_admin";
+    person.status = "exited";
+
+    expect(result.grant.user.role).toBe("employee");
+    expect(result.grant.user.status).toBe("active");
   });
 });

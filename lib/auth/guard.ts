@@ -13,29 +13,36 @@ import type { Action, CurrentUser, Target } from "@/lib/types";
 // The brand. It is not exported, so no other file can write a Grant by hand.
 const GRANT_BRAND: unique symbol = Symbol("grant");
 
-/** Proof that can() allowed this user this action. Only this file can make one. */
+// Every grant authorize() made. A cast gets past the brand type but not this check in assertGrant.
+const issuedGrants = new WeakSet<object>();
+
+/** The signed-in person. Read-only: every authorize() in the request asks can() about it. */
+type SignedInUser = Readonly<CurrentUser>;
+
+/** Proof that can() allowed this user this action. Only this file can make one. Read-only. */
 export type Grant = {
-  [GRANT_BRAND]: true;
-  user: CurrentUser;
-  action: Action;
+  readonly [GRANT_BRAND]: true;
+  readonly user: SignedInUser;
+  readonly action: Action;
 };
 
-type AuthorizeResult = { ok: true; user: CurrentUser; grant: Grant } | { ok: false; user: CurrentUser };
+type AuthorizeResult = { ok: true; user: SignedInUser; grant: Grant } | { ok: false; user: SignedInUser };
 
 /**
  * The signed-in person, or null when there is no valid cookie, no such person, or the person is
- * Exited (FR-012). Read once per request and shared across it.
+ * Exited (FR-012). Read once per request and shared across it, as a frozen copy, so nothing can
+ * change who they are between one decision and the next.
  */
-export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+export const getCurrentUser = cache(async (): Promise<SignedInUser | null> => {
   const employeeId = await readSessionEmployeeId();
   if (!employeeId) return null;
   const user = await getSessionUser(employeeId);
   if (!user || user.status === "exited") return null;
-  return user;
+  return Object.freeze({ ...user });
 });
 
 /** The signed-in person. Anyone else is sent to the sign-in page. */
-export async function requireUser(): Promise<CurrentUser> {
+export async function requireUser(): Promise<SignedInUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
   return user;
@@ -45,11 +52,20 @@ export async function requireUser(): Promise<CurrentUser> {
 export async function authorize(action: Action, target: Target): Promise<AuthorizeResult> {
   const user = await requireUser();
   if (!can(user, action, target)) return { ok: false, user };
-  return { ok: true, user, grant: { [GRANT_BRAND]: true, user, action } };
+  // Frozen, and the user is already a frozen copy, so nothing can change it after can() said yes.
+  const grant: Grant = Object.freeze({ [GRANT_BRAND]: true as const, user, action });
+  issuedGrants.add(grant);
+  return { ok: true, user, grant };
 }
 
-/** Throws unless the grant is for one of these actions. Data functions call it first. */
+/**
+ * Throws unless authorize() made this grant and it is for one of these actions.
+ * Data functions call it first.
+ */
 export function assertGrant(grant: Grant, ...allowedActions: Action[]): void {
+  if (!issuedGrants.has(grant)) {
+    throw new Error("This grant was not made by authorize().");
+  }
   if (!allowedActions.includes(grant.action)) {
     throw new Error(
       `A grant for "${grant.action}" was used where only [${allowedActions.join(", ")}] is allowed.`,

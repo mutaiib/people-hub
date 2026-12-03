@@ -53,4 +53,22 @@ describe("session token", () => {
     const { id, signature } = parts(signSession(EMPLOYEE_ID, SECRET));
     expect(verifySession(`v2.${id}.${signature}`, SECRET)).toBeNull();
   });
+
+  // Employee ids are UUIDs. A correctly signed token that holds anything else must not reach the
+  // database lookup, where it would raise an error instead of counting as "not signed in" (T050).
+  it.each([
+    ["a word", "not-a-uuid"],
+    ["a number", "1"],
+    ["SQL text", "' or 1=1 --"],
+    ["a UUID with an extra character", `${EMPLOYEE_ID}0`],
+    ["a UUID in braces", `{${EMPLOYEE_ID}}`],
+  ])("refuses a correctly signed token whose id is %s", (_kind, id) => {
+    expect(verifySession(signSession(id, SECRET), SECRET)).toBeNull();
+  });
+
+  // Sign-in itself only sets ids from the list, which the database gives in lower case.
+  it("accepts an upper-case UUID: the UUID pattern ignores case", () => {
+    const id = EMPLOYEE_ID.toUpperCase();
+    expect(verifySession(signSession(id, SECRET), SECRET)).toBe(id);
+  });
 });

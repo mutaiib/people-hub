@@ -94,6 +94,19 @@ export type Company = {
   policy_documents: PolicyDocumentRow[];
 };
 
+/** The nine tables, in the order the seed loads them. */
+export const TABLES = [
+  "departments",
+  "employees",
+  "leave_types",
+  "leave_allocations",
+  "leave_requests",
+  "holidays",
+  "onboarding_tasks",
+  "activity_log",
+  "policy_documents",
+] as const satisfies readonly (keyof Company)[];
+
 const RANDOM_SEED = 20261203;
 
 function mulberry32(seed: number): () => number {
@@ -372,8 +385,6 @@ export function generateCompany({ size, today }: { size: number; today: string }
     ["cancelled", "annual", 35, 3, "Trip postponed"],
   ];
 
-  const byId = new Map(employees.map((e) => [e.id, e]));
-
   const leaveRequests: LeaveRequestRow[] = plans.map(
     ([status, code, offset, length, reason, halfDay = false], i) => {
       const person = requesters[i];
@@ -391,7 +402,6 @@ export function generateCompany({ size, today }: { size: number; today: string }
       const latest = addDays(today, -3);
       const created = beforeStart < latest ? beforeStart : latest;
       const decided = status === "approved" || status === "rejected";
-      const manager = byId.get(person.manager_id!)!;
 
       return {
         id: idFor(`leave_request:${i}`),
@@ -402,7 +412,8 @@ export function generateCompany({ size, today }: { size: number; today: string }
         half_day: halfDay,
         reason,
         status,
-        decided_by: decided ? manager.id : null,
+        // Every requester has a manager, who decided the request.
+        decided_by: decided ? person.manager_id : null,
         decided_at: decided ? momentOn(addDays(created, 1), 11) : null,
         decision_comment:
           status === "rejected" ? "The team is short on those days. Please pick other dates." : null,

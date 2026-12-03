@@ -4,18 +4,10 @@
 import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { connectionSecurity } from "@/lib/data/connection-security";
+import { TABLES as SEED_TABLES } from "@/lib/seed/generate";
 
-const TABLES = [
-  "departments",
-  "employees",
-  "leave_types",
-  "leave_allocations",
-  "leave_requests",
-  "holidays",
-  "onboarding_tasks",
-  "activity_log",
-  "policy_documents",
-];
+// A plain list of names, so any table name from the database can be looked up in it.
+const TABLES: readonly string[] = SEED_TABLES;
 
 const UNIQUE_VIOLATION = "23505";
 const CHECK_VIOLATION = "23514";

@@ -13,3 +13,12 @@ export const fields: Pick<Grant, "user" | "action"> = { user, action: "section.v
 
 // @ts-expect-error A grant can only be made in guard.ts
 export const forged: Grant = { user, action: "section.view" };
+
+// authorize() freezes a grant and its user, so writing to one throws when it runs. The type says
+// the same, so the mistake is caught before then.
+export function changeGrant(grant: Grant) {
+  // @ts-expect-error A grant's action cannot be changed
+  grant.action = "employee.edit";
+  // @ts-expect-error A grant's user cannot be changed
+  grant.user.role = "hr_admin";
+}
