@@ -26,7 +26,27 @@ export function can(user: PermissionUser, action: Action, target: Target): boole
     case "employee.exit":
       return target.kind === "employee" && user.role === "hr_admin";
 
+    // People (002). The directory and every profile are open to all roles (ER-2, ER-3).
+    case "employee.list":
+      return target.kind === "none";
+    case "employee.view":
+      return target.kind === "employee";
+
+    // Phone and emergency contact: HR Admin anyone; everyone else self only. A Manager does not
+    // see a direct report's.
+    case "employee.view_contact":
+      if (target.kind !== "employee") return false;
+      return user.role === "hr_admin" || isSelf(user, target);
+
+    // Working or On leave for the target's direct reports: HR Admin anyone's team; a Manager only
+    // their own team (the target is themselves); an Employee never.
+    case "employee.view_team_today":
+      if (target.kind !== "employee") return false;
+      if (user.role === "hr_admin") return true;
+      return user.role === "manager" && isSelf(user, target);
+
     // Self only, for every role.
+    case "employee.edit_own_contact":
     case "leave.apply":
       return target.kind === "employee" && isSelf(user, target);
     case "leave.cancel":

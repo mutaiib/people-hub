@@ -3,9 +3,13 @@ import { sql } from "./db";
 import type { CurrentUser, EmployeeStatus, Role } from "@/lib/types";
 
 // Every other data function takes a grant from the guard (research.md section 3).
-// These two, and the database ping, are the only functions that take no grant:
+// These four are the only functions that take no grant, and the list stays at four
+// (002 research.md section 2):
 // - listDemoUsers: the sign-in list, shown before anyone is signed in.
 // - getSessionUser: the session lookup the guard itself uses.
+// - getEmployeeFacts: whose record it is and who their manager is. For the guard only: it is
+//   called only by employeeTarget() in lib/auth/guard.ts, after requireUser().
+// - the database ping.
 
 type DemoUser = {
   id: string;
@@ -39,6 +43,23 @@ export async function getSessionUser(id: string): Promise<CurrentUser | null> {
       full_name as "fullName",
       role,
       status,
+      manager_id as "managerId"
+    from employees
+    where id = ${id}
+  `;
+  return rows[0] ?? null;
+}
+
+type EmployeeFacts = { id: string; managerId: string | null };
+
+/**
+ * The two facts can() needs about a person: their id and their manager's id. Null if there is no
+ * such person. For the guard only (002 research.md section 2).
+ */
+export async function getEmployeeFacts(id: string): Promise<EmployeeFacts | null> {
+  const rows = await sql<EmployeeFacts[]>`
+    select
+      id,
       manager_id as "managerId"
     from employees
     where id = ${id}

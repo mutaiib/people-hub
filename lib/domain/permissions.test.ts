@@ -131,6 +131,11 @@ const TARGET_KIND: Record<TableAction, "none" | "employee" | "leave_request" | "
     "employee.create": "none",
     "employee.edit": "employee",
     "employee.exit": "employee",
+    "employee.list": "none",
+    "employee.view": "employee",
+    "employee.view_contact": "employee",
+    "employee.view_team_today": "employee",
+    "employee.edit_own_contact": "employee",
     "leave.apply": "employee",
     "leave.cancel": "leave_request",
     "leave.approve": "leave_request",
@@ -201,6 +206,68 @@ const ACTIONS_TABLE: Row[] = [
   ["employee.exit", "employee", "direct report", false],
   ["employee.exit", "employee", "indirect report", false],
   ["employee.exit", "employee", "someone else", false],
+
+  // employee.list (002): HR Admin Yes, Manager Yes, Employee Yes.
+  ["employee.list", "hr_admin", "none", true],
+  ["employee.list", "manager", "none", true],
+  ["employee.list", "employee", "none", true],
+
+  // employee.view (002): Anyone, for every role.
+  ["employee.view", "hr_admin", "self", true],
+  ["employee.view", "hr_admin", "direct report", true],
+  ["employee.view", "hr_admin", "indirect report", true],
+  ["employee.view", "hr_admin", "someone else", true],
+  ["employee.view", "manager", "self", true],
+  ["employee.view", "manager", "direct report", true],
+  ["employee.view", "manager", "indirect report", true],
+  ["employee.view", "manager", "someone else", true],
+  ["employee.view", "employee", "self", true],
+  ["employee.view", "employee", "direct report", true],
+  ["employee.view", "employee", "indirect report", true],
+  ["employee.view", "employee", "someone else", true],
+
+  // employee.view_contact (002): HR Admin Anyone; Manager Self only; Employee Self only.
+  ["employee.view_contact", "hr_admin", "self", true],
+  ["employee.view_contact", "hr_admin", "direct report", true],
+  ["employee.view_contact", "hr_admin", "indirect report", true],
+  ["employee.view_contact", "hr_admin", "someone else", true],
+  ["employee.view_contact", "manager", "self", true],
+  ["employee.view_contact", "manager", "direct report", false],
+  ["employee.view_contact", "manager", "indirect report", false],
+  ["employee.view_contact", "manager", "someone else", false],
+  ["employee.view_contact", "employee", "self", true],
+  ["employee.view_contact", "employee", "direct report", false], // role decides, not the tree
+  ["employee.view_contact", "employee", "indirect report", false],
+  ["employee.view_contact", "employee", "someone else", false],
+
+  // employee.view_team_today (002): the target is the person whose team is shown.
+  // HR Admin Anyone's team; Manager Own team only; Employee No.
+  ["employee.view_team_today", "hr_admin", "self", true],
+  ["employee.view_team_today", "hr_admin", "direct report", true],
+  ["employee.view_team_today", "hr_admin", "indirect report", true],
+  ["employee.view_team_today", "hr_admin", "someone else", true],
+  ["employee.view_team_today", "manager", "self", true],
+  ["employee.view_team_today", "manager", "direct report", false],
+  ["employee.view_team_today", "manager", "indirect report", false],
+  ["employee.view_team_today", "manager", "someone else", false],
+  ["employee.view_team_today", "employee", "self", false],
+  ["employee.view_team_today", "employee", "direct report", false],
+  ["employee.view_team_today", "employee", "indirect report", false],
+  ["employee.view_team_today", "employee", "someone else", false],
+
+  // employee.edit_own_contact (002): Self only, for every role.
+  ["employee.edit_own_contact", "hr_admin", "self", true],
+  ["employee.edit_own_contact", "hr_admin", "direct report", false],
+  ["employee.edit_own_contact", "hr_admin", "indirect report", false],
+  ["employee.edit_own_contact", "hr_admin", "someone else", false],
+  ["employee.edit_own_contact", "manager", "self", true],
+  ["employee.edit_own_contact", "manager", "direct report", false],
+  ["employee.edit_own_contact", "manager", "indirect report", false],
+  ["employee.edit_own_contact", "manager", "someone else", false],
+  ["employee.edit_own_contact", "employee", "self", true],
+  ["employee.edit_own_contact", "employee", "direct report", false],
+  ["employee.edit_own_contact", "employee", "indirect report", false],
+  ["employee.edit_own_contact", "employee", "someone else", false],
 
   // leave.apply: Self only, for every role.
   ["leave.apply", "hr_admin", "self", true],
@@ -591,4 +658,146 @@ describe("can: onboarding.complete_task, first match wins", () => {
       expect(canComplete("manager", "onboarding", task("manager", "self"))).toBe(false);
     });
   });
+});
+
+// ---------------------------------------------------------------------------------------------
+// People (002): named cases (specs/002-people/contracts/permissions.md, "Required tests").
+// ---------------------------------------------------------------------------------------------
+
+function employee(person: { employeeId: string; managerId: string | null }): Target {
+  return { kind: "employee", ...person };
+}
+
+/** ME's own manager, seen as a target. Who they report to does not matter here. */
+const MY_MANAGER_PERSON = { employeeId: MY_MANAGER, managerId: null };
+
+describe("can: employee.view_contact, phone and emergency contact", () => {
+  function viewContact(role: Role, person: { employeeId: string; managerId: string | null }) {
+    return can(user(role, "active", MY_MANAGER), "employee.view_contact", employee(person));
+  }
+
+  it("refuses an Employee another employee's phone", () => {
+    expect(viewContact("employee", PEOPLE["someone else"])).toBe(false);
+  });
+
+  it("refuses a Manager a direct report's phone", () => {
+    expect(viewContact("manager", PEOPLE["direct report"])).toBe(false);
+  });
+
+  it.each(["self", "direct report", "indirect report", "someone else"] as const)(
+    "lets an HR Admin see anyone's phone: %s",
+    (relation) => {
+      expect(viewContact("hr_admin", PEOPLE[relation])).toBe(true);
+    },
+  );
+
+  it.each(ROLES)("lets role %s see their own phone", (role) => {
+    expect(viewContact(role, PEOPLE.self)).toBe(true);
+  });
+});
+
+describe("can: employee.view_team_today, Working or On leave beside direct reports", () => {
+  const manager = user("manager", "active", MY_MANAGER);
+
+  it("lets a Manager see their own team's status today (target is self)", () => {
+    expect(can(manager, "employee.view_team_today", employee(PEOPLE.self))).toBe(true);
+  });
+
+  it("refuses a Manager the team of one of their direct reports", () => {
+    expect(can(manager, "employee.view_team_today", employee(PEOPLE["direct report"]))).toBe(false);
+  });
+
+  it("refuses a Manager the team of their own manager", () => {
+    expect(can(manager, "employee.view_team_today", employee(MY_MANAGER_PERSON))).toBe(false);
+  });
+
+  it("refuses a Manager the team of someone unrelated", () => {
+    expect(can(manager, "employee.view_team_today", employee(PEOPLE["someone else"]))).toBe(false);
+  });
+
+  it.each([
+    ["self", PEOPLE.self],
+    ["direct report", PEOPLE["direct report"]],
+    ["indirect report", PEOPLE["indirect report"]],
+    ["someone else", PEOPLE["someone else"]],
+    ["their own manager", MY_MANAGER_PERSON],
+  ] as const)("refuses an Employee any team's status: %s", (_relation, person) => {
+    expect(
+      can(user("employee", "active", MY_MANAGER), "employee.view_team_today", employee(person)),
+    ).toBe(false);
+  });
+
+  it.each([
+    ["self", PEOPLE.self],
+    ["direct report", PEOPLE["direct report"]],
+    ["indirect report", PEOPLE["indirect report"]],
+    ["someone else", PEOPLE["someone else"]],
+    ["their own manager", MY_MANAGER_PERSON],
+  ] as const)("lets an HR Admin see anyone's team: %s", (_relation, person) => {
+    expect(
+      can(user("hr_admin", "active", MY_MANAGER), "employee.view_team_today", employee(person)),
+    ).toBe(true);
+  });
+});
+
+describe("can: employee.edit_own_contact", () => {
+  it.each(ROLES)("lets role %s change their own contact details", (role) => {
+    expect(
+      can(user(role, "active", MY_MANAGER), "employee.edit_own_contact", employee(PEOPLE.self)),
+    ).toBe(true);
+  });
+
+  // An HR Admin changing someone else's contact details uses employee.edit instead.
+  it.each(ROLES)("refuses role %s someone else's contact details", (role) => {
+    expect(
+      can(
+        user(role, "active", MY_MANAGER),
+        "employee.edit_own_contact",
+        employee(PEOPLE["someone else"]),
+      ),
+    ).toBe(false);
+  });
+
+  it("refuses a Manager a direct report's contact details", () => {
+    expect(
+      can(
+        user("manager", "active", MY_MANAGER),
+        "employee.edit_own_contact",
+        employee(PEOPLE["direct report"]),
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("can: employee.view of an Exited person", () => {
+  // The target carries no status: permission never reads it, so an Exited person is found and
+  // viewed like anyone else (ER-2). This person has left; their old manager is OTHER_MANAGER.
+  const exitedPerson = {
+    employeeId: "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d06",
+    managerId: OTHER_MANAGER,
+  };
+
+  it.each(ROLES)("lets role %s view an Exited person's profile", (role) => {
+    expect(can(user(role, "active", MY_MANAGER), "employee.view", employee(exitedPerson))).toBe(
+      true,
+    );
+  });
+});
+
+describe("can: an Exited user and the People actions (002)", () => {
+  const NEW_ACTIONS = [
+    "employee.list",
+    "employee.view",
+    "employee.view_contact",
+    "employee.view_team_today",
+    "employee.edit_own_contact",
+  ] as const;
+
+  it.each(ROLES.flatMap((role) => NEW_ACTIONS.map((action) => [role, action] as const)))(
+    "refuses an Exited %s: %s, even on their own record",
+    (role, action) => {
+      const t: Target = action === "employee.list" ? { kind: "none" } : employee(PEOPLE.self);
+      expect(can(user(role, "exited", MY_MANAGER), action, t)).toBe(false);
+    },
+  );
 });

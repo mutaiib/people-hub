@@ -12,3 +12,11 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 04:22 | coordinator | phase 2 start | develop (001) merged into feature/002-people 08603c7; main worktree now on feature/002-people; ../people-hub-002 removed; CLAUDE.md → specs/002-people/plan.md; planner (main pane) takes over 002 from planner2
 2026-12-04 04:29 | planner | sync check | 7 docs aligned to 001 as built (one DB, frozen/WeakSet grants, real names, tab titles); analyze 0 critical/high
 2026-12-04 04:29 | coordinator | decision | M1 tab titles kept, plus one spec line tracing to 001 FR/Principle VIII; M2 generateMetadata guard calls stay non-[Rule] (guard unchanged, coverage test + T060 review)
+2026-12-04 04:30 | coordinator | batch 01 start | T001-T006, T066, T067 (batch plan written; agents cleared for the new feature)
+2026-12-04 04:41 | builder | batch 01 end | T001-T006, T066, T067 (3 Opus subagents, test-first)
+2026-12-04 04:41 | coordinator | decision | Q1 upper-case ids: employeeTarget() returns the database's id (facts.id), so case never matters; planner amends contracts/changes.md §5 (B1), builder applies test-first in batch 02
+2026-12-04 04:43 | coordinator | process | ra.sh still read 001's folder for verdicts; checked 002 files directly and fixed the helper (D defaults to 002)
+2026-12-04 04:44 | reviewer | verdict batch 01 | PASS; TEST-FIRST: FAILS FOR THE RIGHT REASON (re-ran)
+2026-12-04 04:44 | auditor | verdict batch 01 | IN SCOPE
+2026-12-04 04:44 | coordinator | close batch 01 | CLOSE: PASS
+2026-12-04 04:44 | planner | B1 | contracts/changes.md §5 + T005 text: employeeTarget returns the stored id

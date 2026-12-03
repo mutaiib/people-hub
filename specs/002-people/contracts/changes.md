@@ -399,11 +399,16 @@ parameter named `employeeId` or `managerId`.
 2. Returns null if `employeeId` is not a UUID: it does not match `UUID_PATTERN` from
    `lib/domain/sign-in.ts` (the pattern 001's sign-in and `verifySession` use).
 3. Calls `getEmployeeFacts`. Returns null if there is no such person.
-4. Otherwise returns `{ kind: 'employee', employeeId, managerId }`.
+4. Otherwise returns `{ kind: 'employee', employeeId, managerId }`, where `employeeId` is the id
+   **as the database stores it** (`facts.id` from `getEmployeeFacts`), not the text that was
+   typed. So an id typed in upper case gives the same target as the same id in lower case, and
+   "self" in `can()` (`target.employeeId === user.id`) never depends on letter case (amendment B1,
+   2026-12-04).
 
 It never calls `can()`. The caller passes the target to `authorize()`.
 
 **Required tests** (add to `lib/auth/guard.test.ts`, first): not signed in → redirect to
 `/sign-in` and `getEmployeeFacts` is not called; a non-UUID → null and no lookup; an unknown id →
 null; a known id → the target with the right `managerId`; a person with no manager → `managerId`
-null.
+null; a known id typed in upper case → the target's `employeeId` is the stored (lower-case) id
+that `getEmployeeFacts` returned, not the typed text (B1).
