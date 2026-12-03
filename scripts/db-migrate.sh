@@ -1,21 +1,9 @@
 #!/usr/bin/env bash
-# Applies new migrations to a database: bash scripts/db-migrate.sh dev|live
+# Applies new migrations to the database: bash scripts/db-migrate.sh
 set -euo pipefail
 
-case "${1:-}" in
-  dev)
-    env_file=.env.local
-    variable=DATABASE_ADMIN_URL
-    ;;
-  live)
-    env_file=.env.live.local
-    variable=LIVE_DATABASE_ADMIN_URL
-    ;;
-  *)
-    echo "Usage: bash scripts/db-migrate.sh dev|live" >&2
-    exit 1
-    ;;
-esac
+env_file=.env.local
+variable=DATABASE_ADMIN_URL
 
 cd "$(dirname "$0")/.."
 
@@ -44,5 +32,13 @@ if [[ -z "$host" ]]; then
   exit 1
 fi
 
-echo "Target ($1): $host"
-npx supabase db push --db-url "$url"
+# Make the Supabase CLI check the server's certificate too. Other parameters stay as they are.
+verified_url="$(DB_URL="$url" node -e '
+  const url = new URL(process.env.DB_URL);
+  url.searchParams.set("sslmode", "verify-full");
+  url.searchParams.set("sslrootcert", "supabase/prod-ca-2021.crt");
+  process.stdout.write(url.toString());
+')"
+
+echo "Target: $host"
+npx supabase db push --db-url "$verified_url"

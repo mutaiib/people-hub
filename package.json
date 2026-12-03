@@ -8,10 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "tsc --noEmit && vitest run",
-    "db:migrate": "bash scripts/db-migrate.sh dev",
-    "db:migrate:live": "bash scripts/db-migrate.sh live",
+    "db:migrate": "bash scripts/db-migrate.sh",
     "db:seed": "tsx --env-file=.env.local scripts/seed.ts",
-    "db:seed:live": "tsx --env-file=.env.live.local scripts/seed.ts --live",
     "db:check": "tsx --env-file=.env.local scripts/db-check.ts",
     "measure": "tsx --env-file=.env.local scripts/measure.ts"
   },

@@ -138,3 +138,8 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 01:29 | auditor | verdict batch 13 | IN SCOPE
 2026-12-04 01:29 | coordinator | close batch 13 | CLOSE: PASS
 2026-12-04 01:29 | coordinator | batch 14 start | T041, T037, T043, T046
+2026-12-04 01:30 | coordinator | decision | plan Open Point 1 (release gate vs Render deploying main): adopt plan's proposed order; planner runs /speckit-constitution PATCH (owner gave full autonomy; flagged in phase summary)
+2026-12-04 01:35 | builder | batch 14 end | T041, T037, T043, T046 ticked; all check lines pass; db reseeded (150, 33 official holidays); db:check 14/14
+2026-12-04 01:37 | reviewer | verdict batch 14 | PASS
+2026-12-04 01:37 | auditor | verdict batch 14 | IN SCOPE
+2026-12-04 01:37 | coordinator | close batch 14 | CLOSE: PASS
