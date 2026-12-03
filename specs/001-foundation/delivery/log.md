@@ -63,3 +63,7 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-03 23:54 | reviewer | verdict batch 05 | PASS, no findings
 2026-12-03 23:54 | auditor | verdict batch 05 | IN SCOPE
 2026-12-03 23:54 | coordinator | close batch 05 | lint passes; domain tests 73/73 green; seed test red by design until T016
+2026-12-03 23:54 | coordinator | batch 06 start | T012, T013, T014, T016, T017 (dev DB only)
+2026-12-04 00:00 | builder | batch 06 paused | T014, T016 done (95/95 tests); T012/T013/T017 written not applied: Supabase CLI requires consent for hosted mutation; Q2 no TLS on db connections; Q3 lockdown misses sequence/functions/service_role
+2026-12-04 00:00 | coordinator | decision | Q1 consent to apply migrations to DEV only, under owner's standing approval for dev db commands (brief §7) and full autonomy; builder may run SUPABASE_YES=true npm run db:migrate (dev). Q2 require TLS in code: ssl:'require' in lib/data/db.ts and scripts/seed.ts. Q3 lockdown also revokes anon/authenticated on all sequences and functions (incl. default privileges) and revokes service_role on the 9 tables, so research §0 'even if a key leaks' holds; db:check (T042) checks it. Planner amends T013/T014/T017/T042 + research first
+2026-12-04 00:01 | coordinator | decision | A4 X2 apply (T042 connects with ssl:'require'); X3 migrations not yet applied (0 tables) → edit the same lockdown file; X4-X6 no change

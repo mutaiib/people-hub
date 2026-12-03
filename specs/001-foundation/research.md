@@ -13,11 +13,13 @@ This decision comes first because the others build on it.
 Supabase's connection pooler. We do not use `supabase-js` or the Supabase Data API.
 
 - The app uses `DATABASE_URL`: the pooler in transaction mode, with prepared statements off.
+- Every connection the app and the scripts open asks for an encrypted link (`ssl: 'require'`).
 - Migrations and the seed use `DATABASE_ADMIN_URL`: the pooler in session mode. It lives only on the
   owner's laptop, never on Render.
 - Every table has row level security turned on with no policies, and `anon` and `authenticated` have
-  no grants. So the Data API can read nothing, even if a key leaks. The app's own connection owns
-  the tables and is not affected.
+  no grants on the tables, sequences or functions in `public`, now or by default later.
+  `service_role` has no grants on the nine tables. So the Data API can read nothing, even if a key
+  leaks. The app's own connection owns the tables and is not affected.
 
 **Why**: Principles IV and V need real transactions: "approve and check the balance in one
 transaction" and "write the log row in the same transaction". The Data API cannot hold a transaction
