@@ -1,0 +1,17 @@
+# Secrets
+.env*
+!.env.example
+
+# Dependencies and build output
+node_modules/
+.next/
+out/
+coverage/
+
+# Supabase local state
+supabase/.temp/
+supabase/.branches/
+
+# OS and editor
+.DS_Store
+*.log
