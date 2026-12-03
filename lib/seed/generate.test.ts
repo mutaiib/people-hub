@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateCompany } from "@/lib/seed/generate";
+import { validateCompany } from "@/lib/seed/validate";
 
 // One array per table, named and shaped like the tables in data-model.md.
 const TODAY = "2026-12-03";
@@ -193,5 +194,11 @@ describe("generateCompany, size 500", () => {
     const users = signInUsers(company500());
     expect(users).toHaveLength(6);
     expect(users).toEqual(signInUsers(company150()));
+  });
+});
+
+describe("generateCompany output passes its own checks", () => {
+  it.each([150, 500])("has no problems at size %i", (size) => {
+    expect(validateCompany(generateCompany({ size, today: TODAY }))).toEqual([]);
   });
 });

@@ -122,3 +122,11 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 01:15 | reviewer | verdict batch 11 | PASS; TEST-FIRST: FAILS FOR THE RIGHT REASON
 2026-12-04 01:15 | auditor | verdict batch 11 | IN SCOPE
 2026-12-04 01:15 | coordinator | close batch 11 | lint passes; red by design
+2026-12-04 01:15 | coordinator | batch 12 start | T033, T034, T035, T036 (builder cleared first)
+2026-12-04 01:15 | reviewer | phase review US1 | CHANGES: R1 minor sign-in actions untested (T027); R2 minor connection-security test does not pin the CA
+2026-12-04 01:15 | coordinator | decision | R1, R2 → T050 security review (fix test-first), with grant Q2/Q3, non-UUID session id, odd import paths, dynamic import
+2026-12-04 01:19 | coordinator | decision | batch 12 extended with T039 (moved from batch 13) so test/build can go green; T033/T035 ticked once green
+2026-12-04 01:20 | builder | batch 12 end | T031, T033-T036, T039 ticked; 418/418 tests; signed-out unknown address now goes to sign-in
+2026-12-04 01:22 | reviewer | verdict batch 12 | PASS
+2026-12-04 01:22 | auditor | verdict batch 12 | IN SCOPE
+2026-12-04 01:22 | coordinator | close batch 12 | CLOSE: PASS
