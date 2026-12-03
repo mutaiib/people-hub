@@ -395,6 +395,9 @@ can't change her job title or anyone else's phone.
 - **FR-039**: A form with an error MUST keep what the person typed and show a plain message beside
   each field that needs fixing (constitution, Principle VIII).
 - **FR-040**: No screen or record in this phase may hold salary or government ID numbers [§3].
+- **FR-041**: Every page in this phase MUST have a browser tab title: the page's heading, then
+  " · PeopleHub". This is the phase 1 rule (`specs/001-foundation/contracts/routes.md`, "Browser
+  tab titles"), carried to the new pages (constitution, Principle VIII; WCAG 2.2 AA, 2.4.2).
 
 ### Key Entities *(include if feature involves data)*
 

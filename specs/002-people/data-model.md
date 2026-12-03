@@ -2,8 +2,14 @@
 
 **Feature**: `specs/002-people` | **Date**: 2026-12-03
 
-Phase 2 adds **no table, no column and no migration**. It uses five of the nine tables from
-`specs/001-foundation/data-model.md`. This file says how phase 2 reads and writes them.
+Phase 2 adds **no table, no column, no migration and no database function**. It uses five of the
+nine tables from `specs/001-foundation/data-model.md`. This file says how phase 2 reads and writes
+them.
+
+There is **one database**. The laptop and the live site both use it (001 amendment A5). Phase 2
+changes only rows, so the code already live is not affected (research 10). The list of tables,
+`TABLES` in `lib/seed/generate.ts`, does not change, so `npm run db:seed` and `npm run db:check`
+work as they do in phase 1.
 
 ## Tables used
 
@@ -33,7 +39,7 @@ No row is ever deleted.
 | Field | Rule | Message key |
 |---|---|---|
 | `full_name` | trimmed; 1 to 120 characters | `name_required`, `name_too_long` |
-| `work_email` | trimmed; at most 254 characters; one `@`, no spaces, a dot in the part after `@`; unique ignoring case, Exited people included | `email_required`, `email_invalid`, `email_taken` |
+| `work_email` | trimmed; at most 254 characters; one `@`, no spaces, a dot in the part after `@`; unique ignoring case, Exited people included (the database's index is `employees_work_email_lower_key`) | `email_required`, `email_invalid`, `email_taken` |
 | `job_title` | trimmed; 1 to 120 characters | `job_title_required`, `job_title_too_long` |
 | `department_id` | an existing department | `department_required` |
 | `manager_id` | answered: a person, or the value `none`. A person must pass `checkManager` | `manager_required`, and the rule messages below |
@@ -57,8 +63,11 @@ The words shown for each key are in `contracts/routes.md`.
 | Exit | at least one person reports to them | `exit_has_reports` |
 | Exit twice | the person is already Exited | `already_exited` |
 
-The database still refuses `manager_id = id` by itself (001). Loops are refused only by the rule,
-which runs under the people lock (research 4).
+The database still refuses `manager_id = id` by itself (001, the check
+`employees_not_own_manager`). Loops are refused only by the rule, which runs under the people lock
+(research 4). The exit sets `status`, `exit_date` and the cleared `demo_login_order` in one
+update, because the database checks them together (`employees_exit_date_matches_status`,
+`employees_exited_not_on_sign_in_list`).
 
 ### Status changes in this phase
 
@@ -75,7 +84,7 @@ For each template row (a row with no `employee_id`), in `sort_order`, insert one
 
 | Column | Value |
 |---|---|
-| `id` | new uuid |
+| `id` | new uuid, made by `crypto.randomUUID()` in `lib/data/people-changes.ts` (the column has no default) |
 | `employee_id` | the new employee |
 | `title`, `owner`, `sort_order` | copied from the template row |
 | `due_offset_days` | empty |
@@ -122,3 +131,6 @@ Direct reports on a profile exclude nobody: an Exited person has none, because o
 No change. The 001 seed is enough: Meera (12 direct reports) tests the exit rule, Vikram tests "No
 manager", the three Exited people test the Exited filter, and the 20 leave requests give "On
 leave" cases when the seed's `--today` falls inside an approved one.
+
+`npm run db:seed` replaces every row in all nine tables, the activity log included. Because there
+is one database, it also resets what the live site shows.

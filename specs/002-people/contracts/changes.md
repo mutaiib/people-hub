@@ -36,6 +36,9 @@ function saveChange<T>(grant: Grant, work: (tx: WriteTx) => Promise<WorkResult<T
 Rules:
 
 - `WriteTx` is a branded type. Only `write.ts` can make one, and it does not export the brand.
+  Its query shape comes from the `sql` client exported by `lib/data/db.ts` (the handle `sql.begin`
+  gives its callback). `write.ts` imports `sql` from `./db` and never imports `postgres`, not even
+  as a type: the lint rule `peoplehub/database-boundary` allows that only in `lib/data/db.ts`.
 - Every function that runs `insert`, `update` or `delete` takes a `WriteTx` and uses it for the
   query. No such query uses the shared `sql` client.
 - `saveChange` never calls `can()`. The caller already holds a grant from the guard, and each
@@ -43,7 +46,9 @@ Rules:
 - One call writes at most one log row.
 
 **Required tests** (`lib/data/write.test.ts`, with `@/lib/data/db` mocked by a fake `begin` that
-records queries and can be told to fail; written first):
+records queries and can be told to fail; written first). The grant in each test is a real one from
+`authorize()`, with the session and the employee lookup mocked as in `lib/auth/guard.test.ts`
+(section 5, "Grants in tests"):
 
 - `saved`: exactly one `activity_log` insert, made with the same handle `work` got, after `work`'s
   own queries, with `actor_id` from the grant.
@@ -91,7 +96,7 @@ type ChangeResult =
    not exist; `checkManager` refuses the manager.
 3. Insert the employee with `status = 'onboarding'`.
 4. Load the template tasks. Build the copies with `buildChecklist(template, joinDate)`. Insert
-   them.
+   them, each with a new id from `crypto.randomUUID()` (the `id` column has no default).
 5. Return `saved` with a log entry: `employee.create`, `before` null, `after` = the fields set
    plus `checklist_tasks`.
 
@@ -191,8 +196,8 @@ decideOwnContact(current: EmployeeRow, raw)
   `changed: false`; a phone of 31 characters → `phone_too_long`; any other key in `raw` (job
   title, role, manager, an id) is ignored.
 
-Test grants in the data tests are cast objects, and each must hold a `target`, as a real grant
-does.
+Test grants in the data tests are real grants from `authorize()` (section 5, "Grants in tests").
+A cast object is refused by `assertGrant` and `grantedEmployeeId`.
 
 **Required tests for the change functions** (`lib/data/people-changes.test.ts`, with
 `@/lib/data/db` mocked by the fake transaction in `tests/helpers/fake-tx.ts`, the same one
@@ -200,7 +205,7 @@ does.
 and `editOwnContact`, the row loaded and updated is the grant's target and a grant whose target
 is not an employee throws; the lock is the first query; a refusal runs no `insert` or `update` and writes no log row; a save runs its writes and
 exactly one `activity_log` insert through the same handle; error `23505` on the email index
-becomes `email_taken`.
+(`constraint_name` `employees_work_email_lower_key`) becomes `email_taken`.
 
 ### `reporting.ts`
 
@@ -321,10 +326,15 @@ also pass a data function asked about someone else. Phase 2 has the first per-pe
 closes this before any of them ships (coordinator decision, 2026-12-04; 001 batch-09 builder
 report, section 5, question 1).
 
+001 as built already has this (001 task T050), and phase 2 keeps it: the grant's fields are
+`readonly`; `authorize()` freezes the grant; the user in it is a frozen copy (`SignedInUser`);
+and `authorize()` adds each grant to a `WeakSet`, `issuedGrants`, so `assertGrant` refuses any
+object `authorize()` did not make.
+
 ```ts
 export type Grant = {
   readonly [GRANT_BRAND]: true;
-  readonly user: CurrentUser;
+  readonly user: SignedInUser;    // as in 001: Readonly<CurrentUser>
   readonly action: Action;
   readonly target: Target;        // new: the exact target can() said yes to
 };
@@ -333,11 +343,14 @@ export type Grant = {
 export function grantedEmployeeId(grant: Grant, ...allowedActions: Action[]): string;
 ```
 
-- `authorize(action, target)` puts a frozen copy of `target` in the grant and freezes the grant
-  (`Object.freeze`), so neither can be changed after `can()` has answered. Its arguments and its
+- `authorize(action, target)` puts a frozen copy of `target` in the grant
+  (`Object.freeze({ ...target })`). It still freezes the grant and still adds it to
+  `issuedGrants`. So neither can be changed after `can()` has answered. Its arguments and its
   result shape do not change.
-- `grantedEmployeeId` throws unless the grant's action is in `allowedActions` **and** the grant's
-  target has kind `employee`. It returns `grant.target.employeeId`.
+- `grantedEmployeeId` first makes the same checks as `assertGrant` (it calls
+  `assertGrant(grant, ...allowedActions)`): `authorize()` made this grant, and its action is in
+  `allowedActions`. Then it throws unless the grant's target has kind `employee`. It returns
+  `grant.target.employeeId`. A cast or copied grant gets no id.
 - `assertGrant` does not change. It stays the check for functions about no one person.
 - **Rule for data functions**: a function in `lib/data/` that reads or changes one employee has no
   employee id parameter. The id comes only from `grantedEmployeeId`.
@@ -352,8 +365,23 @@ export function grantedEmployeeId(grant: Grant, ...allowedActions: Action[]): st
   `grant.target.employeeId` throws in strict mode, and the values stay the same.
 - Changing the caller's own target object after `authorize()` does not change the grant.
 - `grantedEmployeeId`: the right action and an employee target → that id; a grant for another
-  action → throws; a grant whose target kind is `none` or `section` → throws.
+  action → throws; a grant whose target kind is `none` or `section` → throws; a grant forged with
+  a cast, and a copy of a real grant (`{ ...grant }`), each with an employee target → throws.
 - Sara's grant for `employee.view_contact` on herself returns Sara's id, never another id.
+- 001's tests in the same file stay green: the grant is frozen, a forged grant and a copy fail
+  `assertGrant`, and the signed-in person is a frozen copy.
+
+**Type check** (`lib/auth/grant.type-test.ts`, read by `tsc` only): add `target` to the
+`Pick<Grant, …>` line and to the hand-made `forged` object, so the brand is still the only thing
+that object lacks; add one `@ts-expect-error` line showing `grant.target` can't be assigned.
+
+**Grants in tests**: every test that needs a grant (here, in `lib/data/write.test.ts` and in
+`lib/data/people-changes.test.ts`) gets it from `authorize()`. The test file mocks
+`@/lib/auth/session` (`readSessionEmployeeId`), `@/lib/data/employees` (`getSessionUser`,
+`getEmployeeFacts`), `next/navigation` (`redirect`) and React's `cache`, the same way
+`lib/auth/guard.test.ts` does, then calls `authorize(action, target)` and uses the grant it
+returns. For a test, the employee target may come from `employeeTarget()` with `getEmployeeFacts`
+mocked. No test casts an object to `Grant`, except the tests that prove a forged grant is refused.
 
 **Coverage test** (`tests/target-source.test.ts`): reads every `.ts` and `.tsx` file under `app/`
 and `lib/` except `lib/auth/guard.ts`, `lib/types.ts` (where the `Target` type is written) and test
@@ -368,7 +396,8 @@ parameter named `employeeId` or `managerId`.
 
 1. Calls `requireUser()` (a signed-out visitor is sent to `/sign-in` before anything is looked
    up).
-2. Returns null if `employeeId` is not a UUID.
+2. Returns null if `employeeId` is not a UUID: it does not match `UUID_PATTERN` from
+   `lib/domain/sign-in.ts` (the pattern 001's sign-in and `verifySession` use).
 3. Calls `getEmployeeFacts`. Returns null if there is no such person.
 4. Otherwise returns `{ kind: 'employee', employeeId, managerId }`.
 

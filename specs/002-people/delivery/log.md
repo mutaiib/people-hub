@@ -10,3 +10,5 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 00:12 | coordinator | commit | 002 docs committed in three commits (spec, plan, tasks); single-instance decision (001 A5) to be reconciled here when 001 merges
 2026-12-04 00:53 | planner2 | round 3 | grants carry their frozen target; per-person data functions take no id (read it from the grant); employeeTarget() only source; target-source coverage test; view_today_status → view_team_today; analyze rerun
 2026-12-04 04:22 | coordinator | phase 2 start | develop (001) merged into feature/002-people 08603c7; main worktree now on feature/002-people; ../people-hub-002 removed; CLAUDE.md → specs/002-people/plan.md; planner (main pane) takes over 002 from planner2
+2026-12-04 04:29 | planner | sync check | 7 docs aligned to 001 as built (one DB, frozen/WeakSet grants, real names, tab titles); analyze 0 critical/high
+2026-12-04 04:29 | coordinator | decision | M1 tab titles kept, plus one spec line tracing to 001 FR/Principle VIII; M2 generateMetadata guard calls stay non-[Rule] (guard unchanged, coverage test + T060 review)

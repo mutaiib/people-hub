@@ -30,6 +30,31 @@ Words in `<angle brackets>` are filled in. `<first name>` is the first word of t
 - The People entry in the menu does not change. Its phase text in `SECTIONS` stays but is no
   longer shown.
 
+## Browser tab titles
+
+001's rule holds (`specs/001-foundation/contracts/routes.md`, "Browser tab titles"): a page's tab
+title is its heading, then " · PeopleHub". The root layout adds " · PeopleHub"; a page sets only
+the first part.
+
+| Address | Tab title |
+|---|---|
+| `/people` | "People · PeopleHub" (as in phase 1) |
+| `/people/new` | "Add employee · PeopleHub" |
+| `/people/[id]` | "<full name> · PeopleHub" |
+| `/people/[id]/edit` | "Edit <full name> · PeopleHub" |
+| `/people/[id]/exit` | "Exit <full name>? · PeopleHub" |
+| `/people/[id]/contact` | "Edit my contact details · PeopleHub" |
+| Any of the four `[id]` addresses with an unknown or badly formed id | "Page not found · PeopleHub" |
+
+- `/people` and `/people/new` set a fixed title with `export const metadata`.
+- The four `[id]` pages use `generateMetadata`. It calls `employeeTarget(id)` first; null gives the
+  title "Page not found" (Next.js keeps the page's own title when the page calls `notFound()`, as
+  001 found in its task T049a). The contact page needs nothing more.
+- The profile, edit and exit titles need the name. `generateMetadata` gets it the way the page
+  does: `authorize('employee.view', target)`, then `getProfile(grant)`. If the guard refuses, it
+  sets no title, and the tab shows "PeopleHub".
+- A page that shows "You don't have access to this" keeps the title of its address, as in phase 1.
+
 ## Labels used on every screen
 
 | Value | Shown as |

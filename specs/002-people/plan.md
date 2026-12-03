@@ -25,14 +25,18 @@ The main design choices (details in [research.md](./research.md)):
   function per change puts them together, so the code that writes stays thin.
 - People changes take one lock, so the rules are checked against the data at the moment of saving.
 - Search and filters are a plain form in the address. Forms keep what was typed.
-- No table, column, migration or new dependency.
+- No table, column, migration, database function or new dependency.
+- One database serves the laptop and the live site (001 amendment A5). Phase 2 changes nothing in
+  it but rows, so the code already live keeps working while phase 2 is built (research 10).
 
 ## Technical Context
 
 **Language/Version**: TypeScript 5 in strict mode, on Node.js 22 (unchanged)
 **Primary Dependencies**: Next.js 16 (App Router), React 19, Astryx, Tailwind for spacing only,
 `postgres` (postgres.js). No new package
-**Storage**: Supabase Postgres through `lib/data/` only. No migration in this phase
+**Storage**: Supabase Postgres through `lib/data/` only. One project, `peoplehub-dev`: the laptop
+and the live site use the same database (001 amendment A5). No migration and no database function
+in this phase
 **Testing**: Vitest (`npm test`) for rules, `can()`, the guard and `saveChange`; `npm run measure`
 for speed; a browser walkthrough per role ([quickstart.md](./quickstart.md))
 **Target Platform**: the Render web service from phase 1
@@ -43,10 +47,29 @@ for speed; a browser walkthrough per role ([quickstart.md](./quickstart.md))
 **Scale/Scope**: 5 new addresses and 1 changed, 4 server actions, 5 new permission actions (17 in
 all), 6 new rule files, 0 schema changes
 
-**Depends on**: `specs/001-foundation` being built in full. Phase 2 uses its guard
-(`authorize`, `requireUser`, `assertGrant`, `Grant`), `can()`, `lib/data/db.ts`, the shell, the
-shared screens, `todayInZone`, the seed and `scripts/measure.ts`. Phase 2 tasks start only after
-001's tasks T001 to T053 are done.
+**Depends on**: `specs/001-foundation` as built and merged into this branch (commit 08603c7).
+Phase 2 uses its guard in `lib/auth/guard.ts` (`authorize`, `requireUser`, `getCurrentUser`,
+`assertGrant`, `Grant`), `can()` in `lib/domain/permissions.ts`, `UUID_PATTERN` in
+`lib/domain/sign-in.ts`, the lazy `sql` client in `lib/data/db.ts`, `getConfig()` in
+`lib/config.ts`, the shell, `<NoAccess />` in `components/no-access.tsx`, `todayInZone` in
+`lib/domain/dates.ts`, the seed (`lib/seed/generate.ts`, `scripts/seed.ts`) and
+`scripts/measure.ts`. 001's tasks T001 to T053 are done.
+
+**What 001 already does, and phase 2 must keep** (001 tasks T050 and T051; research 2a and 12):
+
+- A grant is frozen and its fields are `readonly`. `getCurrentUser()` returns a frozen copy.
+- `assertGrant` accepts only a grant that `authorize()` made (a `WeakSet` in `guard.ts`). A cast
+  or a copy is refused, in tests too.
+- The lint rule `peoplehub/database-boundary`: only `lib/data/` may import `lib/data/db.ts`, and
+  only `lib/data/db.ts` may import `postgres`, type imports included.
+- `tests/guard-coverage.test.ts`: every `page.tsx`, `route.ts` and `actions.ts` calls `authorize(`
+  or `requireUser(`; `"use server"` appears only in `app/**/actions.ts`; `/people/page.tsx` still
+  calls `authorize('section.view', …)` for `people`.
+- `tests/no-public-env.test.ts`: no file under `components/`, and no `"use client"` file, imports
+  from `lib/data` or `lib/auth`, not even a type.
+- `verifySession` refuses an id that is not a UUID.
+- `TABLES` in `lib/seed/generate.ts` lists the nine tables. The seed and `db:check` use it. Phase 2
+  adds no table, so it does not change.
 
 No item is marked NEEDS CLARIFICATION. The spec's Clarifications session settled all five
 questions.
@@ -67,7 +90,8 @@ questions.
 | VIII. Plain Language, Usable Screens | Pass | Pass | Screen text is fixed in `contracts/routes.md`. Each data screen lists loading, empty, error and no-results states. Tasks include a `plain-language` pass and a `better-interface` review |
 | IX. Ship Whole Phases | Pass | Pass | This is PRD phase 2, shipped as `release/0.2.0`. It copies checklist tasks (OB-1's data step, by the owner's decision in Clarifications) but builds no phase 4 screen |
 
-**Technology constraints**: no new table, package or variable. Nine tables. Render deploys `main`.
+**Technology constraints**: no new table, package, variable, migration or database function. Nine
+tables. One database for the laptop and the live site. Render deploys `main`.
 
 **Result**: all gates pass, before and after design. One point is recorded in Complexity Tracking.
 
@@ -96,6 +120,7 @@ questions.
 | FR-038 Server checks input | `contracts/changes.md` §3 (`employee-input.ts`); data-model (field rules) |
 | FR-039 Form errors | research 7; `contracts/routes.md` (Forms, Messages) |
 | FR-040 No salary or ID numbers | data-model (no new column); no such field on any form |
+| FR-041 Browser tab titles | `contracts/routes.md` (Browser tab titles) |
 | SC-001 Find in under 10 seconds | Directory search, then profile; quickstart |
 | SC-002 Add, edit, exit, search on live | quickstart (live checks) |
 | SC-003 Add in under 1 minute | Seven fields on one form; quickstart |
@@ -177,7 +202,8 @@ lib/
 │   ├── people-decisions.ts   + decideAdd, decideEdit, decideExit, decideOwnContact (+ test)
 │   └── directory-query.ts    + parseDirectoryQuery: trims and checks q, department, status (+ test)
 ├── auth/
-│   └── guard.ts              ~ employeeTarget(), grants carry a target, grantedEmployeeId() (+ its test file)
+│   ├── guard.ts              ~ employeeTarget(), grants carry a target, grantedEmployeeId() (+ its test file)
+│   └── grant.type-test.ts    ~ The type check now includes the target
 └── data/
     ├── employees.ts          ~ getEmployeeFacts() (grant-free, guard only)
     ├── write.ts              + saveChange(), WriteTx (+ test)
@@ -185,7 +211,7 @@ lib/
     └── people-changes.ts     + addEmployee, editEmployee, exitEmployee, editOwnContact (+ test)
 
 tests/
-├── helpers/fake-tx.ts        + A fake transaction for the write tests
+├── helpers/fake-tx.ts        + A fake transaction for the write tests (imports neither lib/data/db nor postgres)
 ├── target-source.test.ts     + No hand-made employee target; no id argument on per-person data functions
 └── write-coverage.test.ts    + No transaction or write outside saveChange
 
@@ -212,15 +238,32 @@ No constitution violation. Three points are recorded so nobody is surprised:
    `getEmployeeFacts()` for the guard. I may not edit `specs/001-foundation`. Please ask planner1
    to add one line there, so the two documents agree.
 2. **The 001 guard-coverage test keeps working as written.** Every new page and action calls
-   `authorize(`, so no change to that test is planned.
-3. **`CLAUDE.md` still points at `specs/001-foundation/plan.md`.** `/speckit-plan` normally
-   updates that line. I may write only under `specs/002-people/`, so the coordinator should
-   change it to `specs/002-people/plan.md` on this branch.
+   `authorize(`. The four server actions are in `app/(app)/people/actions.ts`, the only kind of
+   file where that test allows `"use server"`. No change to that test is planned.
+3. **`CLAUDE.md`**: done. It points at `specs/002-people/plan.md` (commit ecf2768).
 4. **Exiting a sign-in user removes them from the sign-in list** until the sample data is
    reloaded. If Priya and the other HR admin are both exited, nobody can undo it from the app;
-   `npm run db:seed` restores everything. This follows the spec (Edge Cases).
+   `npm run db:seed` restores everything. This follows the spec (Edge Cases). With one database,
+   the live site's sign-in list loses that person too, until the reload.
 5. **"Fail together" is proved by a unit test with a fake transaction, plus Postgres's own
    guarantee.** There is no automated test against a real database for a half-failed save. Say if
-   you want one; it would need a script that writes to the dev database.
+   you want one; it would need a script that writes to the one database, which the live site also
+   uses.
 6. **Phase 4 note.** People added from phase 2 on already have their checklist. Phase 4 must not
    copy it again.
+7. **Local checks change what the live site shows.** There is one database (001 amendment A5). The
+   walkthrough, the speed run at 500 people and every `npm run db:seed` change the live site's
+   data at once. Each check ends with `npm run db:seed`, which puts back the 150 sample people and
+   empties the activity log. This is how 001's own checks work (001 quickstart section 8).
+8. **Database functions (001 CR9 and CR9b).** 001's review found that a new database function
+   would start with the EXECUTE right for PUBLIC. The fix (revoke that right by default, and widen
+   the `db:check` line) is routed to phase 3's first migration (001 log, 2026-12-04 02:38). The
+   rule for this plan: if phase 2 added a database function, the fix would have to land in phase
+   2's first migration instead. **Phase 2 adds no database function and no migration, so the fix
+   stays with phase 3.** `pg_advisory_xact_lock` and `gen_random_uuid` are built into Postgres;
+   phase 2 calls them and creates nothing. If a task ever seems to need a migration or a function,
+   the builder stops and reports.
+9. **Browser tab titles**: decided. 001 amendment A7 gave every page a tab title after this plan
+   was first written. The coordinator added FR-041 to the spec (2026-12-04), and
+   `contracts/routes.md` lists the titles for the new pages, by 001's rule (the heading, then
+   " · PeopleHub"). It adds no new wording.
