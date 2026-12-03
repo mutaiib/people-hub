@@ -188,17 +188,28 @@ employees   1 ──── many activity_log         (actor)
 
 ## Sample data (what the seed loads)
 
+Exact numbers, so tests can check them. The default size is 150; `--size 500` is for the speed
+test only.
+
+| What | Size 150 | Size 500 | Notes |
+|---|---|---|---|
+| Employees | 150 | 500 | |
+| Active / Onboarding / Exited | 142 / 5 / 3 | 492 / 5 / 3 | |
+| Allocations | 891 | 2,991 | 3 paid types × everyone for 2026, plus × everyone not Exited for 2027 |
+| Leave requests | 20 | 20 | |
+| Template tasks / checklist tasks | 8 / 40 | 8 / 40 | |
+
 | What | How many | Notes |
 |---|---|---|
 | Departments | 6 | Engineering, Product, Sales, Finance, People, Operations (assumed) |
-| Employees | about 150 | about 142 Active, 5 Onboarding, 3 Exited |
+| Employees | 150 | 142 Active, 5 Onboarding, 3 Exited |
 | HR admins | 2 | Priya and one colleague, in People (PRD §2: "2 people") |
 | Leave types | 4 | Annual 18, Sick 10, Casual 6, Unpaid (no allowance) |
-| Allocations | about 890 | 3 paid types × each person × 2026, and × 2027 for everyone not Exited |
-| Holidays | about 15 a year | India, 2026 and 2027, including 26 January |
+| Allocations | 891 | 3 paid types × 150 for 2026, plus × 147 (not Exited) for 2027 |
+| Holidays | from the official list | India, 2026 and 2027, including 26 January. Not tested by count |
 | Template tasks | 8 | owners spread over HR, IT, Manager and New hire (OB-1) |
 | Checklist tasks | 40 | 8 for each of the 5 onboarding people, some done |
-| Leave requests | about 20 | a mix of statuses; none breaks a rule |
+| Leave requests | 20 | a mix of statuses; none breaks a rule |
 | Policy documents | 1 | a short leave policy |
 | Activity log | 0 | |
 

@@ -18,13 +18,14 @@ scenario in the spec. Scenario numbers such as "US1-2" mean User Story 1, scenar
    - `SESSION_SECRET`: run `openssl rand -base64 32` and paste the result.
    - `COMPANY_TIME_ZONE=Asia/Kolkata`
 3. `npm run db:migrate` creates the nine tables in dev.
-4. `npm run db:seed -- --confirm <dev host>` loads the sample company. It prints the host to copy.
+4. `npm run db:seed` loads the sample company. It prints the target first, and refuses if your dev
+   and live settings point at the same database.
 
 ## 2. Check the rules (no browser needed)
 
 | Command | It passes when | Covers |
 |---|---|---|
-| `npm test` | Every test is green | US2-2, US2-3, US2-4, US2-5, FR-015, SC-003 |
+| `npm test` | Type checking passes and every test is green | US2-2, US2-3, US2-4, US2-5, FR-015, SC-003 |
 | `npm run db:check` | Every bad change is refused; nine tables; no balance column | FR-016, FR-017, FR-018 |
 | `npm run db:seed -- --dry-run` twice | Both runs print the same counts and checksum | US3-2, SC-005 |
 | `npm run build` | The build succeeds | Server-only code is not in the browser bundle |
@@ -113,7 +114,7 @@ Use one browser window. Tick each line.
 
 ## 8. Check the speed
 
-1. `npm run db:seed -- --size 500 --confirm <dev host>`
+1. `npm run db:seed -- --size 500`
 2. `npm run build && npm start`
 3. `npm run measure`
 
@@ -123,7 +124,9 @@ Use one browser window. Tick each line.
 ## 9. Deploy and check the live site
 
 1. On Render, set `DATABASE_URL`, `SESSION_SECRET` and `COMPANY_TIME_ZONE` for the live project.
-2. `npm run db:migrate:live`, then `npm run db:seed:live -- --confirm <live host>`.
+   Put `LIVE_DATABASE_ADMIN_URL` and a copy of the same `SESSION_SECRET` as `LIVE_SESSION_SECRET`
+   in `.env.live.local`.
+2. `npm run db:migrate:live`, then `npm run db:seed:live -- --confirm <live project ref>`.
 3. Ship `release/0.1.0` to `main` (see "Open Points" in `plan.md`).
 
 - [ ] `/api/status` on the live URL shows the commit you shipped, within a minute of the deploy

@@ -60,6 +60,10 @@ Each section shows its title and one line naming the phase that adds it:
 
 Both are form posts followed by a full page load.
 
+Sign-in decides with one pure rule, `checkSignIn(employeeId, demoUsers)` in
+`lib/domain/sign-in.ts`. It refuses a value that is not a UUID, an id that is not one of the six
+sign-in users, and an Exited person. It is tested first, like `can()`.
+
 ## The sign-in page (FR-001, FR-002, FR-005)
 
 - Heading: "Sign in to PeopleHub".

@@ -43,7 +43,8 @@ open across steps. A driver can, and the rules stay as tested TypeScript (Princi
   that request). If the person is missing or Exited, the request counts as not signed in and goes to
   `/sign-in`. So an exit takes effect on the very next request (FR-012).
 - Sign-in accepts only the six people marked for demo sign-in, and never an Exited person. Typing
-  another id into the form is refused.
+  another id into the form is refused. One pure rule, `checkSignIn(employeeId, demoUsers)` in
+  `lib/domain/sign-in.ts`, makes that decision, so it can be tested first.
 - "Switch user" deletes the cookie and goes to `/sign-in`.
 
 **Why**: The server decides who you are on every request, with no session table. That keeps the nine
@@ -197,7 +198,9 @@ are domain rules for phase 2. The seed already checks its own tree for loops.
 
 ## 7. Seed
 
-**Decision**: one command, `npm run db:seed`, written in TypeScript.
+**Decision**: one command, `npm run db:seed`, written in TypeScript. It works out "today" with a
+pure helper, `todayInZone(zone, now)` in `lib/domain/dates.ts`, so the company date never depends
+on the server's own time zone.
 
 - **Same result every time**: a fixed random seed drives every choice, and ids are derived from
   fixed names. Dates that must be "recent" are worked out from `--today` (default: today in the
@@ -206,17 +209,22 @@ are domain rules for phase 2. The seed already checks its own tree for loops.
   anything fails, the database rolls back to what it had. The live site never shows half a company.
 - **It checks itself before it writes**: counts, unique emails, no reporting loops, all four edge
   cases, the six sign-in users, no leave overlaps, and every request within its allowance.
-- **Content**: about 150 people in 6 departments; 2 HR admins; holidays and allocations for 2026
-  and 2027; 8 template tasks plus a checklist for each onboarding employee; about 20 leave
-  requests; one leave policy; an empty activity log. Emails end in `@peoplehub.example`, a domain
+- **Content**: exactly 150 people (142 Active, 5 Onboarding, 3 Exited) in 6 departments; 2 HR
+  admins; holidays and allocations for 2026 and 2027; 8 template tasks plus a checklist for each
+  onboarding employee; exactly 20 leave requests (data-model.md has every count); one leave policy; an empty activity log. Emails end in `@peoplehub.example`, a domain
   reserved for examples. No salary, no ID numbers, no real people.
 - **Speed**: about 2,500 rows in a few batched inserts. Expect seconds, far under 2 minutes.
 - **Safe on the live database**:
   - It never runs against live by accident: the live run is a separate command
     (`npm run db:seed:live`) that reads a separate setting.
-  - For any host that is not `localhost`, it prints the host (never the password) and stops unless
-    `--confirm <host>` matches.
-  - It stops if the database is not on the latest migration.
+  - It always prints the target (host and project ref, never the password) before it writes.
+  - Dev needs no `--confirm`, because the dev database is remote too and the flag would become a
+    habit. Instead, dev refuses to run if `DATABASE_ADMIN_URL` and `LIVE_DATABASE_ADMIN_URL` point
+    at the same database. Supabase's pooler host is shared between projects, so "same database"
+    means the same host **and** the same user name (`postgres.<project ref>`).
+  - Live needs `--confirm <live project ref>`, matched exactly.
+  - It stops if the database is not on the latest migration
+    (`supabase_migrations.schema_migrations`).
   - `--size 500` (for the speed test) is refused on live.
 
 **Environments**: two free Supabase projects, `peoplehub-dev` for daily work and `peoplehub-live`
@@ -251,8 +259,12 @@ only" in Clarifications); *always answering 200* (a broken deploy would go live)
 **Decision**: measure it, with a script, on a production build.
 
 - Load the dev database with `npm run db:seed -- --size 500`.
-- `npm run measure` signs in as each of the six users and loads every address five times. It
-  prints the median and the slowest time per address and fails if any is 2 seconds or more.
+- `npm run measure` acts as each of the six users and loads every address five times. It prints
+  the median and the slowest time per address and fails if any is 2 seconds or more.
+- It does not post the sign-in form: a server action has a hidden id that changes with each build.
+  Instead it makes each session cookie itself with `signSession(id, secret)`. The six ids come
+  from `generateCompany`, which gives the same ids every time. Locally the secret is
+  `SESSION_SECRET`; for the live URL it is `LIVE_SESSION_SECRET` from `.env.live.local`.
 - Run it against a local production build and again against the live URL after deploy.
 - Why it will pass: each request makes one primary-key lookup for the session, and the sign-in
   list reads six rows through an index. Indexes on manager, department and status are in place for
@@ -276,6 +288,7 @@ region (Singapore).
 | `RENDER_GIT_COMMIT` | Render (set by Render) | The deployed version |
 | `DATABASE_ADMIN_URL` | laptop only | Migrations and seed for the dev project. Secret |
 | `LIVE_DATABASE_ADMIN_URL` | laptop only | Migrations and seed for the live project. Secret |
+| `LIVE_SESSION_SECRET` | laptop only | A copy of Render's `SESSION_SECRET`, for `measure` on the live URL. Secret |
 
 - No variable starts with `NEXT_PUBLIC_`. A test scans the repo and fails if one appears.
 - `lib/config.ts` reads the variables once and stops the app with a clear message if one is

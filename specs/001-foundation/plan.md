@@ -23,8 +23,10 @@ The main design choices (details in [research.md](./research.md)):
 ## Technical Context
 
 **Language/Version**: TypeScript 5 in strict mode, on Node.js 22
-**Primary Dependencies**: Next.js 16 (App Router), React 19, Astryx (`@astryxdesign/core`),
-`postgres` (postgres.js). Dev only: Vitest, `tsx`, Supabase CLI, ESLint
+**Primary Dependencies**: Next.js 16 (App Router), React 19, Astryx (`@astryxdesign/core`,
+`@astryxdesign/theme-neutral`, and its peer `@stylexjs/stylex`), Tailwind CSS for spacing and
+layout only (Astryx's documented "Next.js + Tailwind" setup), `postgres` (postgres.js). Dev only:
+Vitest, `tsx`, Supabase CLI, `@astryxdesign/cli`, ESLint
 **Storage**: Supabase Postgres, reached only from server code. Schema through Supabase CLI
 migrations in `supabase/migrations/`. Two projects: `peoplehub-dev` and `peoplehub-live`
 **Testing**: Vitest for unit tests (`npm test`); `npm run db:check` for database rules;
