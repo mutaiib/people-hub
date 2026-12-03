@@ -2,6 +2,7 @@
 // Basic version with no safety checks yet (T041 adds them). Run it only against the dev database.
 
 import postgres from "postgres";
+import { connectionSecurity } from "@/lib/data/connection-security";
 import { todayInZone } from "@/lib/domain/dates";
 import { generateCompany } from "@/lib/seed/generate";
 
@@ -22,7 +23,7 @@ async function main() {
   if (!url) throw new Error("Missing setting: DATABASE_ADMIN_URL. See .env.example.");
 
   const company = generateCompany({ size: 150, today: todayInZone("Asia/Kolkata", new Date()) });
-  const sql = postgres(url, { ssl: "require", max: 1, onnotice: () => {} });
+  const sql = postgres(url, { ...connectionSecurity(), max: 1, onnotice: () => {} });
 
   try {
     // One transaction: if anything fails, the database keeps what it had.

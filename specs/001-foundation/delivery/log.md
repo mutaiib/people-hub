@@ -107,3 +107,10 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 00:53 | coordinator | media | phase 1 walkthrough v1: people-hub-media/phase-1/phase-1-sign-in-and-roles.mp4 (13 scenes, 51 s), shots retaken by coordinator at 1440x810 in its own browser session; builder's T031 raw shots replaced
 2026-12-04 00:53 | planner | A6 applied | T014a (connectionSecurity(): CA verify + require_auth scram-sha-256), T023a [Rule] session test, F3 comment, D1 wording (in-page navigation), T008 Enforce SSL step, T031 note; analyze 0 critical
 2026-12-04 00:53 | coordinator | decision | Z1 builder adds supabase/prod-ca-2021.crt from coordinator's verified download (fingerprint check); Z2 apply: T041 makes db-migrate.sh pass sslmode=verify-full + sslrootcert; Z3, Z4 accepted
+2026-12-04 00:53 | coordinator | batch 09b start | T014a, T023a (+F3 comment)
+2026-12-04 00:54 | coordinator | decision | PRD phase 3 planning starts in parallel: worktree ../people-hub-003 on feature/003-leave stacked on feature/002-people; planner3 (fable)
+2026-12-04 00:57 | owner | decision | after the MVP is baselined and working: a visual design pass (Astryx site themes/templates, better-interface skills); coordinator may browse astryx site. Runs as its own small spec (Principle VIII) after PRD phase 5
+2026-12-04 00:57 | builder | batch 09b end | T014a connectionSecurity() (CA pin + SCRAM), T023a session test, F3 comment; done-checks pass on dev
+2026-12-04 01:08 | reviewer | verdict batch 09b | PASS
+2026-12-04 01:08 | auditor | verdict batch 09b | IN SCOPE
+2026-12-04 01:08 | coordinator | close batch 09b | test, lint, build pass

@@ -6,8 +6,8 @@ import type { EmployeeStatus } from "@/lib/types";
 export type SignInResult = { ok: true } | { ok: false };
 
 /**
- * The textual UUID form: 8-4-4-4-12 hex digits, either case, any version and variant.
- * Ids built from a hash (T016) carry no fixed version or variant bits, so none are required.
+ * The textual UUID form: 8-4-4-4-12 hex digits, either case. Sign-in accepts any well-formed
+ * UUID, whatever made it, so the version and variant digits are not checked.
  */
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

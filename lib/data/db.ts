@@ -1,6 +1,7 @@
 import "server-only";
 import postgres from "postgres";
 import { getConfig } from "@/lib/config";
+import { connectionSecurity } from "@/lib/data/connection-security";
 
 // One client for the whole app. Kept on globalThis so a hot reload in development reuses it.
 const store = globalThis as typeof globalThis & { peopleHubSql?: postgres.Sql };
@@ -8,7 +9,7 @@ const store = globalThis as typeof globalThis & { peopleHubSql?: postgres.Sql };
 function createClient(): postgres.Sql {
   return postgres(getConfig().DATABASE_URL, {
     // Never talk to the database without encryption.
-    ssl: "require",
+    ...connectionSecurity(),
     // The transaction pooler does not support prepared statements.
     prepare: false,
     max: 5,
