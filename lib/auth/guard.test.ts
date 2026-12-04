@@ -39,7 +39,14 @@ const mocks = vi.hoisted(() => {
       vi.fn<(id: string) => Promise<{ id: string; managerId: string | null; status?: EmployeeStatus } | null>>(),
     listDemoUsers: vi.fn(),
     getLeaveRequestFacts:
-      vi.fn<(id: string) => Promise<{ requestId: string; employeeId: string; managerId: string | null } | null>>(),
+      vi.fn<
+        (id: string) => Promise<{
+          requestId: string;
+          employeeId: string;
+          managerId: string | null;
+          requesterStatus?: EmployeeStatus;
+        } | null>
+      >(),
   };
 });
 
@@ -760,6 +767,77 @@ describe("employeeTarget (Exited people)", () => {
     const result = await authorize("leave.view", target);
     expect(result.ok).toBe(true);
   });
+});
+
+// Amendment C3: leaveRequestTarget() does the same for a request. The requester keeps manager_id
+// in the database, so the target of an Exited person's request has no manager
+// (contracts/permissions.md, "Exited people"; T061a).
+describe("leaveRequestTarget (Exited people)", () => {
+  /** Sara's request, Sara Exited, her manager_id still pointing at Arjun. */
+  const exitedSarasRequestFacts = { ...sarasRequestFacts, requesterStatus: "exited" as const };
+
+  it("returns managerId null for a request of an Exited person who still has a manager", async () => {
+    signedInAs(priya);
+    mocks.getLeaveRequestFacts.mockResolvedValue(exitedSarasRequestFacts);
+    const target = await leaveRequestTarget(SARAS_REQUEST_ID);
+    // Exactly these four fields: no status is put in the target.
+    expect(target).toStrictEqual({
+      kind: "leave_request",
+      requestId: SARAS_REQUEST_ID,
+      employeeId: sara.id,
+      managerId: null,
+    });
+  });
+
+  it.each([["active" as const], ["onboarding" as const]])(
+    "returns the manager's id for a request of a person who is %s, as before",
+    async (status) => {
+      signedInAs(priya);
+      mocks.getLeaveRequestFacts.mockResolvedValue({ ...sarasRequestFacts, requesterStatus: status });
+      await expect(leaveRequestTarget(SARAS_REQUEST_ID)).resolves.toStrictEqual({
+        kind: "leave_request",
+        requestId: SARAS_REQUEST_ID,
+        employeeId: sara.id,
+        managerId: ARJUN_ID,
+      });
+    },
+  );
+
+  it.each([["leave.approve" as const], ["leave.reject" as const]])(
+    "refuses Arjun %s of his Exited former report's request",
+    async (action) => {
+      signedInAs(arjun);
+      mocks.getLeaveRequestFacts.mockResolvedValue(exitedSarasRequestFacts);
+      const target = await leaveRequestTarget(SARAS_REQUEST_ID);
+      if (!target) throw new Error("Sara's request should be found");
+      const result = await authorize(action, target);
+      expect(result.ok).toBe(false);
+    },
+  );
+
+  it.each([["leave.approve" as const], ["leave.reject" as const]])(
+    "allows Arjun %s of the same request while she is Active, so the status decided it",
+    async (action) => {
+      signedInAs(arjun);
+      mocks.getLeaveRequestFacts.mockResolvedValue({ ...exitedSarasRequestFacts, requesterStatus: "active" });
+      const target = await leaveRequestTarget(SARAS_REQUEST_ID);
+      if (!target) throw new Error("Sara's request should be found");
+      const result = await authorize(action, target);
+      expect(result.ok).toBe(true);
+    },
+  );
+
+  it.each([["leave.approve" as const], ["leave.reject" as const]])(
+    "allows Priya %s of the Exited person's request (the rule refuses it later, not the guard)",
+    async (action) => {
+      signedInAs(priya);
+      mocks.getLeaveRequestFacts.mockResolvedValue(exitedSarasRequestFacts);
+      const target = await leaveRequestTarget(SARAS_REQUEST_ID);
+      if (!target) throw new Error("Sara's request should be found");
+      const result = await authorize(action, target);
+      expect(result.ok).toBe(true);
+    },
+  );
 });
 
 // filterDecidable(): which Pending requests a person sees in Approvals. One rule, leave.approve,

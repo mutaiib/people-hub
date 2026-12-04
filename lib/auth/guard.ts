@@ -91,11 +91,15 @@ export async function leaveRequestTarget(
   const facts = await getLeaveRequestFacts(requestId);
   if (!facts) return null;
   // The ids as stored, not as typed, so letter case can't matter (B1).
+  // An Exited requester is no longer anyone's direct report, so their request has no manager
+  // (003 contracts/permissions.md, "Exited people", amendment C3). The status is not put in the
+  // target.
+  const managerId = facts.requesterStatus === "exited" ? null : facts.managerId;
   return {
     kind: "leave_request",
     requestId: facts.requestId,
     employeeId: facts.employeeId,
-    managerId: facts.managerId,
+    managerId,
   };
 }
 

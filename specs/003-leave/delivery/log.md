@@ -54,3 +54,6 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 22:2x | coordinator | close batch 09 | CLOSE: PASS
 2026-12-04 22:4x | planner | C3 | leaveRequestTarget clears managerId for an Exited requester (getLeaveRequestFacts returns status); new T061a [Rule] first in batch 10; 2 walkthrough boxes; Q2-Q4 parked
 2026-12-04 22:4x | coordinator | decision | accept C3 (status column in facts so the guard test can fail first)
+2026-12-04 22:5x | coordinator | batch 10 start | T061a [Rule] + T062 walkthrough with the 7 browser tasks
+2026-12-04 23:4x | reviewer/auditor | verdict batch 10 | PASS / IN SCOPE
+2026-12-04 23:4x | coordinator | close batch 10 | CLOSE: PASS
