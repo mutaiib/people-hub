@@ -9,6 +9,11 @@ Everything in the change contracts of 002 and 003 still holds: `saveChange`, `Wr
 `grantedEmployeeId`, `employeeTarget`, `leaveRequestTarget`, `approveLeave`, `getLeaveOverview`,
 `listPendingForApprover`, and the two coverage tests.
 
+As built (sync check): `saveChange` calls `assertGrant(grant, grant.action)` before it opens the
+transaction, so a grant `authorize()` did not make never reaches `work` (002 amendment B4).
+`LogEntry` lives in `lib/domain/change-log.ts`. `addDays` throws on text that is not a real date.
+The UUID check is `UUID_PATTERN` in `lib/domain/sign-in.ts`.
+
 All dates are `YYYY-MM-DD` text. Moments are ISO text (`2026-12-04T09:30:00.000Z`).
 
 ## 1. Pure rules
@@ -39,7 +44,9 @@ decideCompleteTask(
 ```
 
 `OnboardingMessageKey` is `task_not_found`, `task_already_done`, `hire_exited`,
-`hire_not_onboarding` or `no_access`.
+`hire_not_onboarding` or `no_access`. The type is exported from `lib/domain/onboarding.ts` when
+the file is made (T008), and `components/onboarding/text.ts` imports it: the key list is written
+once (002 amendment B2).
 
 - A task is **done** when `doneBy` is not null, and **open** otherwise.
 - `isOverdue`: open and `dueDate < today` (text compare). Due today is not overdue. A done task is
@@ -136,7 +143,11 @@ headcount(departments: { id: string; name: string }[],
 LOG_KINDS: readonly string[]
 type LogFilters = { actorId: string | null; kind: string | null; from: string | null; to: string | null; page: number };
 parseLogFilters(raw: Record<string, string | string[] | undefined>): LogFilters
+type LogRow = …; type LogNames = …   // written out in section 3
 ```
+
+`LogRow` and `LogNames` are exported from this file. `lib/data/activity.ts` and
+`components/activity/describe.ts` both import them, so neither imports the other.
 
 - `LOG_KINDS` is every action that is ever written to the log, in this order:
   `employee.create`, `employee.edit`, `employee.exit`, `employee.edit_own_contact`,
@@ -145,7 +156,7 @@ parseLogFilters(raw: Record<string, string | string[] | undefined>): LogFilters
   `onboarding.complete_task`.
 - `parseLogFilters` reads `actor`, `kind`, `from`, `to` and `page`. An array gives its first
   item. Values are trimmed.
-  - `actorId`: the value when it has the shape of a UUID; otherwise null.
+  - `actorId`: the value when `UUID_PATTERN` (`lib/domain/sign-in.ts`) matches; otherwise null.
   - `kind`: the value when it is in `LOG_KINDS`; otherwise null.
   - `from`, `to`: the value when `isCalendarDate` says yes; otherwise null. `from` after `to` is
     kept as it is: the list is then empty.
@@ -165,8 +176,12 @@ parseLogFilters(raw: Record<string, string | string[] | undefined>): LogFilters
 
 **Coverage test** (`tests/log-kinds.test.ts`): reads every `.ts` file under `lib/domain/` that is
 not a test file, finds every `action: '<a>.<b>'` or `action: "<a>.<b>"`, and fails, naming the
-file and the action, if one is not in `LOG_KINDS`. It also fails if `logKindLabel` in
-`components/activity/text.ts` returns the fallback text for any item of `LOG_KINDS`.
+file and the action, if one is not in `LOG_KINDS`. As built, the 14 actions of phases 2 and 3
+are written that way in `people-decisions.ts`, `leave-decisions.ts` and `leave-settings.ts`.
+
+The other half, that every item of `LOG_KINDS` has a label that is not the fallback, is a test
+in `components/activity/text.test.ts` (T031). It is not in this file, so this file is green as
+soon as `LOG_KINDS` exists and a rule batch can end on a green `npm test`.
 
 ## 2. The change function
 
@@ -181,7 +196,7 @@ Grant: `onboarding.complete_task`. It has **no task id and no employee id parame
 is `grant.user.id`. Steps, all inside one `saveChange` call:
 
 1. `grantedTaskId(grant, 'onboarding.complete_task')`. This throws for a wrong grant, before any
-   query.
+   query. `saveChange` then checks the grant again before it opens the transaction.
 2. Lock: `select pg_advisory_xact_lock(7002)` through `tx`. This is 002's people lock (research
    5).
 3. Load through `tx`:
@@ -201,13 +216,35 @@ It never inserts into `onboarding_tasks` and never reads a template row.
 
 `now` comes from the caller: `new Date().toISOString()`.
 
+**One query at a time.** Every query in steps 2 to 6 runs on `tx` and is awaited before the next
+one starts: the lock, the task, the new hire, the new hire's tasks, the task update, the status
+update. No `Promise.all`, no array of queries, no query left un-awaited. `max_pipeline: 1` in
+`lib/data/db.ts` is not applied inside a transaction, and two queries started together on `tx`
+can hang on the pooler (002 parking lot, last line; 003 research 6). `query_timeout: 10` covers
+every query, the wait for the lock included: a completion that waits more than 10 seconds fails
+as a whole and saves nothing.
+
+**An update that changes no row** is not checked for. The people lock is held from before the
+read to the commit, so `done_by` and the status can't change in between; the two `where`
+conditions are a backstop (the same answer as 003 amendment C1, Q10).
+
+**Grants in tests.** Every test that needs a grant gets it from `authorize()`, as
+`lib/data/leave-changes.test.ts` does: mock `@/lib/auth/session`, `@/lib/data/employees`,
+`@/lib/data/onboarding-facts` (`getOnboardingTaskFacts`), `next/navigation` and React's `cache`;
+make the target with `onboardingTaskTarget()`; call `authorize('onboarding.complete_task',
+target)`. For the cases the real `can()` never allows (an `onboarding.complete_task` grant with
+an `employee` or `leave_request` target), wrap `can` in a mock for that test, as that file does.
+A cast object or a copy is refused by `assertGrant`, `grantedTaskId` and `saveChange`.
+
 **Required tests** (`lib/data/onboarding-changes.test.ts`, with `@/lib/data/db` mocked by 002's
-fake transaction in `tests/helpers/fake-tx.ts`; test grants are cast objects that hold `user`,
-`action` and `target`):
+fake transaction in `tests/helpers/fake-tx.ts`; grants as "Grants in tests" above):
 
 - A grant for another action throws before any query. A grant whose target is an `employee` or a
-  `leave_request` throws.
-- The lock `pg_advisory_xact_lock(7002)` is the first query.
+  `leave_request` throws. A grant forged with a cast, and a copy of a real grant, throw before
+  any query and `begin` is never called.
+- The lock `pg_advisory_xact_lock(7002)` is the first query. Every query ran through the
+  transaction's handle, none through the shared client. No query starts while another is still
+  waiting (the counter in `lib/data/leave-changes.test.ts` shows how to test this).
 - The task loaded and updated is the grant's `taskId`. `done_by` is `grant.user.id`.
 - A refusal (`task_already_done`, `hire_exited`) runs no `update` and writes no log row.
 - A task that is not the last: one `update onboarding_tasks`, no `update employees`, and exactly
@@ -225,6 +262,18 @@ fake transaction in `tests/helpers/fake-tx.ts`; test grants are cast objects tha
 Each imports `server-only` and takes a grant first. A function about one person takes **no id**:
 it reads it from the grant.
 
+**How values are read** (as built in `lib/data/leave.ts` and `lib/data/people.ts`):
+
+- A calendar date is read as text: `due_date::text`, `join_date::text`, `start_date::text`,
+  `end_date::text`. Without the cast the driver gives a `Date` object, and the rules compare
+  dates as `YYYY-MM-DD` text.
+- A moment (`done_at`, `created_at`) comes from the driver as a `Date`. The read returns
+  `.toISOString()`, so `doneAt` and `createdAt` are ISO text, as the types say.
+- A `count(*)` comes back as text. The read turns it into a number.
+- These reads use the shared `sql` client, outside any transaction. Reads that do not depend on
+  each other may start together (`Promise.all`); the client queues them, one at a time on each of
+  its five connections.
+
 ### `lib/data/onboarding.ts`
 
 | Function | Grant | Returns |
@@ -234,14 +283,15 @@ it reads it from the grant.
 | `listMyTasks(grant, today)` | `onboarding.list_my_tasks` | The open checklist tasks of people whose status is `onboarding`, passed through `filterCompletable(grant.user, rows)` and then `sortOpenTasks`: `taskId`, `title`, `owner`, `employeeId`, `hireName`, `dueDate`, `overdue`, and `own` (the new hire is the signed-in person) |
 
 - `listNewHires` runs two queries: the people, and the tasks of those people. It works out
-  `progress` in code.
+  `progress` in code. With no people it skips the second query.
 - Every query here says `employee_id is not null`, or joins on an employee. No template row is
   read.
 - None of these returns phone, emergency contact or email.
 
 ### `lib/data/onboarding-facts.ts`
 
-`getOnboardingTaskFacts(id)` → `{ taskId, owner, employeeId, managerId }` or null. One query:
+`getOnboardingTaskFacts(id)` → `{ taskId, owner, employeeId, managerId, hireStatus }` or null
+((E2) `hireStatus` is the new hire's `employees.status`, from the same join). One query:
 `onboarding_tasks` joined to `employees` on the new hire, `where employee_id is not null`. No
 grant. Only the guard calls it (`contracts/permissions.md`).
 
@@ -254,16 +304,24 @@ grant. Only the guard calls it (`contracts/permissions.md`).
 
 Neither returns a leave type, a reason, phone, emergency contact or email.
 
+`getHeadcount` counts the same people as the directory's opening view (002 amendment B12,
+`listDepartmentCounts` in `lib/data/people.ts`: Onboarding and Active, by department). It does
+not call that function, which demands an `employee.list` grant; a read is opened by a grant for
+its own action (002 research 1). The two must give the same numbers, and the walkthrough
+compares them: 147 people with the sample company.
+
 The other four parts of Home use reads that already exist:
 
 | Part | Read |
 |---|---|
-| My leave balances; My leave requests | 003's `getLeaveOverview(grant, thisYear)`: `cards`, and the first 5 of `requests` |
+| My leave balances; My leave requests | 003's `getLeaveOverview(grant, thisYear)`: `cards`, and the first 5 of `requests`. `thisYear` is a number, `yearOf(today)`. Both parts call `loadOverview` in `app/(app)/_home/overview.ts`, which wraps the read in React's `cache`, so it runs once for one page load. Nothing is kept between loads |
 | My tasks | `listMyTasks` |
-| Waiting for your approval | 003's `listPendingForApprover(grant)`: the first 5 rows, and the length of the whole list |
+| Waiting for your approval | 003's `listPendingForApprover(grant)`: the first 5 rows, and the length of the whole list. Each row has `requestId`, `employeeId`, `fullName`, `typeName`, `startDate`, `endDate`, `halfDay`, `workingDays` and `available` (null means no limit); it leaves out Exited requesters |
 | Onboarding in progress | `listNewHires` |
 
 ### `lib/data/activity.ts`
+
+The two types below are written in `lib/domain/activity.ts` and imported here.
 
 ```ts
 type LogRow = { id: string; actorId: string; action: string; entityType: string; entityId: string;
@@ -300,6 +358,8 @@ type LogNames = {
 4. Loads `names` with at most five more reads: employees by id (`id`, `full_name`); every
    department; every leave type; the leave requests by id; the checklist tasks by id. The
    requesters of those requests and the new hires of those tasks are added to the employee read.
+   The reads run outside a transaction; those that do not wait on another may start together.
+   Request dates are read as `::text`. `createdAt` is ISO text.
 5. Every value goes into the query as a parameter. No filter value is put into the SQL text.
 
 Neither function writes anything. Nothing in the app updates or deletes an `activity_log` row
@@ -325,9 +385,21 @@ describeEntry(row: LogRow, names: LogNames, timeZone: string): Described
 - `what`: `logKindLabel(row.action)`.
 - `about`, by `entityType` (`contracts/routes.md`, "About"). A record that can't be found gives
   the fallback there. A holiday is named from `after.name`, else `before.name`.
-- `changes`: one item per key of `after` (or of `before` when `after` is null), in that order,
-  leaving out the hidden keys. `before` is null for a create; `after` is null for a removal.
-  Labels and value formats are in `contracts/routes.md` ("Field labels", "Values").
+- `changes`: one item per key of `after`, in that order, then one per key of `before` that
+  `after` does not have; leaving out the hidden keys. When one side is null (a create or a
+  removal) the keys are the other side's.
+  - A key on both sides with different values: `before` and `after` both set.
+  - A key on both sides with the same value: one value, in `after`, with `before` null. It names
+    what the entry is about and is not a change.
+  - A key only in `after`: `before` null. A key only in `before`: `after` null.
+  - Labels and value formats are in `contracts/routes.md` ("Field labels", "Values").
+
+  This follows the rows as built. Edits store only the changed keys on both sides. But
+  `leave_allocation.set` stores `before: { leave_type_id, year, previous }` and `after: {
+  leave_type_id, year, days, people_changed }`: `previous` is in `before` only, and the leave
+  type and year are the same on both sides (`lib/domain/leave-settings.ts`). Its lines read
+  "Leave type: Annual", "Year: 2027", "Days: 20", "People changed: 147", "Before: 140 people had
+  18 days; 7 people had no days set".
 
 **Required tests** (`components/activity/describe.test.ts`), with hand-made rows and names:
 
@@ -338,7 +410,9 @@ describeEntry(row: LogRow, names: LogNames, timeZone: string): Described
 - A manager changed to nobody → `after` "No manager".
 - An approval → `what` "Approved leave"; `about` "<full name>'s leave, <dates>"; "Status" shows
   "Pending" then "Approved"; "Decided by" shows a name.
-- "Set days for everyone" → `about` "<leave type>, <year>"; the `previous` value reads as in
+- "Set days for everyone", with the row as 003 writes it → `about` "<leave type>, <year>";
+  "Leave type" and "Year" each show one value, not "x → x"; "Days" and "People changed" show
+  their value; `previous`, which is in `before` only, shows as "Before: …" in the words of
   `contracts/routes.md`.
 - A removed holiday → `about` is the name from `before`; every change has `after` null.
 - A completed task that was not the last → `about` "<title>, for <full name>"; changes "Done by"
