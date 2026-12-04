@@ -1,22 +1,11 @@
 import "server-only";
-import type { Grant } from "@/lib/auth/guard";
+import { assertGrant, type Grant } from "@/lib/auth/guard";
+import type { LogEntry } from "@/lib/domain/change-log";
 import { sql } from "./db";
 
 // The one way to save a change: the change and its activity_log row in one transaction
 // (contracts/changes.md section 1; research.md section 3; Principle V). The only code that opens a
-// transaction. Phases 3 and 4 reuse it.
-
-/** The activity_log row for one saved change. `actor_id` comes from the grant, not from here. */
-export type LogEntry = {
-  /** For example "employee.edit". */
-  action: string;
-  /** For example "employee". */
-  entityType: string;
-  entityId: string;
-  /** Null for a create. */
-  before: Record<string, unknown> | null;
-  after: Record<string, unknown> | null;
-};
+// transaction. Phases 3 and 4 reuse it. LogEntry is written in lib/domain/change-log.ts (B5).
 
 /** What `work` tells saveChange. `saved` can't be returned without a log entry. */
 export type WorkResult<T> =
@@ -50,13 +39,18 @@ class NotSaved<T> extends Error {
  * Runs `work` in one transaction. On `saved` it writes one activity_log row with the same handle,
  * with the signed-in person from the grant as the actor, and commits. On `no_change` or `refused`
  * it writes no row and rolls back. If anything throws, the log insert included, it rolls back and
- * the error goes on to the caller. It never calls can(): the caller already holds a grant, and
- * each change function checks it.
+ * the error goes on to the caller.
+ *
+ * Before it opens the transaction it checks the grant with assertGrant (amendment B4): a grant
+ * authorize() did not make, forged or copied, throws here, so its user never becomes a log row's
+ * actor, and `work` never runs. It never calls can(): the caller already holds a grant, and each
+ * change function also checks it for its own action.
  */
 export async function saveChange<T>(
   grant: Grant,
   work: (tx: WriteTx) => Promise<WorkResult<T>>,
 ): Promise<T> {
+  assertGrant(grant, grant.action);
   try {
     const saved = await sql.begin(async (transaction) => {
       const tx = transaction as WriteTx;

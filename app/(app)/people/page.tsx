@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
 import { VStack } from "@astryxdesign/core/VStack";
 import { NoAccess } from "@/components/no-access";
 import { DirectoryFilters } from "@/components/people/directory-filters";
@@ -21,6 +23,9 @@ export default async function PeoplePage({
   const listGate = await authorize("employee.list", { kind: "none" });
   if (!listGate.ok) return <NoAccess />;
 
+  // Only decides whether the button shows: /people/new and its action ask the guard again.
+  const addGate = await authorize("employee.create", { kind: "none" });
+
   const departments = await listDepartments(listGate.grant);
   const query = parseDirectoryQuery(
     await searchParams,
@@ -30,7 +35,10 @@ export default async function PeoplePage({
 
   return (
     <VStack gap={4} padding={6}>
-      <Heading level={1}>{DIRECTORY_TEXT.title}</Heading>
+      <HStack gap={3} hAlign="between" vAlign="center" wrap="wrap">
+        <Heading level={1}>{DIRECTORY_TEXT.title}</Heading>
+        {addGate.ok ? <Button label={DIRECTORY_TEXT.addButton} href="/people/new" variant="primary" /> : null}
+      </HStack>
       <DirectoryFilters
         key={JSON.stringify(query)}
         departments={departments.map(({ id, name }) => ({ id, name }))}

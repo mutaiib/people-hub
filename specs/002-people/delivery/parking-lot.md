@@ -1,0 +1,1 @@
+- 2026-12-04 | builder (002 b04) | Next dev server prints server-action arguments (form values) in the local terminal; dev only, not production | Note in README known limits (005)

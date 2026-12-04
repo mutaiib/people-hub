@@ -19,14 +19,10 @@ const SKIPPED_FILES = ["lib/auth/guard.ts", "lib/types.ts"];
 const HAND_MADE_TARGET = /kind\s*:\s*["'`]employee["'`]/;
 
 /**
- * The data functions about one person. A file marked `mustExist` is always checked, so a missing
- * one fails instead of being skipped. One not yet written is checked once it exists: T033 marks
- * people-changes.ts (amendment B2).
+ * The data functions about one person. Each file is always checked, so a missing one fails
+ * instead of being skipped (amendment B2: T028 for people.ts, T033 for people-changes.ts).
  */
-const PER_PERSON_FILES = [
-  { file: "lib/data/people.ts", mustExist: true },
-  { file: "lib/data/people-changes.ts", mustExist: false },
-];
+const PER_PERSON_FILES = ["lib/data/people.ts", "lib/data/people-changes.ts"];
 const ID_PARAMETERS = new Set(["employeeId", "managerId"]);
 
 /** Every code file under dir, as repo paths with forward slashes. */
@@ -62,9 +58,31 @@ function functionIn(expression: ts.Expression): ts.SignatureDeclaration | null {
   return null;
 }
 
-/** "name(param)" for each exported function in the file with a parameter named employeeId or managerId. */
+/**
+ * The names a parameter binds or reads. A plain parameter gives its own name. A destructured one
+ * gives the local name of each element, at any depth, and also the property name it reads:
+ * ({ employeeId }) and ({ id: employeeId }) give employeeId (amendment B2), and so does
+ * ({ employeeId: id }), because the caller still passes an employee id (amendment B5).
+ */
+function boundNames(name: ts.BindingName): string[] {
+  if (ts.isIdentifier(name)) return [name.text];
+  return name.elements.flatMap((element) => {
+    if (ts.isOmittedExpression(element)) return [];
+    const property = element.propertyName;
+    const propertyNames =
+      property && (ts.isIdentifier(property) || ts.isStringLiteral(property)) ? [property.text] : [];
+    return [...propertyNames, ...boundNames(element.name)];
+  });
+}
+
+/** "name(param)" for each exported function in the file with a parameter that binds or reads employeeId or managerId. */
 function idParameters(repoPath: string): string[] {
-  const source = ts.createSourceFile(repoPath, read(repoPath), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  return idParametersIn(repoPath, read(repoPath));
+}
+
+/** The same, for source text. The scanner's own tests call this directly. */
+function idParametersIn(fileName: string, text: string): string[] {
+  const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   const functions: { name: string; node: ts.SignatureDeclaration; exported: boolean }[] = [];
   const exportedNames = new Set<string>();
 
@@ -98,7 +116,7 @@ function idParameters(repoPath: string): string[] {
     .filter((fn) => fn.exported || exportedNames.has(fn.name))
     .flatMap((fn) =>
       fn.node.parameters
-        .filter((parameter) => ts.isIdentifier(parameter.name) && ID_PARAMETERS.has(parameter.name.text))
+        .filter((parameter) => boundNames(parameter.name).some((name) => ID_PARAMETERS.has(name)))
         .map((parameter) => `${fn.name}(${parameter.name.getText(source)})`),
     );
 }
@@ -119,15 +137,66 @@ describe("an employee target is made only by employeeTarget()", () => {
   });
 });
 
+describe("the id-parameter scanner", () => {
+  const scan = (text: string) => idParametersIn("scanner-check.ts", text);
+
+  it("catches a plain parameter named employeeId or managerId", () => {
+    expect(scan("export function a(grant: Grant, employeeId: string) {}")).toEqual(["a(employeeId)"]);
+    expect(scan("export const b = async (grant: Grant, managerId: string) => {};")).toEqual(["b(managerId)"]);
+  });
+
+  it("catches ({ employeeId }) and ({ managerId }), destructured by name (amendment B2)", () => {
+    expect(scan("export function a(grant: Grant, { employeeId }: { employeeId: string }) {}")).toEqual([
+      "a({ employeeId })",
+    ]);
+    expect(scan("export const b = async (grant: Grant, { managerId }: Input) => {};")).toEqual([
+      "b({ managerId })",
+    ]);
+  });
+
+  it("catches ({ id: employeeId }) and ({ id: managerId }), destructured under another name (amendment B2)", () => {
+    expect(scan("export function a(grant: Grant, { id: employeeId }: Input) {}")).toEqual([
+      "a({ id: employeeId })",
+    ]);
+    expect(scan("export async function b(grant: Grant, { id: managerId = null }: Input) {}")).toEqual([
+      "b({ id: managerId = null })",
+    ]);
+  });
+
+  it("catches ({ employeeId: id }), destructured by the property name (amendment B5)", () => {
+    expect(scan("export function a(grant: Grant, { employeeId: id }: Input) {}")).toEqual([
+      "a({ employeeId: id })",
+    ]);
+  });
+
+  it("catches ({ managerId: m }), destructured by the property name (amendment B5)", () => {
+    expect(scan("export const b = async (grant: Grant, { managerId: m }: Input) => {};")).toEqual([
+      "b({ managerId: m })",
+    ]);
+  });
+
+  it("catches the names inside nested and array patterns (amendment B2)", () => {
+    expect(scan("export function a(grant: Grant, { person: { id: employeeId } }: Input) {}")).toEqual([
+      "a({ person: { id: employeeId } })",
+    ]);
+    expect(scan("export function b(grant: Grant, [, managerId]: string[]) {}")).toEqual(["b([, managerId])"]);
+    expect(scan("export function c(grant: Grant, { rows: [{ employeeId }] }: Input) {}")).toEqual([
+      "c({ rows: [{ employeeId }] })",
+    ]);
+  });
+
+  it("lets through other names and functions that are not exported", () => {
+    expect(scan("export function a(grant: Grant, { id }: Input, [first]: string[]) {}")).toEqual([]);
+    expect(scan("function b({ employeeId }: Input) {}")).toEqual([]);
+  });
+});
+
 describe("a data function about one person takes no id", () => {
-  for (const { file, mustExist } of PER_PERSON_FILES) {
-    it.skipIf(!mustExist && !existsSync(join(ROOT, file)))(
-      `${file}: no exported function has a parameter named employeeId or managerId`,
-      () => {
-        expect(existsSync(join(ROOT, file)), `${file} is missing`).toBe(true);
-        const offenders = idParameters(file);
-        expect(offenders, `${file} has id parameters: ${offenders.join(", ")}`).toEqual([]);
-      },
-    );
+  for (const file of PER_PERSON_FILES) {
+    it(`${file}: no exported function has a parameter named employeeId or managerId`, () => {
+      expect(existsSync(join(ROOT, file)), `${file} is missing`).toBe(true);
+      const offenders = idParameters(file);
+      expect(offenders, `${file} has id parameters: ${offenders.join(", ")}`).toEqual([]);
+    });
   }
 });

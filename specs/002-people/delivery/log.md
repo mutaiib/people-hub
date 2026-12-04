@@ -42,3 +42,12 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 05:20 | reviewer | phase review foundational | CHANGES: 1-3 minor B2 lines not built (addDays bad-text tests, destructured id check, Exited-with-reports test); 4 isCalendarDate accepts year 9999 then addDays overflows; 5 saveChange does not assertGrant (defence in depth)
 2026-12-04 05:20 | coordinator | routing | 1-3 into batch 04 as B2 catch-up (test-first); 4, 5 → planner B4
 2026-12-04 05:21 | planner | B4 | join_date year 1900-2100 in checkEmployeeInput (join_date_invalid); addDays throws on unreal result; saveChange calls assertGrant
+2026-12-04 05:21 | coordinator | batch 04 start | catch-up (B2 lines from phase review 1-3, B3 code, B4 code) then T030-T038
+2026-12-04 05:38 | builder | batch 04 end | catch-up B2/B3/B4 + T030-T038 ticked; 27 files green; 8 questions
+2026-12-04 05:38 | coordinator | routing | batch 04 Q1-Q7 → planner B5; Q8 (Next dev server logs action args locally, dev only) → parking lot
+2026-12-04 05:40 | reviewer | verdict batch 04 | CHANGES: major /people/new has no error.tsx, so failures show 'We can't load the directory.' (plan gap); TEST-FIRST re-ran
+2026-12-04 05:40 | auditor | verdict batch 04 | IN SCOPE
+2026-12-04 05:40 | coordinator | routing | finding → planner adds to B5: an error boundary for every nested 002 route (new, edit, exit, contact) showing the phase 1 'Something went wrong' / 'Try again'
+2026-12-04 05:41 | planner | B5 | answers 1-7, T068 (four error boundaries), LogEntry moves to lib/domain/change-log.ts, scanner counts property names; analyze 0 critical/high/medium
+2026-12-04 05:45 | reviewer/auditor | verdict batch 04 round 1 | PASS / IN SCOPE
+2026-12-04 05:45 | coordinator | close batch 04 | CLOSE: PASS

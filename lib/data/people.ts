@@ -86,6 +86,7 @@ type Profile = ProfileFields & { directReports: DirectReport[] };
 
 /**
  * The granted person's job details and direct reports, or null if there is no such person.
+ * Exited people are not direct reports (B3); an Exited person's own manager is still named.
  * No phone or emergency contact: getContact reads those, with its own grant.
  */
 export async function getProfile(grant: Grant): Promise<Profile | null> {
@@ -118,6 +119,7 @@ export async function getProfile(grant: Grant): Promise<Profile | null> {
       status
     from employees
     where manager_id = ${id}
+      and status <> 'exited'
     order by full_name, work_email
   `;
   return { ...person, directReports };
@@ -140,7 +142,8 @@ export async function getContact(grant: Grant): Promise<Contact | null> {
 
 /**
  * The ids of the granted person's direct reports who have an approved leave request that covers
- * today (research.md section 9). `today` is a calendar date written YYYY-MM-DD.
+ * today (research.md section 9). Exited people are not direct reports (B3). `today` is a calendar
+ * date written YYYY-MM-DD.
  */
 export async function listReportsOnLeave(grant: Grant, today: string): Promise<string[]> {
   const id = grantedEmployeeId(grant, "employee.view_team_today");
@@ -149,9 +152,27 @@ export async function listReportsOnLeave(grant: Grant, today: string): Promise<s
     from employees e
     join leave_requests r on r.employee_id = e.id
     where e.manager_id = ${id}
+      and e.status <> 'exited'
       and r.status = 'approved'
       and r.start_date <= ${today}::date
       and r.end_date >= ${today}::date
   `;
   return rows.map((row) => row.id);
+}
+
+type ManagerChoice = { id: string; fullName: string; jobTitle: string };
+
+/** Who may be chosen as a manager: Managers and HR admins who have not exited, by name. */
+export async function listManagerChoices(grant: Grant): Promise<ManagerChoice[]> {
+  assertGrant(grant, "employee.create", "employee.edit");
+  return sql<ManagerChoice[]>`
+    select
+      id,
+      full_name as "fullName",
+      job_title as "jobTitle"
+    from employees
+    where status <> 'exited'
+      and role in ('manager', 'hr_admin')
+    order by full_name, work_email
+  `;
 }

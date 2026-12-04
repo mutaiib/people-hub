@@ -66,4 +66,18 @@ describe("addDays", () => {
   it("goes back a day across a month start", () => {
     expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
   });
+
+  // Amendment B2: addDays throws if `date` is not a real calendar date.
+  it("throws for a word", () => {
+    expect(() => addDays("tomorrow", 1)).toThrow();
+  });
+
+  it("throws for 30 February", () => {
+    expect(() => addDays("2026-02-30", 1)).toThrow();
+  });
+
+  // Amendment B4: addDays throws if its result is not a real YYYY-MM-DD date.
+  it("throws when the result is past year 9999", () => {
+    expect(() => addDays("9999-12-20", 30)).toThrow();
+  });
 });

@@ -11,14 +11,23 @@
 //   vi.mock("@/lib/data/db", () => ({ sql: fake.sql }));
 // and calls fake.reset() before each test.
 
-/** Something that can run a query: the shared client, or the handle begin() gives its callback. */
+/**
+ * Something that can run a query: the shared client, or the handle begin() gives its callback.
+ * Called as a template it runs a query. Called with anything else, as in
+ * tx`insert into t ${tx(rows, "id", "name")}`, it is a postgres.js helper: it runs nothing and gives
+ * back what it was called with, so the query records it among its values.
+ */
 export type FakeHandle = {
   (strings: TemplateStringsArray, ...values: unknown[]): Promise<unknown[]>;
+  (first: unknown, ...rest: unknown[]): FakeHelper;
   json(value: unknown): FakeJson;
 };
 
 /** What handle.json(value) gives back: the value, marked as sent as json. */
 export type FakeJson = { readonly json: unknown };
+
+/** What a helper call handle(first, ...rest) gives back: for an insert, the rows and the column names. */
+export type FakeHelper = { readonly helper: { readonly first: unknown; readonly rest: unknown[] } };
 
 /** One query as it ran. */
 export type FakeQuery = {
@@ -49,8 +58,14 @@ export function createFakeSql() {
   let failures: Failure[] = [];
 
   function makeHandle(): FakeHandle {
-    const handle = ((first: TemplateStringsArray, ...rest: unknown[]) => {
-      const text = first
+    const handle = ((first: unknown, ...rest: unknown[]) => {
+      // A template's strings are an array with a `raw` list; rows for a helper are not.
+      if (!(Array.isArray(first) && "raw" in first)) {
+        const helper: FakeHelper = { helper: { first, rest } };
+        return helper;
+      }
+
+      const text = (first as TemplateStringsArray)
         .reduce((all, part, index) => `${all}$${index}${part}`)
         .replace(/\s+/g, " ")
         .trim();

@@ -69,7 +69,15 @@ export type InputCheck<T> = { ok: true; value: T } | { ok: false; fieldErrors: F
 const ROLES: readonly Role[] = ["hr_admin", "manager", "employee"];
 
 /** The form value for "No manager". */
-const NO_MANAGER = "none";
+export const NO_MANAGER = "none";
+
+/**
+ * The one reading of the manager value (amendment B5): `none` becomes null; any other text, already
+ * trimmed, is the manager's id. people-decisions.ts imports this instead of repeating it.
+ */
+export function readManagerId(managerText: string): string | null {
+  return managerText === NO_MANAGER ? null : managerText;
+}
 
 const MAX = {
   fullName: 120,
@@ -78,6 +86,19 @@ const MAX = {
   phone: 30,
   emergencyContact: 200,
 } as const;
+
+/**
+ * The join date's year limit (amendment B4, data-model.md "Field rules"): a mistyped year such as
+ * 9999 gets a field message, and due dates can't run past what a date can hold. It lives here, not
+ * in isCalendarDate, which keeps meaning only "a real date written YYYY-MM-DD".
+ */
+const JOIN_YEAR = { min: 1900, max: 2100 } as const;
+
+/** Whether a real `YYYY-MM-DD` date has a year from 1900 to 2100. */
+function isJoinYear(date: string): boolean {
+  const year = Number(date.slice(0, 4));
+  return year >= JOIN_YEAR.min && year <= JOIN_YEAR.max;
+}
 
 /** Characters as the database's char_length counts them (code points, not UTF-16 units). */
 function length(text: string): number {
@@ -147,7 +168,7 @@ export function checkEmployeeInput(raw: RawInput): InputCheck<EmployeeInput> {
   if (!managerText) {
     fieldErrors.managerId = "manager_required";
   }
-  const managerId = managerText === NO_MANAGER ? null : managerText;
+  const managerId = readManagerId(managerText);
 
   const roleText = trimmed(raw, "role");
   const role = ROLES.find((r) => r === roleText);
@@ -158,7 +179,7 @@ export function checkEmployeeInput(raw: RawInput): InputCheck<EmployeeInput> {
   const joinDate = trimmed(raw, "joinDate");
   if (!joinDate) {
     fieldErrors.joinDate = "join_date_required";
-  } else if (!isCalendarDate(joinDate)) {
+  } else if (!isCalendarDate(joinDate) || !isJoinYear(joinDate)) {
     fieldErrors.joinDate = "join_date_invalid";
   }
 

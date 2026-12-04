@@ -38,12 +38,20 @@ export function isCalendarDate(text: string): boolean {
   );
 }
 
-/** `date` (YYYY-MM-DD) moved by `n` calendar days, as YYYY-MM-DD. Done in UTC, so no time zone shifts it. */
+/**
+ * `date` (YYYY-MM-DD) moved by `n` calendar days, as YYYY-MM-DD. Done in UTC, so no time zone shifts it.
+ * Throws if `date` is not a real calendar date (amendment B2), and if the result is not one,
+ * for example past year 9999 (amendment B4). It never returns a wrong date.
+ */
 export function addDays(date: string, n: number): string {
   const match = CALENDAR_DATE.exec(date);
-  if (!match) {
-    throw new Error(`Not a date written YYYY-MM-DD: ${date}`);
+  if (!match || !isCalendarDate(date)) {
+    throw new Error(`Not a real date written YYYY-MM-DD: ${date}`);
   }
   const moved = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + n));
-  return moved.toISOString().slice(0, 10);
+  const result = Number.isNaN(moved.getTime()) ? "" : moved.toISOString().slice(0, 10);
+  if (!isCalendarDate(result)) {
+    throw new Error(`Moving ${date} by ${n} days does not give a real date written YYYY-MM-DD.`);
+  }
+  return result;
 }

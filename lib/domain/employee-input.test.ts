@@ -294,6 +294,18 @@ describe("checkEmployeeInput: join date (a real date, YYYY-MM-DD, past or future
       expect(errorsWith("joinDate", date)).toEqual({ joinDate: "join_date_invalid" });
     },
   );
+
+  // Amendment B4: the year must be from 1900 to 2100 (data-model.md "Field rules", join_date).
+  it.each(["1900-01-01", "2100-12-31"])("%s (edge of the year limit) → ok", (date) => {
+    expect(valueWith("joinDate", date).joinDate).toBe(date);
+  });
+
+  it.each(["1899-12-31", "2101-01-01"])(
+    "%s (outside 1900 to 2100) → join_date_invalid",
+    (date) => {
+      expect(errorsWith("joinDate", date)).toEqual({ joinDate: "join_date_invalid" });
+    },
+  );
 });
 
 describe("checkEmployeeInput: phone and emergency contact (optional)", () => {

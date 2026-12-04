@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { checkExit, checkManager, checkRoleChange, type Person } from "@/lib/domain/reporting";
+import {
+  checkExit,
+  checkManager,
+  checkRoleChange,
+  countDirectReports,
+  type Person,
+} from "@/lib/domain/reporting";
 
 // Reporting rules: own manager, loops of any length, who can be a manager, role change and exit
 // (002 contracts/changes.md §3 "reporting.ts"; data-model.md "Reporting rules";
@@ -265,5 +271,51 @@ describe("checkExit", () => {
 
   it("refuses an Onboarding person with reports", () => {
     expect(checkExit("onboarding", 2)).toEqual({ ok: false, reason: "exit_has_reports", count: 2 });
+  });
+
+  it("checks already Exited before reports: an Exited person with 2 reports (B2)", () => {
+    expect(checkExit("exited", 2)).toEqual({ ok: false, reason: "already_exited", count: 2 });
+  });
+});
+
+describe("countDirectReports (B3: Exited people are not counted)", () => {
+  it("counts 0 when nobody reports to the person", () => {
+    expect(countDirectReports("sara", company)).toBe(0);
+  });
+
+  it("counts 3 Active reports", () => {
+    const team: Person[] = [
+      person("boss", "Bina Shah", null, "manager"),
+      person("a1", "Amit Jain", "boss", "employee"),
+      person("a2", "Anu Roy", "boss", "employee"),
+      person("a3", "Asha Pillai", "boss", "employee"),
+    ];
+    expect(countDirectReports("boss", team)).toBe(3);
+  });
+
+  it("counts Active and Onboarding reports but not Exited ones", () => {
+    const team: Person[] = [
+      person("boss", "Bina Shah", null, "manager"),
+      person("a1", "Amit Jain", "boss", "employee"),
+      person("a2", "Anu Roy", "boss", "employee"),
+      person("o1", "Om Bhat", "boss", "employee", "onboarding"),
+      person("x1", "Xena Lal", "boss", "employee", "exited"),
+    ];
+    expect(countDirectReports("boss", team)).toBe(3);
+  });
+
+  it("counts 0 when only Exited people report to the person", () => {
+    const team: Person[] = [
+      person("boss", "Bina Shah", null, "manager"),
+      person("x1", "Xena Lal", "boss", "employee", "exited"),
+      person("x2", "Yash Dutt", "boss", "employee", "exited"),
+    ];
+    expect(countDirectReports("boss", team)).toBe(0);
+  });
+
+  it("does not count other people's reports or the person themselves", () => {
+    // Arjun's direct reports are Sara and Dev. Kiran and Tara (further down), Arjun himself, and
+    // Priya's and Meera's other reports are not counted.
+    expect(countDirectReports("arjun", company)).toBe(2);
   });
 });

@@ -1,6 +1,22 @@
 // What an activity log row records for a change (contracts/changes.md §3; DA-2, FR-035, FR-036).
 // Pure: no database, clock or network.
 
+/**
+ * The activity_log row for one saved change. `actor_id` comes from the grant, not from here.
+ * Written here, not in lib/data/write.ts, so no file in lib/domain/ imports from lib/data/
+ * (contracts/changes.md §1, amendment B5).
+ */
+export type LogEntry = {
+  /** For example "employee.edit". */
+  action: string;
+  /** For example "employee". */
+  entityType: string;
+  entityId: string;
+  /** Null for a create. */
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+};
+
 export type FieldDiff = {
   before: Record<string, unknown>;
   after: Record<string, unknown>;

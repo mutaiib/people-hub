@@ -1,5 +1,6 @@
 // Screen text for the People screens, word for word from specs/002-people/contracts/routes.md.
 
+import type { MessageKey } from "@/lib/domain/employee-input";
 import type { EmployeeStatus, Role } from "@/lib/types";
 
 export const ROLE_LABELS: Record<Role, string> = {
@@ -162,31 +163,6 @@ export const CONTACT_TEXT = {
   title: "Edit my contact details",
   back: "Back to my profile",
 };
-
-export type MessageKey =
-  | "name_required"
-  | "name_too_long"
-  | "email_required"
-  | "email_invalid"
-  | "email_taken"
-  | "job_title_required"
-  | "job_title_too_long"
-  | "department_required"
-  | "manager_required"
-  | "manager_self"
-  | "manager_loop"
-  | "manager_not_allowed"
-  | "role_required"
-  | "role_has_reports"
-  | "join_date_required"
-  | "join_date_invalid"
-  | "phone_too_long"
-  | "emergency_contact_too_long"
-  | "exit_has_reports"
-  | "already_exited"
-  | "exited_read_only"
-  | "not_found"
-  | "no_access";
 
 /**
  * What a message needs filled in.

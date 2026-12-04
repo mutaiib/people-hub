@@ -63,6 +63,15 @@ export function checkManager(
   return { ok: true };
 }
 
+/**
+ * The one place that says who counts as a direct report (amendment B3; data-model.md "Who counts
+ * as a direct report"): a person whose `managerId` is `personId` and whose status is not Exited.
+ * Callers pass this count to `checkRoleChange` and `checkExit`.
+ */
+export function countDirectReports(personId: string, people: Person[]): number {
+  return people.filter((p) => p.managerId === personId && p.status !== "exited").length;
+}
+
 /** A role can't change to Employee while anyone reports to the person. */
 export function checkRoleChange(newRole: Role, directReportCount: number): RoleChangeCheck {
   if (newRole === "employee" && directReportCount > 0) {

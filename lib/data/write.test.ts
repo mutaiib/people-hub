@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { authorize } from "@/lib/auth/guard";
-import { saveChange, type LogEntry } from "@/lib/data/write";
+import { authorize, type Grant } from "@/lib/auth/guard";
+import { saveChange } from "@/lib/data/write";
+import type { LogEntry } from "@/lib/domain/change-log";
 import type { CurrentUser } from "@/lib/types";
 
 // saveChange(grant, work): the one way to save a change and its log row together
@@ -192,5 +193,31 @@ describe("saveChange", () => {
     expect(fake.queriesWith(LOG_INSERT)).toHaveLength(1);
     expect(fake.transactions).toHaveLength(1);
     expect(fake.transactions[0].state).toBe("rolled_back");
+  });
+
+  // Amendment B4: the grant's user becomes the log's actor, so saveChange itself refuses a grant
+  // authorize() did not make, before it opens the transaction.
+  it.each([
+    [
+      "a grant forged with a cast",
+      async () =>
+        ({
+          [Symbol("grant")]: true,
+          user: priya,
+          action: "employee.create",
+          target: { kind: "none" },
+        }) as unknown as Grant,
+    ],
+    ["a copy of a real grant", async () => ({ ...(await priyasGrant()) })],
+  ])("%s: throws, begin is never called, and work never runs", async (_name, makeGrant) => {
+    const grant = await makeGrant();
+    const work = vi.fn(async () => ({ outcome: "saved" as const, result: null, log: createLog }));
+
+    await expect(saveChange(grant, work)).rejects.toThrow("This grant was not made by authorize().");
+
+    expect(work).not.toHaveBeenCalled();
+    // begin() records a transaction before anything else, so none means it was never called.
+    expect(fake.transactions).toHaveLength(0);
+    expect(fake.queries).toHaveLength(0);
   });
 });
