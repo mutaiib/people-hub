@@ -277,7 +277,7 @@ lib/
 │   └── assistant.ts                  + checkQuestion, parseFinal, buildReply, sourceKeys (+ test)
 ├── assistant/
 │   ├── tools.ts                      + TOOL_DEFS, makeToolRunner (+ test)
-│   ├── prompt.ts                     + systemPrompt, FINAL_SCHEMA
+│   ├── prompt.ts                     + systemPrompt, FINAL_SCHEMA (+ test, added by D2)
 │   ├── run.ts                        + runAssistant: the loop (+ test)
 │   ├── limit.ts                      + createLimiter, questionLimiter (+ test)
 │   └── client.ts                     + getAssistantClient: the only file that calls the AI service, with fetch (+ test)

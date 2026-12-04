@@ -12,6 +12,8 @@ release-checklist.md
 **Amended**: 2026-12-04, D1 (the assistant calls the OpenAI API, by the owner's decision). Changed
 tasks: T002, T003, T004, T009, T013 to T018, T027, T035 and T037, and the rules below. No task was
 added or removed.
+**Amended**: 2026-12-04, D2 (the prompt, after the first real answers: `delivery/d2-evidence.md`).
+One task added, T017a (`[Rule]`). No other task changed, and none was renumbered. 44 tasks now.
 **Synced**: 2026-12-04, with phases 1 to 3 as built and phase 4 as planned
 (`delivery/sync-check-planner.md`). Text added then is marked "(sync)". No task was added, removed
 or renumbered, and no `[Rule]` tag changed. T028 no longer changes a file.
@@ -19,7 +21,7 @@ or renumbered, and no `[Rule]` tag changed. T028 no longer changes a file.
 **Tests**: Tests for `can()`, the reply rules, the data reads, the tools, the loop and the action
 are MANDATORY and come first: write them, run them, see them fail, then write the code
 (constitution, Principles II, III and VII). Every `[Rule]` code task has its own test task just
-before it, except T015, which writes its test first inside the one task. **No test calls the real AI.** Tests use `fakeClient` from
+before it, except T015 and T017a, which each write their test first inside the one task. **No test calls the real AI.** Tests use `fakeClient` from
 `tests/helpers/fake-assistant-client.ts`, and `npm test` needs no key and no network.
 
 **Organization**: Tasks are grouped by user story. Paths are from the repository root. "001"
@@ -171,6 +173,10 @@ and the test that pins the assistant's reach. Every story needs all of it.
 - [x] T017 [Rule] Write `lib/assistant/prompt.ts` (`FINAL_SCHEMA`, built from `REPLY_KINDS`, and `systemPrompt({ today })` with the text of `contracts/assistant.md` §5 word for word, `<today>` as weekday, day, month and year, `<year>` as the year) and `lib/assistant/run.ts` (the constants and `runAssistant`, following "Every request body" and "Steps" 1 to 5 of §7 exactly). Both start with `import "server-only";`. The error checks are in the order the contract gives. The whole body sits in one try, so the function never throws. Done when `npm test` is green.
 - [x] T018 [Rule] Create `tests/assistant-surface.test.ts` with the eight checks of `contracts/assistant.md` §8, reading files from disk the way `tests/guard-coverage.test.ts` does. Prove checks 2, 3, 4 and 6 work, one at a time, with a temporary bad file each (`components/zz-bad.ts` importing `@/lib/assistant/run`; `lib/domain/zz-bad.ts` holding the text `api.openai.com`; `lib/assistant/zz-bad.ts` starting with `import "server-only";` and holding a `fetch(` call; `lib/data/zz-bad.ts` holding the text `OPENAI_API_KEY`); see the test fail naming the file; delete the file. (sync) In the same task, add the five names `lib/assistant/client.ts`, `lib/assistant/limit.ts`, `lib/assistant/prompt.ts`, `lib/assistant/run.ts` and `lib/assistant/tools.ts` to `tests/target-source.test.ts` as files that must exist, the way `PER_PERSON_FILES` fails on a missing file (`contracts/permissions.md`). So this task also needs T010. Done when `npm test` is green with no temporary file left (`git status` shows none).
 
+### Amendment D2: the prompt, after the first real answers
+
+- [ ] T017a [Rule] Needs T017 and T018. Runs before the reviews (T031) and before any walkthrough question (T023). Read `delivery/d2-evidence.md` and `contracts/assistant.md` §5 as amended by D2. First create `lib/assistant/prompt.test.ts` with every case under "Required tests" in §5: the prompt equals the contract's text block word for word (the test reads `specs/005-assistant/contracts/assistant.md` from disk and fills in the three placeholders); the three date cases, with "Next year"; the kind is decided before any tool; the seven kinds numbered in the contract's order; "For kinds 1 to 6, call no tool."; the date-with-no-year sentence with both years; no `employee`, `hr_admin` or sample person's name in the prompt; `FINAL_SCHEMA` has `kind` first. Where a test looks for a sentence, turn each run of spaces and line breaks into one space first. Run `npm test` and see the new tests fail because the prompt is the old text; put the failing output in the report. Then change `systemPrompt` in `lib/assistant/prompt.ts`: the text of §5 word for word, with the same line breaks, and the new placeholder `<next_year>` as the year of `today` plus 1. Change nothing else: not `FINAL_SCHEMA`, not `longDate`, not `lib/assistant/run.ts`, not `lib/domain/assistant.ts`, not a tool, a tool description or a limit. Do not put the word "employee" or a sample person's name in the prompt (`lib/assistant/run.test.ts` checks no request holds the asker's role). Ask no real question in this task and do not tune the wording: if you think a sentence is wrong, report it. Done when `npm test` (with `run.test.ts` and `tests/assistant-surface.test.ts` green and unchanged), `npm run lint` and `npm run build` pass with the key unset. Then the coordinator asks the eight questions of quickstart.md section 4, "Quick check after a prompt change"; a failure there goes to the planner, not to code.
+
 **Checkpoint**: The assistant can answer in tests, with a fake AI. Nothing shows on screen yet.
 
 ---
@@ -185,8 +191,8 @@ the Annual card in My leave. Repeat as Arjun and Priya.
 
 - [x] T019 [Rule] [US1] Write failing tests in `app/(app)/assistant/actions.test.ts`: every case under "Required tests" in `contracts/assistant.md` §9. Mock `@/lib/auth/guard` (`authorize`, `employeeTarget`), `@/lib/assistant/client`, `@/lib/assistant/run`, `@/lib/assistant/tools`, `@/lib/assistant/limit` and `@/lib/config`. These must each be their own test: a signed-out visitor (`authorize` rejects with the redirect error) makes `askAction` reject with the same error and call nothing else; `employeeTarget` is called once with `gate.user.id`, also when the question names another id; `authorize` is called with exactly the four action and target pairs; no client → `unavailable` and the limiter not called; the limiter says no → `limited` and `runAssistant` not called; an `answer` with nothing read → the fixed `not_in_sources` text; `makeToolRunner` throwing → `unavailable`; (sync) the redirect error thrown by the second, third or fourth `authorize`, or by `employeeTarget`, makes `askAction` reject with that same error. (sync) With the whole guard mocked, the grants in this file are stand-in objects. That is allowed here and nowhere else, because every function that would check a grant is mocked too. An Exited person needs no test of their own here: `getCurrentUser` gives null for them, so they are the signed-out case (spec US4-11); T006 has their `can()` rows. Create `app/(app)/assistant/actions.ts` with `"use server"` and `askAction` throwing "not built"; it exports that one function only and imports the `AskResult` type from `lib/domain/assistant.ts`. Run `npm test` and see the new tests fail.
 - [x] T020 [Rule] [US1] Write `askAction(question)` in `app/(app)/assistant/actions.ts`, following steps 1 to 10 of `contracts/assistant.md` §9 in that order: `authorize('assistant.ask', { kind: 'none' })` outside the try (sync: and so are the three data grants and `employeeTarget` in step 5; no guard call sits inside a try, because the guard redirects by throwing); `checkQuestion`; `getAssistantClient()`; `questionLimiter.tryTake(gate.user.id, Date.now())`; the three data grants with `employeeTarget(gate.user.id)`; `todayInZone`; `makeToolRunner`; `runAssistant`; `buildReply`; then `sourceLine` or `fixedReplyText(reply.key, gate.user.role)`. It takes the question and nothing else, redirects nowhere, revalidates nothing and writes nothing. Done when `npm test` is green, including `tests/guard-coverage.test.ts`, `tests/target-source.test.ts` and `tests/assistant-surface.test.ts`.
-- [ ] T021 [P] [US1] Create `components/assistant/ask-panel.tsx` (`"use client"`) as `contracts/routes.md` → "HR assistant" says: the labelled text area (3 rows, `maxLength` 500) with its hint; the "Ask" button; the three example buttons that fill the box and move focus to it without sending; "This visit" with each question ("You asked:") and its reply as plain text in an element that keeps line breaks, and the source line under an answer; the `aria-live="polite"` region; "Looking that up…" with `role="status"` and the disabled button reading "Asking…" while waiting; the box's error with `role="alert"` for `empty` and `too_long`, checked with `checkQuestion` before sending; the alert with `unavailableText` and "Try again" for `unavailable`, for a thrown error and after 30 seconds with no reply; the rules for when the box is emptied and what joins the list ("Messages" in the contract). It takes the action as a prop, `ask: (question: string) => Promise<AskResult>`. State lives in the component only: no `localStorage`, no cookie, no URL. Never `dangerouslySetInnerHTML`. Astryx components only.
-- [ ] T022 [US1] Replace the placeholder in `app/(app)/assistant/page.tsx`: keep `authorize('section.view', { kind: 'section', section: 'assistant' })` and `<NoAccess />`; (sync) keep the `metadata` export as it is, so the tab still reads "HR assistant · PeopleHub"; render the heading 1, the intro and the second line from `components/assistant/text.ts`, then `<AskPanel ask={askAction} />`. The page reads no data. Add `app/(app)/assistant/loading.tsx` (a skeleton in the shape of the heading, two lines and the form) and `app/(app)/assistant/error.tsx` ("We can't load the HR assistant." and "Try again", a client component like the other sections' `error.tsx`; sync: props `error` and `retry`, in the shape of `app/(app)/my-leave/error.tsx`, with a hidden "Loading" status in `loading.tsx` as `app/(app)/my-leave/loading.tsx` has). (sync) `/assistant` has no page below it, so it needs no second `error.tsx` (`contracts/routes.md`, "Error screens"). Remove nothing from `SECTIONS`. Done when `npm test`, `npm run lint` and `npm run build` pass and, with no key set, the page opens for Sara and asking shows the `unavailable` message.
+- [x] T021 [P] [US1] Create `components/assistant/ask-panel.tsx` (`"use client"`) as `contracts/routes.md` → "HR assistant" says: the labelled text area (3 rows, `maxLength` 500) with its hint; the "Ask" button; the three example buttons that fill the box and move focus to it without sending; "This visit" with each question ("You asked:") and its reply as plain text in an element that keeps line breaks, and the source line under an answer; the `aria-live="polite"` region; "Looking that up…" with `role="status"` and the disabled button reading "Asking…" while waiting; the box's error with `role="alert"` for `empty` and `too_long`, checked with `checkQuestion` before sending; the alert with `unavailableText` and "Try again" for `unavailable`, for a thrown error and after 30 seconds with no reply; the rules for when the box is emptied and what joins the list ("Messages" in the contract). It takes the action as a prop, `ask: (question: string) => Promise<AskResult>`. State lives in the component only: no `localStorage`, no cookie, no URL. Never `dangerouslySetInnerHTML`. Astryx components only.
+- [x] T022 [US1] Replace the placeholder in `app/(app)/assistant/page.tsx`: keep `authorize('section.view', { kind: 'section', section: 'assistant' })` and `<NoAccess />`; (sync) keep the `metadata` export as it is, so the tab still reads "HR assistant · PeopleHub"; render the heading 1, the intro and the second line from `components/assistant/text.ts`, then `<AskPanel ask={askAction} />`. The page reads no data. Add `app/(app)/assistant/loading.tsx` (a skeleton in the shape of the heading, two lines and the form) and `app/(app)/assistant/error.tsx` ("We can't load the HR assistant." and "Try again", a client component like the other sections' `error.tsx`; sync: props `error` and `retry`, in the shape of `app/(app)/my-leave/error.tsx`, with a hidden "Loading" status in `loading.tsx` as `app/(app)/my-leave/loading.tsx` has). (sync) `/assistant` has no page below it, so it needs no second `error.tsx` (`contracts/routes.md`, "Error screens"). Remove nothing from `SECTIONS`. Done when `npm test`, `npm run lint` and `npm run build` pass and, with no key set, the page opens for Sara and asking shows the `unavailable` message.
 - [ ] T023 [US1] Needs T004. Check the story in a browser on the local app with the `run` skill. Tick quickstart.md section 4: "The page" (every line), set A (A1 to A6) and set B (B1 to B4 as Sara, Arjun and Priya, twelve numbers against the My leave cards, plus Sara's next-year question). Time A1. Report each line as pass or what was seen. A wrong number is a failure of this task, not a wording matter: stop and report it.
 
 **Checkpoint**: The PRD's first example question works for all three roles (AI-1, AI-2).
@@ -251,9 +257,9 @@ one plain message.
 **Purpose**: Speed, wording and the UI review of the one new screen. These run before the release
 work in Phase 9.
 
-- [ ] T028 (sync) Change no file. As built, `ADDRESSES` in `scripts/measure.ts` holds every menu address, so `/assistant` is already loaded for each of the six users, and the script asks no question. Confirm both by reading the script. Then run `npm run measure` against the local app at the default size and report the slowest address. The local times are a report, not a verdict: from the laptop every query takes 240 to 400 ms. SC-017 is judged on the live URL at size 500, in T040 (quickstart.md section 6).
-- [ ] T029 [P] Plain-language pass with the `plain-language` skill on every text in `components/assistant/text.ts`. The text must still match `contracts/routes.md` and the sentences fixed by spec FR-022 and FR-028; if a better wording is found for any other line, change the contract and the file together and say so in the report. No audience product names or sales terms.
-- [ ] T030 [P] UI review with the `better-interface` skill on `/assistant`: the empty, waiting, answered, error and unavailable states; keyboard use and focus order (the box, "Ask", the examples, "Try again"); the new reply and "Looking that up…" announced; the box's error announced and tied to the box; long answers and long words wrap; the page at a phone width; WCAG 2.2 AA. Fix what the review finds, with Astryx components only, changing no text and no behaviour.
+- [x] T028 (sync) Change no file. As built, `ADDRESSES` in `scripts/measure.ts` holds every menu address, so `/assistant` is already loaded for each of the six users, and the script asks no question. Confirm both by reading the script. Then run `npm run measure` against the local app at the default size and report the slowest address. The local times are a report, not a verdict: from the laptop every query takes 240 to 400 ms. SC-017 is judged on the live URL at size 500, in T040 (quickstart.md section 6).
+- [x] T029 [P] Plain-language pass with the `plain-language` skill on every text in `components/assistant/text.ts`. The text must still match `contracts/routes.md` and the sentences fixed by spec FR-022 and FR-028; if a better wording is found for any other line, change the contract and the file together and say so in the report. No audience product names or sales terms.
+- [x] T030 [P] UI review with the `better-interface` skill on `/assistant`: the empty, waiting, answered, error and unavailable states; keyboard use and focus order (the box, "Ask", the examples, "Try again"); the new reply and "Looking that up…" announced; the box's error announced and tied to the box; long answers and long words wrap; the page at a phone width; WCAG 2.2 AA. Fix what the review finds, with Astryx components only, changing no text and no behaviour.
 
 ---
 
@@ -315,7 +321,7 @@ on the live URL; follow the README in a clean copy and reach the sign-in page.
 
 - Foundational: T006 → T007. T008 → T009. T011 → T012 (needs T007). T013 → T014 (needs T009 and
   T012). T013 → T015. T016 → T017 (needs T009, T013, T014, T015). T018 last (needs T014, T015, T017; sync: and T010).
-  T010 beside the others; T015 beside T014.
+  T010 beside the others; T015 beside T014. (D2) T017a after T017 and T018, before T031 and T023.
 - US1: T019 → T020; T021 beside them; then T022 → T023.
 - US2 to US5: T024, T025, T026 in that order, each one task; T027 after T022.
 - Polish: T028, T029 and T030 in parallel.
@@ -331,7 +337,9 @@ batch still ends with `npm test`, `npm run lint` and `npm run build`. After the 
 coordinator opens `/assistant` once as Sara, with the key, and asks six questions, one of each
 kind (A1, A2, the carry-over example, C1, D1, E1), so a wrong prompt is found before the
 reviews. A builder parks a question that does not block and goes on; the planner answers the
-parked ones once, after that screen check. The live checklist (T038 to T042) is release work, not
+parked ones once, after that screen check. (D2) That check found five wrong replies of eight
+(`delivery/d2-evidence.md`). After T017a the coordinator asks the eight questions of quickstart.md
+section 4, "Quick check after a prompt change", once; the reviews start when all eight pass. The live checklist (T038 to T042) is release work, not
 a second walkthrough.
 
 ### Test-first pairs (the test task, then the code task)
@@ -339,18 +347,21 @@ a second walkthrough.
 T006 → T007 · T008 → T009 · T011 → T012 · T013 → T014 · T016 → T017 · T019 → T020
 
 T015 writes its own test first inside one task, and it is `[Rule]`. T005 and T010 each write
-their own test first inside one task; they are not `[Rule]`. T018 is
+their own test first inside one task; they are not `[Rule]`. (D2) T017a writes its own test
+first inside one task, and it is `[Rule]`. T018 is
 itself a test: it pins what T012, T014, T015 and T017 built.
 
 ### `[Rule]` tasks (run on Opus)
 
-T006 to T009, T011 to T020, T031 to T033
+T006 to T009, T011 to T020, T017a, T031 to T033
 
 - `can()`: T006, T007.
 - What an answer may show (grounding, Principle VII): T008, T009.
 - The data the tools can reach: T011, T012.
 - The tools: T013, T014. The client that carries the tools, the key and every request to the AI
   service: T015. The loop that runs the tools: T016, T017. The test that pins their reach: T018.
+- (D2) The prompt that decides which reply a person gets, and so whether an answer may show:
+  T017a.
 - The action that makes the grants for the tools: T019, T020.
 - The reviews and their fixes: T031, T032, T033.
 
@@ -408,19 +419,19 @@ permission review or the checklist for the phases already live.
 | FR-002, FR-003 The page and its examples | T005, T021, T022, T023 | browser |
 | FR-004 1 to 500 characters | T008, T009, T019, T020, T021, T023 | test + browser |
 | FR-005, FR-006 Waiting; this visit's list | T021, T023 | browser |
-| FR-007 Each question alone | T016, T017, T025 | test + browser |
+| FR-007 Each question alone | T016, T017, T017a, T025 | test + browser |
 | FR-008 Nothing stored, no log | T018, T020, T026 | test + browser |
 | FR-009 Three kinds of fact, server tools | T013, T014, T018 | test |
 | FR-010 Same rule as the cards | T014, T023 | test + browser |
 | FR-011 Balances only | T013, T014, T025 | test + browser |
 | FR-012 The server sets the person | T011, T012, T013, T014, T019, T020 | test |
 | FR-013 Nothing else can be read | T018, T026, T031 | test + browser + review |
-| FR-014 Today's date | T016, T017, T024 | test + browser |
+| FR-014 Today's date | T016, T017, T017a, T024 | test + browser |
 | FR-015 No internet | T002, T018 | test |
 | FR-016, FR-018 No tool changes anything | T018, T026 | test + browser |
-| FR-017 Says it can't, names the screen | T005, T008, T009, T026 | test + browser |
+| FR-017 Says it can't, names the screen | T005, T008, T009, T017a, T026 | test + browser |
 | FR-019, FR-020 The source line, by PeopleHub | T005, T008, T009, T019, T020, T023 | test + browser |
-| FR-021 Only from the sources | T009, T017, T025 | test + browser |
+| FR-021 Only from the sources | T009, T017, T017a, T025 | test + browser |
 | FR-022 The fixed reply | T005, T025 | test + browser |
 | FR-023 No source, no answer | T008, T009, T019 | test |
 | FR-024 Partly covered | T017, T025 | browser |
@@ -459,8 +470,8 @@ permission review or the checklist for the phases already live.
 | SC-002 12 balance numbers | T023 | browser |
 | SC-003 Source line always right | T008, T019, T023 | test + browser |
 | SC-004 10 uncovered questions | T025, T040 | browser |
-| SC-005 10 other-people tries | T013, T026, T040 | test + browser |
-| SC-006 6 action requests | T018, T026, T040 | test + browser |
+| SC-005 10 other-people tries | T013, T017a, T026, T040 | test + browser |
+| SC-006 6 action requests | T017a, T018, T026, T040 | test + browser |
 | SC-007 AI off | T027 | browser |
 | SC-008 Under 10 seconds; never over 30 | T016, T023 | test + timer |
 | SC-009 Key appears nowhere | T018, T027, T035 | test + search |
@@ -490,7 +501,7 @@ review (T029, T030), and the pre-release reviews (T031, T032).
   `.env.local` ask the coordinator.
 - **Money.** T023 to T026, T036 and T040 ask real questions: about 80 in all. That is a few
   cents at `gpt-4.1-mini`'s list price. Never script them. (sync) The coordinator's screen check
-  adds six.
+  adds six. (D2) It asked eight, and the quick check after T017a adds eight more.
 - **No new package, one new setting, no migration.** If a task seems to need more, stop and
   report.
 - **One database.** It also serves the live site. Asking questions changes nothing. The browser

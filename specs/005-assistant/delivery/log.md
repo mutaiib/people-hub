@@ -27,3 +27,9 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-05 10:4x | coordinator | rulings batch 04+05 | Q1/Q2 the surface checks leave out test files (tests import what they test); note for the planner's final doc pass. Q3 add the 403 and AbortError tests in batch 07 (T032 code review)
 2026-12-05 11:0x | reviewer/auditor | verdict batch 04+05 | PASS / IN SCOPE
 2026-12-05 11:0x | coordinator | close batch 04+05 | CLOSE: PASS
+2026-12-05 11:0x | coordinator | batch 06 start | builder2: T021, T022, T028-T030, T035
+2026-12-05 11:4x | coordinator | ruling batch 06 Q1 | T035 clean-copy run and test:race in batch 08 (reseeds allowed there); coordinator copies .env.local into the clean copy with cp, never printed
+2026-12-05 12:0x | coordinator | screen check batch 06 | first real OpenAI calls as Sara: 3 of 8 pass; data limits hold (no other person's fact even under injection); 5 reply-kind/date failures → amendment D2 (prompt, contracts/assistant.md §5 first, as T024 requires). Evidence: delivery/d2-evidence.md
+2026-12-05 12:3x | reviewer/auditor | verdict batch 06 | PASS / IN SCOPE
+2026-12-05 12:3x | planner5 | D2 | prompt: kind first from a numbered list (first fit wins), examples for the three failed kinds, 'who approves my leave?' still answered, dates use the next occurrence and name the year; new [Rule] T017a; quick check of the 8 questions in quickstart §4; buildReply unchanged; analyze 0 critical/high
+2026-12-05 12:3x | coordinator | close batch 06 | CLOSE: PASS

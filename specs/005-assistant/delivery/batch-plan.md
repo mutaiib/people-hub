@@ -58,6 +58,17 @@ key task and 8 release tasks. This follows the process decision in the 002 log (
 tasks are in 6 batches of 2, 4, 3, 3, 2 and 3. The other tasks are in batches of 3 to 6, plus
 the 7 release tasks. The largest batch is 6 tasks.
 
+## Amendment D2 (2026-12-04)
+
+The screen check after batch 06 found five wrong replies of eight (`d2-evidence.md`). One batch
+is added between 06 and 07:
+
+| Batch | Tasks | Count | Kind | Notes |
+|---|---|---|---|---|
+| 06a | T017a | 1 | `[Rule]` | The prompt of `contracts/assistant.md` §5 and its new test file, test-first, on Opus. Changes `lib/assistant/prompt.ts` only. Then the coordinator's quick check: the eight questions of quickstart.md section 4. Batch 07 starts when all eight pass |
+
+44 tasks now, 18 of them `[Rule]`.
+
 ## Why this order
 
 - **All rule work lands before the screen.** Batches 01 to 05 are the whole of the permission,
