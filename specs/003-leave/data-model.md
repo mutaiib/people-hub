@@ -2,7 +2,8 @@
 
 **Feature**: `specs/003-leave` | **Date**: 2026-12-04
 
-Phase 3 adds **no table, no column, no index and no migration**. It uses six of the nine tables
+Phase 3 adds **no table, no column, no index and no database function**. Its one migration only
+removes rights (`contracts/database.md`). It uses six of the nine tables
 from `specs/001-foundation/data-model.md`. This file says how phase 3 reads and writes them.
 
 ## Tables used
@@ -13,7 +14,7 @@ from `specs/001-foundation/data-model.md`. This file says how phase 3 reads and 
 | `leave_allocations` | cards, rule checks | "set days for everyone" (insert or update, many rows) |
 | `leave_requests` | cards, history, Approvals, rule checks | apply (insert); approve, reject, cancel (update) |
 | `holidays` | working-day counts, settings | add (insert), change (update), remove (delete) |
-| `employees` | who asked, their manager, role and status; names | never |
+| `employees` | who asked, their manager, role and status; names. `getEmployeeFacts` now also reads `status` (`contracts/permissions.md`, "Exited people") | never |
 | `activity_log` | never | one row per saved change (insert) |
 
 Not touched: `departments`, `onboarding_tasks`, `policy_documents`.
@@ -42,6 +43,9 @@ Not touched: `departments`, `onboarding_tasks`, `policy_documents`.
 | Cancel | `status = 'cancelled'` | from `pending`; or from `approved` while today is before `start_date`. `decided_by`, `decided_at` and `decision_comment` keep their values |
 
 No request row is ever deleted or edited in any other way.
+
+Every query of a change runs on the write handle `tx`, one at a time, each awaited before the
+next (research 6).
 
 ### Status changes (as in 001)
 
