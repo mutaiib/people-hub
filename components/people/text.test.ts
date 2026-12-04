@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, MESSAGE_KEYS, messageText } from "./text";
+import { directoryCount, formatDate, MESSAGE_KEYS, messageText } from "./text";
 
 describe("messageText", () => {
   it("has text for every message key", () => {
@@ -55,5 +55,18 @@ describe("formatDate", () => {
 describe("formatDate follows isCalendarDate", () => {
   it("gives back a year below 100 as it is, as the date rule refuses it", () => {
     expect(formatDate("0050-01-01")).toBe("0050-01-01");
+  });
+});
+
+// B11: the directory draws at most 100 rows, and the count line says when there are more.
+describe("directoryCount", () => {
+  it.each([
+    [1, 1, "1 person"],
+    [42, 42, "42 people"],
+    [100, 100, "100 people"],
+    [100, 101, "Showing the first 100 of 101 people. Search to find others."],
+    [100, 497, "Showing the first 100 of 497 people. Search to find others."],
+  ])("(%i shown, %i match) → %s", (shown, total, text) => {
+    expect(directoryCount(shown, total)).toBe(text);
   });
 });

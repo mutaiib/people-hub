@@ -31,7 +31,7 @@ export default async function PeoplePage({
     await searchParams,
     departments.map(({ id }) => id),
   );
-  const rows = await listDirectory(listGate.grant, query);
+  const { rows, total } = await listDirectory(listGate.grant, query);
 
   return (
     <VStack gap={4} padding={6}>
@@ -47,7 +47,7 @@ export default async function PeoplePage({
         status={query.status}
         isFiltered={query.isFiltered}
       />
-      <DirectoryTable rows={rows} isFiltered={query.isFiltered} />
+      <DirectoryTable rows={rows} total={total} isFiltered={query.isFiltered} />
     </VStack>
   );
 }

@@ -5,7 +5,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
 import { StatusBadge } from "@/components/people/status-badge";
-import { COMMON_TEXT, DIRECTORY_TEXT, peopleCount } from "@/components/people/text";
+import { COMMON_TEXT, DIRECTORY_TEXT, directoryCount } from "@/components/people/text";
 import type { EmployeeStatus } from "@/lib/types";
 
 type Row = {
@@ -18,7 +18,15 @@ type Row = {
   managerName: string | null;
 };
 
-export function DirectoryTable({ rows, isFiltered }: { rows: Row[]; isFiltered: boolean }) {
+export function DirectoryTable({
+  rows,
+  total,
+  isFiltered,
+}: {
+  rows: Row[];
+  total: number;
+  isFiltered: boolean;
+}) {
   if (rows.length === 0) {
     return isFiltered ? (
       <EmptyState
@@ -39,7 +47,7 @@ export function DirectoryTable({ rows, isFiltered }: { rows: Row[]; isFiltered: 
 
   return (
     <VStack gap={2}>
-      <Text as="p">{peopleCount(rows.length)}</Text>
+      <Text as="p">{directoryCount(rows.length, total)}</Text>
       <Table hasHover>
         <VisuallyHidden as="caption">{DIRECTORY_TEXT.caption}</VisuallyHidden>
         <TableHeader>

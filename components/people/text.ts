@@ -40,6 +40,12 @@ export function peopleCount(n: number): string {
   return n === 1 ? "1 person" : `${n} people`;
 }
 
+/** The directory's count line: `shown` rows in the table, `total` people who match (B11). */
+export function directoryCount(shown: number, total: number): string {
+  if (total <= shown) return peopleCount(shown);
+  return `Showing the first ${shown} of ${total} people. Search to find others.`;
+}
+
 export const COMMON_TEXT = {
   noManager: "No manager",
   notAdded: "Not added",
