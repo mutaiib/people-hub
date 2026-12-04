@@ -201,8 +201,9 @@ sends `q`, `department` and `status` in the address (`/people?q=arj&status=exite
 - Department: empty means all. Otherwise one department id.
 - Unknown filter values are treated as empty. The page never fails on a typed address.
 - Order: by name, then by email.
-- No paging. The page shows a count ("142 people") and at most the first 100 matches by name
-  (amendment B11, below). Up to 100 matches, that is every match.
+- No paging. With a search or filter, the page shows a count ("42 people") and at most the
+  first 50 matches by name. With neither, it shows no rows: the opening view (amendment B12,
+  "A search-first directory" below).
 
 The filter form, `components/people/directory-filters.tsx`, is a small client component
 (amendment B3, coordinator ruling 2026-12-04 05:19). The Astryx text field and selects hold
@@ -221,7 +222,8 @@ milliseconds. One page of 500 rows is well inside the 2-second target and `measu
 **Turned down**: *search as you type* (needs browser code and a debounce, for a gain nobody asked
 for); *paging* (more screens and text, and HR finds people by search, not by page 7).
 
-**A cap of 100 rows** (amendment B11; owner's decision, 002 log 2026-12-04 13:3x). The sentence
+**A cap of 100 rows** (amendment B11; owner's decision, 002 log 2026-12-04 13:3x). *Replaced by
+amendment B12, "A search-first directory" below. Kept here as the record of why.* The sentence
 above, "One page of 500 rows is well inside the 2-second target", turned out wrong on the live
 site: `/people` at 497 rows took 2.4 seconds at the median and 3.4 at the slowest (SC-008 asks
 for under 2).
@@ -245,6 +247,51 @@ for under 2).
   slowest load); *a cap in the page after reading every row* (reads rows it never shows).
 - The number 100 is written once, as `DIRECTORY_LIMIT` in `lib/data/people.ts`. It is a display
   limit of one read, not a business rule: it changes no permission, no saved data and no log.
+
+**A search-first directory** (amendment B12; owner's direction and coordinator's decision, 002
+log 2026-12-04 15:1x). It replaces the 100-row rule above.
+
+- *What happened*: B11 made the median load faster (847 ms on the live site at 497 people), but
+  the owner looked at the page and said: "no one really wants to see 100 people". The first 100
+  names in A-to-Z order answer no question anyone brings to the page.
+- *What the page is for*: two jobs. **Find a person**: you know a name or an email, so you
+  search. **See who is in a team**: you choose a department. Both are inside ER-2 and both
+  already had a control on the page. Nobody comes to read the whole company.
+- *Decision*: with no search and no filter, the page shows the search form, "<n> people work
+  here", and "Browse by department": each department with its number of people, as a link to
+  that department's list. No table. With a search or any filter, it shows the matching rows as
+  before, at most 50, and when more match: "Showing the first 50 of <n> people. Add more to
+  your search to narrow it down."
+- *Why this fits*: each job is one step from the opening view. The page opens with a few lines
+  where it drew 100 table rows, so the most-opened address does the least work. The department
+  numbers tell a newcomer how the company is made up, which a cut-off list never did.
+- *Why 50*: a team is rarely larger, so a department list is usually whole. In the sample
+  company of 150 no department is expected to pass 50, so the demo shows whole teams. At 500
+  the big departments pass it, and the line tells you to add a name. A search that 50 people
+  still match is too wide to scan, and the line says so. Fewer rows also means less drawing
+  than B11's 100.
+- *No new data, no new permission*: the numbers come from one grouped query over `departments`
+  and `employees`, through the `employee.list` grant every role already has. Onboarding and
+  Active only, the same people the default list showed (FR-005), so the numbers agree with what
+  each link opens. The opening view runs two queries (the departments for the form, then the
+  counts), the same number as before. The results view runs the same two it always did.
+- *Which view*: decided by the address alone, with `isFiltered` from `parseDirectoryQuery`,
+  which does not change. So `/people` is the opening view, any bookmarked search still works,
+  and "Clear search" leads back to the opening view.
+- *Turned down*:
+  - *paging* and *"Show more"*: turned down twice already (above). They serve reading the whole
+    company, which is neither job.
+  - *keeping 100 rows*: the owner's words. It also drew the most on the address opened the most.
+  - *the first rows under the department list, as a sample*: the same list nobody reads, only
+    shorter.
+  - *a box for each department with its people's names*: draws every person again.
+  - *search as you type*: still turned down, for the reason above.
+  - *numbers that include Exited people, or a status number*: a new thing to explain; the
+    status filter already reaches Exited people.
+  - *hiding departments with nobody*: a department that vanishes from the page looks like a
+    fault. It shows "0 people".
+- `DIRECTORY_LIMIT` becomes 50. It is still written once and is still a display limit, not a
+  business rule.
 
 ## 7. Forms, errors and what the person typed
 
@@ -382,7 +429,16 @@ loop already has. The script still only reads pages.
 **Why**: SC-008. The directory is one query with two joins. A profile is three small queries.
 
 **After amendment B11** the addresses stay the same. `/people` and `/people?q=an` now draw at
-most 100 rows each. T072 runs the script again on the live URL at size 500.
+most 100 rows each. T072 ran the script on the live URL at size 500
+(`delivery/t072-live-builder.md`): `/people` had a median of 847 ms and one load of 2588 ms.
+Two pages that read no employees also had a load near 2.5 seconds, so the slow loads look like
+stalls on the free server, not the directory's work. That is not proven.
+
+**After amendment B12** `/people` is the opening view, with no table, and `/people?q=an` draws at
+most 50 rows. One address is added, because a department list is now one of the page's two main
+paths: `/people?department=<id>`, for the department with the most people in the generated
+company. The script finds that id from the `generateCompany()` call it already makes. T074 runs
+the script on the live URL at size 500.
 
 ## 12. What changed when 001 was finished
 

@@ -388,13 +388,24 @@ calls `grantedEmployeeId(grant, …allowed actions)` and reads that person only.
 
 | Function | Grant | Returns |
 |---|---|---|
-| `listDirectory(grant, { q, departmentId, status })` | `employee.list` | `{ rows, total }` (amendment B11). `rows`: the directory rows (data-model), by name, at most `DIRECTORY_LIMIT` (100). `total`: how many people match the filters, before the cut. One query: the `where` and `order by` as before, plus `count(*) over ()` and `limit`. No match → `{ rows: [], total: 0 }`. `total` is a number, and no row carries it |
+| `listDirectory(grant, { q, departmentId, status })` | `employee.list` | `{ rows, total }` (amendment B11, kept). `rows`: the directory rows (data-model), by name, at most `DIRECTORY_LIMIT`, which is now **50** (amendment B12). `total`: how many people match the filters, before the cut. One query: the `where` and `order by` as before, plus `count(*) over ()` and `limit`. No match → `{ rows: [], total: 0 }`. `total` is a number, and no row carries it. B12 changes only the number. The page calls it only when a search or filter is set |
+| `listDepartmentCounts(grant)` (amendment B12) | `employee.list` | One item for every department, by name: `{ id, name, count }`. `count` is how many Onboarding and Active people are in it (`status in ('onboarding', 'active')`), 0 for a department with nobody. One grouped query: `departments` left-joined to `employees` on the department and those two statuses, `group by` the department, `order by` its name. `count` is a number (the database gives it as text). It reads no person's name or any other field. The page calls it only for the opening view, and adds the counts up for "<n> people work here" |
 | `listDepartments(grant)` | `employee.list`, `employee.create` or `employee.edit` | `id`, `name`, by name |
 | `getProfile(grant)` | `employee.view` | The granted person's profile fields and direct reports (not Exited ones: `status <> 'exited'`, B3), or null |
 | `getContact(grant)` | `employee.view_contact`, `employee.edit` or `employee.edit_own_contact` | `phone`, `emergencyContact` |
 | `listReportsOnLeave(grant, today)` | `employee.view_team_today` | The ids of the granted person's direct reports (not Exited ones, B3) who are on leave today |
 | `listManagerChoices(grant)` | `employee.create` or `employee.edit` | `id`, `fullName`, `jobTitle`, by name |
 | `getEmployeeForEdit(grant)` | `employee.edit` | The granted person's editable fields, plus `status`, plus their current manager's `fullName` and `jobTitle` (null with no manager; B6). The edit page uses these to keep a manager who is no longer a valid choice in the list, with no second read |
+
+Amendment B12 adds no grant and no permission action: `listDepartmentCounts` passes through
+`assertGrant(grant, 'employee.list')`, the grant the page already holds for the directory. Every
+role has it, so every role sees the same numbers. They are numbers anyone could already get by
+choosing each department in turn.
+
+**Required tests for `listDepartmentCounts`** (in `lib/data/people.test.ts`, mocks as for
+`listDirectory`): it runs one query; the query text holds `group by` and both statuses; queued
+rows with `count` as text come back as numbers, in the order given; a department with `count`
+"0" is kept; no rows gives `[]`; a grant for another action throws before any query.
 
 And one grant-free read in `lib/data/employees.ts`, used only by the guard (research 2):
 `getEmployeeFacts(id)` → `{ id, managerId }` or null.
