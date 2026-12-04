@@ -160,6 +160,44 @@ export async function listReportsOnLeave(grant: Grant, today: string): Promise<s
   return rows.map((row) => row.id);
 }
 
+type EmployeeForEdit = {
+  fullName: string;
+  workEmail: string;
+  jobTitle: string;
+  departmentId: string;
+  managerId: string | null;
+  role: Role;
+  /** YYYY-MM-DD text, as the date field shows it. */
+  joinDate: string;
+  phone: string | null;
+  emergencyContact: string | null;
+  status: EmployeeStatus;
+};
+
+/**
+ * The granted person's editable fields, plus their status, or null if there is no such person.
+ * The edit page fills its form from these and shows no form for an Exited person.
+ */
+export async function getEmployeeForEdit(grant: Grant): Promise<EmployeeForEdit | null> {
+  const id = grantedEmployeeId(grant, "employee.edit");
+  const rows = await sql<EmployeeForEdit[]>`
+    select
+      full_name as "fullName",
+      work_email as "workEmail",
+      job_title as "jobTitle",
+      department_id as "departmentId",
+      manager_id as "managerId",
+      role,
+      join_date::text as "joinDate",
+      phone,
+      emergency_contact as "emergencyContact",
+      status
+    from employees
+    where id = ${id}
+  `;
+  return rows[0] ?? null;
+}
+
 type ManagerChoice = { id: string; fullName: string; jobTitle: string };
 
 /** Who may be chosen as a manager: Managers and HR admins who have not exited, by name. */

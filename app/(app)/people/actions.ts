@@ -8,8 +8,8 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { authorize } from "@/lib/auth/guard";
-import { addEmployee, type ChangeResult } from "@/lib/data/people-changes";
+import { authorize, employeeTarget } from "@/lib/auth/guard";
+import { addEmployee, editEmployee, type ChangeResult } from "@/lib/data/people-changes";
 import type { FieldName, MessageKey, RawInput } from "@/lib/domain/employee-input";
 
 /** What a people form shows after a post: the typed values, and the messages if it was refused. */
@@ -60,6 +60,12 @@ function refused(values: FormState["values"], result: Extract<ChangeResult, { ok
   };
 }
 
+/**
+ * The fields on the edit form (contracts/routes.md "Edit employee"): the add form's seven, then
+ * phone and emergency contact. Status is not on the form.
+ */
+const EDIT_FIELDS = [...ADD_FIELDS, "phone", "emergencyContact"] as const satisfies readonly FieldName[];
+
 /** HR adds an employee. On success, goes to the new person's profile with the "added" notice. */
 export async function addEmployeeAction(_previous: FormState, formData: FormData): Promise<FormState> {
   // Not signed in: the guard sends the visitor to /sign-in.
@@ -74,4 +80,34 @@ export async function addEmployeeAction(_previous: FormState, formData: FormData
   // redirect() works by throwing, so it stays outside any try block.
   revalidatePath("/people", "layout");
   redirect(`/people/${result.employeeId}?notice=added`);
+}
+
+/**
+ * HR edits one employee. On success, goes to their profile with the "saved" notice, or with no
+ * notice when nothing changed. The edit page binds `employeeId`, but anyone can post here with any
+ * value in its place, so it is used only to ask employeeTarget() who the person is.
+ */
+export async function editEmployeeAction(
+  employeeId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  // Not signed in: the guard sends the visitor to /sign-in. A posted id that is not text matches
+  // nobody, so it gets the same answer as an unknown id.
+  const target = await employeeTarget(typeof employeeId === "string" ? employeeId : "");
+  const values = readFields(formData, EDIT_FIELDS);
+  if (!target) return { values, fieldErrors: {}, formError: "not_found" };
+  const gate = await authorize("employee.edit", target);
+  if (!gate.ok) return { values, fieldErrors: {}, formError: "no_access" };
+
+  // No id goes in: editEmployee acts on the person in the grant.
+  const input: RawInput = values;
+  const result = await editEmployee(gate.grant, input);
+  if (!result.ok) return refused(values, result);
+
+  // The address uses the id as stored, from the guard, not the text that was posted.
+  // redirect() works by throwing, so it stays outside any try block.
+  revalidatePath("/people", "layout");
+  const profile = `/people/${target.employeeId}`;
+  redirect(result.changed ? `${profile}?notice=saved` : profile);
 }
