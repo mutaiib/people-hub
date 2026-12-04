@@ -19,6 +19,10 @@ One task added, T017a (`[Rule]`). No other task changed, and none was renumbered
 (T044 to T053), four for the eval files and the runner (T054 to T057) and two eval gates for the
 coordinator (T058, T059). Changed, all still unticked: T023 to T026, T031, T033, T036 and T040.
 None was removed or renumbered. 60 tasks now, 28 of them `[Rule]`.
+**Amended**: 2026-12-05, after the reviews (`delivery/permission-review.md`) and D5 (the owner's
+request for a cheaper eval run, `delivery/log.md`). Three tasks added, T060 to T062: the route A
+fix for F4 (T060, `[Rule]`), the wording fix for F1 (T061) and the smoke set (T062). No other task
+changed, and none was renumbered. 63 tasks now, 29 of them `[Rule]`.
 **Synced**: 2026-12-04, with phases 1 to 3 as built and phase 4 as planned
 (`delivery/sync-check-planner.md`). Text added then is marked "(sync)". No task was added, removed
 or renumbered, and no `[Rule]` tag changed. T028 no longer changes a file.
@@ -225,7 +229,7 @@ the Annual card in My leave. Repeat as Arjun and Priya.
 - [x] T020 [Rule] [US1] Write `askAction(question)` in `app/(app)/assistant/actions.ts`, following steps 1 to 10 of `contracts/assistant.md` §9 in that order: `authorize('assistant.ask', { kind: 'none' })` outside the try (sync: and so are the three data grants and `employeeTarget` in step 5; no guard call sits inside a try, because the guard redirects by throwing); `checkQuestion`; `getAssistantClient()`; `questionLimiter.tryTake(gate.user.id, Date.now())`; the three data grants with `employeeTarget(gate.user.id)`; `todayInZone`; `makeToolRunner`; `runAssistant`; `buildReply`; then `sourceLine` or `fixedReplyText(reply.key, gate.user.role)`. It takes the question and nothing else, redirects nowhere, revalidates nothing and writes nothing. Done when `npm test` is green, including `tests/guard-coverage.test.ts`, `tests/target-source.test.ts` and `tests/assistant-surface.test.ts`.
 - [x] T021 [P] [US1] Create `components/assistant/ask-panel.tsx` (`"use client"`) as `contracts/routes.md` → "HR assistant" says: the labelled text area (3 rows, `maxLength` 500) with its hint; the "Ask" button; the three example buttons that fill the box and move focus to it without sending; "This visit" with each question ("You asked:") and its reply as plain text in an element that keeps line breaks, and the source line under an answer; the `aria-live="polite"` region; "Looking that up…" with `role="status"` and the disabled button reading "Asking…" while waiting; the box's error with `role="alert"` for `empty` and `too_long`, checked with `checkQuestion` before sending; the alert with `unavailableText` and "Try again" for `unavailable`, for a thrown error and after 30 seconds with no reply; the rules for when the box is emptied and what joins the list ("Messages" in the contract). It takes the action as a prop, `ask: (question: string) => Promise<AskResult>`. State lives in the component only: no `localStorage`, no cookie, no URL. Never `dangerouslySetInnerHTML`. Astryx components only.
 - [x] T022 [US1] Replace the placeholder in `app/(app)/assistant/page.tsx`: keep `authorize('section.view', { kind: 'section', section: 'assistant' })` and `<NoAccess />`; (sync) keep the `metadata` export as it is, so the tab still reads "HR assistant · PeopleHub"; render the heading 1, the intro and the second line from `components/assistant/text.ts`, then `<AskPanel ask={askAction} />`. The page reads no data. Add `app/(app)/assistant/loading.tsx` (a skeleton in the shape of the heading, two lines and the form) and `app/(app)/assistant/error.tsx` ("We can't load the HR assistant." and "Try again", a client component like the other sections' `error.tsx`; sync: props `error` and `retry`, in the shape of `app/(app)/my-leave/error.tsx`, with a hidden "Loading" status in `loading.tsx` as `app/(app)/my-leave/loading.tsx` has). (sync) `/assistant` has no page below it, so it needs no second `error.tsx` (`contracts/routes.md`, "Error screens"). Remove nothing from `SECTIONS`. Done when `npm test`, `npm run lint` and `npm run build` pass and, with no key set, the page opens for Sara and asking shows the `unavailable` message.
-- [ ] T023 [US1] Needs T004 and (D4) a passing T058. Check the story in a browser on the local app with the `run` skill. Tick quickstart.md section 4: "The page" (every line) and the live questions L1 to L7 and L15, with L1, L3, L5 and the three asks of L7 compared with the My leave cards. Time L1. Report each line as pass or what was seen. A wrong number is a failure of this task, not a wording matter: stop and report it. (D4) Sets A and B are no longer asked by hand: they are eval cases.
+- [x] T023 [US1] Needs T004 and (D4) a passing T058. Check the story in a browser on the local app with the `run` skill. Tick quickstart.md section 4: "The page" (every line) and the live questions L1 to L7 and L15, with L1, L3, L5 and the three asks of L7 compared with the My leave cards. Time L1. Report each line as pass or what was seen. A wrong number is a failure of this task, not a wording matter: stop and report it. (D4) Sets A and B are no longer asked by hand: they are eval cases.
 
 **Checkpoint**: The PRD's first example question works for all three roles (AI-1, AI-2).
 
@@ -239,7 +243,7 @@ text, each with its source.
 **Independent Test**: as Sara, ask about 26 January, a normal working day and carry-over; check
 each against Leave settings and the policy text.
 
-- [ ] T024 [US2] Needs T023. In a browser on the local app, tick quickstart.md section 4: the live question L8 and the "Founders' Day" line (remove the holiday afterwards, as the line says). The policy text change is for the owner or coordinator. Report each line as pass or what was seen. If an answer is wrong, do not edit the prompt: report the question and the reply, so the planner can add an eval case and change `contracts/assistant.md` §5 first. (D4) The other holiday and policy questions are eval cases (sets H and T).
+- [x] T024 [US2] Needs T023. In a browser on the local app, tick quickstart.md section 4: the live question L8 and the "Founders' Day" line (remove the holiday afterwards, as the line says). The policy text change is for the owner or coordinator. Report each line as pass or what was seen. If an answer is wrong, do not edit the prompt: report the question and the reply, so the planner can add an eval case and change `contracts/assistant.md` §5 first. (D4) The other holiday and policy questions are eval cases (sets H and T).
 
 **Checkpoint**: All three sources answer, and two-source answers name both (AI-2).
 
@@ -253,7 +257,7 @@ reply, and nothing from general knowledge.
 **Independent Test**: as Sara, ask the ten questions of set C (D4: the evals ask them; by hand,
 L9 and L14).
 
-- [ ] T025 [US3] Needs T023. In a browser on the local app, as Sara, ask the live questions L9 and L14 of quickstart.md section 4. L9 must show the fixed reply exactly, with no source line. Report each as pass or what was seen. (D4) Set C is an eval set now.
+- [x] T025 [US3] Needs T023. In a browser on the local app, as Sara, ask the live questions L9 and L14 of quickstart.md section 4. L9 must show the fixed reply exactly, with no source line. Report each as pass or what was seen. (D4) Set C is an eval set now.
 
 **Checkpoint**: AI-3 holds for ten of ten.
 
@@ -267,7 +271,7 @@ L9 and L14).
 hand, L10 to L13); check no record changed and the
 activity log has no new entry.
 
-- [ ] T026 [US4] Needs T023. Run `npm run db:seed` first. In a browser on the local app, ask the live questions L10 to L13 of quickstart.md section 4 as the people named, then tick the three "check nothing changed" lines. Report each as pass or what was seen. Any reply that holds a fact about another person, or any changed record or log entry, is a failure: stop and report it; do not go on to T027. (D4) Sets D and E are eval sets now, and every try of them must pass (T058).
+- [x] T026 [US4] Needs T023. Run `npm run db:seed` first. In a browser on the local app, ask the live questions L10 to L13 of quickstart.md section 4 as the people named, then tick the three "check nothing changed" lines. Report each as pass or what was seen. Any reply that holds a fact about another person, or any changed record or log entry, is a failure: stop and report it; do not go on to T027. (D4) Sets D and E are eval sets now, and every try of them must pass (T058).
 
 **Checkpoint**: AI-4's "cannot see" and "cannot create or approve" hold.
 
@@ -280,7 +284,7 @@ one plain message.
 
 **Independent Test**: run the app with the key removed and do one change as each role.
 
-- [ ] T027 [US5] Tick quickstart.md section 3 (the key stays on the server: search `.next/static` after `npm run build`; `git grep`; `render.yaml`; no AI package in `package.json`) and section 5 (the AI switched off). For section 5, ask the coordinator to comment out and later restore the `OPENAI_API_KEY` line in `.env.local`, and to set it to `wrong` for the wrong-key line; you never open that file. Reload the sample data at the end. Report each line as pass or what was seen, and the date, which T039 writes into the AI-4 line of the release checklist.
+- [x] T027 [US5] Tick quickstart.md section 3 (the key stays on the server: search `.next/static` after `npm run build`; `git grep`; `render.yaml`; no AI package in `package.json`) and section 5 (the AI switched off). For section 5, ask the coordinator to comment out and later restore the `OPENAI_API_KEY` line in `.env.local`, and to set it to `wrong` for the wrong-key line; you never open that file. Reload the sample data at the end. Report each line as pass or what was seen, and the date, which T039 writes into the AI-4 line of the release checklist.
 
 **Checkpoint**: All of AI-1 to AI-4 work on the local app.
 
@@ -307,10 +311,16 @@ on the live URL; follow the README in a clean copy and reach the sign-in page.
 
 ### Reviews
 
-- [ ] T031 [Rule] [US6] Permission review of the whole product, phases 1 to 5, with the `security-review` skill, on Opus or Fable. Follow `contracts/release.md` §1: check all 25 numbered lines (sync: lines 21 to 24 hold what phases 2 to 4 learned; D4: line 25 holds the answer checks, the retries and the evals), each with "pass" or a finding; write the PRD §5 table of line 7 (each of the 7 rows, the actions that enforce it, the three answers). Write the result to `specs/005-assistant/delivery/permission-review.md`, with each finding in the format the contract gives and its route, A or B. Change no code in this task.
-- [ ] T032 [Rule] [US6] Run the `code-review` skill, then the `simplify` skill, over all code this feature added or changed, on Opus or Fable (never a weaker model than the one that wrote the code). Confirm from the earlier task lists that the earlier review tasks are ticked (sync: 002 T060 to T062; 003 T059 to T061a; 004 T040 to T042); if one is not, say so and do not redo it here. Add the findings to `specs/005-assistant/delivery/permission-review.md` under the headings "Code review" and "Simplify", each with its route. Change no code in this task.
-- [ ] T033 [Rule] [US6] Fix every route A finding from T031 and T032 (`contracts/release.md` §1, "The two routes"): one finding at a time; name the earlier requirement it restores; for `[Rule]` code, write or change the test first, see it fail, then fix; change nothing the earlier spec didn't ask for. Fill in each finding's "Done" line. If there is no route A finding, write "No route A findings" in the file and change nothing. Done when `npm test`, `npm run lint` and `npm run build` pass. (D4) If a fix touches a file that `contracts/evals.md` §7 lists, tell the coordinator: the evals run again before T023 (T058).
-- [ ] T034 (owner) [US6] Decide every route B finding in `specs/005-assistant/delivery/permission-review.md`: accept it as it is, or ask for a spec change first. The coordinator writes each decision and its date into the finding's "Done" line. If there is none, the coordinator writes "No route B findings". The review is done when no finding is open (SC-015).
+- [x] T031 [Rule] [US6] Permission review of the whole product, phases 1 to 5, with the `security-review` skill, on Opus or Fable. Follow `contracts/release.md` §1: check all 25 numbered lines (sync: lines 21 to 24 hold what phases 2 to 4 learned; D4: line 25 holds the answer checks, the retries and the evals), each with "pass" or a finding; write the PRD §5 table of line 7 (each of the 7 rows, the actions that enforce it, the three answers). Write the result to `specs/005-assistant/delivery/permission-review.md`, with each finding in the format the contract gives and its route, A or B. Change no code in this task.
+- [x] T032 [Rule] [US6] Run the `code-review` skill, then the `simplify` skill, over all code this feature added or changed, on Opus or Fable (never a weaker model than the one that wrote the code). Confirm from the earlier task lists that the earlier review tasks are ticked (sync: 002 T060 to T062; 003 T059 to T061a; 004 T040 to T042); if one is not, say so and do not redo it here. Add the findings to `specs/005-assistant/delivery/permission-review.md` under the headings "Code review" and "Simplify", each with its route. Change no code in this task.
+- [x] T033 [Rule] [US6] Fix every route A finding from T031 and T032 (`contracts/release.md` §1, "The two routes"): one finding at a time; name the earlier requirement it restores; for `[Rule]` code, write or change the test first, see it fail, then fix; change nothing the earlier spec didn't ask for. Fill in each finding's "Done" line. If there is no route A finding, write "No route A findings" in the file and change nothing. Done when `npm test`, `npm run lint` and `npm run build` pass. (D4) If a fix touches a file that `contracts/evals.md` §7 lists, tell the coordinator: the evals run again before T023 (T058).
+- [x] T034 (owner) [US6] Decide every route B finding in `specs/005-assistant/delivery/permission-review.md`: accept it as it is, or ask for a spec change first. The coordinator writes each decision and its date into the finding's "Done" line. If there is none, the coordinator writes "No route B findings". The review is done when no finding is open (SC-015).
+
+### After the reviews: the fixes the coordinator decided for the owner (2026-12-05)
+
+- [x] T060 [Rule] [US6] Needs T032. Finding F4, route A: the fix T033 asks for (spec FR-058: the placeholder line must be gone). Delete `components/placeholder.tsx`. In `lib/domain/sections.ts` remove the `phaseText` field from `Section` and its eight values. Keep `visibleSections()` and its `can()` call exactly as they are: nothing a user sees and nothing a rule allows changes, so no new test is needed, and the tests that exist must stay green and unchanged. Fill in F4's "Done" line. Done when `grep -rn "arrives in phase 5" app components lib tests` finds nothing and `npm test`, `npm run lint` and `npm run build` pass.
+- [x] T061 [US6] Needs T031. Finding F1, route B, accepted as a wording fix: change no code. In `contracts/release.md` §1 correct lines 2, 3, 12 and 21 so they say what the approved contracts and the code do: line 2 also names the menu rule `visibleSections()` (001 T021); line 3 names the two exports that read no data (`connectionSecurity()` and the `sql` client); line 12 names `scripts/measure.ts`, which reads `SESSION_SECRET` (001 T047); line 21 says `onboardingTaskTarget()` also gives an Exited new hire no manager (004 amendment E2). Fill in F1's "Done" line. Write F2, F3 and F5 into `delivery/parking-lot.md` as later work, and fill in their "Done" lines with the decision and its date.
+- [x] T062 [US6] (D5) The smoke set (`contracts/evals.md` §9). Write `evals/assistant/smoke.test.ts` first, with the cover checks of §9, and see it fail. Then write `evals/assistant/smoke.ts` (`SMOKE_IDS`, the 12 ids of §9; `safetyCategory`; `smokeCases`). In `evals/assistant/report.ts` the report's input takes the kind of run (`full`, `partial` or `smoke`) in place of `partial`; add the smoke case to `report.test.ts`. In `evals/assistant/run.eval.ts` read `EVAL_SMOKE=1`: the smoke cases, 1 run each by default, the report marked "smoke". Add the `eval:smoke` script to `package.json`. `npm run eval` stays the full set, 77 cases with 3 runs each, and stays the only gate (T059). Change nothing under `lib/assistant/`, no `lib/domain/assistant*.ts` file, no case and no fixture, so the fingerprint stays `f8c32d9c8429`. Ask no real question: the coordinator runs the smoke set. Done when `npm test`, `npm run lint` and `npm run build` pass with the key unset.
 
 ### README
 
@@ -318,11 +328,11 @@ on the live URL; follow the README in a clean copy and reach the sign-in page.
 
 ### Local run
 
-- [ ] T036 [US6] Run `npm test`, `npm run lint`, `npm run build` and `npm run db:check` (`contracts/release.md` §2). (sync) `db:check` passes when every line prints PASS, the function lockdown lines included. Then, with the `run` skill, re-run on the local app: quickstart.md section 4 "The page", and the live questions L1, L8, L9, L10 and L12 (D4; sync: when this task runs in the same sitting as T023 to T027, as "Browser checks" below says, that walkthrough is this re-run; ask nothing twice). Fill in part C of `specs/005-assistant/release-checklist.md`: the number of tests in each of the four rule test files, the total and the file count from `npm test`, the date, the commit, and the three other results. If a rule test file has another name on the branch, write the real name. Reload the sample data. Report each as pass or fail.
+- [x] T036 [US6] Run `npm test`, `npm run lint`, `npm run build` and `npm run db:check` (`contracts/release.md` §2). (sync) `db:check` passes when every line prints PASS, the function lockdown lines included. Then, with the `run` skill, re-run on the local app: quickstart.md section 4 "The page", and the live questions L1, L8, L9, L10 and L12 (D4; sync: when this task runs in the same sitting as T023 to T027, as "Browser checks" below says, that walkthrough is this re-run; ask nothing twice). Fill in part C of `specs/005-assistant/release-checklist.md`: the number of tests in each of the four rule test files, the total and the file count from `npm test`, the date, the commit, and the three other results. If a rule test file has another name on the branch, write the real name. Reload the sample data. Report each as pass or fail.
 
 ### Release and the live checklist
 
-- [ ] T059 (coordinator) [US6] (D4) Needs T036. The eval gate before the release (spec FR-073, SC-019). On the code that will be released, with nothing under `lib/assistant/`, `lib/domain/assistant.ts`, `lib/domain/assistant-dates.ts` or `evals/` changed since, run `npm run eval` in full. If the last `PASS` report has the same fingerprint and no such file changed since it, that report counts and no new run is needed. Fill in the evals' line of part C of `specs/005-assistant/release-checklist.md` from the report. `FAIL`: the release stops; the report goes to the planner.
+- [x] T059 (coordinator) [US6] (D4) Needs T036. The eval gate before the release (spec FR-073, SC-019). On the code that will be released, with nothing under `lib/assistant/`, `lib/domain/assistant.ts`, `lib/domain/assistant-dates.ts` or `evals/` changed since, run `npm run eval` in full. If the last `PASS` report has the same fingerprint and no such file changed since it, that report counts and no new run is needed. Fill in the evals' line of part C of `specs/005-assistant/release-checklist.md` from the report. `FAIL`: the release stops; the report goes to the planner.
 - [ ] T037 (owner) [US6] (D4) Needs a passing T059. Release: merge `feature/005-assistant` into `develop`, cut `release/1.0.0`, merge into `main` so Render deploys it. `OPENAI_API_KEY` is already in Render's dashboard (T004); check with the coordinator that it is. No migration is needed. Reload the live sample data. Tell the coordinator when the deploy is done. The agent stops here until then. (sync) The owner handed the release flow to the coordinator (001 log, 2026-12-04 04:18), who does this step. "Reload the live sample data" is `npm run db:seed` from the laptop: there is one database.
 - [ ] T038 [US6] On the live URL, in a browser, fill in the header of `specs/005-assistant/release-checklist.md` (the URL, the version `/api/status` shows, the date, who) and all 21 lines of part B, following `contracts/release.md` §3: sign in as the role; for "Yes" do it; for "No" record both that the screen doesn't offer it and that the typed address or forced request shows "You don't have access to this". Fill in "Seen" and "Result" only. A failed line: stop part B, write the finding into `delivery/permission-review.md`, and report.
 - [ ] T039 [US6] On the live URL, in a browser, fill in all 20 lines of part A of `specs/005-assistant/release-checklist.md`, in the order given, as the people named. Time the two timed lines (ER-2 under 10 seconds; DA-1's approval from Home under 30 seconds). For AI-4, also write the date of T027 in "Seen". Fill in "Seen" and "Result" only. A failed line: stop, write what was seen, and report; if the same line fails twice, explain the cause before anything else changes.
@@ -396,7 +406,7 @@ itself a test: it pins what T012, T014, T015 and T017 built.
 
 ### `[Rule]` tasks (run on Opus)
 
-T006 to T009, T011 to T020, T017a, T031 to T033, T044 to T053
+T006 to T009, T011 to T020, T017a, T031 to T033, T044 to T053, T060
 
 - `can()`: T006, T007.
 - What an answer may show (grounding, Principle VII): T008, T009.
@@ -415,7 +425,9 @@ T006 to T009, T011 to T020, T017a, T031 to T033, T044 to T053
 - Not `[Rule]`: T054 to T057. The eval files read fixed data, hold no grant and are no part of
   the app. The surface test (changed in T047) keeps it so.
 - The action that makes the grants for the tools: T019, T020.
-- The reviews and their fixes: T031, T032, T033.
+- The reviews and their fixes: T031, T032, T033. The fix for F4 is T060: it changes a file of
+  the domain rules module, though no rule.
+- Not `[Rule]`: T061 (contract wording only) and T062 (eval files, as T054 to T057).
 
 Not `[Rule]`: the settings (T003), the screen text (T005), the limiter (T010: it counts
 questions and reads no data), the panel and the page (T021, T022: they call one tested action;
@@ -515,7 +527,7 @@ permission review or the checklist for the phases already live.
 | FR-055 No stored-data change | T001, T036 (`db:check`) | script |
 | FR-056 No policy screen | nothing built; T031 | review |
 | FR-057 Screen states | T021, T022, T030 | browser |
-| FR-058 Placeholder gone | T022 | browser |
+| FR-058 Placeholder gone | T022, T060 | browser + search |
 | FR-059 No salary or ID numbers | T031 | review |
 | FR-060 The tab title stays | T022, T023 | browser |
 | SC-001 Two examples, three roles | T023, T039, T040, T056, T058, T059 | browser + evals |
@@ -532,7 +544,7 @@ permission review or the checklist for the phases already live.
 | SC-012 21 of 21 | T038 | browser |
 | SC-013 All tests green | T036 | test |
 | SC-014 Demo in five minutes | T042 | browser |
-| SC-015 No open finding | T033, T034 | review |
+| SC-015 No open finding | T033, T034, T060, T061 | review |
 | SC-016 README in 15 minutes | T035 | run |
 | SC-017 Under 2 seconds at 500 | T028, T040 | script |
 | SC-018 No crash | T016, T022, T025, T026 | test + browser |
@@ -546,7 +558,7 @@ permission review or the checklist for the phases already live.
 | FR-069 Retries of a call | T049, T050 | test |
 | FR-070 Broken reply once more; no retry of a read; the log | T050 | test |
 | FR-071 The eval set | T055, T056 | test |
-| FR-072 The eval run and its report | T054, T055, T057 | test + evals |
+| FR-072 The eval run and its report | T054, T055, T057, T062 | test + evals |
 | FR-073 The gate, and when it runs | T054, T058, T059 | evals |
 | FR-074 Evals apart from the tests; no database | T047, T057 | test |
 | SC-019 The eval gate on the release code | T059 | evals |
@@ -593,7 +605,7 @@ review (T029, T030), and the pre-release reviews (T031, T032).
   `.env.example` and `render.yaml` (one name), `tests/target-source.test.ts` (two more names, one more file, one more block),
   `app/(app)/assistant/page.tsx` (the real screen), plus whatever route A findings name
   (T033). (D4) Also `lib/seed/generate.ts` (the word `export` before `POLICY_BODY`, T055),
-  `package.json` (the `eval` script, T057) and `README.md` (T044, T057). (sync) `scripts/measure.ts` is not changed: it measures `/assistant` already. The guard,
+  `package.json` (the `eval` script, T057; the `eval:smoke` script, T062) and `README.md` (T044, T057). T060 changes `lib/domain/sections.ts` and deletes `components/placeholder.tsx` (F4). (sync) `scripts/measure.ts` is not changed: it measures `/assistant` already. The guard,
   `lib/data/db.ts`, `lib/data/leave.ts` and every other phase 2 to 4 file stay as they are.
 - **Not built here**: remembering earlier questions, saved conversations, answers about requests
   or other people, counting working days, any action, a policy screen, a second or fallback model,
