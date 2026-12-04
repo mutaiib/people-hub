@@ -59,6 +59,7 @@ const mocks = vi.hoisted(() => {
           owner: OnboardingOwner;
           employeeId: string;
           managerId: string | null;
+          hireStatus?: EmployeeStatus;
         } | null>
       >(),
   };
@@ -1151,6 +1152,89 @@ describe("employeeTarget (Exited people, onboarding.view)", () => {
     const onboardingTarget = await employeeTarget(kabir.id);
     if (!onboardingTarget) throw new Error("Kabir's record should be found");
     expect((await authorize("onboarding.view", onboardingTarget)).ok).toBe(true);
+  });
+});
+
+// Amendment E2: onboardingTaskTarget() does the same for a task, as leaveRequestTarget() does for a
+// request (003 amendment C3). The new hire keeps manager_id in the database, so the target of an
+// Exited new hire's task has no manager (contracts/permissions.md, "Exited people"; T042a).
+describe("onboardingTaskTarget (Exited people)", () => {
+  /** Kabir's task of this owner, Kabir Exited, his manager_id still pointing at Arjun. */
+  function exitedKabirsTaskFacts(row: TaskRow = kabirsGoalsTask) {
+    return { ...factsOf(row), hireStatus: "exited" as const };
+  }
+
+  it("returns managerId null for a task of an Exited new hire who still has a manager", async () => {
+    signedInAs(priya);
+    mocks.getOnboardingTaskFacts.mockResolvedValue(exitedKabirsTaskFacts());
+    const target = await onboardingTaskTarget(kabirsGoalsTask.taskId);
+    // Exactly these five fields: no status is put in the target.
+    expect(target).toStrictEqual({
+      kind: "onboarding_task",
+      taskId: kabirsGoalsTask.taskId,
+      owner: "manager",
+      employeeId: kabir.id,
+      managerId: null,
+    });
+  });
+
+  it.each([["onboarding" as const], ["active" as const]])(
+    "returns the manager's id for a task of a new hire who is %s, as before",
+    async (status) => {
+      signedInAs(priya);
+      mocks.getOnboardingTaskFacts.mockResolvedValue({ ...factsOf(kabirsGoalsTask), hireStatus: status });
+      await expect(onboardingTaskTarget(kabirsGoalsTask.taskId)).resolves.toStrictEqual({
+        kind: "onboarding_task",
+        taskId: kabirsGoalsTask.taskId,
+        owner: "manager",
+        employeeId: kabir.id,
+        managerId: ARJUN_ID,
+      });
+    },
+  );
+
+  it("refuses Arjun onboarding.complete_task of his Exited former report's task", async () => {
+    signedInAs(arjun);
+    mocks.getOnboardingTaskFacts.mockResolvedValue(exitedKabirsTaskFacts());
+    const target = await onboardingTaskTarget(kabirsGoalsTask.taskId);
+    if (!target) throw new Error("Kabir's task should be found");
+    const result = await authorize("onboarding.complete_task", target);
+    expect(result.ok).toBe(false);
+  });
+
+  it("allows Arjun the same task while the new hire is Onboarding, so the status decided it", async () => {
+    signedInAs(arjun);
+    mocks.getOnboardingTaskFacts.mockResolvedValue({ ...exitedKabirsTaskFacts(), hireStatus: "onboarding" });
+    const target = await onboardingTaskTarget(kabirsGoalsTask.taskId);
+    if (!target) throw new Error("Kabir's task should be found");
+    const result = await authorize("onboarding.complete_task", target);
+    expect(result.ok).toBe(true);
+  });
+
+  it.each([
+    ["hr", kabirsTasks[0]],
+    ["it", kabirsTasks[1]],
+    ["manager", kabirsGoalsTask],
+  ] as [OnboardingOwner, TaskRow][])(
+    "allows Priya onboarding.complete_task of the Exited new hire's %s task (the rule refuses it later, not the guard)",
+    async (owner, task) => {
+      signedInAs(priya);
+      expect(task.owner).toBe(owner);
+      mocks.getOnboardingTaskFacts.mockResolvedValue(exitedKabirsTaskFacts(task));
+      const target = await onboardingTaskTarget(task.taskId);
+      if (!target) throw new Error("Kabir's task should be found");
+      const result = await authorize("onboarding.complete_task", target);
+      expect(result.ok).toBe(true);
+    },
+  );
+
+  it("refuses Priya the Exited new hire's new_hire task, as before", async () => {
+    signedInAs(priya);
+    mocks.getOnboardingTaskFacts.mockResolvedValue(exitedKabirsTaskFacts(kabirsReadPolicyTask));
+    const target = await onboardingTaskTarget(kabirsReadPolicyTask.taskId);
+    if (!target) throw new Error("Kabir's task should be found");
+    const result = await authorize("onboarding.complete_task", target);
+    expect(result.ok).toBe(false);
   });
 });
 

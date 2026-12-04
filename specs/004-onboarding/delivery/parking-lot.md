@@ -28,3 +28,6 @@
 - 2026-12-04 | builder (T041, Opus subagent) | `loadNames` makes three round trips and reads all departments and leave types | Join the names into the two queries and filter by id
 - 2026-12-04 | builder (T041, Opus subagent) | `listMyTasks` reads every open task in the company, then filters in code | Narrow the SQL by role, with `can()` still the last filter
 - 2026-12-04 | builder (T041, Opus subagent) | `completeTask` makes three round trips under lock 7002 | Load the task and the new hire in one query ([Rule] work)
+- 2026-12-04 | builder (batch 08, walkthrough) | In the new hires table the "Progress" and "Overdue" columns are narrow: "5 of 8 done" drops under the meter and "1 overdue" breaks in two at 1440 px; at 320 px the rows grow very tall | Column widths or no-wrap in `new-hires-table.tsx` would keep each on one line
+- 2026-12-04 | builder (batch 08, walkthrough) | After "Mark as done" the page changes and keyboard focus goes back to the top of the document | Moving focus to the notice or the heading would save a keyboard user the trip. A contract line first
+- 2026-12-04 | builder (batch 08, T039) | The browser tool's accessibility audit would not run (protocol error), and no screen reader was used | An automated WCAG audit in the release checks needs a tool choice first

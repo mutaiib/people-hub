@@ -13,8 +13,8 @@ import type { CurrentUser, EmployeeStatus, Role } from "@/lib/types";
 //   For the guard only: it is called only by leaveRequestTarget() in lib/auth/guard.ts, after
 //   requireUser().
 // - getOnboardingTaskFacts (lib/data/onboarding-facts.ts): which task it is, who owns it, the new
-//   hire and their manager. For the guard only: it is called only by onboardingTaskTarget() in
-//   lib/auth/guard.ts, after requireUser().
+//   hire and their manager, and their status. For the guard only: it is called only by
+//   onboardingTaskTarget() in lib/auth/guard.ts, after requireUser().
 // - the database ping.
 
 type DemoUser = {

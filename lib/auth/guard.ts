@@ -118,16 +118,17 @@ export async function onboardingTaskTarget(
   if (!UUID_PATTERN.test(taskId)) return null;
   const facts = await getOnboardingTaskFacts(taskId);
   if (!facts) return null;
-  // The ids as stored, not as typed, so letter case can't matter (B1). The manager is kept as
-  // stored, whatever the new hire's status, as leaveRequestTarget() does for a requester: a task of
-  // an Exited new hire is refused by the rule, not here (004 contracts/permissions.md, "Exited
-  // people").
+  // The ids as stored, not as typed, so letter case can't matter (B1).
+  // An Exited new hire is no longer anyone's direct report, so their task has no manager
+  // (004 contracts/permissions.md, "Exited people", amendment E2). The status is not put in the
+  // target.
+  const managerId = facts.hireStatus === "exited" ? null : facts.managerId;
   return {
     kind: "onboarding_task",
     taskId: facts.taskId,
     owner: facts.owner,
     employeeId: facts.employeeId,
-    managerId: facts.managerId,
+    managerId,
   };
 }
 

@@ -1,6 +1,6 @@
 import "server-only";
 import { sql } from "./db";
-import type { OnboardingOwner } from "@/lib/types";
+import type { EmployeeStatus, OnboardingOwner } from "@/lib/types";
 
 // The sixth grant-free read (004 research.md section 2; the other five are listed at the top of
 // lib/data/employees.ts). can() needs these facts before any grant exists, so it takes no grant.
@@ -12,12 +12,15 @@ type OnboardingTaskFacts = {
   owner: OnboardingOwner;
   employeeId: string;
   managerId: string | null;
+  hireStatus: EmployeeStatus;
 };
 
 /**
- * The facts the guard needs about one checklist task: its id, who owns it, the new hire, and the
- * new hire's manager as stored now, whatever their status (004 contracts/permissions.md, "Exited
- * people"). Null if there is no such task, or the row is a template row (no employee_id).
+ * The facts the guard needs about one checklist task: its id, who owns it, the new hire, the new
+ * hire's manager as stored now, whatever their status, and that status. The guard takes the
+ * manager out of the target when the new hire is Exited (004 contracts/permissions.md, "Exited
+ * people", amendment E2). Null if there is no such task, or the row is a template row (no
+ * employee_id).
  */
 export async function getOnboardingTaskFacts(id: string): Promise<OnboardingTaskFacts | null> {
   const rows = await sql<OnboardingTaskFacts[]>`
@@ -25,7 +28,8 @@ export async function getOnboardingTaskFacts(id: string): Promise<OnboardingTask
       t.id as "taskId",
       t.owner,
       t.employee_id as "employeeId",
-      e.manager_id as "managerId"
+      e.manager_id as "managerId",
+      e.status as "hireStatus"
     from onboarding_tasks t
     join employees e on e.id = t.employee_id
     where t.id = ${id}

@@ -35,3 +35,7 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-05 06:1x | reviewer/auditor | verdict batch 06+07 | PASS / IN SCOPE
 2026-12-05 06:1x | planner4 | E2 | Exited new hire: no manager on the task target (as 003 C3); new [Rule] task T042a; Home Approve error shown in its part; analyze 0 critical/high/medium
 2026-12-05 06:1x | coordinator | close batch 06+07 | CLOSE: PASS
+2026-12-05 06:2x | coordinator | batch 08 start | builder2: T042a [Rule], then T043 walkthrough with T013, T019, T028, T036, T039, T042
+2026-12-05 07:0x | coordinator | screen check batch 08 | 24 of the 67 walkthrough screens read (contact sheets people-hub-media/phase-4/contact-a.png, contact-b.png): Active banner, already-done refusal, exited read-only checklist, former-manager refusal, part failure, page failure, log detail — all as the contract says
+2026-12-05 07:0x | reviewer/auditor | verdict batch 08 | PASS / IN SCOPE
+2026-12-05 07:0x | coordinator | close batch 08 | CLOSE: PASS
