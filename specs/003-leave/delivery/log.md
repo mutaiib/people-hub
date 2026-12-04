@@ -19,3 +19,7 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 13:1x | builder2 | batch 02 report | T002a ticked; T002b file written (equals contract section 3), not applied; T007-T014 pure rules test-first on 3 Opus subagents (1112 tests)
 2026-12-04 13:1x | reviewer/auditor | verdict batch 02 | PASS / IN SCOPE
 2026-12-04 13:1x | coordinator | close batch 02 | CLOSE: PASS
+2026-12-04 13:2x | coordinator | batch 03 start | builder2: T002, T015-T017, T039, T040 + n1 (batch 02 reviewer)
+2026-12-04 14:1x | coordinator | screen check after batch 03 | local dev, real db: Sara My leave (Annual 18/0/3/15 matches her pending 22-24 Dec, 3 working days), year links 2026/2027, request table with Cancel request link (page comes in batch 07); Arjun → Sara's profile → View leave works; Arjun → Meera's leave: "You don't have access to this". Shots: people-hub-media/phase-3/check-03
+2026-12-04 14:3x | reviewer/auditor | verdict batch 03 | PASS / OUT OF SCOPE (typeOption lacked "days") → fix round 1 test-first → IN SCOPE
+2026-12-04 14:3x | coordinator | close batch 03 | CLOSE: PASS

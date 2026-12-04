@@ -1,16 +1,71 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Heading } from "@astryxdesign/core/Heading";
+import { VStack } from "@astryxdesign/core/VStack";
+import { BalanceCards } from "@/components/leave/balance-cards";
+import { RequestTable } from "@/components/leave/request-table";
+import { BALANCE_TEXT, MY_LEAVE_NOTICES, MY_LEAVE_TEXT } from "@/components/leave/text";
+import { YearSwitch } from "@/components/leave/year-switch";
 import { NoAccess } from "@/components/no-access";
-import { Placeholder } from "@/components/placeholder";
-import { authorize } from "@/lib/auth/guard";
+import { authorize, employeeTarget } from "@/lib/auth/guard";
+import { getConfig } from "@/lib/config";
+import { getLeaveOverview } from "@/lib/data/leave";
+import { todayInZone } from "@/lib/domain/dates";
+import { parseYear } from "@/lib/domain/leave-input";
 import { SECTIONS } from "@/lib/domain/sections";
+
+// My leave: /my-leave (contracts/routes.md, "My leave"). The person is the signed-in one: their id
+// comes from the guard, never from the address.
 
 const section = SECTIONS.find(({ id }) => id === "my_leave")!;
 
 export const metadata: Metadata = { title: section.label };
 
-export default async function MyLeavePage() {
+/** The notice to show: one of the two known values, or nothing. */
+function readNotice(value: string | string[] | undefined): string | undefined {
+  return value === "applied" || value === "cancelled" ? MY_LEAVE_NOTICES[value] : undefined;
+}
+
+export default async function MyLeavePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const gate = await authorize("section.view", { kind: "section", section: "my_leave" });
   if (!gate.ok) return <NoAccess />;
+  const target = await employeeTarget(gate.user.id);
+  if (!target) notFound();
+  const viewGate = await authorize("leave.view", target);
+  if (!viewGate.ok) return <NoAccess />;
 
-  return <Placeholder title={section.label} text={section.phaseText} />;
+  const query = await searchParams;
+  const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
+  const { year, thisYear, nextYear } = parseYear(query.year, today);
+  const { cards, requests } = await getLeaveOverview(viewGate.grant, year);
+  const notice = readNotice(query.notice);
+
+  return (
+    <VStack gap={6} padding={6}>
+      <VStack gap={3}>
+        {notice ? <Banner status="success" title={notice} /> : null}
+        <Heading level={1}>{MY_LEAVE_TEXT.title}</Heading>
+      </VStack>
+      <VStack gap={3}>
+        <Heading level={2}>{BALANCE_TEXT.heading(year)}</Heading>
+        <YearSwitch basePath="/my-leave" year={year} thisYear={thisYear} nextYear={nextYear} />
+        <BalanceCards cards={cards} />
+      </VStack>
+      <VStack gap={3}>
+        <Heading level={2}>{MY_LEAVE_TEXT.requestsHeading}</Heading>
+        <RequestTable
+          requests={requests}
+          caption={MY_LEAVE_TEXT.caption}
+          emptyText={MY_LEAVE_TEXT.noRequests}
+          showCancel
+          today={today}
+        />
+      </VStack>
+    </VStack>
+  );
 }

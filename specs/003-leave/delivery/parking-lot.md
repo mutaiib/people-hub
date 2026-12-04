@@ -5,3 +5,4 @@
 - 2026-12-04 | builder (batch 02) | `isWorkingDay` does not check that its date is real: text like "abc" counts as a working day | Make it throw as `addDays` does, if the contract wants that
 - 2026-12-04 | builder (batch 02) | `findOverlap` has no test that it leaves the array it is given unchanged | The contract implies it is pure but lists no such case
 - 2026-12-04 | builder (batch 02) | `lib/domain/employee-input.ts` and `lib/domain/leave-input.ts` each have their own `length` and `trimmed` helpers | One shared helper could serve both
+- 2026-12-04 | builder (batch 03) | `app/(app)/my-leave/loading.tsx` and `app/(app)/people/[id]/leave/loading.tsx` draw almost the same skeleton | One shared skeleton in `components/leave/` would serve both; the plan names no such file

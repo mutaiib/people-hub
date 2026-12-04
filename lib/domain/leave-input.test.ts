@@ -288,6 +288,12 @@ describe("parseYear", () => {
     expect(parseYear(value, TODAY)).toEqual({ year: 2026, ...thisAndNext });
   });
 
+  // Only the exact text of next year's number counts: a value that only reads as that number,
+  // once spaces are dropped or as a decimal, still gives this year.
+  it.each([" 2027", "2027.0"])("%j (not exactly next year's number) → this year", (value) => {
+    expect(parseYear(value, TODAY)).toEqual({ year: 2026, ...thisAndNext });
+  });
+
   it("an array → its first item", () => {
     expect(parseYear(["2027", "2028"], TODAY)).toEqual({ year: 2027, ...thisAndNext });
     expect(parseYear(["2025", "2027"], TODAY)).toEqual({ year: 2026, ...thisAndNext });
