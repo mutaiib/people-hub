@@ -7,6 +7,8 @@ Story 3, scenario 2. Setup is the same as `specs/001-foundation/quickstart.md` s
 
 1. Phase 1 is built and its checks pass.
 2. `npm run db:seed` gives a clean sample company. Run it again whenever a step says "reload".
+   It takes under 2 minutes. If it runs longer than 3, stop it with Ctrl+C: it is waiting behind
+   an open query, and while it waits the live site waits too (amendment B8).
 3. There is one database. The laptop and the live site both use it (001 amendment A5). Every
    change you make in this walkthrough, and every reload, shows on the live site too. Always end
    with `npm run db:seed`. "The database" below means that one database, reached with

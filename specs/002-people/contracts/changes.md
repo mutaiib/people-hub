@@ -474,7 +474,10 @@ parameter named `employeeId` or `managerId`. A name bound by destructuring in th
 counts too: `({ employeeId })` and `({ id: employeeId })` both fail. So does the property name on
 the left: `({ employeeId: id })` fails as well, because the caller still passes an employee id
 (amendment B5). What the scan can't see is a plain object parameter read later as
-`input.employeeId`; the permission review (T060) checks that by reading. While one of the two files
+`input.employeeId`; the permission review (T060) checks that by reading. The rule is about
+exported functions, the ones a page or action can call. A helper that is not exported may take an
+id, when every caller in its file gets that id from `grantedEmployeeId` or from input the decide
+function has checked (the new manager's id); T060 checks that by reading too (amendment B8). While one of the two files
 does not exist yet, its check is skipped; once the file exists the check must run, and a missing
 file must fail: T028 makes it so for `people.ts`, T033 for `people-changes.ts` (amendment B2).
 
