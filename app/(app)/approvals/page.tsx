@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Heading } from "@astryxdesign/core/Heading";
+import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
 import { approveLeaveAction } from "@/app/(app)/approvals/actions";
 import { ApprovalsTable } from "@/components/leave/approvals-table";
@@ -36,6 +37,10 @@ export default async function ApprovalsPage({
 
   return (
     <VStack gap={4} padding={6}>
+      {/* Always on the page, so a screen reader hears a notice that arrives without a new page. */}
+      <VisuallyHidden as="div" role="status">
+        {notice}
+      </VisuallyHidden>
       <VStack gap={3}>
         {notice ? <Banner status="success" title={notice} /> : null}
         <Heading level={1}>{APPROVALS_TEXT.title}</Heading>

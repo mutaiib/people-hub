@@ -4,6 +4,7 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Heading } from "@astryxdesign/core/Heading";
+import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
 import { BalanceCards } from "@/components/leave/balance-cards";
 import { RequestTable } from "@/components/leave/request-table";
@@ -52,6 +53,10 @@ export default async function MyLeavePage({
 
   return (
     <VStack gap={6} padding={6}>
+      {/* Always on the page, so a screen reader hears a notice that arrives without a new page. */}
+      <VisuallyHidden as="div" role="status">
+        {notice}
+      </VisuallyHidden>
       <VStack gap={3}>
         {notice ? <Banner status="success" title={notice} /> : null}
         <Heading level={1}>{MY_LEAVE_TEXT.title}</Heading>

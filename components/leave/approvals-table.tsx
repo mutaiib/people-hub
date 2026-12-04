@@ -1,4 +1,3 @@
-import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
 import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
@@ -65,8 +64,7 @@ export function ApprovalsTable({ rows, showManager }: { rows: Row[]; showManager
               <TableCell>{row.available === null ? LABELS.noLimit : formatDays(row.available)}</TableCell>
               <TableCell>{row.reason ?? LABELS.noReason}</TableCell>
               <TableCell>
-                <HStack gap={3} vAlign="start" wrap="wrap">
-                  <ApproveButton action={row.approve} fullName={row.fullName} />
+                <ApproveButton action={row.approve} fullName={row.fullName}>
                   <Link
                     href={`/approvals/${row.requestId}/reject`}
                     label={APPROVALS_TEXT.rejectLabel(row.fullName)}
@@ -75,7 +73,7 @@ export function ApprovalsTable({ rows, showManager }: { rows: Row[]; showManager
                   >
                     {APPROVALS_TEXT.reject}
                   </Link>
-                </HStack>
+                </ApproveButton>
               </TableCell>
             </TableRow>
           ))}
