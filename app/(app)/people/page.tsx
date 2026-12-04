@@ -4,11 +4,12 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { VStack } from "@astryxdesign/core/VStack";
 import { NoAccess } from "@/components/no-access";
+import { DepartmentList } from "@/components/people/department-list";
 import { DirectoryFilters } from "@/components/people/directory-filters";
 import { DirectoryTable } from "@/components/people/directory-table";
 import { DIRECTORY_TEXT } from "@/components/people/text";
 import { authorize } from "@/lib/auth/guard";
-import { listDepartments, listDirectory } from "@/lib/data/people";
+import { listDepartmentCounts, listDepartments, listDirectory } from "@/lib/data/people";
 import { parseDirectoryQuery } from "@/lib/domain/directory-query";
 
 export const metadata: Metadata = { title: DIRECTORY_TEXT.title };
@@ -31,7 +32,12 @@ export default async function PeoplePage({
     await searchParams,
     departments.map(({ id }) => id),
   );
-  const rows = await listDirectory(listGate.grant, query);
+  // With no search or filter the page lists nobody, so it reads only the department numbers (B12).
+  const results = query.isFiltered ? (
+    <DirectoryTable {...await listDirectory(listGate.grant, query)} />
+  ) : (
+    <DepartmentList departments={await listDepartmentCounts(listGate.grant)} />
+  );
 
   return (
     <VStack gap={4} padding={6}>
@@ -47,7 +53,7 @@ export default async function PeoplePage({
         status={query.status}
         isFiltered={query.isFiltered}
       />
-      <DirectoryTable rows={rows} isFiltered={query.isFiltered} />
+      {results}
     </VStack>
   );
 }

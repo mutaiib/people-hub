@@ -29,16 +29,23 @@ Run `npm run dev` and open http://localhost:3000. Tick each line.
 
 ### Sara, Employee
 
-- [ ] Sign in as Sara. Open People. You see a table with Name, Job title, Department, Manager and
-      Status, and a count. No Exited person is listed. (US1-1, US1-7)
+- [ ] Sign in as Sara. Open People. You see the search form, then "147 people work here", then
+      "Browse by department" with six departments by name: Engineering 39 people, Finance 19
+      people, Operations 21 people, People 6 people, Product 29 people, Sales 33 people. There is
+      no table of people and no "Clear search". (US1-1, FR-001, amendment B12)
 - [ ] There is no "Add employee" button. (US3-5)
-- [ ] Search "arj". Every row has "arj" in the name or work email. Arjun Mehta is there. (US1-2)
+- [ ] Search "arj". You see a table with Name, Job title, Department, Manager and Status, and a
+      count. Every row has "arj" in the name or work email. Arjun Mehta is there. (US1-2)
 - [ ] Search "ARJUN.MEHTA@". Arjun is found by email, whatever the letter case. (US1-2)
-- [ ] Choose the department Finance. Only Finance people show. (US1-3)
-- [ ] Choose the status Exited. Three people show. (US1-4)
+- [ ] Choose "Clear search", then choose "Finance" under "Browse by department". The address
+      ends in `?department=<id>`, the Department field says Finance, the count says "19 people"
+      and only Finance people show. No Exited person is listed. (US1-3, US1-7)
+- [ ] In the form, choose the department Engineering and choose "Search". "39 people", all in
+      Engineering. (US1-3)
+- [ ] Choose the status Exited, with no department. Three people show. (US1-4)
 - [ ] Search "a", department Engineering, status Active. Every row matches all three. (US1-5)
-- [ ] Search "zzzz". You see "No people match your search" and "Clear search". Choose it; the full
-      list is back. (US1-6)
+- [ ] Search "zzzz". You see "No people match your search" and "Clear search". Choose it; the
+      opening view is back. (US1-6)
 - [ ] Open Arjun's profile. You see his job details, his manager and his direct reports. You see
       no phone, no emergency contact, and no "Working" or "On leave". (US2-1, US2-6, US2-7)
 - [ ] Choose his manager's name, then a direct report's name. Each opens that profile. (US2-2)
@@ -51,6 +58,9 @@ Run `npm run dev` and open http://localhost:3000. Tick each line.
       US5-6, US6-4, SC-007)
 - [ ] Type `/people/not-an-id` and `/people/00000000-0000-4000-8000-000000000000`. Both show "Page
       not found". (US2-8, SC-009)
+- [ ] Search "a". The line above the table says "Showing the first 50 of 147 people. Add more to
+      your search to narrow it down." and the table has 50 rows, in name order. Search "an":
+      "41 people", and 41 rows. (US1-8, FR-001, amendment B12)
 
 ### Arjun, Manager
 
@@ -94,7 +104,8 @@ Run `npm run dev` and open http://localhost:3000. Tick each line.
       them a new manager first." and no exit button. (US5-2)
 - [ ] Exit the person you added. You see "<first name> has exited.", the status Exited and today's
       date as the exit date. The profile has no "Edit" or "Exit employee" button. (US5-1, US5-5)
-- [ ] That person shows in the directory only with the Exited filter.
+- [ ] Search for that person's name: "No people match your search". Add the status Exited: they
+      show. "<n> people work here" on the opening view is back to 147.
 - [ ] Type `/people/<their id>/edit`. It says their record can't be changed. (FR-018)
 - [ ] Move one manager's reports to someone else, one by one, then exit that manager. It works.
       (US5-3)
@@ -127,8 +138,23 @@ server sits beside the database. The laptop's link to it is too slow to be a fai
 2. Open `/sign-in` on the live URL once, so the app is warm (as in 001 quickstart section 8).
 3. `npm run measure -- --url <live URL>`. It passes when every address, the new People addresses
    included, is under 2 seconds. (SC-008)
-4. In a browser on the live URL, as Priya, starting from Home: time "Priya" line 1 of section 3
-   (find Sara and read her manager's name). Under 10 seconds. (SC-001)
+3a. The two views at 500 people (amendment B12), in a browser on the live URL, as Priya: open
+   People. You see "497 people work here" and the six departments: Engineering 109 people,
+   Finance 89 people, Operations 91 people, People 6 people, Product 99 people, Sales 103
+   people. There is no table. Choose Engineering: "Showing the first 50 of 109 people. Add more
+   to your search to narrow it down." and 50 rows, in name order. Search "sara" with no
+   department: Sara Khan is found, and the line is a plain count ("1 person"). Choose the
+   status Exited with no search: "3 people". (FR-001)
+4. The timed search (SC-001), in a browser on the live URL, as Priya, starting from Home. Do
+   "Priya" line 1 of section 3: open People, search "sara", open her profile, read her manager's
+   name. Take the time from the browser's own page timings, not from a stopwatch around a
+   browser tool: a tool's screenshots and page snapshots take seconds each and are not part of
+   the page (002 log, 2026-12-04 15:1x). For each of the three pages (People, the search
+   result, the profile), note how long the page took to load, from the browser's navigation
+   timing (`performance.getEntriesByType('navigation')[0].duration`, read after the page has
+   loaded). Do the three steps three times. It passes when the three loads add up to under 10
+   seconds in every round. Report each number. The sum leaves out the person's own typing and
+   clicking, so say so in the report.
 5. `npm run db:seed` to go back to 150.
 
 ## 5. On the live URL, after the release deploy
@@ -136,8 +162,8 @@ server sits beside the database. The laptop's link to it is too slow to be a fai
 - [ ] `/api/status` shows the shipped version.
 - [ ] As Priya: search, add, edit and exit each work. (SC-002)
 - [ ] As Arjun and as Sara: no HR-only button shows, and the typed addresses are refused. (SC-007)
-- [ ] Section 4, all five steps: the speed run at 500 people (SC-008) and the timed search
-      (SC-001).
+- [ ] Section 4, all five steps and step 3a: the speed run at 500 people (SC-008), the two
+      views of the directory (FR-001) and the timed search (SC-001).
 - [ ] `npm run db:seed` at the end. The live site has no database of its own: the checks above
       changed the one database, and this puts the 150 sample people back.
 

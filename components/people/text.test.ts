@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, MESSAGE_KEYS, messageText } from "./text";
+import { directoryCount, formatDate, MESSAGE_KEYS, messageText, worksHere } from "./text";
 
 describe("messageText", () => {
   it("has text for every message key", () => {
@@ -55,5 +55,29 @@ describe("formatDate", () => {
 describe("formatDate follows isCalendarDate", () => {
   it("gives back a year below 100 as it is, as the date rule refuses it", () => {
     expect(formatDate("0050-01-01")).toBe("0050-01-01");
+  });
+});
+
+// B12: with a search or filter the directory draws at most 50 rows, and the count line says when
+// there are more.
+describe("directoryCount", () => {
+  it.each([
+    [1, 1, "1 person"],
+    [42, 42, "42 people"],
+    [50, 50, "50 people"],
+    [50, 51, "Showing the first 50 of 51 people. Add more to your search to narrow it down."],
+    [50, 109, "Showing the first 50 of 109 people. Add more to your search to narrow it down."],
+  ])("(%i shown, %i match) → %s", (shown, total, text) => {
+    expect(directoryCount(shown, total)).toBe(text);
+  });
+});
+
+// B12: the line on the opening view.
+describe("worksHere", () => {
+  it.each([
+    [1, "1 person works here"],
+    [147, "147 people work here"],
+  ])("%i → %s", (n, text) => {
+    expect(worksHere(n)).toBe(text);
   });
 });
