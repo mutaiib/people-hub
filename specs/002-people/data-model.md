@@ -126,7 +126,7 @@ One row per saved change. `actor_id` is the signed-in person. `entity_type` is `
 
 | Screen | Columns |
 |---|---|
-| Directory row | `id`, `full_name`, `job_title`, `status`, department `name`, manager `id` and `full_name` |
+| Directory row | `id`, `full_name`, `job_title`, `status`, department `name`, manager `id` and `full_name`. At most the first 100 rows by `full_name`, then `work_email`; and with them `total`, the number of people who match (amendment B11). Neither is stored |
 | Profile | `id`, `full_name`, `work_email`, `job_title`, `role`, `status`, `join_date`, `exit_date`, department `name`, manager `id` and `full_name`; direct reports: `id`, `full_name`, `job_title`, `status` |
 | Contact (self or HR) | `phone`, `emergency_contact` |
 | On leave today | ids of direct reports with an `approved` request where `start_date <= today <= end_date` |

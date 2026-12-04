@@ -41,7 +41,8 @@ in this phase
 for speed; a browser walkthrough per role ([quickstart.md](./quickstart.md))
 **Target Platform**: the Render web service from phase 1
 **Project Type**: web application: one Next.js app
-**Performance Goals**: directory and profile under 2 seconds with 500 employees (SC-008)
+**Performance Goals**: directory and profile under 2 seconds with 500 employees (SC-008). The
+directory draws at most 100 rows (amendment B11, research 6)
 **Constraints**: every read and write passes `can()` through the guard; every write goes through
 `saveChange()`; no secret reaches the browser; nine tables
 **Scale/Scope**: 5 new addresses and 1 changed, 4 server actions, 5 new permission actions (17 in
@@ -227,7 +228,7 @@ lib/
 └── data/
     ├── employees.ts          ~ getEmployeeFacts() (grant-free, guard only)
     ├── write.ts              + saveChange(), WriteTx (+ test)
-    ├── people.ts             + The read functions
+    ├── people.ts             + The read functions (+ test, amendment B11: the directory's cap of 100 and its total)
     └── people-changes.ts     + addEmployee, editEmployee, exitEmployee, editOwnContact (+ test)
 
 tests/
@@ -287,3 +288,9 @@ No constitution violation. Three points are recorded so nobody is surprised:
    was first written. The coordinator added FR-041 to the spec (2026-12-04), and
    `contracts/routes.md` lists the titles for the new pages, by 001's rule (the heading, then
    " · PeopleHub"). It adds no new wording.
+10. **The directory shows at most 100 people** (amendment B11; owner's decision, 2026-12-04). At
+    497 rows the live page took 2.4 seconds, over SC-008's 2. The cut is in the one query, with
+    the number that match; search and filters still reach everyone; no paging and no "Show
+    more". With the 150 sample people the default list holds 147, so the demo shows the line
+    "Showing the first 100 of 147 people. Search to find others." T071 builds it; T072 measures
+    it on the live URL.

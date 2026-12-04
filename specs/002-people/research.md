@@ -201,7 +201,8 @@ sends `q`, `department` and `status` in the address (`/people?q=arj&status=exite
 - Department: empty means all. Otherwise one department id.
 - Unknown filter values are treated as empty. The page never fails on a typed address.
 - Order: by name, then by email.
-- No paging. The page shows every match and a count ("142 people").
+- No paging. The page shows a count ("142 people") and at most the first 100 matches by name
+  (amendment B11, below). Up to 100 matches, that is every match.
 
 The filter form, `components/people/directory-filters.tsx`, is a small client component
 (amendment B3, coordinator ruling 2026-12-04 05:19). The Astryx text field and selects hold
@@ -219,6 +220,31 @@ milliseconds. One page of 500 rows is well inside the 2-second target and `measu
 
 **Turned down**: *search as you type* (needs browser code and a debounce, for a gain nobody asked
 for); *paging* (more screens and text, and HR finds people by search, not by page 7).
+
+**A cap of 100 rows** (amendment B11; owner's decision, 002 log 2026-12-04 13:3x). The sentence
+above, "One page of 500 rows is well inside the 2-second target", turned out wrong on the live
+site: `/people` at 497 rows took 2.4 seconds at the median and 3.4 at the slowest (SC-008 asks
+for under 2).
+
+- *Cause* (`delivery/hotfix-directory-speed-builder.md`): not the query. The server spends 110 to
+  130 ms of CPU drawing 497 rows of Astryx parts (2.2 MB of HTML), and the live server has about
+  a tenth of a CPU, so that becomes seconds.
+- *Decision*: `listDirectory` returns at most 100 rows and the number of people who match. The
+  cut is in the database query (`limit`), with the total from the same query
+  (`count(*) over ()`), so there is still one query and no row is read only to be thrown away.
+  When more match, the count line says "Showing the first 100 of <n> people. Search to find
+  others."
+- *Why a cap fits*: the reason paging was turned down still holds. HR finds a person by search,
+  and the search and filters still look at everyone. A list of 497 rows was never read to the
+  end. A cap adds one line of text and no screen, address or button.
+- *Why 100*: the sample company of 150 shows 147 people by default, so the line shows in the
+  demo, and 100 rows measured at about 35% less CPU than 497. At the live server's speed that
+  is expected to give about 0.6 to 0.8 seconds (an estimate; T072 measures it).
+- *Still turned down*: *paging* and *"Show more"* (owner's decision: neither); *plain HTML rows
+  in place of Astryx parts* (against Principle VIII, and expected to stay over 2 seconds at the
+  slowest load); *a cap in the page after reading every row* (reads rows it never shows).
+- The number 100 is written once, as `DIRECTORY_LIMIT` in `lib/data/people.ts`. It is a display
+  limit of one read, not a business rule: it changes no permission, no saved data and no log.
 
 ## 7. Forms, errors and what the person typed
 
@@ -354,6 +380,9 @@ sign-in users; Meera's id comes from the same call, and each user's own profile 
 loop already has. The script still only reads pages.
 
 **Why**: SC-008. The directory is one query with two joins. A profile is three small queries.
+
+**After amendment B11** the addresses stay the same. `/people` and `/people?q=an` now draw at
+most 100 rows each. T072 runs the script again on the live URL at size 500.
 
 ## 12. What changed when 001 was finished
 
