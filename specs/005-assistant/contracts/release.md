@@ -74,6 +74,26 @@ Each line gets "pass" or a finding. The reviewer may add lines; none may be drop
 20. No table, column, sample record, screen or log entry holds salary or a government ID number
     (`npm run db:check`; a search of `supabase/migrations/` and `lib/seed/`).
 
+**What phases 2 to 4 learned, as built (added in the sync check)**
+
+21. **Exited people.** `employeeTarget()` and `leaveRequestTarget()` give an Exited person
+    `managerId: null` (002 amendment B3; 003 "Exited people" and amendment C3).
+    `onboardingTaskTarget()` keeps the manager as stored, and the rule refuses the task (004).
+    As a Manager, the typed address of an Exited former report's leave page, request and
+    checklist is refused. Every people change decides on the row read under its lock (B7).
+22. **Grants.** `assertGrant` accepts only a grant `authorize()` made, and `grantedEmployeeId`,
+    `grantedLeaveRequestId` and `grantedTaskId` call it first. `saveChange` checks the grant
+    before it opens a transaction. A grant and its target are frozen. No test casts or copies a
+    grant, except to prove one is refused and in `app/(app)/assistant/actions.test.ts`, where
+    the whole guard is mocked.
+23. **One `tx` query at a time.** Inside every `saveChange` callback each query on `tx` is
+    awaited before the next starts: no `Promise.all`, no `.map(` over queries, no query left
+    un-awaited. `lib/data/db.ts` still has `query_timeout: 10` and `max_pipeline: 1`. Nothing
+    under `lib/assistant/` or in `lib/data/assistant.ts` opens a transaction.
+24. **The database lockdown.** `npm run db:check` prints PASS on every line, the function lines
+    included. `supabase/migrations/` holds the three files of phases 1 and 3 and no other. No
+    migration makes a function, trigger or view.
+
 ### How a finding is written
 
 ```markdown
@@ -108,8 +128,9 @@ go in the same file, under their own headings.
 | The four rule tests PRD §9 names | part of `npm test` | These files exist and are green: `lib/domain/leave-days.test.ts` (day counting), `lib/domain/leave-overlap.test.ts` (overlap), `lib/domain/leave-balance.test.ts` (balance) and `lib/domain/reporting.test.ts` (reporting loops) |
 | Lint | `npm run lint` | No errors |
 | Build | `npm run build` | The build succeeds |
-| The database | `npm run db:check` | Nine tables, no balance column |
-| Speed | `npm run measure` at size 500 | Every address under 2 seconds, `/assistant` included |
+| The database | `npm run db:check` | Every line prints PASS: nine tables, no balance column, and 003's function lockdown |
+| Speed | `npm run measure -- --url <live URL>` at size 500 | Every address under 2 seconds, `/assistant` included. Judged on the live URL, as 002 ruled (amendment B9): the laptop is 240 to 400 ms from the database, so a local run only reports |
+| Error screens and tab titles | by reading, in the code review (T032) | Every page has a tab title. Every form, confirm and `[id]` page of phases 2 to 4 has its own `error.tsx` beside it, as each phase's `contracts/routes.md` lists |
 | The question sets | by hand, quickstart 4 | 44 of 44 as expected, on the local app and on the live URL |
 | The AI switched off | by hand, quickstart 5 | Every other page works; the assistant shows its message |
 | Each role in a browser | the `run` skill | quickstart 4 and 5 locally; the release checklist on the live URL |
@@ -117,7 +138,13 @@ go in the same file, under their own headings.
 The count of tests and the date go on the release checklist (part C).
 
 If one of these files has another name on the branch, the task that fills in part C writes the
-real file name there. It does not move or rename tests.
+real file name there. It does not move or rename tests. All four names are right on the branch
+as built after phase 3.
+
+`npm run test:race` (003's approval race test) is not part of `npm test`: it needs the database,
+takes 10 to 15 minutes from the laptop and ends with a seed. It ran green for 0.3.0 (003 T062).
+Phase 5 changes no leave code, so it is not run again, unless a route A fix touches
+`lib/data/leave-changes.ts`; then the fix task runs it.
 
 ## 3. The release checklist
 
@@ -126,6 +153,9 @@ PRD §9 asks for. The release tasks fill in the "Seen" and "Result" columns and 
 
 - **Where**: the live URL, in a browser, signed in through the sign-in list. Never by calling the
   database.
+- **Reaching a profile**: People opens with a search box and a department list, not a list of
+  people (002 amendment B12). Search for the name, or follow a name link from Home or
+  Onboarding.
 - **A line passes** when what was seen matches the "Expect" column. Anything else is a fail,
   with what was seen written down.
 - **A "No" cell of PRD §5** needs two things: the screen doesn't offer the action, and the server
@@ -136,7 +166,10 @@ PRD §9 asks for. The release tasks fill in the "Seen" and "Result" columns and 
 - **A failed line**: stop that part, write the finding into `delivery/permission-review.md` or
   the task report, and take route A or B above. If the same line fails twice, stop and explain
   the cause before changing more (AGENTS.md).
-- **The live data changes** while parts A and D run. It is sample data (PRD §8). Loading it again
-  is an owner step, because agents never touch the live database.
-- **Signing**: the owner writes their name and the date in part E. Then the owner merges, tags
-  `v1.0.0` and deploys. No agent does.
+- **The live data changes** while parts A and D run. It is sample data (PRD §8). There is one
+  database (001 amendment A5), so loading it again is `npm run db:seed` from the laptop. The
+  coordinator runs it at the two points the tasks name (T037, T041) and at no other time while
+  the checklist is being filled in. Stop a seed that runs longer than 3 minutes.
+- **Signing**: the owner writes their name and the date in part E. The release steps (merge, tag
+  `v1.0.0`, deploy) are run by the coordinator, to whom the owner handed the release flow for
+  every phase (001 log, 2026-12-04 04:18). No builder or reviewer agent does them.

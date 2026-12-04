@@ -5,6 +5,9 @@
 Phase 5 adds no table, no column, no index and no migration. It reads four tables and writes
 none. The table definitions are in `specs/001-foundation/data-model.md`.
 
+(sync) It adds no database function, trigger or view either, so 003's function lockdown needs
+no new line. It opens no transaction.
+
 ## What phase 5 touches
 
 | Table | Read | Written | By |
@@ -12,7 +15,7 @@ none. The table definitions are in `specs/001-foundation/data-model.md`.
 | `policy_documents` | Yes, for the first time | No | `listPolicyDocuments` |
 | `holidays` | Yes | No | `listHolidaysOfYear` |
 | `leave_types`, `leave_allocations`, `leave_requests` | Yes, through 003's `getLeaveOverview` | No | the balance tool |
-| `employees` | Only by the guard, to know who is signed in | No | 001's session lookup; 002's `getEmployeeFacts` |
+| `employees` | Only by the guard, to know who is signed in | No | 001's session lookup; 002's `getEmployeeFacts` (id, manager and, since 003, status) |
 
 Not touched: `departments`, `onboarding_tasks`, `activity_log`.
 
@@ -36,9 +39,15 @@ Not touched: `departments`, `onboarding_tasks`, `activity_log`.
 `holiday_date` and `name`, for the rows whose date is in the year the AI asked for, ordered by
 date. The sample data has the holidays of 2026 and 2027, with 26 January (Republic Day) in both.
 
+(sync) How the values are read: `holiday_date::text as date`, so the date is `YYYY-MM-DD` text
+and not a `Date`, and `extract(year from holiday_date)::text = ${String(year)}` for the year, as
+`listHolidays` in `lib/data/leave.ts` does. March 2027 has three: Id-ul-Fitr (10), Holi (23) and
+Good Friday (26). 2030 has none.
+
 ## Balances: what reaches the AI
 
-For each card `getLeaveOverview` returns, five values and nothing else:
+For each card `getLeaveOverview` returns (as built: `{ leaveTypeId, name, allocated, used,
+pending, available }`), five values and nothing else:
 
 | Field sent | From the card | Notes |
 |---|---|---|
@@ -87,11 +96,13 @@ No new sample records. `npm run db:seed` is unchanged. What the checks rely on:
   HR if you have none, never yourself; weekends and public holidays are not counted; half days
   are allowed.
 - 26 January is a holiday in 2026 and 2027.
-- Sara, Arjun and Priya each have Annual, Sick, Casual and Unpaid cards.
+- Sara, Arjun and Priya each have Annual, Sick, Casual and Unpaid cards. (sync) Those four words
+  are the leave types' names as loaded, so they are what the AI is given as `leave_type`. Sara
+  has one Pending Annual request in the sample data, so her Annual "pending" is not 0.
 
 ## One database
 
 It serves the laptop and the live site (001 log, A5 and Y1). Phase 5 changes no schema and writes
 no row, so building it can't affect the code already live. The release checklist does change
-sample data on the live site (it applies, approves, adds, exits and marks tasks); the owner loads
-the sample company again afterwards.
+sample data on the live site (it applies, approves, adds, exits and marks tasks); the sample
+company is loaded again afterwards with `npm run db:seed`, by the coordinator (T037, T041).

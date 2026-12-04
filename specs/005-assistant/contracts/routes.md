@@ -16,6 +16,29 @@ Words in `<angle brackets>` are filled in.
 - The menu entry doesn't change. Its phase text in `SECTIONS` stays but is no longer shown.
 - The page reads no data. It renders `<AskPanel />` and nothing else under the heading.
 
+## Browser tab title
+
+001's rule holds (`specs/001-foundation/contracts/routes.md`, "Browser tab titles"): a page's tab
+title is its heading, then " · PeopleHub". As built, the placeholder page already exports
+`metadata = { title: section.label }`, which gives "HR assistant · PeopleHub". Keep that export
+as it is. No new words, and no `generateMetadata`: the address has no id.
+
+## Error screens
+
+Next.js shows the nearest `error.tsx` above a page (002 T068).
+
+| Address | Its `error.tsx` | Text |
+|---|---|---|
+| `/assistant` | its own, `app/(app)/assistant/error.tsx` | "We can't load the HR assistant." |
+
+- It is a `"use client"` file in the shape of `app/(app)/my-leave/error.tsx`. Its props are
+  `error` and `retry`. "Try again" is `COMMON_TEXT.tryAgain` from `components/people/text.ts`.
+- `/assistant` has no page below it: no form page, no confirm page, no `[id]` page. So phase 5
+  needs no file like `app/(app)/people/new/error.tsx`.
+- A question that fails never reaches this screen. The panel calls `askAction` itself and
+  catches what it throws, so the person sees the `unavailable` message and keeps their question.
+  `error.tsx` shows only if the page itself fails to load.
+
 ## HR assistant: `/assistant`
 
 - Heading 1: "HR assistant"
@@ -117,6 +140,8 @@ The added sentence follows the first text after one space.
 `lib/assistant`) exports every string above: the heading, the two lines, the label, the hint, the
 button texts, the three examples, "This visit", "You asked:", "Looking that up…", "Asking…",
 `sourceName(key)`, `sourceLine(sources)`, `fixedReplyText(key, role)`, `questionErrorText(error)`,
-`limitedText`, `unavailableText`, "Try again", and the `error.tsx` line. Its test checks
+`limitedText`, `unavailableText`, "Try again", and the `error.tsx` line. "Try again" is not
+typed again: it is `COMMON_TEXT.tryAgain` from `components/people/text.ts`, re-exported. The
+page's own "You don't have access to this" is `<NoAccess />`, as on every page. Its test checks
 `sourceLine` for one, two and three sources, `fixedReplyText` for every key and role, and that
 `not_in_sources` is word for word the sentence in spec FR-022.

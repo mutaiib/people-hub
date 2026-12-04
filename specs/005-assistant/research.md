@@ -11,6 +11,9 @@ the Claude API (`delivery/log.md`, owner and coordinator lines of 2026-12-04 23:
 5, 7, 8 and 12 were rewritten for that. The tools, the data they can reach, the reply rules, the
 fixed wording and every limit a person can see are unchanged.
 
+**Synced 2026-12-04** with phases 1 to 3 as built and phase 4 as planned
+(`delivery/sync-check-planner.md`). Sentences added then start with "As built".
+
 ## 1. Which AI service, which API and which model
 
 **Decision**: OpenAI's Chat Completions API with tool calling ("function calling"), called from
@@ -93,6 +96,11 @@ every role. An Exited person gets no, by 001's first check.
 The asker's balances use an action that already exists: `leave.view` on `employeeTarget(user.id)`
 (003 plan, note 8). That makes 27 actions.
 
+As built: `ACTIONS` holds 18 names after phase 3 and 24 after phase 4, whose six go right before
+`activity_log.view`. Phase 5's three go in the same place, so they follow `home.view_company`.
+The guard gains nothing: no target kind, no `granted…Id` function, no filter, and no grant-free
+read (the list stays at six).
+
 **Why**: 001's data functions demand a grant for a named action, so each kind of read needs its
 own name (002 research 1). 003's `listHolidays` needs `leave.configure`, which only HR has, so the
 assistant can't use it. The 001 completeness test then forces a test row for each new action and
@@ -135,6 +143,14 @@ there is a fourth tool, if a tool schema has a property other than `year`, if `l
 imports a change function, `saveChange` or any `lib/data/` file other than the two it needs, or
 if any file outside `app/(app)/assistant/` imports `lib/assistant/`.
 
+As built: `assertGrant` accepts only a grant that `authorize()` made (002 amendment B4), so the
+tool tests can't use cast grants; they make real ones with the mocks of
+`lib/data/people.test.ts`. That makes the bold test stronger: the HR Admin's grant for another
+employee is a grant `can()` really said yes to, and `makeToolRunner` still refuses it.
+`tests/target-source.test.ts` refuses `userId` and `email` as parameter names from T011 on, and
+names the five `lib/assistant/` files from T018 on, because it fails on a listed file that is
+missing (B2).
+
 **Turned down**: *an `employee_id` input that the server compares with the signed-in person* (it
 works until someone forgets the comparison; no field is safer than a checked one); *giving
 managers their reports' balances* (AI-2 says "the asker's own").
@@ -151,6 +167,11 @@ add or subtract them.
 
 `getLeaveOverview` also returns the person's requests. The tool drops them before anything goes
 to the AI (spec FR-011), and a test checks the tool's result has no date, reason or status in it.
+
+As built: a card is `{ leaveTypeId, name, allocated, used, pending, available }`
+(`lib/domain/leave-balance.ts`), and the sample leave types are "Annual", "Sick", "Casual" and
+"Unpaid". `getLeaveOverview` starts three queries together and then reads the holidays; they are
+outside any transaction, so the database client queues them (`max_pipeline: 1`).
 
 **Turned down**: *a second, slimmer read that returns only cards* (a second SQL path for the same
 numbers; the extra rows cost a few milliseconds).
@@ -256,6 +277,12 @@ shows the FR-028 message and "Try again", and keeps the question in the box.
   `rate_limited` (OpenAI also answers 429 when the account has no credit left); another status →
   `api_<status>`; `AbortSignal.timeout` firing → `timeout`; a failed connection → `connection`.
 
+As built: a tool's reads are bounded by the database client, not by this deadline:
+`connect_timeout: 5` and `query_timeout: 10` for each query. The deadline is checked before each
+call to the AI. With a very slow database one question could outlast 25 seconds on the server;
+the page's 30-second timer still ends the wait (SC-008). We don't race each tool against the
+deadline: it would add a second timer for a case 002 already bounded (parking lot).
+
 **Turned down**: *retrying inside the action* (the person can press "Try again"); *20 seconds
 as the only limit* (four slow calls would pass the spec's 30 seconds); *a longer answer cap*
 (spec FR-034 asks for a cap, and answers are a few sentences).
@@ -308,6 +335,14 @@ limit with the provider is the real ceiling (plan, Open Points).
 **One database** (001 log, A5 and Y1): because nothing in the schema changes and nothing is
 written, the code already live is not affected while phase 5 is built.
 
+As built: 003's migration `20261204044427_function_lockdown.sql` lets no role but the owner run
+a function in `public`, now or later. Phase 5 adds no function, trigger or view, so 003's
+`contracts/database.md` needs no new line, and `npm run db:check` must keep printing PASS on
+every line. `listHolidaysOfYear` reads the year the way `listHolidays` does
+(`extract(year from holiday_date)::text = ${String(year)}`, `holiday_date::text`). Phase 5 opens
+no transaction, so "one `tx` query at a time" binds nothing here, and `lib/data/db.ts`
+(`query_timeout: 10`, `max_pipeline: 1`) is not changed.
+
 ## 11. The screen
 
 **Decision**: `/assistant` is a server component that calls the guard and renders one client
@@ -320,6 +355,13 @@ waiting state. It calls the server action `askAction(question)` and shows what c
 - New answers are announced to screen readers (`aria-live="polite"`). "Looking that up…" is a
   status. Focus goes back to the box after an answer.
 - The 30-second browser timer is a backstop for a lost connection; the server stops at 25.
+
+As built: the placeholder page already sets the tab title with `metadata = { title:
+section.label }`; the real page keeps it (spec FR-060). The page gets one `error.tsx`, with the
+props `error` and `retry`. It has no form page, confirm page or `[id]` page below it, so it
+needs no second one. The panel catches what `askAction` throws, so a failed question never shows
+that screen. The four guard calls of `askAction` sit outside its try, because the guard
+redirects by throwing (`contracts/assistant.md` §9).
 
 **Why a server action and not a route handler**: every change and read since 002 goes through
 server actions, and 001's guard-coverage test already checks every `actions.ts` for a guard call.
@@ -355,7 +397,9 @@ are asked on the local app with the key, and again on the live URL.
 words, means the release tasks can't quietly check something easier.
 
 **Order**: build and review locally → the owner releases → the checklist on the live URL → the
-owner signs → the owner tags v1.0.0. If a checklist line fails after the release, the fix follows
+owner signs → the owner tags v1.0.0. As built: the owner handed the release flow to the
+coordinator for every phase (001 log, 2026-12-04 04:18), so the coordinator runs the release
+steps and the reloads; the signature stays the owner's. If a checklist line fails after the release, the fix follows
 FR-042 and ships as a hotfix or a new release, as the owner decides.
 
 ## 14. Speed
@@ -363,3 +407,8 @@ FR-042 and ships as a hotfix or a new release, as the owner decides.
 `/assistant` reads nothing but the session, so it opens as fast as the placeholder did.
 `scripts/measure.ts` gains the address for each of the six users (SC-017). Answer time is not
 measured by the script, because it would spend money on every run; quickstart 4 times it by hand.
+
+As built: the script builds its list from `SECTIONS`, so `/assistant` is measured for all six
+users today and T028 changes no file. From the laptop every query takes 240 to 400 ms, so SC-017
+is judged on the live URL at size 500 (T040), as 002 (amendment B9), 003 and 004 ruled for their
+own speed checks.

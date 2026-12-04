@@ -18,6 +18,9 @@ The people are the sample users on the sign-in list: Priya (HR Admin), Arjun (Ma
 (Employee on Arjun's team), Vikram (Manager with no manager), Kabir (new hire on Arjun's team),
 Meera (Manager).
 
+People opens with a search box and a department list, not a list of people. Where a line says
+"open a profile", search for the name first, or follow a name link from Home or Onboarding.
+
 ## Part A: the 20 requirements of PRD §4
 
 ### Employee records and org structure

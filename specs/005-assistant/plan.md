@@ -6,6 +6,9 @@
 **Amended**: 2026-12-04, D1: the assistant calls the OpenAI API, not the Claude API. The owner
 decided it (`delivery/log.md`, 2026-12-04 23:1x). Only the AI service, its key and the code that
 calls it changed. The tools, the data limits, the reply rules and the screen did not.
+**Synced**: 2026-12-04, with phases 1 to 3 as built (this branch holds `develop` with phase 3
+merged, f88c990) and phase 4 as planned and partly built on `feature/004-onboarding`. The list
+of changes is in `delivery/sync-check-planner.md`. No design choice changed.
 
 ## Summary
 
@@ -34,6 +37,8 @@ The main design choices (details in [research.md](./research.md)):
 - The release work is three documents: a permission review, a release checklist (20 PRD
   requirements, 21 permission cells, the rule tests, one timed demo) and a README.
 - No new package and one new setting (`OPENAI_API_KEY`). No table, column, index or migration.
+- No database function, trigger or view, no transaction and no change to `lib/data/db.ts`, the
+  guard or any phase 2 to 4 read.
 
 ## Technical Context
 
@@ -48,7 +53,8 @@ the page's speed; fixed question
 sets asked by hand ([quickstart.md](./quickstart.md)); a browser walkthrough per role
 **Target Platform**: the Render web service from phase 1
 **Project Type**: web application: one Next.js app
-**Performance Goals**: `/assistant` opens in under 2 seconds with 500 employees (SC-017); a
+**Performance Goals**: `/assistant` opens in under 2 seconds with 500 employees (SC-017, judged
+on the live URL, as 002 ruled for its own speed check); a
 typical answer in under 10 seconds; a reply or a message within 30 seconds, always (SC-008)
 **Constraints**: every read passes `can()` through the guard; the tools take no person; the key
 never reaches the browser, the repository or a log; no other page depends on the AI; nine tables;
@@ -58,11 +64,44 @@ tools, 1 pure rule file, 5 files under `lib/assistant/`, 1 data file, 0 new pack
 setting, 0 schema changes; 3 release documents
 
 **Depends on**: `specs/001-foundation` to `specs/004-onboarding` being built in full. Phase 5
-uses 001's guard, `can()`, shell, `todayInZone`, `getConfig`, `tests/guard-coverage.test.ts`,
-`tests/no-public-env.test.ts` and `scripts/measure.ts`; 002's grants that carry their target,
-`employeeTarget`, `grantedEmployeeId` and `tests/target-source.test.ts`; and 003's
-`getLeaveOverview` and `Card`. Phase 5 tasks start only after 004's tasks T001 to T043 are done.
-The release checklist needs every phase live.
+uses, by their real names as built:
+
+- 001: `authorize`, `requireUser`, `assertGrant` and the `Grant` type in `lib/auth/guard.ts`;
+  `can()` in `lib/domain/permissions.ts`; `ACTIONS` in `lib/types.ts`; `todayInZone` in
+  `lib/domain/dates.ts`; `getConfig` in `lib/config.ts`; `SECTIONS` in `lib/domain/sections.ts`;
+  `<NoAccess />`; `app/(app)/error.tsx`; `tests/guard-coverage.test.ts`,
+  `tests/no-public-env.test.ts`; `scripts/measure.ts`.
+- 002: `employeeTarget`, `grantedEmployeeId`, the frozen grant and target, the `issuedGrants`
+  check in `assertGrant`; `tests/target-source.test.ts`; `tests/helpers/fake-tx.ts`;
+  `COMMON_TEXT.tryAgain` in `components/people/text.ts`; the test mocks of
+  `lib/data/people.test.ts`.
+- 003: `getLeaveOverview(grant, year)` in `lib/data/leave.ts` and the `Card` type in
+  `lib/domain/leave-balance.ts`; the way `listHolidays` reads a year of holidays; the function
+  lockdown that `npm run db:check` proves.
+- 004: nothing in code. Phase 5 needs its six actions in `ACTIONS` (the three new ones go after
+  them), and its Home, Onboarding and Activity log screens for the release checklist.
+
+Phase 5 tasks start only after 004's tasks T001 to T043 are done. The release checklist needs
+every phase live.
+
+### What phases 1 to 4 already do, and phase 5 must keep
+
+| As built | What it means for phase 5 |
+|---|---|
+| `assertGrant` accepts only a grant `authorize()` made (002 B4) | Tests of the two reads and the tools use real grants. A cast grant throws |
+| A per-person read takes no id: it calls `grantedEmployeeId` (002) | The balance tool passes the asker's own grant to `getLeaveOverview` and nothing else. `tests/target-source.test.ts` gains `userId` and `email` as refused parameter names |
+| The target-source test fails on a listed file that is missing (002 B2), and reads file text for hand-made targets | T011 lists `lib/data/assistant.ts` in the task that creates it; T018 lists the five `lib/assistant/` files once all exist |
+| `employeeTarget()` gives an Exited person no manager; an Exited person can't sign in (002 B3, 003) | Nothing to build. An Exited person is the signed-out case for `askAction` (`contracts/permissions.md`, "Exited people") |
+| Every `authorize()` starts with `requireUser()`, which redirects by throwing | No guard call sits inside the action's try (`contracts/assistant.md` §9) |
+| `query_timeout: 10` and `max_pipeline: 1` in `lib/data/db.ts`; inside `saveChange` one `tx` query at a time | Phase 5 opens no transaction, so the `tx` rule binds nothing here. A read that hangs fails after 10 seconds and the question ends in "isn't available". `lib/data/db.ts` is not changed |
+| Reads outside a transaction may start together; `getLeaveOverview` starts three | The balance tool calls it as it is |
+| Dates are read as `::text`; holidays of a year with `extract(year from holiday_date)::text` | `listHolidaysOfYear` does the same |
+| Every page has a tab title; each page below a section has its own `error.tsx`; error props are `error` and `retry` (001 A7, 002 T068, 003, 004) | `/assistant` keeps its `metadata` export and gets one `error.tsx`. It has no page below it (`contracts/routes.md`) |
+| No file under `components/` imports `lib/data` or `lib/auth` (`tests/no-public-env.test.ts`) | The panel imports from `lib/domain/` only; the surface test adds `lib/assistant/` to that rule |
+| `scripts/measure.ts` loads every menu address for the six users | `/assistant` is measured already. T028 changes no file |
+| People opens with a search, not a list (002 B12) | The quickstart and the release checklist say "search for the name" |
+| 003's function lockdown: no role but the owner can run a function in `public` | Phase 5 adds no function, trigger or view, and no migration. `npm run db:check`: every line PASS |
+| One database serves the laptop and the live site (001 A5); the owner handed the release flow to the coordinator (001 log, 04:18) | A reload is `npm run db:seed`, run where a task says so. The coordinator runs the release steps |
 
 No item is marked NEEDS CLARIFICATION. The spec's Clarifications session settled all five
 questions.
@@ -162,6 +201,7 @@ points are recorded in Complexity Tracking.
 | FR-057 Screen states | `contracts/routes.md` (states) |
 | FR-058 Placeholder gone | the page is replaced |
 | FR-059 No salary or ID numbers | data-model (no new column); review check |
+| FR-060 The tab title stays | `contracts/routes.md` ("Browser tab title"); the page's `metadata` export |
 | SC-001 The two example questions, three roles, live | quickstart 4 (set A); `release-checklist.md` AI-1 |
 | SC-002 12 balance numbers match | quickstart 4 (set B) |
 | SC-003 Source line always right | `buildReply` tests; quickstart 4 |
@@ -177,7 +217,7 @@ points are recorded in Complexity Tracking.
 | SC-014 Demo in five minutes | `release-checklist.md` part D |
 | SC-015 No open finding | `delivery/permission-review.md` |
 | SC-016 README in 15 minutes | `contracts/readme.md` (the clean-folder run) |
-| SC-017 Under 2 seconds at 500 | `npm run measure` with `/assistant` |
+| SC-017 Under 2 seconds at 500 | `npm run measure -- --url <live URL>` at size 500; `/assistant` is in the script already |
 | SC-018 No crash | `runAssistant` never throws; `error.tsx`; quickstart 4 |
 
 **PRD IDs**:
@@ -247,9 +287,9 @@ lib/
 tests/
 ├── helpers/fake-assistant-client.ts  + A scripted client for tests
 ├── assistant-surface.test.ts         + Three tools only; who imports what; no AI package; where the key name and the AI's address appear
-└── target-source.test.ts             ~ Also reads lib/data/assistant.ts and lib/assistant/*.ts
+└── target-source.test.ts             ~ userId and email; lib/data/assistant.ts; lib/assistant/*.ts
 
-scripts/measure.ts                    ~ /assistant
+scripts/measure.ts                      Not changed: it loads every menu address already
 .env.example                          ~ OPENAI_API_KEY (name and comment only)
 render.yaml                           ~ OPENAI_API_KEY, sync: false
 README.md                             + The README (contracts/readme.md)
@@ -276,8 +316,9 @@ No constitution violation. Eight points are recorded so nobody is surprised:
 
 ## Open Points for the Owner
 
-1. **Phases 2 to 4 must be built first.** This worktree holds their documents but not their
-   code. Phase 5 tasks start with a check that 004's tasks T001 to T043 are done on the branch.
+1. **Phase 4 must be built first.** This branch holds the code of phases 1 to 3 (`develop`,
+   merged at f88c990). Phase 4 is being built on `feature/004-onboarding`. Merge it here before
+   batch 01; T001 checks that 004's tasks T001 to T043 are ticked and stops if not.
 2. **The PRD's stack row.** The constitution now says "OpenAI API" (version 1.1.0). PRD §6, the
    AI row, gets the same change; the exact line is in `delivery/prd-change.md`. The coordinator
    changes the Markdown PRD (`delivery/log.md`, ruling 3). The Word copy is yours to change.
@@ -301,10 +342,23 @@ No constitution violation. Eight points are recorded so nobody is surprised:
    on the local app and again on the live URL (quickstart 4). AI wording varies; the numbers and
    the source line must not.
 8. **Live checks change sample data.** The release checklist exits an employee, approves leave
-   and marks tasks done on the live site. The sample data is loaded again at the end (an owner
-   step, because agents don't touch the live database).
-9. **`CLAUDE.md` still points at `specs/001-foundation/plan.md`.** I may write only under
+   and marks tasks done on the live site. The sample data is loaded again at the end with
+   `npm run db:seed`: there is one database. The coordinator runs it (T037, T041), under the
+   owner's hand-over of the release flow.
+9. **`CLAUDE.md` points at `specs/003-leave/plan.md` on this branch.** I may write only under
    `specs/005-assistant/`, so the coordinator should change it to `specs/005-assistant/plan.md`
-   on this branch.
+   before batch 01. T001 checks it.
 10. **The live URL is not written in any spec document.** The README and the checklist need it.
     The owner gives it in the first release task.
+11. **This folder has no `.env.local`** (checked by name only, 2026-12-04; the main folder and
+    the release folder have one). The folder phase 5 is built in needs it for `npm run db:seed`,
+    `npm run db:check` and the question sets. T001 checks that the file is there and never opens
+    it.
+12. **The tab title line, FR-060, is new in the spec.** The sync check added it, following the
+    coordinator's ruling for 002, 003 and 004 ("tab titles kept, plus one spec line"). It asks
+    for nothing new: the placeholder page has the title today.
+13. **One question can outlast 25 seconds on the server** if the database is very slow, because
+    the deadline is checked between calls to the AI, not while a tool reads
+    (`contracts/assistant.md` §7). The person still sees the message at 30 seconds, from the
+    page's own timer. Closing the gap would mean racing each tool against the deadline; it is in
+    `delivery/parking-lot.md`, not built.

@@ -11,6 +11,12 @@ The AI is OpenAI's Chat Completions API, called over plain HTTP with `fetch` (re
 is no AI package. The request and reply types are written by hand in `lib/assistant/client.ts`
 (§6), and hold only the fields this contract uses.
 
+**Synced 2026-12-04** with phases 1 to 3 as built and phase 4 as planned
+(`delivery/sync-check-planner.md`). What changed: grants in tests are real (§3, §4); the card's
+field names and the sample leave type names (§3); the holiday query follows `listHolidays` (§4);
+how long a tool can take (§7); the surface test reads comments (§8); no guard call sits inside a
+try (§9). No tool, limit, prompt word or reply rule changed.
+
 ## 1. Pure rules: `lib/domain/assistant.ts`
 
 ```ts
@@ -127,7 +133,7 @@ only the fields named here. Extra fields are ignored and never passed on.
 |---|---|---|---|
 | `get_leave_policy` | none | `listPolicyDocuments(grants.policy)` | `content`: `{"documents":[{"title":…,"text":…}]}`. `source`: `"policy"`, or null when there is no document |
 | `get_holidays` | `input.year` is an integer from 2000 to 2100 | `listHolidaysOfYear(grants.holidays, year)` | `content`: `{"year":2027,"holidays":[{"date":"2027-01-26","name":"Republic Day"}]}`. `source`: `"holidays"`, also for an empty list |
-| `get_my_leave_balances` | `input.year` is `"this_year"` or `"next_year"` | `getLeaveOverview(grants.balances, year)` from 003, with `year` = the year of `today`, or that plus 1 | `content`: `{"year":2026,"balances":[{"leave_type":"Annual leave","allocated":18,"used":3,"pending":2,"available":13}]}`: one entry per card, in the cards' order, with those five fields only. `source`: `"balances"` |
+| `get_my_leave_balances` | `input.year` is `"this_year"` or `"next_year"` | `getLeaveOverview(grants.balances, year)` from 003, with `year` = the year of `today`, or that plus 1 | `content`: `{"year":2026,"balances":[{"leave_type":"Annual","allocated":18,"used":3,"pending":2,"available":13}]}`: one entry per card, in the cards' order, with those five fields only. `source`: `"balances"` |
 
 - A failed input check → `{ ok: false, content: "year must be a whole number from 2000 to 2100" }`
   or `{ ok: false, content: "year must be \"this_year\" or \"next_year\"" }`. No data function is
@@ -136,18 +142,45 @@ only the fields named here. Extra fields are ignored and never passed on.
 - A data function that throws is not caught here. The loop turns it into `unavailable`.
 - The result for balances never holds a request, a date, a reason, a status, a person's name or
   an id.
+- **The card, as built** (`lib/domain/leave-balance.ts`): `{ leaveTypeId, name, allocated, used,
+  pending, available }`. `leave_type` is `name`; the other four keep their names; `leaveTypeId`
+  is dropped. `allocated` and `available` are a number or null; `used` and `pending` are numbers.
+  The sample leave types are named "Annual", "Sick", "Casual" and "Unpaid".
+- **The id comes from the grant.** `getLeaveOverview` reads the person with
+  `grantedEmployeeId(grant, 'leave.view')`, which first checks that `authorize()` made the grant.
+  The id in the target is the id as stored (002 amendment B1), and so is `user.id`, so the
+  comparison in `makeToolRunner` never depends on letter case.
 
 **Required tests** (`lib/assistant/tools.test.ts`), written first. Mock `@/lib/data/assistant`
-and `@/lib/data/leave`. Test grants are cast objects that hold `user`, `action` and `target`, as
-in 003's change-function tests.
+and `@/lib/data/leave`.
+
+**Grants in these tests.** Every grant is a real one. Since 002 (amendment B4) `assertGrant` and
+`grantedEmployeeId` accept only a grant that `authorize()` made, so a cast object throws. Use the
+mocks of `lib/data/people.test.ts`: `@/lib/auth/session` (`readSessionEmployeeId`),
+`@/lib/data/employees` (`getSessionUser`, `getEmployeeFacts`, `listDemoUsers`), `next/navigation`
+(`redirect`) and React's `cache` handed back unchanged. Then:
+
+- the policy and holidays grants: `authorize('assistant.read_policy', { kind: 'none' })` and
+  `authorize('assistant.read_holidays', { kind: 'none' })`;
+- the asker's own balances grant: `employeeTarget(user.id)`, then `authorize('leave.view',
+  target)`, with `getEmployeeFacts` returning that person;
+- an HR Admin's grant for another employee: sign in as the HR Admin, `employeeTarget(<Sara's
+  id>)`, then `authorize('leave.view', target)`. `can()` says yes, so the grant is valid;
+- a Manager's grant for a direct report: the same, with `getEmployeeFacts` returning the
+  Manager's id as `managerId` and status `active`;
+- grants for two users: change what `getSessionUser` returns between the `authorize` calls.
+
+A `leave.view` grant with the target `{ kind: 'none' }` can't be made (`can()` refuses it), so
+that case is replaced by the forged grant and the copy below.
 
 - `TOOL_DEFS`: exactly three, with the names above in that order; each has `type` `"function"`
   and is `strict` with `additionalProperties: false`; the only property in any schema is `year`.
 - `makeToolRunner` throws, and calls no data function, when: the policy grant is for another
   action; the holidays grant is for another action; the balances grant is for `leave.apply`; the
-  balances grant's target is `{ kind: 'none' }`; **the balances grant is an HR Admin's valid
-  `leave.view` grant for another employee**; a Manager's grant for a direct report; the three
-  grants are for two different users.
+  balances grant is an `assistant.read_policy` grant (its target is `none`); **the balances grant
+  is an HR Admin's valid `leave.view` grant for another employee**; a Manager's grant for a
+  direct report; the three grants are for two different users; any one of the three is a forged
+  grant (a cast object with the right `user`, `action` and `target`) or a copy (`{ ...grant }`).
 - `get_leave_policy`: one document → `source` `policy` and the title and text in `content`; no
   document → `source` null and `{"documents":[]}`; the data function got the policy grant.
 - `get_holidays`: `{ year: 2027 }` → the data function got the holidays grant and `2027`; an
@@ -172,19 +205,32 @@ in 003's change-function tests.
 | `listHolidaysOfYear(grant, year)` | `assistant.read_holidays` | The rows of `holidays` whose `holiday_date` is in that year, as `{ date, name }`, ordered by date. `date` is a `YYYY-MM-DD` string, the way `listHolidays` in `lib/data/leave.ts` returns its dates |
 
 - Each calls `assertGrant` first. `year` goes into the query as a parameter.
+- **As built, `listHolidays` reads** `holiday_date::text` (the driver would give a `Date`
+  otherwise) and filters with `extract(year from holiday_date)::text = ${String(year)}`.
+  `listHolidaysOfYear` uses the same two forms, so the app has one way to read a year of
+  holidays. It can't call `listHolidays` itself: that one needs `leave.configure`, which only HR
+  has, and it returns each holiday's id.
+- Each function runs one query with the shared client, outside any transaction. Neither opens a
+  transaction, and the file imports the client as `./db` (lint lets only `lib/data/` do that).
+- A query that hangs fails after 10 seconds (`query_timeout: 10` in `lib/data/db.ts`). The error
+  is not caught here; the loop turns it into `unavailable` (§7).
 - Neither takes or returns anything about a person.
 - The balances read is 003's `getLeaveOverview`; phase 5 does not change it.
 
-**Required tests** (`lib/data/assistant.test.ts`), written first. Mock `@/lib/data/db` so that
-`sql` is a spy that works as a tagged template and returns rows you choose.
+**Required tests** (`lib/data/assistant.test.ts`), written first. Mock `@/lib/data/db` with
+`createFakeSql()` from `tests/helpers/fake-tx.ts`, as `lib/data/people.test.ts` does: `queueRows`
+gives the rows, `queries` holds each query's text and values. Every grant is a real one from
+`authorize()`, made as "Grants in these tests" in §3 says.
 
 - `listPolicyDocuments`: a grant for `assistant.read_holidays`, for `leave.view` and for
-  `section.view` each throws, and `sql` was not called; the right grant → one query, and rows
+  `section.view` each throws, and no query ran; the right grant → one query, and rows
   `{ title, body }` come back as `{ title, text }`; no row → `[]`.
 - `listHolidaysOfYear`: a grant for `assistant.read_policy` throws before any query; the right
-  grant and `2027` → one query whose parameters hold `2027-01-01` and `2027-12-31` (or the year)
-  and whose text holds no `2027`; rows come back as `{ date, name }` with `date` a `YYYY-MM-DD`
-  string.
+  grant and `2027` → one query whose values hold `"2027"` and whose text holds no `2027`; rows
+  come back as `{ date, name }` with `date` a `YYYY-MM-DD` string.
+- Both: a forged grant (a cast object with the right action) throws before any query, and so
+  does a copy (`{ ...grant }`) of a real one.
+- Both: no query ran through a transaction handle (`fake.transactions` is empty).
 - `tests/target-source.test.ts` also covers this file (`contracts/permissions.md`).
 
 ## 5. The prompt and the reply shape: `lib/assistant/prompt.ts`
@@ -432,6 +478,14 @@ No `tool_choice`, `parallel_tool_calls`, `stream`, `user`, `metadata`, `n` or
 5. On `unavailable`, write one line with `console.error("assistant unavailable:", reason)`.
    Never log the question, the reply, a user, or the key.
 
+**How long a tool can take (as built).** The deadline is checked before each call to the AI,
+not while a tool runs. A tool's reads are bounded by the database client: `connect_timeout: 5`
+and `query_timeout: 10` for each query (`lib/data/db.ts`). `get_leave_policy` and `get_holidays`
+run one query each; `getLeaveOverview` runs three together and then one more. So in the worst
+case one question can outlast 25 seconds on the server. The person still never waits more than
+30: the panel's own timer shows the `unavailable` message then (`contracts/routes.md`, States).
+Nothing here changes `lib/data/db.ts`.
+
 **Two things OpenAI's API does that the loop must allow for**
 
 - The AI may ask for two tools in one turn (we leave `parallel_tool_calls` at its default). Each
@@ -521,6 +575,15 @@ Prove checks 2, 3, 4 and 6 work with a temporary bad file each, then delete it, 
 did. Test files (`*.test.ts`) are not read for checks 3, 4 and 6, so a test may name the address
 or stub `fetch`.
 
+**The checks read whole files, comments included**, as `tests/target-source.test.ts` does. So a
+comment under `lib/assistant/` that says "never calls saveChange" fails check 4. Write "a change
+function", "the guard", "the key" in comments there.
+
+**`tests/no-public-env.test.ts` (001) already covers part of check 2**: no file under
+`components/` and no client file may import `lib/data` or `lib/auth`, not even a type. It does
+not know `lib/assistant/`; check 2 here adds that. `components/assistant/ask-panel.tsx` takes its
+types from `lib/domain/assistant.ts` and `lib/types.ts` only.
+
 ## 9. The action: `app/(app)/assistant/actions.ts`
 
 ```ts
@@ -536,7 +599,10 @@ The file starts with `"use server"` and exports this one function and nothing el
    `too_long`.
 3. `client = getAssistantClient()`. Null → `unavailable`.
 4. `questionLimiter.tryTake(gate.user.id, Date.now())`. False → `limited` with its text.
-5. The three data grants, as `contracts/permissions.md` lists. Any refusal → `no_access`.
+5. The three data grants, as `contracts/permissions.md` lists: `authorize('assistant.read_policy',
+   { kind: 'none' })`, `authorize('assistant.read_holidays', { kind: 'none' })`,
+   `employeeTarget(gate.user.id)`, `authorize('leave.view', target)`. Any refusal, or a null
+   target → `no_access`.
 6. `today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date())`.
 7. `runTool = makeToolRunner({ policy, holidays, balances }, today)`.
 8. `result = await runAssistant({ client, runTool, question: checked.question, today, now:
@@ -544,11 +610,28 @@ The file starts with `"use server"` and exports this one function and nothing el
 9. `reply = buildReply(result.final, result.read)`.
    - `answer` → `{ status: "answer", text: reply.text, sourceLine: sourceLine(reply.sources) }`.
    - `fixed` → `{ status: "fixed", text: fixedReplyText(reply.key, gate.user.role) }`.
-10. Steps 5 to 9 sit in one try. Anything thrown → `unavailable`, with one
+10. Steps 6 to 9 sit in one try. Anything thrown → `unavailable`, with one
     `console.error("assistant unavailable:", "error")`.
 
-The action redirects nowhere, revalidates nothing and writes nothing. `redirect()` from
-`requireUser()` (a signed-out visitor) must not be swallowed by the try: step 1 is outside it.
+The action redirects nowhere, revalidates nothing and writes nothing.
+
+**No guard call sits inside the try** (changed in the sync check; it was "steps 5 to 9"). As
+built, every `authorize()` and `employeeTarget()` starts with `requireUser()`, which sends a
+visitor with no valid sign-in to `/sign-in` by throwing. `getCurrentUser` is wrapped in React's
+`cache`, but nothing promises that a server action shares it between calls, so each of the four
+guard calls in steps 1 and 5 may read the session again. A try around step 5 would turn that
+redirect into `unavailable`. So steps 1 and 5 are outside the try, as the comment in
+`app/(app)/my-leave/actions.ts` says for `redirect()`. If a guard call fails for another reason
+(the database is down), the action rejects and the panel shows the `unavailable` message for a
+thrown error (`contracts/routes.md`, States).
+
+**An Exited person** is the signed-out case here: `getCurrentUser` returns null for them, so step
+1 redirects (spec US4-11). The `can()` rows for an Exited user are still tested
+(`contracts/permissions.md`).
+
+**The dev server prints a server action's arguments** in the local terminal (002 parking lot).
+With `npm run dev` the question shows there. That is Next.js on a laptop; PeopleHub logs no
+question, and the live site (`npm start`) prints none.
 
 **Required tests** (`app/(app)/assistant/actions.test.ts`), written first. Mock
 `@/lib/auth/guard` (`authorize`, `employeeTarget`), `@/lib/assistant/client`,
@@ -576,3 +659,8 @@ The action redirects nowhere, revalidates nothing and writes nothing. `redirect(
   wording for a Manager and an HR Admin.
 - `runAssistant` returns `unavailable` → `unavailable`. `makeToolRunner` throws → `unavailable`.
 - No result ever holds the AI's text for a fixed kind.
+- **A redirect from a later guard call**: the second, third or fourth `authorize`, or
+  `employeeTarget`, rejects with the redirect error → `askAction` rejects with that same error;
+  `runAssistant` was not called.
+- With `@/lib/auth/guard` mocked, the grants in this file are stand-in objects. That is allowed
+  only here: `makeToolRunner` and `runAssistant` are mocked too, so nothing checks them.

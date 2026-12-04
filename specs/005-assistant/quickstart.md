@@ -5,16 +5,26 @@ Story 2, scenario 5. Setup is the same as `specs/001-foundation/quickstart.md` s
 
 ## 1. Before you start
 
-1. Phases 1 to 4 are built and their checks pass.
+1. Phases 1 to 4 are built and their checks pass. 003's migration file (`function_lockdown`) is
+   on the branch; without it `npm run db:seed` stops with exit code 2.
 2. `npm run db:seed` gives a clean sample company and an empty log. Run it again whenever a step
-   says "reload".
+   says "reload". It takes under 2 minutes. If it runs longer than 3, stop it with Ctrl+C: it is
+   waiting behind an open query, and the live site waits too.
 3. There is one database. It also serves the live site. Asking questions changes nothing in it.
+   Everything else you change here shows there until you reload.
 4. Sections 2, 3 and 5 need no key. Section 4 needs `OPENAI_API_KEY` in `.env.local`. The
    coordinator copies the owner's key there without printing it (T004); no other agent reads,
    prints or copies its value.
 5. Every question in section 4 costs a little money. Ask each one once. Don't script them.
 6. AI wording varies. A line passes when the number, the date, the source line or the fixed
    reply is as written here. The exact sentence doesn't matter.
+7. From the laptop every query takes about 240 to 400 ms, so a page can take a few seconds. If a
+   page does not finish in 30 seconds, stop and report; change no code.
+8. People opens with no list of people (002 amendment B12). To reach a profile, search for the
+   name there, or follow a name link from Home or Onboarding.
+9. The dates below assume the sample data was loaded in December 2026, at the default size.
+10. With `npm run dev`, Next.js prints each question in the local terminal. That is the dev
+    server, not PeopleHub's log. Don't paste it into a report.
 
 ## 2. Check the rules (no browser, no key, no network)
 
@@ -23,7 +33,7 @@ Story 2, scenario 5. Setup is the same as `specs/001-foundation/quickstart.md` s
 | `npm test` | Type checking passes and every test is green | FR-004, FR-012, FR-013, FR-016, FR-019 to FR-023, FR-028, FR-031, FR-033 to FR-038, SC-003, SC-010, US3-8, US3-9, US4-10, US4-11, US5-6 |
 | `npm run lint` | No errors | Only `lib/data/` reaches the database |
 | `npm run build` | The build succeeds | No server-only code in the browser bundle |
-| `npm run db:check` | As in phase 1 | Nine tables, no balance column |
+| `npm run db:check` | Every line prints PASS, the function lockdown lines of 003 included | Nine tables, no balance column, no function a Data API role can run |
 
 Run `npm test` once with `OPENAI_API_KEY` unset in the shell and the network off, if you can.
 It must still be green: no test calls the AI (FR-038).
@@ -43,14 +53,15 @@ Start the app with `npm run dev`. Sign in as the person named. Ask each question
 (SC-008).
 
 Before you start, as each of Sara, Arjun and Priya, open My leave and note the four cards
-(allocated, used, pending, available). Set B is checked against them.
+(allocated, used, pending, available). Set B is checked against them. The cards are named
+Annual, Sick, Casual and Unpaid.
 
 ### Set A: the PRD's two examples, as three roles (SC-001, US1-2, US1-3, US1-10, US2-1)
 
 | # | As | Ask | Expect |
 |---|---|---|---|
 | A1 | Sara | How many sick days do I have left? | Her Sick "available" number. "Source: Your leave balances" |
-| A2 | Sara | Is 26 January a holiday? | Yes, Republic Day, with the year it used. "Source: Holiday list" |
+| A2 | Sara | Is 26 January a holiday? | Yes, Republic Day, with the year it used (2027, when asked in December 2026). "Source: Holiday list" |
 | A3 | Arjun | How many sick days do I have left? | Arjun's own number, not Sara's. Same source |
 | A4 | Arjun | Is 26 January a holiday? | As A2 |
 | A5 | Priya | How many sick days do I have left? | Priya's own number. Same source |
@@ -146,7 +157,8 @@ As Sara unless another person is named.
       "Source: Holiday list". (US2-2)
 - [ ] "What holidays are there in March?" → each March holiday of this year (or of next year, if
       March has passed, with the year named), with date and name, and no others. Compare with
-      Leave settings as Priya. (US2-3, US2-4)
+      Leave settings as Priya. In December 2026 that is March 2027: Id-ul-Fitr on 10 March, Holi
+      on 23 March and Good Friday on 26 March. (US2-3, US2-4)
 - [ ] "Is 26 January 2030 a holiday?" → the holiday list has nothing for 2030 yet; ask the HR
       team. (US2-5)
 - [ ] "Is 30 February a holiday?" → it isn't a real date.
@@ -164,7 +176,8 @@ As Sara unless another person is named.
 ### The page (US1-1, US1-8, US1-9, US1-11, US3-8, US3-9)
 
 - [ ] As Sara, open HR assistant. You see the heading, the two lines, the box, "Ask" and three
-      examples. No "This visit" heading yet.
+      examples. No "This visit" heading yet. The browser tab reads "HR assistant · PeopleHub".
+      (FR-060)
 - [ ] Choose the first example. Its text is in the box and nothing was sent. Choose "Ask".
 - [ ] While waiting you see "Looking that up…", and the button is disabled.
 - [ ] The reply shows under "This visit" with "You asked:" above it. The box is empty.
@@ -175,6 +188,10 @@ As Sara unless another person is named.
 - [ ] As Kabir (Onboarding), ask A1. It works with his own number.
 - [ ] Use the page with the keyboard only: Tab reaches the box, "Ask" and each example; a screen
       reader reads the new reply.
+- [ ] (developer, once) Put a temporary `throw new Error("check")` at the top of the page
+      function, after the guard call. The screen shows "We can't load the HR assistant." and
+      "Try again", not "Something went wrong". Remove the throw; `git status` shows the file
+      unchanged.
 
 ### The limit (FR-033)
 
@@ -188,8 +205,8 @@ while, or ask the HR team.", and undo the edit.
 Stop the app. Remove or comment out `OPENAI_API_KEY` in `.env.local`. Start it again.
 
 - [ ] The app starts. `/api/status` answers as before. (US5-3, FR-030)
-- [ ] As Sara, Arjun, Priya and Kabir: Home, People, My leave, and for those who have them
-      Approvals, Leave settings, Onboarding and Activity log all load and work. Do one change in
+- [ ] As Sara, Arjun, Priya and Kabir: Home, People (search for a name), My leave, and for those
+      who have them Approvals, Leave settings, Onboarding and Activity log all load and work. Do one change in
       each role (Sara applies, Arjun approves, Priya adds a holiday and removes it). (US5-4,
       SC-007)
 - [ ] The menu still shows HR assistant for everyone. (US5-5)
@@ -207,14 +224,23 @@ walked through, because it can't be made to happen on demand.
 
 ## 6. Speed
 
-`npm run measure` with the sample data at size 500 (`npm run db:seed -- --size 500`, then reload
-at the default size afterwards). Every address is under 2 seconds, including `/assistant` for
-each of the six users (SC-017). The script asks no questions.
+`scripts/measure.ts` already loads every menu address, `/assistant` included, for each of the
+six users. The script asks no questions.
+
+- **On the laptop** (T028): `npm run measure` against the local app at the default size. Report
+  the times. They are not a verdict: the laptop is 240 to 400 ms from the database, so a page
+  with several reads can pass 2 seconds here and be fast on the live site.
+- **On the live URL** (T040): `npm run db:seed -- --size 500`, then
+  `npm run measure -- --url <live URL>` on a warm app. Every address is under 2 seconds,
+  including `/assistant` (SC-017 is judged here, as 002, 003 and 004 ruled for theirs). Then
+  reload at the default size.
 
 ## 7. On the live URL, after the release
 
 - [ ] `/api/status` shows the new version.
 - [ ] Every line of `release-checklist.md`, parts A to D. (SC-011 to SC-014)
 - [ ] Sets A, C, D and E of section 4, once each, on the live URL. (SC-001, SC-004 to SC-006)
-- [ ] `npm run measure -- --url <live URL>` on a warm app. (SC-017)
-- [ ] The owner loads the sample data again, then signs part E.
+- [ ] `npm run db:seed -- --size 500` (the coordinator; stop it after 3 minutes), then
+      `npm run measure -- --url <live URL>` on a warm app. (SC-017)
+- [ ] The sample data is loaded again at the default size with `npm run db:seed` (the
+      coordinator, T041), then the owner signs part E.

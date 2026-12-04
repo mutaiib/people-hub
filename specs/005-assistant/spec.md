@@ -574,6 +574,8 @@ says, and reach a running PeopleHub with the sample company.
   this phase no page in PeopleHub is a placeholder.
 - **FR-059**: No screen, record or answer in this phase may hold salary or government ID
   numbers [§3].
+- **FR-060**: The HR assistant page MUST keep its browser tab title: the page's heading, then
+  " · PeopleHub" [`001-foundation` route contract, "Browser tab titles"].
 
 ### Key Entities *(include if feature involves data)*
 
