@@ -25,6 +25,65 @@ Words in `<angle brackets>` are filled in. `<first name>` is the first word of t
   shown.
 - Every data function gets the grant for its own action. No page passes an employee id or a task
   id to a data function (`contracts/permissions.md`).
+- An Exited person's checklist: an HR Admin may open it; their former Manager gets "You don't
+  have access to this" (`contracts/permissions.md`, "Exited people").
+
+## Error screens
+
+Next.js shows the nearest `error.tsx` above a page (002 T068; 003 `contracts/routes.md`, "Error
+screens of the form and confirm pages").
+
+| Address | Its `error.tsx` | Text |
+|---|---|---|
+| `/` | none of its own: phase 1's `app/(app)/error.tsx` | "Something went wrong" |
+| `/onboarding` | `app/(app)/onboarding/error.tsx` | "We can't load onboarding." |
+| `/onboarding/[id]` | its own, `app/(app)/onboarding/[id]/error.tsx`. Without it the page would show the list's text | "We can't load this checklist." |
+| `/activity-log` | `app/(app)/activity-log/error.tsx` | "We can't load the activity log." |
+
+- Each file is a `"use client"` file in the shape of `app/(app)/people/[id]/leave/error.tsx`.
+  Its props are `error` and `retry`. "Try again" is `COMMON_TEXT.tryAgain`.
+- Phase 4 has no form page and no confirm page, so it needs no file like
+  `app/(app)/people/new/error.tsx`.
+- A part of Home that fails is caught by the part's own boundary, not by an `error.tsx`.
+
+## Browser tab titles
+
+001's rule holds (`specs/001-foundation/contracts/routes.md`, "Browser tab titles"; spec FR-052):
+a page's tab title is its heading, then " · PeopleHub". The root layout adds " · PeopleHub"; a
+page sets only the first part. No new words: each title is the page's own heading.
+
+| Address | Tab title |
+|---|---|
+| `/`, `/onboarding`, `/activity-log` | "Home", "Onboarding", "Activity log" (as in phase 1: keep the `metadata` export) |
+| `/onboarding/[id]` | "<full name>'s checklist". On the signed-in person's own: "My checklist" |
+| `/onboarding/[id]` with an unknown or badly formed id | "Page not found" |
+
+- `/onboarding/[id]` uses `generateMetadata`, as `app/(app)/people/[id]/leave/page.tsx` does. It
+  makes the same guard calls as the page, in the same order (`employeeTarget(id)`,
+  `authorize('onboarding.view', target)`), and reads the name with `getChecklist` and that
+  grant. A null target gives `COMMON_TEXT.pageNotFound`. If the guard refuses, it sets no title,
+  and the tab shows "PeopleHub".
+- A page that shows "You don't have access to this" keeps the title of its address, as in
+  phase 1.
+
+## Text that phases 2 and 3 already hold
+
+Import these; do not type them again. The words in this contract are the same words.
+
+| Text here | Where it is |
+|---|---|
+| "Onboarding", "Active", "Exited"; "HR Admin", "Manager", "Employee" | `STATUS_LABELS`, `ROLE_LABELS` in `components/people/text.ts` |
+| "No manager", "Try again", "Page not found" | `COMMON_TEXT` there |
+| "1 person", "<n> people" | `peopleCount` there |
+| A date; the first name | `formatDate`, `firstName` there (also exported by `components/leave/text.ts`) |
+| "Pending", "Approved", "Rejected", "Cancelled" | `REQUEST_STATUS_LABELS` in `components/leave/text.ts` |
+| A request's dates; "1 day", "<n> days" | `formatRequestDates`, `formatDays` there |
+| "1 request is waiting for you", "<n> requests are waiting for you" | `waitingCount` there |
+| "Employee", "Leave type", "Dates", "Days", "Available"; "Approve", "Reject" and their screen reader labels; "Requests waiting for you"; "No requests are waiting for you." | `APPROVALS_TEXT` there |
+| "Request approved." | `APPROVALS_NOTICES.approved` there |
+| "No limit", "Paid", "Unpaid", "Active", "Off", "Actions" | `LABELS` there |
+| "There are no leave types yet." | `BALANCE_TEXT.noTypes` there |
+| "You have no leave requests yet." | `MY_LEAVE_TEXT.noRequests` there |
 
 ## Labels used on these screens
 
@@ -104,7 +163,8 @@ Words in `<angle brackets>` are filled in. `<first name>` is the first word of t
     `filterCompletable` keeps the task.
 - "Mark as done" posts at once. There is no confirmation.
 - If the action is refused, the message shows in that row, under the button, in an alert
-  (`role="alert"`).
+  (`role="alert"`). The button stays in the row until the page is loaded again, as 003's
+  "Approve" does.
 - The table has the caption "<full name>'s checklist" (or "My checklist").
 - No tasks, status Onboarding: "This checklist has no tasks."
 - No tasks, any other status: "<first name> has no onboarding checklist."
@@ -152,10 +212,12 @@ part: "Something went wrong" and a button "Try again". The other parts stay on s
   - "Employee": the full name, as a link to `/people/<id>`.
   - "Available": as in 003's Approvals.
   - Last column: a button "Approve" and a link "Reject" → `/approvals/<id>/reject`, with 003's
-    screen reader labels ("Approve <full name>'s request", "Reject <full name>'s request").
+    screen reader labels ("Approve <full name>'s request", "Reject <full name>'s request"). This
+    is 003's `<ApproveButton action fullName>` with the "Reject" link as its child.
 - "Approve" posts at once. After it, the person is back on `/?notice=approved`.
 - If the approval is refused, the message shows in that row, in an alert (`role="alert"`), with
-  003's message text.
+  003's message text. As in 003's Approvals, the button stays in the row until the page is
+  loaded again.
 - Under the table, when more than 5 are waiting: a link "See all <n> in Approvals" → `/approvals`.
   With 5 or fewer: a link "Open Approvals" → `/approvals`.
 - Caption: "Requests waiting for you".
@@ -180,8 +242,9 @@ part: "Something went wrong" and a button "Try again". The other parts stay on s
 
 ### 4. My leave requests
 
-- The first 5 rows of 003's "My requests" table, with the columns "Leave type", "Dates", "Days",
-  "Status" and "Decision", and no last column.
+- The first 5 rows of 003's "My requests" table (`request-table.tsx`, with `showCancel` false),
+  with its columns as built: "Leave type", "Dates", "Days", "Reason", "Status" and "Decision",
+  and no last column. 003's component is not changed to hide "Reason".
 - Under the table: a link "See all my leave" → `/my-leave`.
 - Caption: "My leave requests".
 - No requests: "You have no leave requests yet." (003's text), and the same link.
@@ -244,8 +307,10 @@ part: "Something went wrong" and a button "Try again". The other parts stay on s
   - "Changes": a list, one line per change:
     - before and after: "<label>: <before> → <after>", for example "Job title: Engineer → Senior
       Engineer". The arrow has the screen reader text "changed to".
-    - only after (something new): "<label>: <after>".
-    - only before (something removed): "<label>: <before>".
+    - only after (something new, or a value that is the same before and after): "<label>:
+      <after>".
+    - only before (something removed, or a value the entry holds only for "before"): "<label>:
+      <before>".
 - Paging, under the table, when there is more than one page: links "Newer" (to the page before)
   and "Older" (to the page after). Each keeps the filters in the address. On page 1 there is no
   "Newer". With no older rows there is no "Older". Between them: "Page <n>".
@@ -387,4 +452,11 @@ Server actions. Each one checks with the guard again, whatever the page did.
 - No action passes an employee id, a task id or a request id to a change function.
 - Each action calls `revalidatePath('/', 'layout')` before it redirects, so Home, Onboarding, the
   menu and the profile all show the change.
-- Something unexpected → the phase 1 error screen, "Something went wrong" and "Try again".
+- Something unexpected → the error screen of the page the button is on ("Error screens" above).
+  On Home that is the phase 1 screen, "Something went wrong" and "Try again". 003's Approvals
+  works the same way.
+- `approveFromHomeAction` returns 003's `DecisionState` (`app/(app)/approvals/actions.ts`), so
+  003's `<ApproveButton>` can show its message. `completeTaskAction` exports its own state type
+  in the same shape: `{ formError?: OnboardingMessageKey; details?: { fullName?: string } }`.
+- Anyone can post any value in place of the bound `taskId` or `requestId`. Each action passes it
+  on only if it is text, and only to `onboardingTaskTarget()` or `leaveRequestTarget()`.

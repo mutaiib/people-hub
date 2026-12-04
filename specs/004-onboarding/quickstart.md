@@ -5,12 +5,19 @@ Story 2, scenario 5. Setup is the same as `specs/001-foundation/quickstart.md` s
 
 ## 1. Before you start
 
-1. Phases 1, 2 and 3 are built and their checks pass.
+1. Phases 1, 2 and 3 are built and their checks pass. 003's migration file
+   (`function_lockdown`) is on the branch; without it `npm run db:seed` stops with exit code 2.
 2. `npm run db:seed` gives a clean sample company and an empty log. Run it again whenever a step
-   says "reload".
+   says "reload". It takes under 2 minutes. If it runs longer than 3, stop it with Ctrl+C: it is
+   waiting behind an open query, and the live site waits too (002 quickstart, section 1).
 3. There is one database. It also serves the live site. Everything you do here shows there until
-   you reload.
-4. The numbers below assume the sample data was loaded today.
+   you reload. "The database" below always means this one.
+4. From the laptop every query takes about 240 to 400 ms, so a page can take a few seconds. If a
+   page does not finish in 30 seconds, stop and report; change no code. A query that hangs shows
+   the error screen after 10 seconds.
+5. The numbers below assume the sample data was loaded today, at the default size.
+6. People opens with no list of people (002 amendment B12). To reach a profile, search for the
+   name there, or follow a name link from Home or Onboarding.
 
 ## 2. Check the rules (no browser needed)
 
@@ -19,11 +26,11 @@ Story 2, scenario 5. Setup is the same as `specs/001-foundation/quickstart.md` s
 | `npm test` | Type checking passes and every test is green | FR-034, FR-044, FR-045, SC-008, SC-009, US2-7 to US2-11, US2-14 |
 | `npm run lint` | No errors | Only `lib/data/` reaches the database |
 | `npm run build` | The build succeeds | No server-only code in the browser bundle |
-| `npm run db:check` | As in phase 1 | Nine tables, no balance column |
+| `npm run db:check` | Every line says PASS, including the three "made later" lines | Nine tables, no balance column. No Data API role, and not PUBLIC, can run a function in `public` (003 `contracts/database.md`). Phase 4 adds no function |
 
 ## 3. Check the data (read-only)
 
-Run these two queries on the dev database at the end of the walkthrough, before the reload. Both
+Run these two queries on the database at the end of the walkthrough, before the reload. Both
 must return 0 (SC-005).
 
 ```sql
@@ -78,21 +85,27 @@ Run `npm run dev` and open http://localhost:3000. Tick each line.
 - [ ] The menu has no Onboarding and no Activity log. Type `/onboarding`, `/onboarding/<Kabir's
       id>` and `/activity-log`. Each shows "You don't have access to this". (US4-11, US3-17,
       SC-010)
-- [ ] Apply for 1 day of Annual leave on a working day next week (for Arjun's part below).
+- [ ] Apply for 1 day of Annual leave on a working day of **this** week: today, or the last
+      working day if today is a weekend or a holiday (phase 3 allows a date that has passed).
+      This is for Arjun's part below: with the sample data nobody is off this week yet. Sara
+      also has a Pending request for 22 to 24 December from the sample data.
 
 ### Arjun, Manager
 
 - [ ] Sign in as Arjun. Home shows five parts: the three above, plus "Waiting for your approval"
       and "Off this week". There is no "Headcount by department" or "Onboarding in progress".
       (US3-7)
-- [ ] "Waiting for your approval" lists Sara's request. Start a timer. Choose "Approve". You are
-      still on Home, you see "Request approved.", and the request has left the list. Stop the
-      timer: under 30 seconds from the moment Home loaded. (US3-8, SC-002)
+- [ ] "Waiting for your approval" says "3 requests are waiting for you" and lists them oldest
+      first: the two from the sample data (Sara's 22 to 24 December and Isha Pillai's), then
+      Sara's one day. Start a timer. Choose
+      "Approve" on Sara's one day. You are still on Home, you see "Request approved.", and the
+      request has left the list. Stop the timer: under 30 seconds from the moment Home loaded.
+      (US3-8, SC-002)
 - [ ] With another pending request in the list, choose "Reject". You are on 003's reject page,
       which asks for a comment. Go back without rejecting. (US3-9)
-- [ ] "Off this week" shows the week's dates and each direct report with Approved leave on a date
-      in this week, or "Nobody on your team is off this week." Nobody outside his team is listed.
-      (US3-11, US3-12)
+- [ ] "Off this week" shows the week's dates (Monday to Sunday) and Sara Khan with the day just
+      approved. Nobody outside his team is listed. Before the approval it said "Nobody on your
+      team is off this week." (US3-11, US3-12)
 - [ ] "My tasks" lists "Agree goals for the first 90 days" for Kabir Das. (US3-6)
 - [ ] Open Onboarding. You see Kabir, and only new hires whose manager is Arjun. Kabir's row
       shows "75%", "6 of 8 done", "None" overdue and a next task. There is no "Manager" column.
@@ -101,8 +114,9 @@ Run `npm run dev` and open http://localhost:3000. Tick each line.
       (US2-3, US1-6)
 - [ ] Mark "Agree goals for the first 90 days" as done. It says "Done by Arjun Mehta on <today>".
       (US2-2)
-- [ ] Open Kabir's profile in People. You see "View onboarding checklist". Open the profile of
-      someone who is not onboarding: the link is not there. (US1-9)
+- [ ] Open People, search for "kabir" and open Kabir's profile. You see "View onboarding
+      checklist", after "View leave". Search for "sara" and open Sara's profile: the link is not
+      there. (US1-9)
 - [ ] Type `/onboarding/<the id of a new hire who is not his report>`. You see "You don't have
       access to this". Type `/activity-log`: the same. (US1-11, US4-11, SC-010)
 
@@ -111,12 +125,14 @@ Run `npm run dev` and open http://localhost:3000. Tick each line.
 - [ ] Sign in as Priya. Home shows seven parts. (US3-13)
 - [ ] "Headcount by department" shows the total ("147 people" with the default sample data: 142
       Active and 5 Onboarding) and six departments, largest first, each with a bar and a number.
-      The numbers add up to the total. (US3-14)
+      The numbers add up to the total: Engineering 39, Sales 33, Product 29, Operations 21,
+      Finance 19, People 6. Open People: its opening view says "147 people work here" and gives
+      the same six numbers. (US3-14, SC-011)
 - [ ] "Onboarding in progress" says how many people are onboarding and shows one row each with
       progress, overdue and next task. Each name opens that person's checklist. (US3-15)
 - [ ] "Waiting for your approval" shows requests from the whole company, at most 5, with "See all
       <n> in Approvals" when there are more. Her own request is not there. "Off this week" covers
-      the whole company. (US3-10, US3-16)
+      the whole company: Sara Khan is listed, with the day Arjun approved. (US3-10, US3-16)
 - [ ] "My tasks" lists open HR and IT tasks of every new hire, earliest due date first. (US3-6)
 - [ ] Open Onboarding. You see every person whose status is Onboarding, earliest join date first,
       with a "Manager" column. A row with two overdue tasks would say "2 overdue". (US1-1, US1-4)
@@ -125,21 +141,29 @@ Run `npm run dev` and open http://localhost:3000. Tick each line.
 - [ ] Mark "First month check-in with HR" as done. It is Kabir's last task. You see "All tasks
       are done. Kabir is now Active.", and the page says "Kabir has finished onboarding."
       (US2-5)
-- [ ] Open Onboarding: Kabir is gone from the list. Open People: Kabir's status is Active and his
-      profile has no "View onboarding checklist". (US2-6)
-- [ ] Open People and add an employee with a manager. Open Onboarding: the new person is in the
-      list with "0%" and "0 of 8 done". Run the count query in section 3: it returns 8. (US1-8,
-      SC-003)
+- [ ] Open Onboarding: Kabir is gone from the list. Open People and search for "kabir": his
+      status is Active and his profile has no "View onboarding checklist". (US2-6)
+- [ ] Open People and add an employee with Arjun Mehta as manager. Open Onboarding: the new
+      person is in the list with "0%" and "0 of 8 done". Run the count query in section 3: it
+      returns 8. (US1-8, SC-003)
 - [ ] Add another employee with "No manager". Open their checklist. Open tasks owned by "Manager"
       also have "Mark as done". Mark one. (US2-11)
 - [ ] Exit that second new employee in People. Open `/onboarding/<their id>`: you see "<first
       name> has left the company. Their checklist can't change." and no buttons. They are not in
       the Onboarding list.
+- [ ] Exit the first new employee too (the one whose manager is Arjun). Keep their id for
+      "Arjun again" below.
 
 ### Kabir again
 
 - [ ] Sign in as Kabir. The menu has no Onboarding. Home's "My tasks" says "You have no tasks."
       (US2-6)
+
+### Arjun again: an Exited former report
+
+- [ ] Sign in as Arjun. Type `/onboarding/<the id of the new employee Priya exited>`. You see
+      "You don't have access to this": an Exited person is no one's direct report. (Edge case "A
+      new hire is exited")
 
 ### Meera, Manager with no new hires
 
@@ -150,9 +174,9 @@ Run `npm run dev` and open http://localhost:3000. Tick each line.
 ### Priya: the activity log
 
 - [ ] Sign in as Priya and open Activity log. The newest entry is first. You see, newest first:
-      the exit, the task for the person with no manager, the two adds, Priya's task for Kabir,
-      Arjun's task, Arjun's approval, Sara's request and Kabir's task. Each shows when, who, what
-      and about. (US4-1, SC-001)
+      the two exits, the task for the person with no manager, the two adds, Priya's task for
+      Kabir, Arjun's task, Arjun's approval, Sara's request and Kabir's task: ten entries. Each
+      shows when, who, what and about. (US4-1, SC-001)
 - [ ] The entry for Priya's task for Kabir reads "Completed an onboarding task", "First month
       check-in with HR, for Kabir Das", and its changes include "Status: Onboarding → Active".
       The entry for Kabir's own task has no "Status" line. (US2-12, US2-13)
@@ -171,6 +195,13 @@ Run `npm run dev` and open http://localhost:3000. Tick each line.
       with no error. (FR-047, SC-013)
 - [ ] There is no button or link that changes or removes an entry. (US4-13)
 - [ ] Count the entries: one per change saved above, and none for a refused one. (SC-006)
+
+### Browser tab titles
+
+- [ ] The tab says "Home · PeopleHub", "Onboarding · PeopleHub" and "Activity log · PeopleHub" on
+      the three sections. As Priya on a new hire's checklist it says "<full name>'s checklist ·
+      PeopleHub". As a new hire on their own it says "My checklist · PeopleHub". As Priya, type
+      `/onboarding/abc`: "Page not found · PeopleHub". (FR-052)
 
 ### Refusals by typed request
 
@@ -192,9 +223,15 @@ check only the two that a person can reach:
 
 ## 5. Speed
 
-`npm run measure` with the sample data at size 500 (`npm run db:seed -- --size 500`, then reload
-at the default size afterwards). Every address is under 2 seconds, including `/` for each of the
-six users, `/onboarding`, `/onboarding/<Kabir's id>` and `/activity-log` (SC-012).
+SC-012 is judged on the live URL (section 6), as 002 and 003 did (002 amendment B9): the laptop's
+link to the database adds 240 to 400 ms to every query, and the live server sits beside the
+database. A local run only shows that the script reaches the new address.
+
+1. `npm run build && npm start`, then open the app once, then `npm run measure` in a second
+   terminal.
+2. `/`, `/onboarding` and `/activity-log` are in the output (they are menu addresses, loaded for
+   all six users). `/onboarding/<Kabir's id>` is there on one row, loaded as Priya, Arjun and
+   Kabir. None ends on the error screen. Report the times; they are not judged here.
 
 ## 6. On the live URL, after the release
 
@@ -204,6 +241,9 @@ six users, `/onboarding`, `/onboarding/<Kabir's id>` and `/activity-log` (SC-012
 - [ ] The HR Admin walkthrough: Priya's lines, then the activity log lines. (SC-001, SC-006,
       SC-007)
 - [ ] Sara's refusals and Arjun's refusals. (SC-010)
-- [ ] `npm run measure -- --url <live URL>` on a warm app. (SC-012)
 - [ ] The two queries in section 3 return 0. (SC-005)
-- [ ] The owner reloads the sample data if wanted.
+- [ ] `npm run db:seed -- --size 500`, then `npm run measure -- --url <live URL>` on a warm app
+      (open it once first). Every address is under 2 seconds, including `/` for each of the six
+      users, `/onboarding`, `/onboarding/<Kabir's id>` and `/activity-log`. (SC-012)
+- [ ] End with `npm run db:seed`: there is one database, so this is also the live sample data.
+      Stop it if it runs longer than 3 minutes.

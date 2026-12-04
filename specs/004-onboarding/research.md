@@ -46,6 +46,18 @@ row, and otherwise returns `{ kind: 'onboarding_task', taskId, owner, employeeId
 field `taskId`. A new helper, `grantedTaskId(grant, …actions)`, hands the id to the change
 function. `completeTask` takes **no task id**.
 
+As built in 003 (sync check): `leaveRequestTarget` tests the id with `UUID_PATTERN`, returns the
+ids as stored (002 amendment B1), and keeps the requester's `manager_id` as stored whatever
+their status. `grantedLeaveRequestId` calls `assertGrant` first, so a forged or copied grant
+hands out no id. `onboardingTaskTarget` and `grantedTaskId` do the same.
+
+**Exited people.** 003 changed `employeeTarget()`: an Exited person has no manager in their
+target (002 amendment B3). Phase 4 inherits this for `onboarding.view`: a Manager can't open the
+checklist of an Exited former report; an HR Admin can. `onboardingTaskTarget()` keeps the manager
+as stored, as `leaveRequestTarget()` does, so a click on an Exited new hire's task is answered by
+the rule with "<first name> has left the company…", not by "You don't have access to this".
+`can()` does not change (`contracts/permissions.md`, "Exited people").
+
 It reads through one new grant-free function, `getOnboardingTaskFacts(id)` in
 `lib/data/onboarding-facts.ts`. It returns the task id, its owner, the new hire's id and their
 manager's id, and nothing else.
@@ -55,7 +67,9 @@ manager at the moment of the click gives the spec's edge case "the person's mana
 of the click marks the open Manager tasks".
 
 **This extends the fixed list of grant-free reads to six.** Same reason as the fourth and fifth:
-`can()` needs the facts before any grant exists. Only `lib/auth/guard.ts` may call it.
+`can()` needs the facts before any grant exists. Only `lib/auth/guard.ts` may call it. The
+comment at the top of `lib/data/employees.ts` counts them ("five" as built) and is changed to
+six.
 
 **This changes phase 1 code**: `lib/types.ts` (one field on one target kind, six action names),
 `lib/domain/permissions.ts` (one case added, six rules) and its test, `lib/auth/guard.ts` (five
@@ -116,6 +130,16 @@ person's status to `active`. `saveChange` writes one log row. All of it commits 
   task is already done."
 - The task update also says `where done_by is null`, and the status update says `where status =
   'onboarding'`, as a second line of defence.
+- **One query at a time on `tx`.** The lock, the three reads and the one or two updates are each
+  awaited before the next starts. `max_pipeline: 1` is not applied inside a transaction, and
+  queries started together on `tx` can hang on the pooler (002 parking lot, last line; 003
+  research 6). Enforcement is by a unit test and by reading (T016, T042).
+- **Ten seconds.** `query_timeout: 10` covers every query, the wait for the lock included. A
+  completion that waits longer fails as a whole and saves nothing; the person sees the error
+  screen and can try again.
+- **Rows read under the lock decide** (002 amendment B7): the task, the new hire's status and
+  the other tasks are all read after the lock is taken. Who the manager is was read by the guard
+  just before, at the moment of the click, as the spec asks.
 
 **Why the people lock**: this change can write `employees.status`. 002's edit and exit run under
 7002, so a completion and an exit of the same person can't cross. Tasks are written only here and
@@ -127,8 +151,9 @@ last task and the status change are one change by one person, so the row holds b
 
 **Proof**: unit tests show the lock is the first query, that the second of two completions sees
 the first, and that the last task sets the status in the same handle. No real-database race test
-is added. 003's race test proved the lock pattern on the shared database; repeating it here would
-write to the live site's data again for a rule with no money attached. The walkthrough ends with
+is added. 003's race test proved the lock pattern on the shared database (100 rounds passed, 003
+log 2026-12-04 18:5x); repeating it here would write to the live site's data again for a rule
+with no money attached. The walkthrough ends with
 a read-only check that nobody is Onboarding with every task done (quickstart 3).
 
 **Turned down**: *a database trigger that sets Active* (a rule hidden outside the tested module,
@@ -163,6 +188,18 @@ again"; the others still show (spec edge case).
 
 Nothing is stored or cached: each number is worked out from the records on each page load (spec
 FR-029).
+
+**Where the parts live** (sync check). The seven async parts take a grant and call a read, so
+they import `lib/auth` and `lib/data`. `tests/no-public-env.test.ts` refuses that in any file
+under `components/`. They live in `app/(app)/_home/` instead; Next.js never serves a folder
+whose name starts with `_`. `components/home/` keeps what needs no data: the text, the part
+frame and its error boundary.
+
+**One leave read for two parts** (sync check). "My leave balances" and "My leave requests" use
+the same read. As built `getLeaveOverview` runs four queries, and the client has five
+connections with one query at a time on each. So both parts call one loader wrapped in React's
+`cache`, the way the guard shares the signed-in person inside one request. The read runs once
+for a page load. Nothing is kept between loads, so FR-029 holds.
 
 **Approve from Home**: a second server action, `approveFromHomeAction`, makes the same guard
 calls and calls the same `approveLeave` as 003's action. Only the redirect differs (`/` instead
@@ -224,6 +261,13 @@ against the surface needs only the 3:1 contrast check, which the UI review cover
 - Hidden fields: `id`, `code`, `sort_order`, `demo_login_order`, `demo_login_note`. They are
   internal and mean nothing to HR.
 - A record that is gone (a removed holiday) is named from the entry's own values.
+- **The rows as built** (sync check). Field names match the "Field labels" table one for one.
+  Edits store only the changed keys. "Set days for everyone" is the one row whose `before` and
+  `after` hold different keys (`previous` only in `before`), so `describeEntry` reads the keys
+  of both sides (`contracts/changes.md` §4). `decided_at` and `done_at` are ISO text in the log.
+- The row types `LogRow` and `LogNames` live in `lib/domain/activity.ts`, so the read and the
+  wording both import them and `lib/data/` imports nothing from `components/`.
+- The UUID test for the `actor` filter is `UUID_PATTERN` from `lib/domain/sign-in.ts`.
 
 **Why**: DA-2 and Clarifications Q5. 002 and 003 store ids and column names in the log and left
 the naming to this screen (002 data-model, 003 data-model).
@@ -234,7 +278,10 @@ scroll* (needs script; paging is simpler and keeps the address shareable).
 
 ## 10. No schema change
 
-**Decision**: phase 4 adds no table, no column, no index and no migration.
+**Decision**: phase 4 adds no table, no column, no index and no migration. It adds no database
+function, trigger or view either. The one lock it uses, `pg_advisory_xact_lock`, is built into
+Postgres. So 003's function lockdown (003 `contracts/database.md`) needs nothing from this
+phase, and `npm run db:check` must still pass every line, the three "made later" lines included.
 
 **Why**: `onboarding_tasks` already has `done_by` and `done_at`, and `employees.status` already
 has `active` (001 data-model). The log is read newest first through 001's `created_at` index. The
@@ -264,13 +311,29 @@ marked done, people made Active, log rows) are data the live code already reads 
   own row is left out of the list because their checklist is right above it.
 - Screen text lives in `components/onboarding/text.ts`, `components/home/text.ts` and
   `components/activity/text.ts`, word for word from `contracts/routes.md`. Dates and day counts
-  reuse the formatters in 003's `components/leave/text.ts`.
+  reuse the formatters in 003's `components/leave/text.ts`. A text phase 2 or 3 already holds is
+  imported, not typed again (`contracts/routes.md`, "Text that phases 2 and 3 already hold").
+- **Tab titles** (sync check): the three section pages keep their `metadata` export;
+  `/onboarding/[id]` uses `generateMetadata` with the page's own guard calls (`contracts/
+  routes.md`, "Browser tab titles"; spec FR-052).
+- **Error screens** (sync check): the three "We can't load …" files follow
+  `app/(app)/people/[id]/leave/error.tsx` (props `error` and `retry`). Phase 4 has no form or
+  confirm page, so it adds no file like `app/(app)/people/new/error.tsx`.
+- **No confirm form**, so 002's rule "after a refused action a confirm form shows the message
+  only" (amendments B7 and B8) has nothing to apply to. A refused "Mark as done" or "Approve"
+  shows its message under the button, as 003's Approvals does.
 
 ## 12. Speed
 
-**Decision**: add to `scripts/measure.ts`: `/` for each of the six users (it is already there as
-a shell; keep one entry), `/onboarding` for Priya, Arjun and Kabir, `/onboarding/<Kabir's id>` for
-Priya, Arjun and Kabir, and `/activity-log` for Priya. Same limit: under 2 seconds at size 500.
+**Decision**: add one address to `scripts/measure.ts`: `/onboarding/<Kabir's id>`, loaded as
+Priya, Arjun and Kabir only, on one row, the way the script loads Sara's leave. As built the
+script already loads every menu address (`SECTIONS`) for all six users, so `/`, `/onboarding` and
+`/activity-log` are measured today; a user who may not open one gets the "no access" page, which
+still answers 200. Same limit: under 2 seconds at size 500.
+
+**Where it is judged** (sync check): on the live URL, in T045, at size 500, as 002 (amendment
+B9) and 003 (SC-011) did. The laptop's link to the database adds 240 to 400 ms to every query. A
+local run only shows that the script reaches the new address.
 
 **Why**: spec SC-012. Home is at most seven small reads that run side by side. The log reads 51
 rows through an index and a few name lookups.

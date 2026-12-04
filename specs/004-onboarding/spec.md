@@ -272,6 +272,8 @@ Arjun, then to today. Sign in as Arjun and confirm he can't open the log.
   below it, the list of new hires they may see.
 - **A new hire is exited:** they leave the Onboarding list. Their tasks stay as they are and can't
   be marked done. The message is "<Name> has left the company. Their checklist can't change."
+  An Exited person is no one's direct report (phase 2), so their former manager can no longer
+  open the checklist. An HR Admin still can.
 - **Two people mark the same task at once:** the first wins. The second sees "This task is
   already done."
 - **Two people finish the last two tasks at the same moment:** both are saved and the person ends
@@ -507,6 +509,9 @@ Arjun, then to today. Sign in as Arjun and confirm he can't open the log.
 - **FR-050**: No screen or record in this phase may hold salary or government ID numbers [§3].
 - **FR-051**: The three placeholder lines from phase 1 (Home, Onboarding, Activity log) MUST be
   gone. HR assistant keeps its placeholder until phase 5.
+- **FR-052**: Every page in this phase MUST have a browser tab title: the page's heading, then
+  " · PeopleHub", as phase 1 set and phases 2 and 3 kept (`002-people` FR-041; `003-leave`
+  FR-059).
 
 ### Key Entities *(include if feature involves data)*
 

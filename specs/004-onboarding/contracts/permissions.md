@@ -56,8 +56,9 @@ Notes:
 
 - `onboarding.list` answers "may I open the list of new hires?". Which rows the list holds is
   decided per row by `onboarding.view` (`filterNewHires` below).
-- `onboarding.view` has the same shape as `leave.view`. It answers yes whatever the target's
-  status. Whether the page shows buttons is a rule, not a permission.
+- `onboarding.view` has the same shape as `leave.view`. `can()` does not read the target's
+  status. Whether the page shows buttons is a rule, not a permission. For an Exited person the
+  guard has already taken the manager out of the target: see "Exited people" below.
 - `onboarding.list_my_tasks` opens "My tasks". Which rows it holds is decided per row by
   `onboarding.complete_task` (`filterCompletable`).
 - `leave.view_off_week`: a Manager gets **no** for themselves. "Off this week" is about the team.
@@ -77,23 +78,50 @@ Notes:
 - `employeeId` is the new hire. `managerId` is that person's manager at the moment the target is
   made.
 
+## Exited people
+
+Found by the sync check against 003 as built. `can()` does not change.
+
+- 003 changed `employeeTarget()`: an Exited person gets `managerId: null`, because an Exited
+  person is no one's direct report (002 amendment B3; 003 `contracts/permissions.md`, "Exited
+  people"). They keep `manager_id` in the database.
+- So for an Exited person: an HR Admin still gets `onboarding.view` (yes for anyone); their
+  former Manager gets **no** and sees "You don't have access to this" at `/onboarding/<id>`. The
+  profile link is hidden anyway, because it shows only for status Onboarding.
+- An Exited person is never in the three lists: `listNewHires` and `listMyTasks` read people
+  whose status is `onboarding`, and `listOffThisWeek` leaves Exited people out. So the filters
+  never see one.
+- `onboardingTaskTarget()` does **not** take the manager out. It returns `manager_id` as stored,
+  whatever the new hire's status, as 003's `leaveRequestTarget()` does for a requester. A click
+  on a task of an Exited new hire then passes the guard and is refused by the rule, with the
+  plain message `hire_exited` (`decideCompleteTask` step 3), read under the people lock.
+- The permission (who the manager is) is read by the guard at the moment of the click, before
+  the lock. The rule (still open, still Onboarding) is read under the lock. This is the same
+  split as 003's approve, and it is what the spec's edge case "Manager changed during
+  onboarding" asks for.
+
 ## Guard additions (`lib/auth/guard.ts`)
 
 ### `onboardingTaskTarget(taskId: string)`
 
 1. Calls `requireUser()`.
-2. Returns null if `taskId` is not a UUID.
+2. Returns null if `taskId` is not a UUID (`UUID_PATTERN` in `lib/domain/sign-in.ts`, the one
+   pattern the other two targets use).
 3. Calls `getOnboardingTaskFacts(taskId)` (`lib/data/onboarding-facts.ts`, no grant, guard only).
    It returns `{ taskId, owner, employeeId, managerId }`, or null when there is no such task or
    the row is a template row (no `employee_id`).
-4. Otherwise returns `{ kind: 'onboarding_task', taskId, owner, employeeId, managerId }`.
+4. Otherwise returns `{ kind: 'onboarding_task', taskId, owner, employeeId, managerId }`, with
+   every id **as stored**, taken from the facts and never from the text that was typed (002
+   amendment B1).
 
 It never calls `can()`. The caller passes the target to `authorize()`.
 
 ### `grantedTaskId(grant, ...allowedActions): string`
 
-Throws unless the grant's action is in `allowedActions` **and** the grant's target has kind
-`onboarding_task`. Returns `grant.target.taskId`.
+Calls `assertGrant(grant, ...allowedActions)` first, as `grantedEmployeeId` and
+`grantedLeaveRequestId` do: a grant that `authorize()` did not make (a cast object, or a copy of
+a real grant) throws, and so does a grant for another action. Then it throws unless the grant's
+target has kind `onboarding_task`. Returns `grant.target.taskId`.
 
 ### The three filters
 
@@ -119,7 +147,10 @@ Each is pure and keeps the order of `rows`.
   id comes only from 002's `grantedEmployeeId`.
 - `completeTask` has no task id parameter. The id comes only from `grantedTaskId`.
 - `getOnboardingTaskFacts` is the sixth grant-free read (research 2). Only `lib/auth/guard.ts`
-  imports it.
+  imports it. The comment at the top of `lib/data/employees.ts` says "the list stays at five"
+  today; T006 changes it to six and adds this function.
+- Do not write the words `kind: "onboarding_task"`, `kind: "employee"` or `kind:
+  "leave_request"` in a type outside the guard either. The coverage test reads the file's text.
 
 ## Which screen asks for which action
 
@@ -180,13 +211,19 @@ Write them first and see them fail (Principle III).
   no.
 
 **`lib/auth/guard.test.ts`** (mock `getOnboardingTaskFacts` the way the file mocks
-`getLeaveRequestFacts`)
+`getLeaveRequestFacts`). Every grant in these tests comes from `authorize()`.
 
 - `onboardingTaskTarget`: not signed in → redirect to `/sign-in` and no lookup; a non-UUID → null
   and no lookup; an unknown id → null; a known id → the target with `taskId`, `owner`,
-  `employeeId` and `managerId`; a new hire with no manager → `managerId` null.
+  `employeeId` and `managerId`; a new hire with no manager → `managerId` null; an id typed in
+  upper case → the target holds the ids as stored.
 - `grantedTaskId`: the right action and a task target → that `taskId`; a grant for another action
-  → throws; a grant whose target kind is `employee`, `leave_request` or `none` → throws.
+  → throws; a grant whose target kind is `employee`, `leave_request` or `none` → throws; a forged
+  grant (a cast object with a task target) → throws; a copy of a real grant (`{ ...grant }`) →
+  throws.
+- `employeeTarget` (already built and tested by 003; add one case for this phase's use): an
+  Exited person's target has `managerId` null, so `authorize('onboarding.view', target)` refuses
+  their former Manager and allows an HR Admin.
 - `filterNewHires`: an HR Admin keeps every row; a Manager keeps direct reports and their own
   row, and drops the rest; an Employee keeps only their own row; the order is kept; an empty list
   gives an empty list.
@@ -199,8 +236,13 @@ Write them first and see them fail (Principle III).
 
 **`tests/target-source.test.ts`** (extend)
 
-- Also fail on `kind: "onboarding_task"` or `kind: 'onboarding_task'` outside `lib/auth/guard.ts`
-  and `lib/types.ts`.
-- Also read `lib/data/onboarding.ts`, `lib/data/onboarding-changes.ts`, `lib/data/home.ts` and
-  `lib/data/activity.ts`, when they exist, and fail if an exported function has a parameter named
-  `employeeId`, `managerId`, `taskId` or `requestId`.
+- Also fail on `kind: "onboarding_task"`, in any quote style, outside `lib/auth/guard.ts` and
+  `lib/types.ts`. As built the test already does this for `employee` and `leave_request`.
+- Add `taskId` to the id names (`ID_PARAMETERS`), with scanner self-tests first, as 003 did for
+  `requestId`.
+- Add the four new data files to `PER_PERSON_FILES`: `lib/data/onboarding.ts`,
+  `lib/data/onboarding-changes.ts`, `lib/data/home.ts` and `lib/data/activity.ts`. **Not "when
+  they exist"**: as built the test fails on a listed file that is missing (002 amendment B2). So
+  each name is added by a `[Rule]` task once its file exists: the first two in T017, the last two
+  in T040.
+- The test checks exported functions only. A helper that is not exported may take an id.
