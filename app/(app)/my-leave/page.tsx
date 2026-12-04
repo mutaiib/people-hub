@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/HStack";
 import { Heading } from "@astryxdesign/core/Heading";
 import { VStack } from "@astryxdesign/core/VStack";
 import { BalanceCards } from "@/components/leave/balance-cards";
@@ -39,6 +41,9 @@ export default async function MyLeavePage({
   const viewGate = await authorize("leave.view", target);
   if (!viewGate.ok) return <NoAccess />;
 
+  // Only decides whether the button shows: the apply page and its action ask the guard again.
+  const applyGate = await authorize("leave.apply", target);
+
   const query = await searchParams;
   const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
   const { year, thisYear, nextYear } = parseYear(query.year, today);
@@ -50,6 +55,11 @@ export default async function MyLeavePage({
       <VStack gap={3}>
         {notice ? <Banner status="success" title={notice} /> : null}
         <Heading level={1}>{MY_LEAVE_TEXT.title}</Heading>
+        {applyGate.ok ? (
+          <HStack>
+            <Button label={MY_LEAVE_TEXT.applyButton} href="/my-leave/apply" variant="primary" />
+          </HStack>
+        ) : null}
       </VStack>
       <VStack gap={3}>
         <Heading level={2}>{BALANCE_TEXT.heading(year)}</Heading>

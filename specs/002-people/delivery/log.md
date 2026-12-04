@@ -111,3 +111,6 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 15:1x | owner | direction | "no one really wants to see 100 people ... understand what the people page does and optimize it; plan and exec"
 2026-12-04 15:1x | coordinator | decision | search-first directory (B12): no search → search box, "N people work here", departments with headcounts linking to the department filter; with a search or filter → matching rows, at most 50, with a line to narrow it down. Jobs served: find a person (search), see a team (department). Inside ER-2 and the existing filters; no new data
 2026-12-04 15:5x | owner | direction | "dont ask me anything, complete it decide for me. continue" — coordinator decides all remaining questions, logs reasons, reports after
+2026-12-04 16:5x | coordinator | decision | B12 accepted; A1: SC-001 = the three page loads plus one browser timing from page timing data; T073 to builder
+2026-12-04 17:0x | coordinator | hotfix 2 release | T073 review PASS / audit IN SCOPE; 983 tests, lint, build; main 92ffaf8, develop 04e3e62; live after 128 s of polling (laptop clock ~67 s fast)
+2026-12-04 19:1x | coordinator | phase 2 media | 13 live screens checked (contact sheet) and video people-hub-media/phase-2/phase-2-people.mp4 (59 s); read-only, no data changed
