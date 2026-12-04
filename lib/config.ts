@@ -40,3 +40,11 @@ export function getConfig(): Config {
 export function getVersion(): string {
   return process.env.RENDER_GIT_COMMIT?.slice(0, 7) || "dev";
 }
+
+/**
+ * The key for the OpenAI API (HR assistant). Optional and secret: without it the assistant
+ * isn't available and the rest of PeopleHub works. Not part of Config, so nothing else needs it.
+ */
+export function getAssistantKey(): string | null {
+  return process.env.OPENAI_API_KEY || null;
+}

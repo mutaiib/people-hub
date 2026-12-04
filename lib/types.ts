@@ -50,6 +50,9 @@ export const ACTIONS = [
   "leave.list_off_week",
   "leave.view_off_week",
   "home.view_company",
+  "assistant.ask",
+  "assistant.read_policy",
+  "assistant.read_holidays",
   "activity_log.view",
   "section.view",
 ] as const;
