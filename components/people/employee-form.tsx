@@ -13,7 +13,7 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { ADD_TEXT, COMMON_TEXT, FIELD_TEXT, FORM_TEXT, formatDate, messageText } from "@/components/people/text";
-import type { FieldName } from "@/lib/domain/employee-input";
+import { NO_MANAGER, type FieldName } from "@/lib/domain/employee-input";
 
 type Values = Partial<Record<FieldName, string>>;
 
@@ -128,7 +128,7 @@ function Fields({ mode, state, departments, managers }: FieldsProps) {
           description={FIELD_TEXT.managerHelp}
           options={[
             { value: "", label: FIELD_TEXT.chooseManager },
-            { value: "none", label: FIELD_TEXT.noManagerOption },
+            { value: NO_MANAGER, label: FIELD_TEXT.noManagerOption },
             ...managers.map(({ id, fullName, jobTitle }) => ({
               value: id,
               label: FIELD_TEXT.managerOption(fullName, jobTitle),

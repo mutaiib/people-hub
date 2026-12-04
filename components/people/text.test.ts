@@ -50,3 +50,10 @@ describe("formatDate", () => {
     expect(formatDate(text)).toBe(text);
   });
 });
+
+// B8: formatDate asks the one date rule, lib/domain/dates.ts, what a real date is.
+describe("formatDate follows isCalendarDate", () => {
+  it("gives back a year below 100 as it is, as the date rule refuses it", () => {
+    expect(formatDate("0050-01-01")).toBe("0050-01-01");
+  });
+});

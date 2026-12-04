@@ -22,14 +22,12 @@ export function ExitConfirm({ action, first, cancelHref }: Props) {
   const [state, formAction, isPending] = useActionState(action, { values: {}, fieldErrors: {} });
 
   // The action refused because of how the person's record stands now. Pressing the button again would
-  // only repeat that, so the message and the way back are all that is left (amendment B7).
+  // only repeat that, so the message is all that is left (amendment B7). The page already has the way
+  // back at the top (amendment B8).
   if (state.formError === "exit_has_reports" || state.formError === "already_exited") {
     return (
       <VStack gap={4} maxWidth={560}>
         <ErrorSummary state={state} />
-        <Link href={cancelHref} isStandalone hasUnderline>
-          {COMMON_TEXT.backToProfile(first)}
-        </Link>
       </VStack>
     );
   }
