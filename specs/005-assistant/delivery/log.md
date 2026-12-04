@@ -18,3 +18,8 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-05 08:1x | coordinator | rulings batch 01+02 | Q1 seed waits: phase 4 live checks (T045) use the one database now; builder2 seeds after T045 ends, at the start of batch 03. Q2 keep as built: text must be a string for every kind (FINAL_SCHEMA requires it, strict)
 2026-12-05 08:3x | reviewer/auditor | verdict batch 01+02 | PASS / IN SCOPE
 2026-12-05 08:3x | coordinator | close batch 01+02 | CLOSE: PASS; key-pattern scan of the repo: none
+2026-12-05 08:4x | coordinator | batch 03 start | builder2: T013-T015 (tools, client)
+2026-12-05 09:1x | coordinator | release 0.4.0 | tag v0.4.0 on main a749042; develop 0d45981 (T044, T045 evidence); phase 4 video people-hub-media/phase-4/phase-4-onboarding.mp4 from walkthrough screens (checked by contact sheets)
+2026-12-05 09:3x | coordinator | ruling batch 03 Q1 | internal refusal messages of makeToolRunner kept as built (never shown to users)
+2026-12-05 09:5x | reviewer/auditor | verdict batch 03 | PASS / IN SCOPE
+2026-12-05 09:5x | coordinator | close batch 03 | CLOSE: PASS
