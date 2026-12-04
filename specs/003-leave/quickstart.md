@@ -33,9 +33,12 @@ usual 5 seconds would stop it. If a round fails with a query time-out, stop and 
 raise the 10-second limit. The test:
 
 1. stops with "Run npm run db:seed first" if a leave type named "ZZ race test" already exists;
-2. picks one Active person who is not a sign-in user and one HR Admin from the sample data;
+2. picks one Active person who is not a sign-in user and one HR Admin from the sample data
+   (amendment C2: the HR Admin is the first one on the sign-in list; the person is any Active
+   person who is not on that list);
 3. adds one leave type "ZZ race test", switched off, with no days per year, and gives that person
-   an allocation of 1 day for this year;
+   an allocation of 1 day for this year (amendment C2: the type's code comes from `makeCode`,
+   so `zz_race_test`; it is unpaid; its sort order is the highest existing + 1);
 4. inserts two Pending one-day requests of that type for that person, on two different working
    days this year;
 5. calls `approveLeave` for both at the same moment (`Promise.all` of the two calls: two

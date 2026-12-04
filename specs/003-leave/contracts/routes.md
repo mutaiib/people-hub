@@ -103,7 +103,7 @@ The two confirm forms (cancel a request, remove a holiday) have no fields.
 | Value | Shown as |
 |---|---|
 | Request statuses | "Pending", "Approved", "Rejected", "Cancelled" |
-| A date | day, month name, year: "3 December 2026" |
+| A date | day, month name, year: "3 December 2026". This is for dates the app shows. A date field on a form ("Start date", "End date", the holiday "Date") follows 002's rule for "Join date" (`specs/002-people/contracts/routes.md`, "A date"): empty, it shows the browser's own hint, in the order the browser's language sets ("mm/dd/yyyy" in a US English browser, "dd/mm/yyyy" in an Indian or British English one); filled, it reads "3 December 2026". The page can't change the empty hint, and no field is swapped for another kind to change it (amendment C2) |
 | Dates of a request | one day: "3 March 2026". More: "3 March 2026 to 5 March 2026". A half day: "3 March 2026 (half day)" |
 | A number of days | "1 day", otherwise "<n> days": "0.5 days", "3 days", "-1 days" |
 | No limit | "No limit" |
@@ -169,7 +169,12 @@ The two confirm forms (cancel a request, remove a holiday) have no fields.
   in a live region (`aria-live="polite"`):
   - "This request uses 1 working day" or "This request uses <n> working days"
   - with zero: "These dates have no working days. Choose other dates."
-- Help text under the count: "Weekends and company holidays are not counted."
+- Help text under the count: "Weekends and company holidays are not counted." It shows only
+  when the count (or the zero text) shows (amendment C2).
+- No count shows while the years of the two dates are more than one apart (amendment C2). A date
+  field passes through years such as 0002 while a year is typed, and counting across many years
+  would stall the page. The server refuses such dates anyway (`crosses_year`,
+  `year_not_allowed`).
 - Buttons: "Send request" (submit) and a link "Cancel" → `/my-leave`
 - After a save: go to `/my-leave?notice=applied`, or `/my-leave?year=<next year>&notice=applied`
   when the request is for next year.
@@ -402,7 +407,7 @@ means a number of days as in "Labels" ("1 day", "2 days", "0.5 days").
 | `year_not_allowed` | Start date | "Choose dates in <this year> or <next year>." |
 | `half_day_two_dates` | Half day | "A half day must start and end on the same day." |
 | `reason_too_long` | Reason | "Reason must be 500 characters or fewer" |
-| `overlap` | Start date | "You already have leave on <dates of the other request>. Choose other dates." |
+| `overlap` | Start date | "You already have leave on <dates of the other request>. Choose other dates." The dates show as one day or as "<start> to <end>", never with "(half day)" (amendment C2): a half day blocks its whole date |
 | `no_working_days` | Start date | "These dates have no working days. Choose other dates." |
 | `over_balance` | Leave type | "You have <available as a number> <leave type name> day available. This request needs <needed as a number>." with "day" when available is 1, otherwise "days". Example: "You have 2 Annual days available. This request needs 3." |
 | `comment_required` | Comment | "Enter a comment to say why you are rejecting this request." |

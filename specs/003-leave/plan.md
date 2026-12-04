@@ -272,8 +272,8 @@ components/leave/
 ├── balance-cards.tsx                 + The cards
 ├── year-switch.tsx                   + The two year links
 ├── request-table.tsx                 + The request list (with or without the cancel column)
-├── apply-form.tsx                    + Apply form with the live count (client component)
-├── confirm-form.tsx                  + One button and a form error: cancel, remove holiday (client component)
+├── apply-form.tsx                    + Apply form with the live count (client component). (C2) Also exports `LeaveErrorSummary` and `useAttempt`, which the other leave forms use
+├── confirm-form.tsx                  + One button and a form error: cancel, remove holiday (client component). (C2) The page's text is passed in as its children
 ├── approvals-table.tsx               + The Approvals table
 ├── approve-button.tsx                + "Approve" and its refusal message (client component)
 ├── reject-form.tsx                   + Comment form (client component)

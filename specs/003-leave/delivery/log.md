@@ -43,3 +43,8 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 19:4x | coordinator | screen check after batch 07 | local dev, real db: Sara apply form (type, dates, half day, reason); Arjun Approvals lists Isha Pillai and Sara with Approve/Reject; Priya Leave settings (types, set days for everyone, holidays by year). End to end: Arjun approved Sara's request → "Request approved."; Sara Annual 18/3/0/15, "Approved by Arjun Mehta". Note for T058: empty date fields show "mm/dd/yyyy" (browser default) for an India-time company. Shots: people-hub-media/phase-3/check-07
 2026-12-04 20:0x | reviewer/auditor | verdict batch 07 | PASS / IN SCOPE
 2026-12-04 20:0x | coordinator | close batch 07 | CLOSE: PASS
+2026-12-04 20:1x | coordinator | planner round + batch 08 | planner4 C2 (all parked questions); builder2 batch 08 (T056-T058) + ticks T001, T002b, T030
+2026-12-04 20:5x | planner4 | C2 | all parked questions answered; one [Rule] catch-up for batch 09 (missing requester → not_found); mm/dd/yyyy is the browser's empty-field hint, not a finding
+2026-12-04 20:5x | coordinator | decision | accept C2 as written
+2026-12-04 20:5x | reviewer/auditor | verdict batch 08 | PASS / IN SCOPE
+2026-12-04 20:5x | coordinator | close batch 08 | CLOSE: PASS

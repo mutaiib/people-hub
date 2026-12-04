@@ -190,7 +190,8 @@ what a message needs. A refusal from `decideApply` always carries `details.thisY
 1. `checkLeaveInput(raw, ctx.today)`. Field errors → refuse with them.
 2. The leave type is not in the snapshot, or not active → `leaveTypeId: 'leave_type_not_available'`.
 3. `findOverlap` against `snapshot.requests` → `startDate: 'overlap'`, with `details.start` and
-   `details.end` of the other request.
+   `details.end` of the other request. `details` does not say whether that request is a half
+   day (amendment C2): any shared date blocks, half day or not.
 4. `countWorkingDays` is 0 → `startDate: 'no_working_days'`.
 5. `allocatedDays` for the request's year (own allocation for that type and year, else the type's
    days). If not null: `balance` for that type and year. If the days needed are more than
@@ -204,8 +205,10 @@ Steps 3 to 5 stop at the first refusal.
 
 1. `request` null → `formError: 'not_found'`.
 2. `request.status` is not `pending` → `formError: 'not_pending'`.
-3. `requester` null or status `exited` → `formError: 'requester_exited'`, with
-   `details.firstName`.
+3. `requester` null → `formError: 'not_found'`, with no `details` (amendment C2: there is no
+   name for the "has exited" message; every request points at an employee row and no employee
+   is ever deleted, so this is a guard). `requester.status` is `exited` →
+   `formError: 'requester_exited'`, with `details.firstName`.
 4. `request.employeeId === ctx.deciderId` → `formError: 'no_access'` (the guard and the database
    refuse this too; the rule is the third check).
 5. `allocatedDays` for the request's type and year. If not null: `balance` for that type and
@@ -216,6 +219,12 @@ Steps 3 to 5 stop at the first refusal.
 
 The request's own days are in `pending` while it waits, so step 5 uses `used`, not `available`.
 A request with 0 working days (a holiday was added) can be approved.
+
+**The request's leave type at step 5 (amendment C2).** A switched-off type is checked like any
+other: requests already made can still be approved (spec, Edge Cases, "Leave type switched
+off"), and the race test approves a request of a switched-off type (`quickstart.md` section 3).
+If the type is not in the snapshot at all, there is no limit to check and step 5 passes. No
+leave type is ever deleted (`data-model.md`), so that is a guard, not a real path.
 
 **`decideReject`**: steps 1 to 4 as above. Then `checkRejectInput(raw)`; an error → refuse with
 `fieldErrors.comment`. Otherwise ok: `set` = `status: 'rejected'`, `decidedBy`, `decidedAt`,
@@ -244,16 +253,19 @@ Sick 10, Unpaid no limit, one inactive type; two holidays; `today = '2026-12-04'
   18; a request in 2027 uses the 2027 allocation even when 2026 is used up; a negative available
   (allocation lowered) → `over_balance` for a half day; `employeeId` in `raw` is ignored.
 - `decideApprove`: null → `not_found`; an approved, rejected and cancelled request →
-  `not_pending`; requester Exited → `requester_exited`; decider is the requester → `no_access`;
+  `not_pending`; requester Exited → `requester_exited`; requester null → `not_found` with no
+  `details` (amendment C2); decider is the requester → `no_access`;
   a pending request that fits → `set` with `approved`, the decider and `now`; used 16, allocated
-  18, request 2 → ok (exactly the allocation); request 2.5 → `approve_over_balance` with
-  `available` 2 and `needed` 2.5; **two pending requests of 2 days with 3 days left: approve the
+  18, request 2 → ok (exactly the allocation); used 16.5, allocated 18, request 2 →
+  `approve_over_balance` with `available` 1.5 and `needed` 2 (amendment C2: one request can't
+  need 2.5 days, because a half day is one date); **two pending requests of 2 days with 3 days left: approve the
   first with the snapshot as it is → ok; approve the second with a snapshot where the first is
   now approved → `approve_over_balance`**; a no-limit type → ok whatever is used; an allocation
   lowered after the request was made → refused; a holiday removed after the request was made, so
   it needs one more day than is left → refused; the log holds `status`, `decided_by` and
   `decided_at` before and after.
-- `decideReject`: `not_found`, `not_pending`, `requester_exited`, `no_access` as above; no
+- `decideReject`: `not_found` (also for a null requester, amendment C2), `not_pending`,
+  `requester_exited`, `no_access` as above; no
   comment → `comment_required` and no `set`; a comment → `set` with `rejected`, the decider,
   `now` and the trimmed comment; a request over the balance can still be rejected.
 - `decideCancel`: null → `not_found`; pending with a start date in the past → ok; approved,
