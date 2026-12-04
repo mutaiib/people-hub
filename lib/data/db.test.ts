@@ -59,4 +59,25 @@ describe("database client", () => {
       vi.unstubAllEnvs();
     }
   });
+
+  it("sends one query at a time on each connection (research.md 10)", async () => {
+    postgresMock.mockClear();
+    // The address is never reached: postgres is the stand-in above.
+    vi.stubEnv("DATABASE_URL", "postgres://nobody:nothing@127.0.0.1:1/none");
+    vi.stubEnv("SESSION_SECRET", "x".repeat(32));
+    try {
+      const { sql } = await import("@/lib/data/db");
+      expect(() => sql`select 1`).not.toThrow();
+      expect(postgresMock).toHaveBeenCalledTimes(1);
+      expect(postgresMock.mock.calls[0][1]).toMatchObject({
+        max_pipeline: 1,
+        query_timeout: 10,
+        prepare: false,
+        max: 5,
+        connect_timeout: 5,
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

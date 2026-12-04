@@ -85,3 +85,9 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 09:4x | coordinator | decision | B10: add max_pipeline: 1 to db.ts before 0.2.0 (T070, [Rule], Opus, test-first), keep query_timeout as the backstop. Routed to planner
 2026-12-04 09:5x | owner | question | ETA too long? Coordinator: phases 3-5 not built yet; plan to run 003 and 004 builds in parallel (own builders, own worktrees, same gates) and use larger batches for non-[Rule] screen work
 2026-12-04 10:0x | reviewer/auditor | verdict batch 09 | PASS / IN SCOPE
+2026-12-04 10:0x | coordinator | close batch 09 + batch 10 start | CLOSE: PASS; T070 on Opus
+2026-12-04 10:1x | coordinator | correction | 004 plan line 58: phase 4 starts only after 003 T001-T062 (Home reuses leave). No 003/004 parallel build. Speed-up instead: larger non-[Rule] batches; small [Rule] batches. Estimate told to owner: 12-16 h for phases 3-5
+2026-12-04 10:3x | owner | decision | phase 5 assistant uses the owner's OpenAI key (in ../interview-starter/.env.local, 1 line, value not read). PRD stack row says "Claude API"; at phase 5 the planner amends PRD row + 005 plan/tasks docs-first; key copied without printing. Owner asked for phase 3 in 40 min: told no (66 tasks, [Rule] leave rules); v0.2.0 ~45 min, phase 3 ~5-6 h after
+2026-12-04 10:4x | builder | batch 10 report | T070 done test-first on Opus (964 tests), Meera profile/exit/save pass, no QUERY_TIMEOUT; note: max_pipeline is not applied inside sql.begin, so tx queries must be awaited one by one (true today)
+2026-12-04 10:5x | reviewer/auditor | verdict batch 10 | PASS / IN SCOPE
+2026-12-04 10:5x | coordinator | close batch 10 | CLOSE: PASS
