@@ -168,3 +168,69 @@ them (M2 accepted; `CLAUDE.md` repointed at build time).
 
 **One thing to know**: between the test and the end of the reload, which is a few seconds, the
 live site shows the test's rows, because there is one database. Nothing is committed.
+
+---
+
+## Round 3 (2026-12-04): function lockdown, routed from 001's code review
+
+**Asked** (coordinator, `delivery/log.md`, 02:42): close 001 review findings CR9 and CR9b in 003
+with the smallest change, test-first and `[Rule]`.
+
+**First, one correction.** Phase 3 adds **no** database function. Its lock,
+`pg_advisory_xact_lock`, is built into Postgres and is not in `public`. So nothing in 003 would
+have been exposed. I added the lockdown anyway, as asked: it closes the gap before any later
+phase adds a function, and it costs one small migration.
+
+### What I changed
+
+| File | Change |
+|---|---|
+| `contracts/database.md` (new) | The gap, five decisions, the migration's SQL word for word, why it is safe with the live code, the new `db:check` lines, and the test-first order |
+| `tasks.md` | Two new tasks in Phase 1, both `[Rule]`: **T002a** widens `db:check` and must fail first; **T002b** adds the migration and applies it. No task was renumbered. T063 now says the migration is already applied at release. The "never add a migration" rule names T002b as the one exception |
+| `plan.md` | Summary, Technical Context, Principle II row, constraints line, file lists, a fifth Complexity Tracking row, open points 9 and 10 |
+| `research.md` 11 | Now "No table change; one migration that removes rights", with the reasons |
+| `data-model.md`, `quickstart.md` | One line each |
+
+Not changed: `spec.md`, the other three contracts, every other task. No requirement changed.
+
+**Counts now**: 66 tasks (was 64), 34 `[Rule]` (was 32), 15 test-first pairs (was 14).
+
+### What the migration does
+
+It only removes rights. It creates and drops nothing.
+
+1. PUBLIC, `anon`, `authenticated` and `service_role` can run no function in `public`.
+2. Functions the migration role makes later start with no right for PUBLIC.
+3. `service_role` gets no rights on tables, sequences or functions made later in `public`, and
+   loses its rights on today's sequences.
+
+No grant is added. The app connects as the role that owns everything, and an owner keeps its
+rights.
+
+### Three things I decided, for you to confirm
+
+1. **The "later functions" line is global, not "in public schema" as the request said.** Postgres
+   adds a schema-level default to the global one. A schema-level line can't take away the right
+   PUBLIC gets globally: it runs without error and changes nothing. 001's builder said the same
+   ("globally", batch 16, section 15). The global line covers functions this one role creates in
+   any schema, which is what we want.
+2. **`service_role` gets nothing in `public`** (CR9b). 001 research section 0 says the app never
+   uses the Data API, so no key should open anything. Say if the owner wants it kept.
+3. **`db:check` uses a probe.** Today `public` has no function, so the existing function line
+   passes with nothing to look at. The script now creates one function and one table inside its
+   rolled-back transaction and checks who can use them. Nothing is saved.
+
+### Analyze after the change
+
+No critical or high finding. 58 of 58 requirements and 12 of 12 success criteria still have
+tasks. The two new tasks trace to Principle II and 001's review, not to an LV requirement; they
+are listed under "Constitution checks with no FR of their own" in `tasks.md`.
+
+| ID | Level | Finding | Suggested action |
+|---|---|---|---|
+| R3-1 | Medium | After T002b is applied, `npm run db:seed` and `npm run db:migrate` stop on every branch and worktree that lacks the new file (001's seed checks the newest migration). That includes 001's and 002's worktrees | Coordinator: get the migration file onto `develop` and the other worktrees soon after T002b, or time T002b for when nobody else needs to reload. T002b tells the builder to warn you first |
+| R3-2 | Medium | T002b changes rights on the one shared database, which the live site uses. I judge it safe (contract section 3), but I could not test it: I may not touch the database | The red and green runs of `db:check` in T002a and T002b are the test. If the red run fails on other lines than the five listed, the builder stops |
+| R3-3 | Low | `specs/001-foundation/contracts/seed.md` describes `db:check` without the new lines. I may write only under `specs/003-leave/` | Leave it, or the coordinator adds one line pointing to `003-leave/contracts/database.md` |
+| R3-4 | Low | The lockdown covers objects made by the migration role only. Something made by hand in the Supabase dashboard is not covered | None. All schema changes go through migrations |
+
+Earlier findings stand as reported. Nothing is committed.

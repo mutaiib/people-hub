@@ -3,12 +3,15 @@ import { sql } from "./db";
 import type { CurrentUser, EmployeeStatus, Role } from "@/lib/types";
 
 // Every other data function takes a grant from the guard (research.md section 3).
-// These four are the only functions that take no grant, and the list stays at four
-// (002 research.md section 2):
+// These five are the only functions that take no grant, and the list stays at five
+// (002 research.md section 2; 003 research.md section 2):
 // - listDemoUsers: the sign-in list, shown before anyone is signed in.
 // - getSessionUser: the session lookup the guard itself uses.
-// - getEmployeeFacts: whose record it is and who their manager is. For the guard only: it is
-//   called only by employeeTarget() in lib/auth/guard.ts, after requireUser().
+// - getEmployeeFacts: whose record it is, who their manager is, and their status. For the guard
+//   only: it is called only by employeeTarget() in lib/auth/guard.ts, after requireUser().
+// - getLeaveRequestFacts (lib/data/leave-facts.ts): whose request it is and who their manager is.
+//   For the guard only: it is called only by leaveRequestTarget() in lib/auth/guard.ts, after
+//   requireUser().
 // - the database ping.
 
 type DemoUser = {
@@ -50,17 +53,19 @@ export async function getSessionUser(id: string): Promise<CurrentUser | null> {
   return rows[0] ?? null;
 }
 
-type EmployeeFacts = { id: string; managerId: string | null };
+type EmployeeFacts = { id: string; managerId: string | null; status: EmployeeStatus };
 
 /**
- * The two facts can() needs about a person: their id and their manager's id. Null if there is no
- * such person. For the guard only (002 research.md section 2).
+ * The facts the guard needs about a person: their id, their manager's id, and their status (an
+ * Exited person is no one's direct report: 003 contracts/permissions.md, "Exited people"). Null if
+ * there is no such person. For the guard only (002 research.md section 2).
  */
 export async function getEmployeeFacts(id: string): Promise<EmployeeFacts | null> {
   const rows = await sql<EmployeeFacts[]>`
     select
       id,
-      manager_id as "managerId"
+      manager_id as "managerId",
+      status
     from employees
     where id = ${id}
   `;

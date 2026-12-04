@@ -182,21 +182,21 @@ async function checkLockdown(tx: postgres.TransactionSql) {
 
   const sequenceRights = await tx<{ name: string }[]>`
     select role || ' on ' || c.relname as name
-    from pg_class c, unnest(array['anon', 'authenticated']) as role
+    from pg_class c, unnest(array['anon', 'authenticated', 'service_role']) as role
     where c.relnamespace = 'public'::regnamespace and c.relkind = 'S'
       and has_sequence_privilege(role, c.oid, 'usage, select, update')`;
   report(
-    "anon and authenticated have no rights on any sequence",
+    "anon, authenticated and service_role have no rights on any sequence",
     sequenceRights.map((right) => right.name),
   );
 
   const functionRights = await tx<{ name: string }[]>`
     select role || ' on ' || p.proname as name
-    from pg_proc p, unnest(array['anon', 'authenticated']) as role
+    from pg_proc p, unnest(array['anon', 'authenticated', 'service_role']) as role
     where p.pronamespace = 'public'::regnamespace
       and has_function_privilege(role, p.oid, 'execute')`;
   report(
-    "anon and authenticated have no rights on any function",
+    "anon, authenticated and service_role can run no function in public",
     functionRights.map((right) => right.name),
   );
 
@@ -205,10 +205,53 @@ async function checkLockdown(tx: postgres.TransactionSql) {
     from pg_default_acl d, aclexplode(d.defaclacl) a
     where d.defaclnamespace = 'public'::regnamespace
       and pg_get_userbyid(d.defaclrole) = current_user
-      and pg_get_userbyid(a.grantee) in ('anon', 'authenticated')`;
+      and pg_get_userbyid(a.grantee) in ('anon', 'authenticated', 'service_role')`;
   report(
-    "anon and authenticated get no rights on new tables, sequences or functions",
+    "anon, authenticated and service_role get no rights on new tables, sequences or functions",
     count === 0 ? [] : [`${count} default rights remain`],
+  );
+}
+
+/**
+ * Makes a function and a table as this role, then checks what rights they got by default
+ * (contracts/database.md section 4). Runs after the shape and lockdown lines, so neither counts
+ * the probe. The whole transaction is rolled back, so the probe is never saved.
+ */
+async function checkProbe(tx: postgres.TransactionSql) {
+  await tx`create function public.db_check_probe() returns integer language sql as 'select 1'`;
+  await tx`create table public.db_check_probe_table (id bigint generated always as identity primary key)`;
+
+  const functionRights = await tx<{ role: string }[]>`
+    select role
+    from unnest(array['anon', 'authenticated', 'service_role']) as role
+    where has_function_privilege(role, 'public.db_check_probe()'::regprocedure, 'execute')`;
+  const [{ count: publicRights }] = await tx<{ count: number }[]>`
+    select count(*)::int as count
+    from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+    where p.oid = 'public.db_check_probe()'::regprocedure and a.grantee = 0`;
+  report("a function made later can't be run by PUBLIC, anon, authenticated or service_role", [
+    ...(publicRights === 0 ? [] : ["PUBLIC"]),
+    ...functionRights.map((right) => right.role),
+  ]);
+
+  const tableRights = await tx<{ role: string }[]>`
+    select role
+    from unnest(array['anon', 'authenticated', 'service_role']) as role
+    where has_table_privilege(role, 'public.db_check_probe_table',
+      'select, insert, update, delete, truncate, references, trigger')`;
+  report(
+    "a table made later gives anon, authenticated and service_role no rights",
+    tableRights.map((right) => right.role),
+  );
+
+  const sequenceRights = await tx<{ role: string }[]>`
+    select role
+    from unnest(array['anon', 'authenticated', 'service_role']) as role
+    where has_sequence_privilege(role,
+      pg_get_serial_sequence('public.db_check_probe_table', 'id'), 'usage, select, update')`;
+  report(
+    "a sequence made later gives anon, authenticated and service_role no rights",
+    sequenceRights.map((right) => right.role),
   );
 }
 
@@ -222,6 +265,7 @@ async function main() {
     await sql.begin(async (tx) => {
       await checkShape(tx);
       await checkLockdown(tx);
+      await checkProbe(tx);
       await checkBadChanges(tx);
       throw new RollBack();
     });

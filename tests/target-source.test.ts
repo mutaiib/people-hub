@@ -13,17 +13,25 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 const CODE_FILE = /\.tsx?$/;
 const TEST_FILE = /\.(test|type-test)\.tsx?$/;
-/** The one maker of an employee target, and the file where the Target type is written. */
+/** The one maker of an employee or leave request target, and the file where the Target type is written. */
 const SKIPPED_FILES = ["lib/auth/guard.ts", "lib/types.ts"];
 /** A hand-made employee target, in any quote style. */
 const HAND_MADE_TARGET = /kind\s*:\s*["'`]employee["'`]/;
+/** A hand-made leave request target, in any quote style (003: only leaveRequestTarget() makes one). */
+const HAND_MADE_REQUEST_TARGET = /kind\s*:\s*["'`]leave_request["'`]/;
 
 /**
  * The data functions about one person. Each file is always checked, so a missing one fails
  * instead of being skipped (amendment B2: T028 for people.ts, T033 for people-changes.ts).
  */
-const PER_PERSON_FILES = ["lib/data/people.ts", "lib/data/people-changes.ts"];
-const ID_PARAMETERS = new Set(["employeeId", "managerId"]);
+const PER_PERSON_FILES = [
+  "lib/data/people.ts",
+  "lib/data/people-changes.ts",
+  "lib/data/leave.ts",
+  "lib/data/leave-changes.ts",
+];
+/** 003 adds requestId: a data function about one request gets its id from grantedLeaveRequestId(). */
+const ID_PARAMETERS = new Set(["employeeId", "managerId", "requestId"]);
 
 /** Every code file under dir, as repo paths with forward slashes. */
 function codeFiles(dir: string): string[] {
@@ -75,7 +83,7 @@ function boundNames(name: ts.BindingName): string[] {
   });
 }
 
-/** "name(param)" for each exported function in the file with a parameter that binds or reads employeeId or managerId. */
+/** "name(param)" for each exported function in the file with a parameter that binds or reads an id name above. */
 function idParameters(repoPath: string): string[] {
   return idParametersIn(repoPath, read(repoPath));
 }
@@ -135,6 +143,11 @@ describe("an employee target is made only by employeeTarget()", () => {
     const offenders = files.filter((file) => HAND_MADE_TARGET.test(read(file)));
     expect(offenders, `These files make an employee target by hand: ${offenders.join(", ")}`).toEqual([]);
   });
+
+  it('no file under app/ or lib/ writes kind: "leave_request" by hand (003)', () => {
+    const offenders = files.filter((file) => HAND_MADE_REQUEST_TARGET.test(read(file)));
+    expect(offenders, `These files make a leave request target by hand: ${offenders.join(", ")}`).toEqual([]);
+  });
 });
 
 describe("the id-parameter scanner", () => {
@@ -182,6 +195,30 @@ describe("the id-parameter scanner", () => {
     expect(scan("export function b(grant: Grant, [, managerId]: string[]) {}")).toEqual(["b([, managerId])"]);
     expect(scan("export function c(grant: Grant, { rows: [{ employeeId }] }: Input) {}")).toEqual([
       "c({ rows: [{ employeeId }] })",
+    ]);
+  });
+
+  // 003: a data function about one request takes no request id either (contracts/permissions.md).
+  it("catches a plain parameter named requestId (003)", () => {
+    expect(scan("export function a(grant: Grant, requestId: string) {}")).toEqual(["a(requestId)"]);
+    expect(scan("export const b = async (grant: Grant, requestId: string) => {};")).toEqual(["b(requestId)"]);
+  });
+
+  it("catches ({ requestId }) and ({ id: requestId }), destructured (003)", () => {
+    expect(scan("export function a(grant: Grant, { requestId }: { requestId: string }) {}")).toEqual([
+      "a({ requestId })",
+    ]);
+    expect(scan("export async function b(grant: Grant, { id: requestId }: Input) {}")).toEqual([
+      "b({ id: requestId })",
+    ]);
+  });
+
+  it("catches ({ requestId: id }), destructured by the property name (003)", () => {
+    expect(scan("export const a = async (grant: Grant, { requestId: id }: Input) => {};")).toEqual([
+      "a({ requestId: id })",
+    ]);
+    expect(scan("export function b(grant: Grant, { request: { requestId: r } }: Input) {}")).toEqual([
+      "b({ request: { requestId: r } })",
     ]);
   });
 
