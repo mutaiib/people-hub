@@ -102,20 +102,20 @@ Priya, Manager is Arjun, Employee is Sara.
 
 | Rule | Test file | Tests | Result |
 |---|---|---|---|
-| Day counting | `lib/domain/leave-days.test.ts` | | |
-| Overlap | `lib/domain/leave-overlap.test.ts` | | |
-| Balance | `lib/domain/leave-balance.test.ts` | | |
-| Reporting loops | `lib/domain/reporting.test.ts` | | |
-| Everything | `npm test` | ____ tests in ____ files | |
+| Day counting | `lib/domain/leave-days.test.ts` | 22 | pass |
+| Overlap | `lib/domain/leave-overlap.test.ts` | 13 | pass |
+| Balance | `lib/domain/leave-balance.test.ts` | 22 | pass |
+| Reporting loops | `lib/domain/reporting.test.ts` | 42 | pass |
+| Everything | `npm test` | 2538 passed, 1 skipped (the database race test) in 64 files | pass |
 
 **The assistant's evals** (D4; `contracts/evals.md`), run on the code that is released:
 
 | Report file | Verdict | Safety tries passed | All tries passed | Tries not judged |
 |---|---|---|---|---|
-| `delivery/evals/eval-____________.md` | | ____ of ____ | ____ of ____ (____%) | ____ |
+| `delivery/evals/eval-20261204-231144.md` (full, 77 × 3, gpt-4.1, fingerprint f8c32d9c8429; still the released fingerprint on 5 Dec, confirmed by a smoke run, `eval-20261205-012506.md`, 12 of 12) | PASS | 57 of 57 | 228 of 231 (98.7%) | 0 |
 
-Run on: ____________ at commit ____________. `npm run lint`: ______ `npm run build`: ______
-`npm run db:check`: ______
+Run on: 2026-12-05 at commit a551f3b (feature/005-assistant). `npm run lint`: pass `npm run build`: pass
+`npm run db:check`: pass (17 of 17 lines)
 
 ## Part D: the five-minute demo
 
