@@ -15,3 +15,7 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 12:4x | planner | B01 | 3 failures is the right test-first result (sequences already closed; the 2 sequence lines stay as guards, section 3 SQL unchanged); contract section 1 and 5, T002a, T002b updated
 2026-12-04 12:4x | coordinator | decision | T002b applied only after hotfix/directory-speed is merged and its live re-check (seed 500 → 150) is done: after the lockdown, db:seed stops on branches without the file
 2026-12-04 12:4x | coordinator | close batch 01 | CLOSE: PASS
+2026-12-04 12:5x | coordinator | batch 02 start | builder2: T002a tick, T002b file (not applied), T007-T014
+2026-12-04 13:1x | builder2 | batch 02 report | T002a ticked; T002b file written (equals contract section 3), not applied; T007-T014 pure rules test-first on 3 Opus subagents (1112 tests)
+2026-12-04 13:1x | reviewer/auditor | verdict batch 02 | PASS / IN SCOPE
+2026-12-04 13:1x | coordinator | close batch 02 | CLOSE: PASS
