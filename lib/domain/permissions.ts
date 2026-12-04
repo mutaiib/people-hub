@@ -1,7 +1,14 @@
 // can(user, action, target): the one permission rule (contracts/permissions.md, PRD §5).
 // Pure: no database, no clock, no network. The caller fills in the target's ids.
 
-import { ACTIONS, type Action, type CurrentUser, type SectionId, type Target } from "@/lib/types";
+import {
+  ACTIONS,
+  type Action,
+  type CurrentUser,
+  type OnboardingTaskTarget,
+  type SectionId,
+  type Target,
+} from "@/lib/types";
 
 /** The facts about the signed-in person that the rule reads. */
 export type PermissionUser = Pick<CurrentUser, "id" | "role" | "status">;
@@ -75,6 +82,37 @@ export function can(user: PermissionUser, action: Action, target: Target): boole
     case "onboarding.complete_task":
       return target.kind === "onboarding_task" && canCompleteTask(user, target);
 
+    // Onboarding and oversight (004, contracts/permissions.md "New actions").
+    // Open the list of new hires. Which rows it holds is decided per row by onboarding.view.
+    case "onboarding.list":
+      return target.kind === "none" && (user.role === "hr_admin" || user.role === "manager");
+
+    // One person's checklist: same shape as leave.view. The target's status is not read.
+    case "onboarding.view":
+      if (target.kind !== "employee") return false;
+      if (user.role === "hr_admin") return true;
+      if (user.role === "manager") return isSelf(user, target) || isDirectReport(user, target);
+      return isSelf(user, target);
+
+    // Open "My tasks". Which rows it holds is decided per row by onboarding.complete_task.
+    case "onboarding.list_my_tasks":
+      return target.kind === "none";
+
+    // Open "Off this week". Which rows it holds is decided per row by leave.view_off_week.
+    case "leave.list_off_week":
+      return target.kind === "none" && (user.role === "hr_admin" || user.role === "manager");
+
+    // One person in "Off this week": HR Admin anyone, themselves included; a Manager direct reports
+    // only, never themselves; an Employee never.
+    case "leave.view_off_week":
+      if (target.kind !== "employee") return false;
+      if (user.role === "hr_admin") return true;
+      return user.role === "manager" && isDirectReport(user, target);
+
+    // The two HR parts of Home: headcount and onboarding in progress.
+    case "home.view_company":
+      return target.kind === "none" && user.role === "hr_admin";
+
     case "section.view":
       return target.kind === "section" && canViewSection(user, target.section);
 
@@ -98,7 +136,7 @@ function isDirectReport(user: PermissionUser, target: PersonTarget): boolean {
 /** onboarding.complete_task: first match wins. */
 function canCompleteTask(
   user: PermissionUser,
-  task: Extract<Target, { kind: "onboarding_task" }>,
+  task: OnboardingTaskTarget,
 ): boolean {
   // 1. The new hire's own tasks, for any role.
   if (task.owner === "new_hire" && isSelf(user, task)) return true;
@@ -112,7 +150,10 @@ function canCompleteTask(
   ) {
     return true;
   }
-  // 4. Otherwise no.
+  // 4. Manager tasks of a new hire with no manager, for an HR Admin (004 spec Clarifications, Q2).
+  // No "never self" exception.
+  if (task.owner === "manager" && task.managerId === null && user.role === "hr_admin") return true;
+  // 5. Otherwise no.
   return false;
 }
 

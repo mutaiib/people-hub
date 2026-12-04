@@ -57,3 +57,5 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 22:5x | coordinator | batch 10 start | T061a [Rule] + T062 walkthrough with the 7 browser tasks
 2026-12-04 23:4x | reviewer/auditor | verdict batch 10 | PASS / IN SCOPE
 2026-12-04 23:4x | coordinator | close batch 10 | CLOSE: PASS
+2026-12-05 00:0x | coordinator | T063 release | develop == feature/003-leave acab99e; release/0.3.0; main 6921698 pushed, live after 124 s of polling
+2026-12-05 00:3x | builder | T064 | live 6921698: quickstart section 6 all PASS (full flow SC-001, settings SC-009, refusals SC-010, SC-011 every load < 2 s at 500 on run 1); reseeded 150. T063 ticked (release done)
