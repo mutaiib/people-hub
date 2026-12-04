@@ -1,17 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
   decideApply,
+  decideApprove,
   decideCancel,
+  decideReject,
   type LeaveRefusal,
   type LeaveSnapshot,
   type RequestRow,
 } from "@/lib/domain/leave-decisions";
 import type { Allocation, LeaveType } from "@/lib/domain/leave-balance";
+import type { EmployeeStatus } from "@/lib/types";
 
 // One pure decision per leave change: a refusal, or exactly what to write and log
 // (contracts/changes.md §1 "leave-decisions.ts"; data-model.md "leave_requests: what each change
 // sets", "Leave rules" and "activity_log"; FR-007 to FR-014; LV-2 to LV-4). Cancel: FR-026 and
-// FR-027, LV-6 (tasks T035 and T036).
+// FR-027, LV-6 (tasks T035 and T036). Approve and reject: FR-019 to FR-025, FR-041, LV-5 (tasks
+// T026 and T027).
 
 // A small snapshot, built by hand. Sara asks; today is Friday 4 December 2026.
 //
@@ -649,6 +653,380 @@ describe("decideCancel", () => {
     const request = earlier("r1", "annual", TOMORROW, TOMORROW, "approved");
     const copy = JSON.stringify(request);
     decideCancel(request, TODAY);
+    expect(JSON.stringify(request)).toBe(copy);
+  });
+});
+
+// decideApprove(request, requester, snapshot, ctx) and decideReject(request, requester, raw, ctx):
+// Arjun decides one of Sara's requests (contracts/changes.md §1, "decideApprove" and
+// "decideReject"; data-model.md "leave_requests: what each change sets", "Leave rules" and
+// "activity_log"; FR-019 to FR-025, FR-041). The snapshot is Sara's, as the change function loads
+// it: her requests include the one being decided, still pending.
+//
+// Dates used below: 2026-03-02 to 2026-03-20 → 15 working days; to 2026-03-23 → 16.
+// 2026-06-08 (Monday) to 2026-06-09 → 2 working days. 2026-12-24 to 2026-12-28 → 2 working days
+// with the 25 December holiday, 3 without it.
+
+const DECIDE = { deciderId: "arjun", now: "2026-12-04T10:30:00.000Z" };
+const SARA: { status: EmployeeStatus; fullName: string } = { status: "active", fullName: "Sara Ahmed" };
+
+function requester(status: EmployeeStatus, fullName = "Sara Ahmed") {
+  return { status, fullName };
+}
+
+/** The request being decided: Sara's two Annual days, Monday 8 and Tuesday 9 June 2026. */
+function twoDays(id = "req-1", status: RequestRow["status"] = "pending"): RequestRow {
+  return earlier(id, "annual", "2026-06-08", "2026-06-09", status);
+}
+
+const fifteenUsed = earlier("u15", "annual", "2026-03-02", "2026-03-20", "approved");
+const sixteenUsed = earlier("u16", "annual", "2026-03-02", "2026-03-23", "approved");
+const eighteenUsed = earlier("u18", "annual", "2026-03-02", "2026-03-25", "approved");
+/** An approved Annual half day, Wednesday 1 April 2026. */
+const halfUsed = earlier("uh", "annual", "2026-04-01", "2026-04-01", "approved", true);
+
+function decided<T extends { ok: boolean }>(result: T): Exclude<T, { ok: false }> {
+  if (!result.ok) {
+    throw new Error(`expected ok, got a refusal: ${JSON.stringify(result)}`);
+  }
+  return result as Exclude<T, { ok: false }>;
+}
+
+function refused(result: { ok: boolean }): LeaveRefusal {
+  if (result.ok) {
+    throw new Error(`expected a refusal, got ok: ${JSON.stringify(result)}`);
+  }
+  return result as LeaveRefusal;
+}
+
+describe("decideApprove: steps 1 to 4, before the balance", () => {
+  it("refuses a request that is not there with not_found (empty snapshot, as the change function passes)", () => {
+    const empty: LeaveSnapshot = { leaveTypes: [], allocations: [], requests: [], holidays: new Set() };
+    expect(refused(decideApprove(null, null, empty, DECIDE))).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "not_found",
+    });
+  });
+
+  it.each(["approved", "rejected", "cancelled"] as const)("refuses a %s request with not_pending", (status) => {
+    const request = twoDays("req-1", status);
+    expect(refused(decideApprove(request, SARA, snapshot([request]), DECIDE))).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "not_pending",
+    });
+  });
+
+  it("refuses when the requester has exited, with their first name", () => {
+    const request = twoDays();
+    expect(refused(decideApprove(request, requester("exited"), snapshot([request]), DECIDE))).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "requester_exited",
+      details: { firstName: "Sara" },
+    });
+  });
+
+  it("takes the first word of the full name as the first name", () => {
+    const request = twoDays();
+    expect(
+      refused(decideApprove(request, requester("exited", "  Sara   Ahmed Khan "), snapshot([request]), DECIDE)).details,
+    ).toEqual({ firstName: "Sara" });
+  });
+
+  it("refuses when the requester is not there, with requester_exited", () => {
+    const request = twoDays();
+    expect(refused(decideApprove(request, null, snapshot([request]), DECIDE)).formError).toBe("requester_exited");
+  });
+
+  it("accepts a requester who is active or onboarding", () => {
+    const request = twoDays();
+    expect(decideApprove(request, requester("active"), snapshot([request]), DECIDE).ok).toBe(true);
+    expect(decideApprove(request, requester("onboarding"), snapshot([request]), DECIDE).ok).toBe(true);
+  });
+
+  it("refuses when the decider is the requester, with no_access", () => {
+    const request = twoDays();
+    expect(refused(decideApprove(request, SARA, snapshot([request]), { ...DECIDE, deciderId: "sara" }))).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "no_access",
+    });
+  });
+
+  it("checks in order: not_found, then not_pending, then requester_exited, then no_access, then the balance", () => {
+    const approved = twoDays("req-1", "approved");
+    expect(refused(decideApprove(approved, requester("exited"), snapshot([approved]), { ...DECIDE, deciderId: "sara" })).formError).toBe(
+      "not_pending",
+    );
+    const pending = twoDays();
+    expect(
+      refused(decideApprove(pending, requester("exited"), snapshot([pending, eighteenUsed]), { ...DECIDE, deciderId: "sara" })).formError,
+    ).toBe("requester_exited");
+    expect(refused(decideApprove(pending, SARA, snapshot([pending, eighteenUsed]), { ...DECIDE, deciderId: "sara" })).formError).toBe(
+      "no_access",
+    );
+  });
+});
+
+describe("decideApprove: a request that fits", () => {
+  it("sets approved, the decider and now, all from ctx", () => {
+    const request = twoDays();
+    expect(decided(decideApprove(request, SARA, snapshot([request]), DECIDE)).set).toEqual({
+      status: "approved",
+      decidedBy: "arjun",
+      decidedAt: "2026-12-04T10:30:00.000Z",
+    });
+  });
+
+  it("gives a leave.approve log entry with status, decided_by and decided_at, before and after", () => {
+    const request = twoDays("req-9");
+    expect(decided(decideApprove(request, SARA, snapshot([request]), DECIDE)).log).toEqual({
+      action: "leave.approve",
+      entityType: "leave_request",
+      entityId: "req-9",
+      before: { status: "pending", decided_by: null, decided_at: null },
+      after: { status: "approved", decided_by: "arjun", decided_at: "2026-12-04T10:30:00.000Z" },
+    });
+  });
+
+  it("does not change the request or the snapshot it was given", () => {
+    const request = twoDays();
+    const snap = snapshot([request, sixteenUsed]);
+    const copy = JSON.stringify({ ...snap, holidays: [...snap.holidays] });
+    decideApprove(request, SARA, snap, DECIDE);
+    expect(JSON.stringify({ ...snap, holidays: [...snap.holidays] })).toBe(copy);
+  });
+});
+
+describe("decideApprove: step 5, the balance (used + this request against allocated)", () => {
+  it("accepts exactly the allocation (used 16, allocated 18, request 2)", () => {
+    const request = twoDays();
+    expect(decideApprove(request, SARA, snapshot([request, sixteenUsed]), DECIDE).ok).toBe(true);
+  });
+
+  it("refuses 0.5 over the allocation (used 16.5, allocated 18, request 2), with what the message needs", () => {
+    const request = twoDays();
+    expect(refused(decideApprove(request, SARA, snapshot([request, sixteenUsed, halfUsed]), DECIDE))).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "approve_over_balance",
+      details: { firstName: "Sara", typeName: "Annual", year: 2026, available: 1.5, needed: 2 },
+    });
+  });
+
+  it("uses used, not available: other pending requests do not count (used 16, 2 more pending, request 2 → ok)", () => {
+    const request = twoDays();
+    const otherPending = earlier("req-2", "annual", "2026-07-06", "2026-07-07", "pending");
+    expect(decideApprove(request, SARA, snapshot([request, otherPending, sixteenUsed]), DECIDE).ok).toBe(true);
+  });
+
+  it("two pending requests of 2 days with 3 days left: the first is approved, then the second is refused", () => {
+    const first = twoDays("req-1");
+    const second = earlier("req-2", "annual", "2026-07-06", "2026-07-07", "pending");
+    // Approve the first with the snapshot as it is: 15 used + 2 = 17, within 18.
+    expect(decideApprove(first, SARA, snapshot([first, second, fifteenUsed]), DECIDE).ok).toBe(true);
+    // Approve the second with a snapshot where the first is now approved: 17 used + 2 = 19.
+    const firstApproved = { ...first, status: "approved" as const, decidedBy: "arjun", decidedAt: DECIDE.now };
+    expect(refused(decideApprove(second, SARA, snapshot([firstApproved, second, fifteenUsed]), DECIDE))).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "approve_over_balance",
+      details: { firstName: "Sara", typeName: "Annual", year: 2026, available: 1, needed: 2 },
+    });
+  });
+
+  it("accepts a no-limit type whatever is used", () => {
+    const request = earlier("req-1", "unpaid", "2026-06-08", "2026-06-26", "pending");
+    const usedUnpaid = earlier("u1", "unpaid", "2026-03-02", "2026-05-29", "approved");
+    expect(decideApprove(request, SARA, snapshot([request, usedUnpaid]), DECIDE).ok).toBe(true);
+  });
+
+  it("refuses when the allocation was lowered after the request was made (allocated 17, used 16, request 2)", () => {
+    const request = twoDays();
+    const lowered = ownAllocations.map((a) =>
+      a.leaveTypeId === "annual" && a.year === 2026 ? { ...a, days: 17 } : a,
+    );
+    expect(refused(decideApprove(request, SARA, snapshot([request, sixteenUsed], lowered), DECIDE)).details).toEqual({
+      firstName: "Sara",
+      typeName: "Annual",
+      year: 2026,
+      available: 1,
+      needed: 2,
+    });
+  });
+
+  it("refuses when a holiday was removed after the request was made, so it needs one more day than is left", () => {
+    // 24 to 28 December 2026: 2 working days with the 25th a holiday, 3 without it.
+    const request = earlier("req-1", "annual", "2026-12-24", "2026-12-28", "pending");
+    expect(decideApprove(request, SARA, snapshot([request, sixteenUsed]), DECIDE).ok).toBe(true);
+    const noHoliday: LeaveSnapshot = { ...snapshot([request, sixteenUsed]), holidays: new Set(["2027-01-26"]) };
+    expect(refused(decideApprove(request, SARA, noHoliday, DECIDE)).details).toEqual({
+      firstName: "Sara",
+      typeName: "Annual",
+      year: 2026,
+      available: 2,
+      needed: 3,
+    });
+  });
+
+  it("approves a request with 0 working days (a holiday was added), even with nothing left", () => {
+    const request = earlier("req-1", "annual", "2026-12-25", "2026-12-25", "pending");
+    expect(decideApprove(request, SARA, snapshot([request, eighteenUsed]), DECIDE).ok).toBe(true);
+  });
+
+  it("uses the request's own year: a 2027 request is checked against 2027 even when 2026 is used up", () => {
+    const request = earlier("req-1", "annual", "2027-03-01", "2027-03-05", "pending");
+    expect(decideApprove(request, SARA, snapshot([request, eighteenUsed]), DECIDE).ok).toBe(true);
+    const used2027 = earlier("u27", "annual", "2027-01-04", "2027-01-27", "approved"); // 17 days (26 Jan a holiday)
+    expect(refused(decideApprove(request, SARA, snapshot([request, used2027]), DECIDE)).details).toEqual({
+      firstName: "Sara",
+      typeName: "Annual",
+      year: 2027,
+      available: 1,
+      needed: 5,
+    });
+  });
+
+  it("uses the request's own leave type: another type's days do not count", () => {
+    const request = twoDays();
+    const sickUsed = earlier("s1", "sick", "2026-03-02", "2026-03-25", "approved");
+    expect(decideApprove(request, SARA, snapshot([request, sickUsed]), DECIDE).ok).toBe(true);
+  });
+
+  it("uses the type's days when the person has no own allocation, and an own allocation when they do", () => {
+    const request = twoDays();
+    expect(decideApprove(request, SARA, snapshot([request, sixteenUsed], []), DECIDE).ok).toBe(true);
+    const own: Allocation[] = [{ leaveTypeId: "annual", year: 2026, days: 1 }];
+    expect(refused(decideApprove(request, SARA, snapshot([request], own), DECIDE)).details).toEqual({
+      firstName: "Sara",
+      typeName: "Annual",
+      year: 2026,
+      available: 1,
+      needed: 2,
+    });
+  });
+});
+
+describe("decideReject: steps 1 to 4, as for approve", () => {
+  const COMMENT = { comment: "Team is short that week" };
+
+  it("refuses a request that is not there with not_found", () => {
+    expect(refused(decideReject(null, null, COMMENT, DECIDE))).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "not_found",
+    });
+  });
+
+  it.each(["approved", "rejected", "cancelled"] as const)("refuses a %s request with not_pending", (status) => {
+    expect(refused(decideReject(twoDays("req-1", status), SARA, COMMENT, DECIDE))).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "not_pending",
+    });
+  });
+
+  it("refuses when the requester has exited, with their first name", () => {
+    expect(refused(decideReject(twoDays(), requester("exited"), COMMENT, DECIDE))).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "requester_exited",
+      details: { firstName: "Sara" },
+    });
+  });
+
+  it("refuses when the requester is not there, with requester_exited", () => {
+    expect(refused(decideReject(twoDays(), null, COMMENT, DECIDE)).formError).toBe("requester_exited");
+  });
+
+  it("accepts a requester who is active or onboarding", () => {
+    expect(decideReject(twoDays(), requester("active"), COMMENT, DECIDE).ok).toBe(true);
+    expect(decideReject(twoDays(), requester("onboarding"), COMMENT, DECIDE).ok).toBe(true);
+  });
+
+  it("refuses when the decider is the requester, with no_access", () => {
+    expect(refused(decideReject(twoDays(), SARA, COMMENT, { ...DECIDE, deciderId: "sara" }))).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "no_access",
+    });
+  });
+
+  it("checks steps 1 to 4 before the comment: a missing comment gives the form error only", () => {
+    expect(refused(decideReject(twoDays("req-1", "approved"), SARA, {}, DECIDE))).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "not_pending",
+    });
+    expect(refused(decideReject(twoDays(), SARA, {}, { ...DECIDE, deciderId: "sara" }))).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "no_access",
+    });
+  });
+});
+
+describe("decideReject: the comment", () => {
+  it("refuses no comment with comment_required, and no set", () => {
+    const result = refused(decideReject(twoDays(), SARA, {}, DECIDE));
+    expect(result).toEqual({ ok: false, fieldErrors: { comment: "comment_required" } });
+    expect(result).not.toHaveProperty("set");
+  });
+
+  it("refuses an empty comment and one of spaces only with comment_required", () => {
+    expect(refused(decideReject(twoDays(), SARA, { comment: "" }, DECIDE)).fieldErrors).toEqual({
+      comment: "comment_required",
+    });
+    expect(refused(decideReject(twoDays(), SARA, { comment: "   " }, DECIDE)).fieldErrors).toEqual({
+      comment: "comment_required",
+    });
+  });
+
+  it("accepts a comment of 500 characters, and refuses 501 with comment_too_long", () => {
+    expect(decideReject(twoDays(), SARA, { comment: "a".repeat(500) }, DECIDE).ok).toBe(true);
+    expect(refused(decideReject(twoDays(), SARA, { comment: "a".repeat(501) }, DECIDE))).toEqual({
+      ok: false,
+      fieldErrors: { comment: "comment_too_long" },
+    });
+  });
+
+  it("sets rejected, the decider, now and the trimmed comment", () => {
+    expect(decided(decideReject(twoDays(), SARA, { comment: "  Team is short that week  " }, DECIDE)).set).toEqual({
+      status: "rejected",
+      decidedBy: "arjun",
+      decidedAt: "2026-12-04T10:30:00.000Z",
+      decisionComment: "Team is short that week",
+    });
+  });
+
+  it("gives a leave.reject log entry with status, decided_by, decided_at and decision_comment, before and after", () => {
+    expect(decided(decideReject(twoDays("req-9"), SARA, { comment: " Busy week " }, DECIDE)).log).toEqual({
+      action: "leave.reject",
+      entityType: "leave_request",
+      entityId: "req-9",
+      before: { status: "pending", decided_by: null, decided_at: null, decision_comment: null },
+      after: {
+        status: "rejected",
+        decided_by: "arjun",
+        decided_at: "2026-12-04T10:30:00.000Z",
+        decision_comment: "Busy week",
+      },
+    });
+  });
+
+  it("can still reject a request that is over the balance (it takes no snapshot)", () => {
+    // 19 Annual days asked, 18 allocated: approving would be refused; rejecting is fine.
+    const tooLong = earlier("req-1", "annual", "2026-03-02", "2026-03-26", "pending");
+    expect(refused(decideApprove(tooLong, SARA, snapshot([tooLong]), DECIDE)).formError).toBe("approve_over_balance");
+    expect(decideReject(tooLong, SARA, { comment: "Too long" }, DECIDE).ok).toBe(true);
+  });
+
+  it("does not change the request it was given", () => {
+    const request = twoDays();
+    const copy = JSON.stringify(request);
+    decideReject(request, SARA, { comment: "No" }, DECIDE);
     expect(JSON.stringify(request)).toBe(copy);
   });
 });

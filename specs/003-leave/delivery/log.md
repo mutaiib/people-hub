@@ -32,3 +32,7 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 16:3x | planner4 | C1 | approve loads holidays of the request's own year; settings field names fixed as built; remove-holiday year read first; two gaps fixed (cancel redirect year T037, Approvals holiday years T031); no built [Rule] code reworked
 2026-12-04 16:3x | coordinator | decision | accept C1 as written (design details, nothing a user sees changes)
 2026-12-04 16:3x | coordinator | close batch 06 | CLOSE: PASS
+2026-12-04 16:4x | coordinator | batch 05 start | builder2: T026-T030; race test written, not run until T002b is applied
+2026-12-04 17:3x | builder2 | batch 05 report | T026-T029 test-first on Opus with C1; T030 race test written, not run (needs T002b)
+2026-12-04 17:3x | reviewer/auditor | verdict batch 05 | PASS / IN SCOPE
+2026-12-04 17:3x | coordinator | close batch 05 | CLOSE: PASS

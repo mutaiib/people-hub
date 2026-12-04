@@ -4,11 +4,14 @@ import type { Allocation, LeaveType } from "@/lib/domain/leave-balance";
 import { yearOf } from "@/lib/domain/leave-days";
 import {
   decideApply,
+  decideApprove,
   decideCancel,
+  decideReject,
   type LeaveRefusal,
   type LeaveSnapshot,
   type RequestRow,
 } from "@/lib/domain/leave-decisions";
+import type { EmployeeStatus } from "@/lib/types";
 import { saveChange, type WriteTx } from "./write";
 
 // The leave changes (003 contracts/changes.md §2; research.md 6; data-model.md "leave_requests:
@@ -157,6 +160,135 @@ async function loadRequest(tx: WriteTx, requestId: string): Promise<RequestRow |
     where id = ${requestId}
   `;
   return rows[0] ?? null;
+}
+
+/** What the approve and reject rules need about the requester. */
+type Requester = { status: EmployeeStatus; fullName: string };
+
+/**
+ * The requester's status and full name, or null when there is no such person. Not exported:
+ * callers pass the employee id of the request they loaded.
+ */
+async function loadRequester(tx: WriteTx, employeeId: string): Promise<Requester | null> {
+  const rows = await tx<Requester[]>`
+    select
+      status,
+      full_name as "fullName"
+    from employees
+    where id = ${employeeId}
+  `;
+  return rows[0] ?? null;
+}
+
+/**
+ * A manager or HR approves a request (contracts/changes.md §2; FR-019 to FR-025, FR-041). The
+ * request is the grant's target: there is no id parameter. `now` is the moment of the decision,
+ * from the caller (new Date().toISOString()). The balance check and the approval happen in this
+ * one transaction, under the leave lock (Principle IV). One `update leave_requests` of `status`,
+ * `decided_by` and `decided_at`, on the condition that the status is still the one read, and one
+ * `leave.approve` log row, together or not at all. A refusal writes nothing.
+ */
+export async function approveLeave(grant: Grant, now: string): Promise<LeaveChangeResult> {
+  // 1. The request, from the grant. This throws for a wrong grant, before any query.
+  const requestId = grantedLeaveRequestId(grant, "leave.approve");
+
+  return saveChange<LeaveChangeResult>(grant, async (tx) => {
+    // 2. Lock, then 3. load the request.
+    await lockLeave(tx);
+    const request = await loadRequest(tx, requestId);
+
+    // Then the requester and their snapshot. The holiday years come from the request's own start
+    // date, never from `now`: a request decided in a later year still counts with its own year's
+    // holidays (amendment C1, "Which holiday years"). No request: read nothing more, and the rules
+    // refuse with not_found (amendment C1, "A request that is not there").
+    let requester: Requester | null = null;
+    let snapshot: LeaveSnapshot = { leaveTypes: [], allocations: [], requests: [], holidays: new Set() };
+    if (request !== null) {
+      requester = await loadRequester(tx, request.employeeId);
+      snapshot = await loadSnapshot(tx, request.employeeId, yearOf(request.startDate));
+    }
+
+    // 4. The rules decide: a refusal, or the decision columns and their log entry.
+    const decision = decideApprove(request, requester, snapshot, { deciderId: grant.user.id, now });
+    if (!decision.ok) return { outcome: "refused", result: decision };
+    // decideApprove refuses a missing request and always sets these three, so this never throws;
+    // it tells the type checker.
+    const { status, decidedBy, decidedAt } = decision.set;
+    if (request === null || status === undefined || decidedBy === undefined || decidedAt === undefined) {
+      throw new Error("decideApprove accepted a request that is not there, or left out a column.");
+    }
+
+    // 5. Only the columns in `set`, and only if the status is still the one the rules looked at.
+    // The number of rows changed is not checked: the lock keeps the status from changing between
+    // the read and here (amendment C1, "An update that changes no row").
+    await tx`
+      update leave_requests
+      set
+        status = ${status},
+        decided_by = ${decidedBy},
+        decided_at = ${decidedAt}
+      where id = ${request.id} and status = ${request.status}
+    `;
+
+    // 6. Saved: saveChange writes the log row with the same handle.
+    return { outcome: "saved", result: { ok: true, requestId: request.id }, log: decision.log };
+  });
+}
+
+/**
+ * A manager or HR rejects a request, with a comment (contracts/changes.md §2; FR-019, FR-020,
+ * FR-023 to FR-025). The request is the grant's target: there is no id parameter. `input` is the
+ * form's fields as plain text; its one key is `comment`. `now` is the moment of the decision, from
+ * the caller. No balance check, so no snapshot is read. One `update leave_requests` of `status`,
+ * `decided_by`, `decided_at` and `decision_comment`, on the condition that the status is still the
+ * one read, and one `leave.reject` log row, together or not at all. A refusal writes nothing.
+ */
+export async function rejectLeave(
+  grant: Grant,
+  input: Record<string, string | undefined>,
+  now: string,
+): Promise<LeaveChangeResult> {
+  // 1. The request, from the grant. This throws for a wrong grant, before any query.
+  const requestId = grantedLeaveRequestId(grant, "leave.reject");
+
+  return saveChange<LeaveChangeResult>(grant, async (tx) => {
+    // 2. Lock, then 3. load the request, then the requester. No request: read nothing more, and
+    // the rules refuse with not_found (amendment C1, "A request that is not there").
+    await lockLeave(tx);
+    const request = await loadRequest(tx, requestId);
+    const requester = request === null ? null : await loadRequester(tx, request.employeeId);
+
+    // 4. The rules decide: a refusal, or the decision columns and their log entry.
+    const decision = decideReject(request, requester, input, { deciderId: grant.user.id, now });
+    if (!decision.ok) return { outcome: "refused", result: decision };
+    // decideReject refuses a missing request and always sets these four, so this never throws; it
+    // tells the type checker.
+    const { status, decidedBy, decidedAt, decisionComment } = decision.set;
+    if (
+      request === null ||
+      status === undefined ||
+      decidedBy === undefined ||
+      decidedAt === undefined ||
+      decisionComment === undefined
+    ) {
+      throw new Error("decideReject accepted a request that is not there, or left out a column.");
+    }
+
+    // 5. Only the columns in `set`, and only if the status is still the one the rules looked at.
+    // The number of rows changed is not checked (amendment C1, "An update that changes no row").
+    await tx`
+      update leave_requests
+      set
+        status = ${status},
+        decided_by = ${decidedBy},
+        decided_at = ${decidedAt},
+        decision_comment = ${decisionComment}
+      where id = ${request.id} and status = ${request.status}
+    `;
+
+    // 6. Saved: saveChange writes the log row with the same handle.
+    return { outcome: "saved", result: { ok: true, requestId: request.id }, log: decision.log };
+  });
 }
 
 /**

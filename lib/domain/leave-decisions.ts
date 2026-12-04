@@ -1,17 +1,23 @@
 // One pure decision per leave change: it puts the smaller leave rules together and returns either
 // a refusal or exactly what to write and log (contracts/changes.md §1 "leave-decisions.ts";
 // data-model.md "leave_requests: what each change sets", "Leave rules" and "activity_log";
-// FR-007 to FR-014; LV-2 to LV-4; cancel: FR-026, FR-027, LV-6).
-// Pure: no database, clock or network. It never reads the clock or makes ids: `today`, `newId` and
-// `employeeId` come from the caller. The change functions in lib/data/leave-changes.ts load the
+// FR-007 to FR-014; LV-2 to LV-4; approve and reject: FR-019 to FR-025, FR-041, LV-5; cancel:
+// FR-026, FR-027, LV-6).
+// Pure: no database, clock or network. It never reads the clock or makes ids: `today`, `now`,
+// `newId`, `employeeId` and `deciderId` come from the caller. The change functions in lib/data/leave-changes.ts load the
 // snapshot under the leave lock, call these and write the answer.
 
 import type { LogEntry } from "@/lib/domain/change-log";
 import { allocatedDays, balance, type Allocation, type LeaveType } from "@/lib/domain/leave-balance";
 import { countWorkingDays, yearOf } from "@/lib/domain/leave-days";
-import { checkLeaveInput, type LeaveField, type LeaveMessageKey } from "@/lib/domain/leave-input";
+import {
+  checkLeaveInput,
+  checkRejectInput,
+  type LeaveField,
+  type LeaveMessageKey,
+} from "@/lib/domain/leave-input";
 import { findOverlap } from "@/lib/domain/leave-overlap";
-import type { LeaveRequestStatus } from "@/lib/types";
+import type { EmployeeStatus, LeaveRequestStatus } from "@/lib/types";
 
 /** A `leave_requests` row as the rules see it. */
 export type RequestRow = {
@@ -148,6 +154,149 @@ export function decideApply(
         half_day: row.halfDay,
         reason: row.reason,
         status: row.status,
+      },
+    },
+  };
+}
+
+type Requester = { status: EmployeeStatus; fullName: string };
+type Decision = LeaveRefusal | { ok: true; set: Partial<RequestRow>; log: LogEntry };
+
+/** The first word of the full name (contracts/routes.md: "<first name>"). */
+function firstWord(fullName: string): string {
+  return fullName.trim().split(/\s+/)[0] ?? "";
+}
+
+/**
+ * Steps 1 to 4, shared by approve and reject (contracts/changes.md §1 "decideApprove"): the request
+ * is there, it is still pending, the requester has not exited, and the decider is not the
+ * requester. When every check passes it gives back the request and the requester, no longer null.
+ */
+function checkDecidable(
+  request: RequestRow | null,
+  requester: Requester | null,
+  deciderId: string,
+): LeaveRefusal | { ok: true; request: RequestRow; requester: Requester } {
+  // 1. No such request.
+  if (request === null) return { ok: false, fieldErrors: {}, formError: "not_found" };
+
+  // 2. Only a pending request can be decided (FR-023).
+  if (request.status !== "pending") return { ok: false, fieldErrors: {}, formError: "not_pending" };
+
+  // 3. Not for a person who has exited (FR-025).
+  if (requester === null || requester.status === "exited") {
+    return {
+      ok: false,
+      fieldErrors: {},
+      formError: "requester_exited",
+      ...(requester ? { details: { firstName: firstWord(requester.fullName) } } : {}),
+    };
+  }
+
+  // 4. Not your own request (FR-020); the guard and the database refuse this too.
+  if (request.employeeId === deciderId) return { ok: false, fieldErrors: {}, formError: "no_access" };
+
+  return { ok: true, request, requester };
+}
+
+/**
+ * Approve a request, in the six steps of contracts/changes.md §1 "decideApprove", in order. The
+ * balance check (FR-022) compares `used` plus this request's working days with the allocation for
+ * the request's own leave type and year: the request's days are in `pending` while it waits, so
+ * `available` would count them twice. A request with 0 working days can be approved. `deciderId`
+ * and `now` come from `ctx`. The `leave.approve` log holds `status`, `decided_by` and
+ * `decided_at`, before and after.
+ */
+export function decideApprove(
+  request: RequestRow | null,
+  requester: Requester | null,
+  snapshot: LeaveSnapshot,
+  ctx: { deciderId: string; now: string },
+): Decision {
+  // 1 to 4.
+  const decidable = checkDecidable(request, requester, ctx.deciderId);
+  if (!decidable.ok) return decidable;
+  const { request: req, requester: person } = decidable;
+
+  // 5. Used + this request within the allocation, when the type has a limit.
+  const year = yearOf(req.startDate);
+  const type = snapshot.leaveTypes.find((t) => t.id === req.leaveTypeId);
+  const own = snapshot.allocations.find((a) => a.leaveTypeId === req.leaveTypeId && a.year === year);
+  const allocated = allocatedDays(own ? own.days : null, type ? type.daysPerYear : null);
+  if (allocated !== null) {
+    const { used } = balance(allocated, snapshot.requests, req.leaveTypeId, year, snapshot.holidays);
+    const needed = countWorkingDays(req.startDate, req.endDate, req.halfDay, snapshot.holidays);
+    if (used + needed > allocated) {
+      return {
+        ok: false,
+        fieldErrors: {},
+        formError: "approve_over_balance",
+        details: {
+          firstName: firstWord(person.fullName),
+          typeName: type?.name,
+          year,
+          available: allocated - used,
+          needed,
+        },
+      };
+    }
+  }
+
+  // 6. Ok: approved, by the decider, now.
+  return {
+    ok: true,
+    set: { status: "approved", decidedBy: ctx.deciderId, decidedAt: ctx.now },
+    log: {
+      action: "leave.approve",
+      entityType: "leave_request",
+      entityId: req.id,
+      before: { status: req.status, decided_by: req.decidedBy, decided_at: req.decidedAt },
+      after: { status: "approved", decided_by: ctx.deciderId, decided_at: ctx.now },
+    },
+  };
+}
+
+/**
+ * Reject a request (contracts/changes.md §1 "decideReject"): steps 1 to 4 as for approve, then the
+ * comment (`checkRejectInput`: required, at most 500 characters, trimmed; FR-019). No balance
+ * check, so a request over the balance can still be rejected. `deciderId` and `now` come from
+ * `ctx`. The `leave.reject` log holds `status`, `decided_by`, `decided_at` and
+ * `decision_comment`, before and after.
+ */
+export function decideReject(
+  request: RequestRow | null,
+  requester: Requester | null,
+  raw: RawInput,
+  ctx: { deciderId: string; now: string },
+): Decision {
+  // 1 to 4.
+  const decidable = checkDecidable(request, requester, ctx.deciderId);
+  if (!decidable.ok) return decidable;
+  const req = decidable.request;
+
+  // 5. The comment.
+  const checked = checkRejectInput(raw);
+  if (!checked.ok) return { ok: false, fieldErrors: checked.fieldErrors };
+
+  // 6. Ok: rejected, by the decider, now, with the comment.
+  return {
+    ok: true,
+    set: { status: "rejected", decidedBy: ctx.deciderId, decidedAt: ctx.now, decisionComment: checked.comment },
+    log: {
+      action: "leave.reject",
+      entityType: "leave_request",
+      entityId: req.id,
+      before: {
+        status: req.status,
+        decided_by: req.decidedBy,
+        decided_at: req.decidedAt,
+        decision_comment: req.decisionComment,
+      },
+      after: {
+        status: "rejected",
+        decided_by: ctx.deciderId,
+        decided_at: ctx.now,
+        decision_comment: checked.comment,
       },
     },
   };

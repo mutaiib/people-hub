@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGrant, authorize, employeeTarget, leaveRequestTarget, type Grant } from "@/lib/auth/guard";
-import { applyForLeave, cancelLeave } from "@/lib/data/leave-changes";
+import { applyForLeave, approveLeave, cancelLeave, rejectLeave } from "@/lib/data/leave-changes";
 import { can } from "@/lib/domain/permissions";
 import type { FakeHandle } from "@/tests/helpers/fake-tx";
 import type { Action, CurrentUser, EmployeeStatus } from "@/lib/types";
@@ -16,6 +16,11 @@ import type { Action, CurrentUser, EmployeeStatus } from "@/lib/types";
 // cancelLeave(grant, today): a person cancels their own request. The leave lock, the request read
 // by the grant's id, one update of its status and one log row, all in one transaction (tasks T035
 // and T036). Its grants come from leaveRequestTarget() and authorize().
+//
+// approveLeave(grant, now) and rejectLeave(grant, input, now): a manager or HR decides a request.
+// The leave lock, the request, the requester and (for approve) the requester's snapshot, then one
+// update and one log row, all in one transaction: the balance check and the approval share it
+// (tasks T028 and T029). Their grants come from leaveRequestTarget() and authorize().
 
 const { fake } = await vi.hoisted(async () => {
   const { createFakeSql } = await import("@/tests/helpers/fake-tx");
@@ -767,6 +772,680 @@ describe("cancelLeave: what it reads, writes and logs", () => {
       const result = await cancelLeave(grant, TODAY);
 
       expect(result).toEqual({ ok: false, fieldErrors: {}, formError });
+      expect(writes()).toEqual([]);
+      expect(fake.queriesWith(REQUEST_UPDATE)).toHaveLength(0);
+      expect(fake.queriesWith(LOG_INSERT)).toHaveLength(0);
+      expect(fake.transactions).toHaveLength(1);
+      expect(fake.transactions[0].state).toBe("rolled_back");
+    },
+  );
+});
+
+// ---------------------------------------------------------------------------------------------
+// approveLeave(grant, now) and rejectLeave(grant, input, now) (contracts/changes.md §2, "Which
+// holiday years", "A request that is not there", "An update that changes no row"; data-model.md
+// "leave_requests: what each change sets" and "activity_log"; FR-019 to FR-025, FR-041; tasks
+// T028 and T029).
+
+/** When the decision is made, as the caller's new Date().toISOString() gives it. */
+const NOW = "2026-12-04T10:15:00.000Z";
+
+/** Sara's second request, for the "two approvals one after the other" case. */
+const SARAS_OTHER_REQUEST_ID = "7b1d3f5a-9c2e-4d6f-8a0b-1c3e5a7b9d02";
+
+const EMPLOYEES_READ = "from employees";
+const SNAPSHOT_ONLY_READS = [TYPES_READ, ALLOCATIONS_READ, HOLIDAYS_READ];
+
+/** The row the requester read gets back: their status and full name, as the read names them. */
+function queueRequester(status: EmployeeStatus = "active", fullName = "Sara Khan") {
+  fake.queueRows(EMPLOYEES_READ, [{ status, fullName }]);
+}
+
+/**
+ * A grant for an action on one of Sara's requests, by its stored id, signed in as `user`, through
+ * leaveRequestTarget() and authorize().
+ */
+async function grantOn(user: CurrentUser, action: Action, requestId: string) {
+  mocks.readSessionEmployeeId.mockResolvedValue(user.id);
+  mocks.getSessionUser.mockResolvedValue(user);
+  mocks.getLeaveRequestFacts.mockResolvedValue({ requestId, employeeId: SARA_ID, managerId: ARJUN_ID });
+  const target = await leaveRequestTarget(requestId);
+  if (!target) throw new Error("Sara's request should be found");
+  const result = await authorize(action, target);
+  if (!result.ok) throw new Error(`${user.fullName} should be allowed ${action} on Sara's request`);
+  return result.grant;
+}
+
+/**
+ * Arjun's real grant for `action` with Sara's employee record as its target. The real can() never
+ * allows leave.approve or leave.reject on an employee target, so here it says yes once, and
+ * authorize() makes a real grant whose only fault is its target (contracts/changes.md §2, "Grants
+ * in tests").
+ */
+async function arjunsGrantOnSarasRecord(action: Action) {
+  mocks.readSessionEmployeeId.mockResolvedValue(arjun.id);
+  mocks.getSessionUser.mockResolvedValue(arjun);
+  mocks.getEmployeeFacts.mockResolvedValue({ id: SARA_ID, managerId: ARJUN_ID, status: "active" });
+  const target = await employeeTarget(SARA_ID);
+  if (!target) throw new Error("Sara's record should be found");
+  vi.mocked(can).mockReturnValueOnce(true);
+  const result = await authorize(action, target);
+  if (!result.ok) throw new Error("authorize() should have made the grant");
+  expect(() => assertGrant(result.grant, action)).not.toThrow();
+  return result.grant;
+}
+
+/**
+ * Makes each answer on the transaction's handle come a timer tick later, as a database's would,
+ * and counts the queries still waiting each time a new one starts, as the applyForLeave test above
+ * does. Queries started together (Promise.all, or one left un-awaited) make `most` above 1
+ * (research.md 6). Call `restore` when done.
+ */
+function countWaitingQueries() {
+  const count = { waiting: 0, most: 0 };
+  const realBegin = fake.sql.begin;
+  const begin = vi.spyOn(fake.sql, "begin").mockImplementation((fn) =>
+    realBegin((tx) => {
+      const counted = ((first: unknown, ...rest: unknown[]) => {
+        const answer = (tx as (first: unknown, ...rest: unknown[]) => unknown)(first, ...rest);
+        if (!(answer instanceof Promise)) return answer;
+        count.waiting += 1;
+        count.most = Math.max(count.most, count.waiting);
+        return answer
+          .then((rows) => new Promise((resolve) => setTimeout(() => resolve(rows), 0)))
+          .finally(() => {
+            count.waiting -= 1;
+          });
+      }) as FakeHandle;
+      counted.json = tx.json;
+      return fn(counted);
+    }),
+  );
+  return { count, restore: () => begin.mockRestore() };
+}
+
+/**
+ * Everything approveLeave reads for one of Sara's requests, in the order it reads them: the
+ * request, Sara, then her snapshot. The snapshot's own requests are queued after the request row,
+ * so the request read (the first "from leave_requests") gets the request.
+ */
+function queueApproval({
+  request = storedRequest(SARAS_REQUEST_ID, "2026-12-07", "2026-12-09", "pending") as unknown,
+  requester = { status: "active" as EmployeeStatus, fullName: "Sara Khan" },
+  allocations = ALLOCATION_ROWS as unknown[],
+  requests = undefined as unknown[] | undefined,
+  holidays = HOLIDAY_ROWS as unknown[],
+} = {}) {
+  fake.queueRows(REQUESTS_READ, [request]);
+  queueRequester(requester.status, requester.fullName);
+  fake.queueRows(TYPES_READ, LEAVE_TYPE_ROWS);
+  fake.queueRows(ALLOCATIONS_READ, allocations);
+  fake.queueRows(REQUESTS_READ, requests ?? [request]);
+  fake.queueRows(HOLIDAYS_READ, holidays);
+}
+
+/** Everything rejectLeave reads for Sara's request: the request, then Sara. */
+function queueRejection(status = "pending", requesterStatus: EmployeeStatus = "active") {
+  queueSarasRequest("2026-12-07", "2026-12-09", status);
+  queueRequester(requesterStatus);
+}
+
+const callApprove = (grant: Grant) => approveLeave(grant, NOW);
+const callReject = (grant: Grant) => rejectLeave(grant, { comment: "Busy week" }, NOW);
+
+describe("approveLeave and rejectLeave: the grant", () => {
+  it.each([
+    [
+      "approveLeave, with Arjun's real leave.reject grant for the same request",
+      callApprove,
+      async () => (await requestGrant(arjun, "leave.reject")).grant,
+      'A grant for "leave.reject" was used where only [leave.approve] is allowed.',
+    ],
+    [
+      "approveLeave, with Sara's real leave.cancel grant",
+      callApprove,
+      async () => (await requestGrant(sara, "leave.cancel")).grant,
+      'A grant for "leave.cancel" was used where only [leave.approve] is allowed.',
+    ],
+    [
+      "rejectLeave, with Arjun's real leave.approve grant for the same request",
+      callReject,
+      async () => (await requestGrant(arjun, "leave.approve")).grant,
+      'A grant for "leave.approve" was used where only [leave.reject] is allowed.',
+    ],
+    [
+      "rejectLeave, with Sara's real leave.cancel grant",
+      callReject,
+      async () => (await requestGrant(sara, "leave.cancel")).grant,
+      'A grant for "leave.cancel" was used where only [leave.reject] is allowed.',
+    ],
+  ])("a grant for another action (%s) throws before any query", async (_name, call, makeGrant, message) => {
+    const grant = await makeGrant();
+    queueApproval();
+
+    await expect(call(grant)).rejects.toThrow(message);
+
+    expect(fake.queries).toHaveLength(0);
+    expect(fake.transactions).toHaveLength(0);
+  });
+
+  it.each([
+    ["approveLeave", callApprove, "leave.approve" as const],
+    ["rejectLeave", callReject, "leave.reject" as const],
+  ])("%s: a grant whose target is not a leave request throws before any query", async (_name, call, action) => {
+    const grant = await arjunsGrantOnSarasRecord(action);
+    queueApproval();
+
+    await expect(call(grant)).rejects.toThrow(
+      'A grant for a "employee" target was used where a leave request is needed.',
+    );
+
+    expect(fake.queries).toHaveLength(0);
+    expect(fake.transactions).toHaveLength(0);
+  });
+
+  it.each([
+    [
+      "approveLeave, a grant forged with a cast",
+      callApprove,
+      async () => {
+        const { target } = await requestGrant(arjun, "leave.approve");
+        return { [Symbol("grant")]: true, user: arjun, action: "leave.approve", target } as unknown as Grant;
+      },
+    ],
+    ["approveLeave, a copy of a real grant", callApprove, async () => ({ ...(await requestGrant(arjun, "leave.approve")).grant })],
+    [
+      "rejectLeave, a grant forged with a cast",
+      callReject,
+      async () => {
+        const { target } = await requestGrant(arjun, "leave.reject");
+        return { [Symbol("grant")]: true, user: arjun, action: "leave.reject", target } as unknown as Grant;
+      },
+    ],
+    ["rejectLeave, a copy of a real grant", callReject, async () => ({ ...(await requestGrant(arjun, "leave.reject")).grant })],
+  ])("%s: throws before any query, and begin is never called", async (_name, call, makeGrant) => {
+    const grant = await makeGrant();
+    queueApproval();
+
+    await expect(call(grant)).rejects.toThrow("This grant was not made by authorize().");
+
+    expect(fake.transactions).toHaveLength(0);
+    expect(fake.queries).toHaveLength(0);
+  });
+});
+
+describe("approveLeave: one transaction, one query at a time", () => {
+  it.each([
+    ["a pending request that fits (saved)", () => queueApproval()],
+    [
+      "a request that is no longer pending (refused)",
+      () => queueApproval({ request: storedRequest(SARAS_REQUEST_ID, "2026-12-07", "2026-12-09", "approved") }),
+    ],
+    [
+      "a request over the balance (refused)",
+      () => queueApproval({ allocations: [{ leaveTypeId: ANNUAL_ID, year: 2026, days: "2.0" }] }),
+    ],
+    ["a request that is no longer there (refused)", () => {}],
+  ])("%s: the lock is the first query, and every query ran through the transaction's handle", async (_name, queue) => {
+    const { grant } = await requestGrant(arjun, "leave.approve");
+    queue();
+
+    await approveLeave(grant, NOW);
+
+    expect(fake.transactions).toHaveLength(1);
+    const handle = fake.transactions[0].handle;
+    const [first] = fake.queries;
+    expect(first.text).toBe("select pg_advisory_xact_lock(7003)");
+    expect(first.handle).toBe(handle);
+    expect(fake.queriesWith(LOCK)).toHaveLength(1);
+    // None through the shared client.
+    expect(fake.queries.every((q) => q.handle === handle)).toBe(true);
+  });
+
+  it("after the lock it reads the request, the requester, the four parts of the snapshot, then updates, then logs", async () => {
+    const { grant } = await requestGrant(arjun, "leave.approve");
+    queueApproval();
+
+    await approveLeave(grant, NOW);
+
+    const order = fake.queries.map((q) => q.text);
+    expect(order).toHaveLength(9);
+    expect(order[0]).toContain(LOCK);
+    expect(order[1]).toContain(REQUESTS_READ);
+    expect(order[1]).toContain("where id = $1");
+    expect(order[2]).toContain(EMPLOYEES_READ);
+    expect(order[3]).toContain(TYPES_READ);
+    expect(order[4]).toContain(ALLOCATIONS_READ);
+    expect(order[5]).toContain(REQUESTS_READ);
+    expect(order[5]).toContain("where employee_id = $1");
+    expect(order[6]).toContain(HOLIDAYS_READ);
+    expect(order[7]).toContain(REQUEST_UPDATE);
+    expect(order[8]).toContain(LOG_INSERT);
+  });
+
+  it.each([
+    ["a pending request that fits (saved)", () => queueApproval(), 9, { ok: true, requestId: SARAS_REQUEST_ID }],
+    [
+      "a request over the balance (refused)",
+      () => queueApproval({ allocations: [{ leaveTypeId: ANNUAL_ID, year: 2026, days: "2.0" }] }),
+      7,
+      { ok: false, formError: "approve_over_balance" },
+    ],
+  ])(
+    "%s: each query on the transaction's handle is answered before the next one starts",
+    async (_name, queue, queryCount, expected) => {
+      const { grant } = await requestGrant(arjun, "leave.approve");
+      queue();
+
+      const { count, restore } = countWaitingQueries();
+      try {
+        const result = await approveLeave(grant, NOW);
+        expect(result).toMatchObject(expected);
+      } finally {
+        restore();
+      }
+
+      // Saved: the lock, the request, the requester, four snapshot reads, the update and the log
+      // row. Refused: the same reads, and no write.
+      expect(fake.queries).toHaveLength(queryCount);
+      expect(count.most).toBe(1);
+    },
+  );
+
+  it("a request that is no longer there: after the lock and the request read it reads nothing more", async () => {
+    const { grant } = await requestGrant(arjun, "leave.approve");
+
+    const result = await approveLeave(grant, NOW);
+
+    expect(result).toEqual({ ok: false, fieldErrors: {}, formError: "not_found" });
+    const order = fake.queries.map((q) => q.text);
+    expect(order).toHaveLength(2);
+    expect(order[0]).toContain(LOCK);
+    expect(order[1]).toContain(REQUESTS_READ);
+    expect(fake.queriesWith(EMPLOYEES_READ)).toHaveLength(0);
+    for (const read of SNAPSHOT_ONLY_READS) expect(fake.queriesWith(read)).toHaveLength(0);
+    expect(fake.transactions[0].state).toBe("rolled_back");
+  });
+});
+
+describe("approveLeave: what it reads, writes and logs", () => {
+  it("a pending request that fits: one update of the decision columns, where its status is still pending, and one log row", async () => {
+    const { grant } = await requestGrant(arjun, "leave.approve");
+    queueApproval();
+
+    const result = await approveLeave(grant, NOW);
+
+    expect(result).toEqual({ ok: true, requestId: SARAS_REQUEST_ID });
+
+    // Only the columns in `set`, and decided_by is the grant's user.
+    const updates = fake.queriesWith(REQUEST_UPDATE);
+    expect(updates).toHaveLength(1);
+    expect(updates[0].text).toBe(
+      "update leave_requests set status = $1, decided_by = $2, decided_at = $3 where id = $4 and status = $5",
+    );
+    expect(updates[0].values).toEqual(["approved", grant.user.id, NOW, SARAS_REQUEST_ID, "pending"]);
+    expect(grant.user.id).toBe(ARJUN_ID);
+
+    // Exactly one log row: Arjun is the actor; status, decided_by and decided_at before and after.
+    const logInserts = fake.queriesWith(LOG_INSERT);
+    expect(logInserts).toHaveLength(1);
+    expect(logInserts[0].values).toEqual([
+      ARJUN_ID,
+      "leave.approve",
+      "leave_request",
+      SARAS_REQUEST_ID,
+      { json: { status: "pending", decided_by: null, decided_at: null } },
+      { json: { status: "approved", decided_by: ARJUN_ID, decided_at: NOW } },
+    ]);
+
+    expect(writes()).toHaveLength(2);
+    const handle = fake.transactions[0].handle;
+    expect(updates[0].handle).toBe(handle);
+    expect(logInserts[0].handle).toBe(handle);
+    expect(fake.transactions[0].state).toBe("committed");
+  });
+
+  it("the row read and updated is the grant's request, as stored, whatever letter case was typed", async () => {
+    const { grant } = await requestGrant(arjun, "leave.approve", SARAS_REQUEST_ID.toUpperCase());
+    queueApproval();
+
+    const result = await approveLeave(grant, NOW);
+
+    expect(result).toEqual({ ok: true, requestId: SARAS_REQUEST_ID });
+    const [requestRead] = fake.queriesWith("where id = $1");
+    expect(requestRead.text).toContain(REQUESTS_READ);
+    expect(requestRead.values).toEqual([SARAS_REQUEST_ID]);
+    const [update] = fake.queriesWith(REQUEST_UPDATE);
+    expect(update.values[3]).toBe(SARAS_REQUEST_ID);
+    const [logInsert] = fake.queriesWith(LOG_INSERT);
+    expect(logInsert.values[3]).toBe(SARAS_REQUEST_ID);
+  });
+
+  it("reads the requester and the snapshot for the request's employee, never for the one deciding", async () => {
+    const { grant } = await requestGrant(arjun, "leave.approve");
+    queueApproval();
+
+    await approveLeave(grant, NOW);
+
+    const [requesterRead] = fake.queriesWith(EMPLOYEES_READ);
+    expect(requesterRead.text).toContain("status");
+    expect(requesterRead.text).toContain("full_name");
+    expect(requesterRead.values).toEqual([SARA_ID]);
+    for (const read of [ALLOCATIONS_READ, "where employee_id = $1"]) {
+      const [query] = fake.queriesWith(read);
+      expect(query.values).toEqual([SARA_ID]);
+    }
+    expect(JSON.stringify(fake.queries.slice(1, -2).map((q) => q.values))).not.toContain(ARJUN_ID);
+  });
+
+  it.each([
+    ["a request in 2025, decided in January 2026", "2025-12-29", "2025-12-31", "2026-01-05T09:00:00.000Z", ["2025", "2026"], "2027"],
+    ["a request in 2025, decided in 2027", "2025-12-29", "2025-12-31", "2027-02-01T09:00:00.000Z", ["2025", "2026"], "2027"],
+    ["a request in 2027, decided in December 2026", "2027-01-04", "2027-01-05", NOW, ["2027", "2028"], "2026"],
+  ])(
+    "%s: the holiday read is for the request's own year and the year after, whatever now is",
+    async (_name, startDate, endDate, now, years, notRead) => {
+      const { grant } = await requestGrant(arjun, "leave.approve");
+      queueApproval({ request: storedRequest(SARAS_REQUEST_ID, startDate, endDate, "pending"), allocations: [] });
+
+      const result = await approveLeave(grant, now);
+
+      expect(result).toEqual({ ok: true, requestId: SARAS_REQUEST_ID });
+      const holidaysReads = fake.queriesWith(HOLIDAYS_READ);
+      expect(holidaysReads).toHaveLength(1);
+      expect(holidaysReads[0].text).toContain("holiday_date::text");
+      const sent = JSON.stringify(holidaysReads[0].values);
+      for (const year of years) expect(sent).toContain(year);
+      expect(sent).not.toContain(notRead);
+    },
+  );
+
+  it("counts the request's days with the holidays it read, against the allocation of the request's year", async () => {
+    // Monday 29 to Wednesday 31 December 2025 is 3 working days; 2 with 31 December as a holiday.
+    // Sara had 2 days of Annual leave in 2025 and none in 2026.
+    const request = storedRequest(SARAS_REQUEST_ID, "2025-12-29", "2025-12-31", "pending");
+    const allocations = [
+      { leaveTypeId: ANNUAL_ID, year: 2025, days: "2.0" },
+      { leaveTypeId: ANNUAL_ID, year: 2026, days: "0.0" },
+    ];
+    const now = "2026-01-05T09:00:00.000Z";
+
+    const { grant } = await requestGrant(arjun, "leave.approve");
+    queueApproval({ request, allocations, holidays: [{ date: "2025-12-31" }] });
+    expect(await approveLeave(grant, now)).toEqual({ ok: true, requestId: SARAS_REQUEST_ID });
+
+    fake.reset();
+    queueApproval({ request, allocations, holidays: [] });
+    expect(await approveLeave(grant, now)).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "approve_over_balance",
+      details: { firstName: "Sara", typeName: "Annual", year: 2025, available: 2, needed: 3 },
+    });
+    expect(writes()).toEqual([]);
+  });
+
+  it.each([
+    ["a request that is no longer there", () => {}, { formError: "not_found" }],
+    [
+      "an approved request",
+      () => queueApproval({ request: storedRequest(SARAS_REQUEST_ID, "2026-12-07", "2026-12-09", "approved") }),
+      { formError: "not_pending" },
+    ],
+    [
+      "a rejected request",
+      () => queueApproval({ request: storedRequest(SARAS_REQUEST_ID, "2026-12-07", "2026-12-09", "rejected") }),
+      { formError: "not_pending" },
+    ],
+    [
+      "a cancelled request",
+      () => queueApproval({ request: storedRequest(SARAS_REQUEST_ID, "2026-12-07", "2026-12-09", "cancelled") }),
+      { formError: "not_pending" },
+    ],
+    [
+      "a requester who has exited",
+      () => queueApproval({ requester: { status: "exited", fullName: "Sara Khan" } }),
+      { formError: "requester_exited", details: { firstName: "Sara" } },
+    ],
+    [
+      "a stored request whose requester is the one deciding",
+      () =>
+        queueApproval({
+          request: { ...storedRequest(SARAS_REQUEST_ID, "2026-12-07", "2026-12-09", "pending"), employeeId: ARJUN_ID },
+          requester: { status: "active", fullName: "Arjun Mehta" },
+        }),
+      { formError: "no_access" },
+    ],
+    [
+      "a request over the balance",
+      () => queueApproval({ allocations: [{ leaveTypeId: ANNUAL_ID, year: 2026, days: "2.0" }] }),
+      {
+        formError: "approve_over_balance",
+        details: { firstName: "Sara", typeName: "Annual", year: 2026, available: 2, needed: 3 },
+      },
+    ],
+  ])(
+    "a refusal (%s) runs no update, writes no log row, rolls back, and returns the refusal",
+    async (_name, queue, refusal) => {
+      const { grant } = await requestGrant(arjun, "leave.approve");
+      queue();
+
+      const result = await approveLeave(grant, NOW);
+
+      expect(result).toEqual({ ok: false, fieldErrors: {}, ...refusal });
+      expect(writes()).toEqual([]);
+      expect(fake.queriesWith(REQUEST_UPDATE)).toHaveLength(0);
+      expect(fake.queriesWith(LOG_INSERT)).toHaveLength(0);
+      expect(fake.transactions).toHaveLength(1);
+      expect(fake.transactions[0].state).toBe("rolled_back");
+    },
+  );
+
+  it("two approvals one after the other, for two requests that together don't fit: the second is refused and writes nothing", async () => {
+    // Sara has 3 days of Annual leave in 2026 and two pending requests of 2 days each.
+    const first = storedRequest(SARAS_REQUEST_ID, "2026-12-07", "2026-12-08", "pending");
+    const second = storedRequest(SARAS_OTHER_REQUEST_ID, "2026-12-09", "2026-12-10", "pending");
+    const allocations = [{ leaveTypeId: ANNUAL_ID, year: 2026, days: "3.0" }];
+
+    // The first fits: 0 used + 2 ≤ 3.
+    const firstGrant = await grantOn(arjun, "leave.approve", SARAS_REQUEST_ID);
+    queueApproval({ request: first, allocations, requests: [first, second] });
+    expect(await approveLeave(firstGrant, NOW)).toEqual({ ok: true, requestId: SARAS_REQUEST_ID });
+    expect(fake.queriesWith(REQUEST_UPDATE)).toHaveLength(1);
+    expect(fake.queriesWith(LOG_INSERT)).toHaveLength(1);
+    expect(fake.transactions[0].state).toBe("committed");
+
+    // The second, given rows that show the first as approved: 2 used + 2 > 3.
+    fake.reset();
+    const approvedFirst = { ...first, status: "approved", decidedBy: ARJUN_ID, decidedAt: NOW };
+    const secondGrant = await grantOn(arjun, "leave.approve", SARAS_OTHER_REQUEST_ID);
+    queueApproval({ request: second, allocations, requests: [approvedFirst, second] });
+
+    const result = await approveLeave(secondGrant, NOW);
+
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "approve_over_balance",
+      details: { firstName: "Sara", typeName: "Annual", year: 2026, available: 1, needed: 2 },
+    });
+    expect(fake.queriesWith("where id = $1")[0].values).toEqual([SARAS_OTHER_REQUEST_ID]);
+    expect(writes()).toEqual([]);
+    expect(fake.queriesWith(LOG_INSERT)).toHaveLength(0);
+    expect(fake.transactions).toHaveLength(1);
+    expect(fake.transactions[0].state).toBe("rolled_back");
+  });
+});
+
+describe("rejectLeave: one transaction, one query at a time", () => {
+  it.each([
+    ["a pending request with a comment (saved)", () => queueRejection(), { comment: "Busy week" }],
+    ["no comment (refused)", () => queueRejection(), {}],
+    ["a request that is no longer there (refused)", () => {}, { comment: "Busy week" }],
+  ])(
+    "%s: the lock is the first query, and every query ran through the transaction's handle",
+    async (_name, queue, input) => {
+      const { grant } = await requestGrant(arjun, "leave.reject");
+      queue();
+
+      await rejectLeave(grant, input, NOW);
+
+      expect(fake.transactions).toHaveLength(1);
+      const handle = fake.transactions[0].handle;
+      const [first] = fake.queries;
+      expect(first.text).toBe("select pg_advisory_xact_lock(7003)");
+      expect(first.handle).toBe(handle);
+      expect(fake.queriesWith(LOCK)).toHaveLength(1);
+      // None through the shared client.
+      expect(fake.queries.every((q) => q.handle === handle)).toBe(true);
+    },
+  );
+
+  it("after the lock it reads the request, then the requester, then updates, then logs: five queries and no snapshot", async () => {
+    const { grant } = await requestGrant(arjun, "leave.reject");
+    queueRejection();
+
+    await rejectLeave(grant, { comment: "Busy week" }, NOW);
+
+    const order = fake.queries.map((q) => q.text);
+    expect(order).toHaveLength(5);
+    expect(order[0]).toContain(LOCK);
+    expect(order[1]).toContain(REQUESTS_READ);
+    expect(order[1]).toContain("where id = $1");
+    expect(order[2]).toContain(EMPLOYEES_READ);
+    expect(order[3]).toContain(REQUEST_UPDATE);
+    expect(order[4]).toContain(LOG_INSERT);
+    // A rejection has no balance check, so it reads no snapshot.
+    for (const read of SNAPSHOT_ONLY_READS) expect(fake.queriesWith(read)).toHaveLength(0);
+  });
+
+  it("each query on the transaction's handle is answered before the next one starts", async () => {
+    const { grant } = await requestGrant(arjun, "leave.reject");
+    queueRejection();
+
+    const { count, restore } = countWaitingQueries();
+    try {
+      const result = await rejectLeave(grant, { comment: "Busy week" }, NOW);
+      expect(result).toEqual({ ok: true, requestId: SARAS_REQUEST_ID });
+    } finally {
+      restore();
+    }
+
+    // The lock, the request, the requester, the update and the log row.
+    expect(fake.queries).toHaveLength(5);
+    expect(count.most).toBe(1);
+  });
+
+  it("a request that is no longer there: after the lock and the request read it reads nothing more", async () => {
+    const { grant } = await requestGrant(arjun, "leave.reject");
+
+    const result = await rejectLeave(grant, { comment: "Busy week" }, NOW);
+
+    expect(result).toEqual({ ok: false, fieldErrors: {}, formError: "not_found" });
+    expect(fake.queries).toHaveLength(2);
+    expect(fake.queriesWith(EMPLOYEES_READ)).toHaveLength(0);
+    expect(fake.transactions[0].state).toBe("rolled_back");
+  });
+});
+
+describe("rejectLeave: what it reads, writes and logs", () => {
+  it("a pending request with a comment: one update of the decision columns and the comment, where its status is still pending, and one log row", async () => {
+    const { grant } = await requestGrant(arjun, "leave.reject");
+    queueRejection();
+
+    const result = await rejectLeave(grant, { comment: "  Busy week  " }, NOW);
+
+    expect(result).toEqual({ ok: true, requestId: SARAS_REQUEST_ID });
+
+    // Only the columns in `set`, the comment trimmed, and decided_by is the grant's user.
+    const updates = fake.queriesWith(REQUEST_UPDATE);
+    expect(updates).toHaveLength(1);
+    expect(updates[0].text).toBe(
+      "update leave_requests set status = $1, decided_by = $2, decided_at = $3, decision_comment = $4 where id = $5 and status = $6",
+    );
+    expect(updates[0].values).toEqual(["rejected", grant.user.id, NOW, "Busy week", SARAS_REQUEST_ID, "pending"]);
+    expect(grant.user.id).toBe(ARJUN_ID);
+
+    // Exactly one log row: Arjun is the actor; the four decision fields before and after.
+    const logInserts = fake.queriesWith(LOG_INSERT);
+    expect(logInserts).toHaveLength(1);
+    expect(logInserts[0].values).toEqual([
+      ARJUN_ID,
+      "leave.reject",
+      "leave_request",
+      SARAS_REQUEST_ID,
+      { json: { status: "pending", decided_by: null, decided_at: null, decision_comment: null } },
+      { json: { status: "rejected", decided_by: ARJUN_ID, decided_at: NOW, decision_comment: "Busy week" } },
+    ]);
+
+    expect(writes()).toHaveLength(2);
+    const handle = fake.transactions[0].handle;
+    expect(updates[0].handle).toBe(handle);
+    expect(logInserts[0].handle).toBe(handle);
+    expect(fake.transactions[0].state).toBe("committed");
+  });
+
+  it("the row read and updated is the grant's request, as stored, whatever letter case was typed", async () => {
+    const { grant } = await requestGrant(arjun, "leave.reject", SARAS_REQUEST_ID.toUpperCase());
+    queueRejection();
+
+    const result = await rejectLeave(grant, { comment: "Busy week" }, NOW);
+
+    expect(result).toEqual({ ok: true, requestId: SARAS_REQUEST_ID });
+    const [requestRead] = fake.queriesWith("where id = $1");
+    expect(requestRead.text).toContain(REQUESTS_READ);
+    expect(requestRead.values).toEqual([SARAS_REQUEST_ID]);
+    const [update] = fake.queriesWith(REQUEST_UPDATE);
+    expect(update.values[4]).toBe(SARAS_REQUEST_ID);
+    const [logInsert] = fake.queriesWith(LOG_INSERT);
+    expect(logInsert.values[3]).toBe(SARAS_REQUEST_ID);
+  });
+
+  it("reads the requester for the request's employee, never for the one deciding", async () => {
+    const { grant } = await requestGrant(arjun, "leave.reject");
+    queueRejection();
+
+    await rejectLeave(grant, { comment: "Busy week" }, NOW);
+
+    const [requesterRead] = fake.queriesWith(EMPLOYEES_READ);
+    expect(requesterRead.text).toContain("status");
+    expect(requesterRead.text).toContain("full_name");
+    expect(requesterRead.values).toEqual([SARA_ID]);
+  });
+
+  it.each([
+    ["a request that is no longer there", () => {}, { comment: "Busy week" }, { fieldErrors: {}, formError: "not_found" }],
+    ["an approved request", () => queueRejection("approved"), { comment: "Busy week" }, { fieldErrors: {}, formError: "not_pending" }],
+    ["a rejected request", () => queueRejection("rejected"), { comment: "Busy week" }, { fieldErrors: {}, formError: "not_pending" }],
+    ["a cancelled request", () => queueRejection("cancelled"), { comment: "Busy week" }, { fieldErrors: {}, formError: "not_pending" }],
+    [
+      "a requester who has exited",
+      () => queueRejection("pending", "exited"),
+      { comment: "Busy week" },
+      { fieldErrors: {}, formError: "requester_exited", details: { firstName: "Sara" } },
+    ],
+    [
+      "a stored request whose requester is the one deciding",
+      () => {
+        fake.queueRows(REQUESTS_READ, [
+          { ...storedRequest(SARAS_REQUEST_ID, "2026-12-07", "2026-12-09", "pending"), employeeId: ARJUN_ID },
+        ]);
+        queueRequester("active", "Arjun Mehta");
+      },
+      { comment: "Busy week" },
+      { fieldErrors: {}, formError: "no_access" },
+    ],
+    ["no comment", () => queueRejection(), {}, { fieldErrors: { comment: "comment_required" } }],
+    ["a comment of spaces only", () => queueRejection(), { comment: "   " }, { fieldErrors: { comment: "comment_required" } }],
+  ])(
+    "a refusal (%s) runs no update, writes no log row, rolls back, and returns the refusal",
+    async (_name, queue, input, refusal) => {
+      const { grant } = await requestGrant(arjun, "leave.reject");
+      queue();
+
+      const result = await rejectLeave(grant, input, NOW);
+
+      expect(result).toEqual({ ok: false, ...refusal });
       expect(writes()).toEqual([]);
       expect(fake.queriesWith(REQUEST_UPDATE)).toHaveLength(0);
       expect(fake.queriesWith(LOG_INSERT)).toHaveLength(0);
