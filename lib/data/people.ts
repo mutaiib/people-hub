@@ -172,28 +172,37 @@ type EmployeeForEdit = {
   phone: string | null;
   emergencyContact: string | null;
   status: EmployeeStatus;
+  /** The current manager's full name; null with no manager (B6). */
+  managerName: string | null;
+  /** The current manager's job title; null with no manager (B6). */
+  managerJobTitle: string | null;
 };
 
 /**
  * The granted person's editable fields, plus their status, or null if there is no such person.
- * The edit page fills its form from these and shows no form for an Exited person.
+ * The edit page fills its form from these and shows no form for an Exited person. It also gets the
+ * current manager's name and job title, from the same query, so it can keep a manager who is no
+ * longer a valid choice in the list with no second read (B6).
  */
 export async function getEmployeeForEdit(grant: Grant): Promise<EmployeeForEdit | null> {
   const id = grantedEmployeeId(grant, "employee.edit");
   const rows = await sql<EmployeeForEdit[]>`
     select
-      full_name as "fullName",
-      work_email as "workEmail",
-      job_title as "jobTitle",
-      department_id as "departmentId",
-      manager_id as "managerId",
-      role,
-      join_date::text as "joinDate",
-      phone,
-      emergency_contact as "emergencyContact",
-      status
-    from employees
-    where id = ${id}
+      e.full_name as "fullName",
+      e.work_email as "workEmail",
+      e.job_title as "jobTitle",
+      e.department_id as "departmentId",
+      e.manager_id as "managerId",
+      e.role,
+      e.join_date::text as "joinDate",
+      e.phone,
+      e.emergency_contact as "emergencyContact",
+      e.status,
+      m.full_name as "managerName",
+      m.job_title as "managerJobTitle"
+    from employees e
+    left join employees m on m.id = e.manager_id
+    where e.id = ${id}
   `;
   return rows[0] ?? null;
 }

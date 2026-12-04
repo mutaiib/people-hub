@@ -28,16 +28,6 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return { title: EDIT_TEXT.title(person.fullName) };
 }
 
-/** The person's current manager as a choice, read with its own target and grant. */
-async function readCurrentManager(managerId: string) {
-  const target = await employeeTarget(managerId);
-  if (!target) return null;
-  const gate = await authorize("employee.view", target);
-  if (!gate.ok) return null;
-  const manager = await getProfile(gate.grant);
-  return manager ? { id: manager.id, fullName: manager.fullName, jobTitle: manager.jobTitle } : null;
-}
-
 export default async function EditEmployeePage({ params }: { params: Params }) {
   const { id } = await params;
   const target = await employeeTarget(id);
@@ -75,12 +65,10 @@ export default async function EditEmployeePage({ params }: { params: Params }) {
   // Not the person themselves. Their current manager stays listed even if no longer a valid choice,
   // so opening and saving the form changes nothing.
   const managers = choices.filter((choice) => choice.id !== target.employeeId);
-  if (person.managerId && !managers.some((choice) => choice.id === person.managerId)) {
-    const current = await readCurrentManager(person.managerId);
-    if (current) {
-      managers.push(current);
-      managers.sort((a, b) => a.fullName.localeCompare(b.fullName));
-    }
+  const { managerId, managerName, managerJobTitle } = person;
+  if (managerId && managerName && managerJobTitle && !managers.some((choice) => choice.id === managerId)) {
+    managers.push({ id: managerId, fullName: managerName, jobTitle: managerJobTitle });
+    managers.sort((a, b) => a.fullName.localeCompare(b.fullName));
   }
 
   return (

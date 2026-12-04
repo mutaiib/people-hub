@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { decideAdd, decideEdit, type EmployeeRow, type Snapshot } from "@/lib/domain/people-decisions";
+import {
+  decideAdd,
+  decideEdit,
+  decideExit,
+  decideOwnContact,
+  type EmployeeRow,
+  type Snapshot,
+} from "@/lib/domain/people-decisions";
 import type { TemplateTask } from "@/lib/domain/onboarding-copy";
 
 // One pure decision per people change: the errors, or exactly what to write and log
@@ -190,7 +197,8 @@ describe("decideAdd", () => {
 //   │   └── Kabir (Manager)
 //   ├── Meera (Manager)
 //   │   ├── Kiran (Employee)
-//   │   ├── Lina (Employee)
+//   │   ├── Lina (Employee): old data, someone still reports to her
+//   │   │   └── Zoe (Employee)
 //   │   └── Omar (Employee, Exited)
 //   ├── Tara (Manager)
 //   │   └── Uma (Employee, Exited)
@@ -205,6 +213,7 @@ const editPeople: SnapshotPerson[] = [
   person("meera", "Meera Iyer", "meera.iyer@company.com", "priya", "manager"),
   person("kiran", "Kiran Rao", "kiran.rao@company.com", "meera", "employee"),
   person("lina", "Lina Das", "lina.das@company.com", "meera", "employee"),
+  person("zoe", "Zoe Fernandes", "zoe.fernandes@company.com", "lina", "employee"),
   person("omar", "Omar Ali", "omar.ali@company.com", "meera", "employee", "exited"),
   person("tara", "Tara Joshi", "tara.joshi@company.com", "priya", "manager"),
   person("uma", "Uma Patel", "uma.patel@company.com", "tara", "employee", "exited"),
@@ -278,7 +287,7 @@ describe("decideEdit", () => {
       ok: false,
       fieldErrors: {},
       formError: "exited_read_only",
-      names: { first: "Ravi Nair" },
+      names: { exited_read_only: { first: "Ravi Nair" } },
     });
   });
 
@@ -361,7 +370,7 @@ describe("decideEdit", () => {
     expect(decideEdit(priya, { ...form(priya), managerId: "kabir" }, editSnapshot)).toEqual({
       ok: false,
       fieldErrors: { managerId: "manager_loop" },
-      names: { first: "Kabir Singh", last: "Priya Sharma" },
+      names: { manager_loop: { first: "Kabir Singh", last: "Priya Sharma" } },
     });
   });
 
@@ -389,7 +398,7 @@ describe("decideEdit", () => {
     expect(decideEdit(priya, { ...form(priya), role: "employee" }, editSnapshot)).toEqual({
       ok: false,
       fieldErrors: { role: "role_has_reports" },
-      names: { first: "Priya", count: 3 },
+      names: { role_has_reports: { first: "Priya Sharma", count: 3 } },
     });
   });
 
@@ -416,7 +425,55 @@ describe("decideEdit", () => {
     expect(decideEdit(meera, { ...form(meera), role: "employee" }, editSnapshot)).toEqual({
       ok: false,
       fieldErrors: { role: "role_has_reports" },
-      names: { first: "Meera", count: 2 },
+      names: { role_has_reports: { first: "Meera Iyer", count: 2 } },
+    });
+  });
+
+  it("gives a loop and a role change with reports in one save each their own names (B6)", () => {
+    // The Vikram case: Arjun's manager set to Kabir, who reports to Arjun, and his role set to
+    // Employee while Sara and Kabir report to him.
+    const arjun = row("arjun");
+
+    expect(decideEdit(arjun, { ...form(arjun), managerId: "kabir", role: "employee" }, editSnapshot)).toEqual({
+      ok: false,
+      fieldErrors: { managerId: "manager_loop", role: "role_has_reports" },
+      names: {
+        manager_loop: { first: "Kabir Singh", last: "Arjun Mehta" },
+        role_has_reports: { first: "Arjun Mehta", count: 2 },
+      },
+    });
+  });
+
+  it("accepts a job title change for an Employee who already has reports, role unchanged (B6)", () => {
+    const lina = row("lina");
+
+    expect(decideEdit(lina, { ...form(lina), jobTitle: "Team Lead" }, editSnapshot)).toEqual({
+      ok: true,
+      changed: true,
+      set: { job_title: "Team Lead" },
+      log: {
+        action: "employee.edit",
+        entityType: "employee",
+        entityId: "lina",
+        before: { job_title: "Team member" },
+        after: { job_title: "Team Lead" },
+      },
+    });
+  });
+
+  it("names the person by the stored name when a refused save also types a new name (B6)", () => {
+    const meera = row("meera");
+    const arjun = row("arjun");
+
+    expect(decideEdit(meera, { ...form(meera), fullName: "Meera Menon", role: "employee" }, editSnapshot)).toEqual({
+      ok: false,
+      fieldErrors: { role: "role_has_reports" },
+      names: { role_has_reports: { first: "Meera Iyer", count: 2 } },
+    });
+    expect(decideEdit(arjun, { ...form(arjun), fullName: "Arjun Kapoor", managerId: "kabir" }, editSnapshot)).toEqual({
+      ok: false,
+      fieldErrors: { managerId: "manager_loop" },
+      names: { manager_loop: { first: "Kabir Singh", last: "Arjun Mehta" } },
     });
   });
 
@@ -460,5 +517,221 @@ describe("decideEdit", () => {
         managerId: "manager_not_allowed",
       },
     });
+  });
+});
+
+// decideExit(current, directReportCount, today): HR exits one person (contracts/changes.md §2
+// "exitEmployee" and §3; research.md 8; data-model.md "employees: what each change sets" and
+// "activity_log"; FR-019 to FR-022; ER-1, ER-4, DA-2). The count is the one countDirectReports
+// gives (Exited reports left out, B3); here it is passed in. `today` is passed in too: a date that
+// is not today shows the clock is never read.
+
+const EXIT_DAY = "2027-03-15";
+
+describe("decideExit", () => {
+  it("refuses when there is no such person: not_found", () => {
+    expect(decideExit(null, 0, EXIT_DAY)).toEqual({ ok: false, fieldErrors: {}, formError: "not_found" });
+  });
+
+  it("refuses a person who is already Exited: already_exited with the full name", () => {
+    expect(decideExit(row("ravi"), 0, EXIT_DAY)).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "already_exited",
+      names: { already_exited: { first: "Ravi Nair" } },
+    });
+  });
+
+  it("refuses an Exited person with 2 reports as already_exited, not exit_has_reports (B2 order)", () => {
+    expect(decideExit(row("ravi"), 2, EXIT_DAY)).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "already_exited",
+      names: { already_exited: { first: "Ravi Nair" } },
+    });
+  });
+
+  it.each([
+    ["1 report", "arjun", 1, "Arjun Mehta"],
+    ["12 reports", "meera", 12, "Meera Iyer"],
+  ])("refuses a person with %s: exit_has_reports with the full name and the count", (_name, id, count, fullName) => {
+    expect(decideExit(row(id), count, EXIT_DAY)).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "exit_has_reports",
+      names: { exit_has_reports: { first: fullName, count } },
+    });
+  });
+
+  it("exits a person with 0 reports: status, exit date today, the two sign-in list fields cleared", () => {
+    expect(decideExit(sara, 0, EXIT_DAY)).toEqual({
+      ok: true,
+      set: { status: "exited", exit_date: EXIT_DAY, demo_login_order: null, demo_login_note: null },
+      log: {
+        action: "employee.exit",
+        entityType: "employee",
+        entityId: "sara",
+        // Not on the sign-in list: the two cleared fields did not change, so the log leaves them out.
+        before: { status: "active", exit_date: null },
+        after: { status: "exited", exit_date: EXIT_DAY },
+      },
+    });
+  });
+
+  it("logs the sign-in list fields when they were set, and does not change the stored row", () => {
+    const current = Object.freeze(row("sara", { demo_login_order: 3, demo_login_note: "Employee" }));
+    const copy = { ...current };
+
+    expect(decideExit(current, 0, EXIT_DAY)).toEqual({
+      ok: true,
+      set: { status: "exited", exit_date: EXIT_DAY, demo_login_order: null, demo_login_note: null },
+      log: {
+        action: "employee.exit",
+        entityType: "employee",
+        entityId: "sara",
+        before: { status: "active", exit_date: null, demo_login_order: 3, demo_login_note: "Employee" },
+        after: { status: "exited", exit_date: EXIT_DAY, demo_login_order: null, demo_login_note: null },
+      },
+    });
+    expect(current).toEqual(copy);
+  });
+
+  it("exits an Onboarding person with 0 reports", () => {
+    const decision = decideExit(row("kiran", { status: "onboarding" }), 0, EXIT_DAY);
+
+    expect(decision).toMatchObject({
+      ok: true,
+      set: { status: "exited", exit_date: EXIT_DAY },
+      log: { before: { status: "onboarding", exit_date: null }, after: { status: "exited", exit_date: EXIT_DAY } },
+    });
+  });
+});
+
+// decideOwnContact(current, raw): a person changes their own phone and emergency contact, and
+// nothing else (contracts/changes.md §2 "editOwnContact" and §3; data-model.md "employees: what
+// each change sets", "Field rules" and "activity_log"; FR-027, FR-028, FR-033, FR-035, FR-036; ER-3,
+// DA-2). `current` is the person's stored row, loaded under the people lock.
+
+/** The contact form as it opens: the two fields filled in from the stored row. */
+function contactForm(current: EmployeeRow): Record<string, string> {
+  return { phone: current.phone ?? "", emergencyContact: current.emergency_contact ?? "" };
+}
+
+describe("decideOwnContact", () => {
+  it("saves a new phone: set and log hold only phone", () => {
+    expect(decideOwnContact(sara, { ...contactForm(sara), phone: "+91 98000 00099" })).toEqual({
+      ok: true,
+      changed: true,
+      set: { phone: "+91 98000 00099" },
+      log: {
+        action: "employee.edit_own_contact",
+        entityType: "employee",
+        entityId: "sara",
+        before: { phone: "+91 98000 00003" },
+        after: { phone: "+91 98000 00099" },
+      },
+    });
+  });
+
+  it("saves a new emergency contact: set and log hold only emergency_contact", () => {
+    expect(decideOwnContact(sara, { ...contactForm(sara), emergencyContact: "  Ali Khan, +91 98000 00004 " })).toEqual({
+      ok: true,
+      changed: true,
+      set: { emergency_contact: "Ali Khan, +91 98000 00004" },
+      log: {
+        action: "employee.edit_own_contact",
+        entityType: "employee",
+        entityId: "sara",
+        before: { emergency_contact: null },
+        after: { emergency_contact: "Ali Khan, +91 98000 00004" },
+      },
+    });
+  });
+
+  it("an emptied phone is stored as null, and both changes are logged", () => {
+    expect(decideOwnContact(priya, { phone: "", emergencyContact: "Raj Sharma, +91 98000 00012" })).toEqual({
+      ok: true,
+      changed: true,
+      set: { phone: null, emergency_contact: "Raj Sharma, +91 98000 00012" },
+      log: {
+        action: "employee.edit_own_contact",
+        entityType: "employee",
+        entityId: "priya",
+        before: { phone: "+91 98000 00001", emergency_contact: "Raj Sharma, +91 98000 00002" },
+        after: { phone: null, emergency_contact: "Raj Sharma, +91 98000 00012" },
+      },
+    });
+  });
+
+  it.each([
+    ["the form as it opens", contactForm(sara)],
+    ["the same values with spaces around them", { phone: " +91 98000 00003 ", emergencyContact: "  " }],
+    ["an empty field where nothing is stored, sent as missing", { phone: "+91 98000 00003" }],
+  ])("nothing changed (%s): changed false", (_name, raw) => {
+    expect(decideOwnContact(sara, raw)).toEqual({ ok: true, changed: false });
+  });
+
+  it("refuses a phone of 31 characters: phone_too_long", () => {
+    expect(decideOwnContact(sara, { ...contactForm(sara), phone: "1".repeat(31) })).toEqual({
+      ok: false,
+      fieldErrors: { phone: "phone_too_long" },
+    });
+  });
+
+  it("refuses with every field error at once", () => {
+    expect(decideOwnContact(sara, { phone: "1".repeat(31), emergencyContact: "x".repeat(201) })).toEqual({
+      ok: false,
+      fieldErrors: { phone: "phone_too_long", emergencyContact: "emergency_contact_too_long" },
+    });
+  });
+
+  it("ignores every other key in raw: job title, role, manager, status, name, email and ids", () => {
+    const raw = {
+      ...contactForm(sara),
+      phone: "+91 98000 00099",
+      jobTitle: "Chief Executive",
+      role: "hr_admin",
+      managerId: "none",
+      departmentId: "dept-hr",
+      status: "exited",
+      fullName: "Someone Else",
+      workEmail: "priya.sharma@company.com",
+      joinDate: "2020-01-01",
+      demo_login_order: "1",
+      id: "priya",
+      employeeId: "priya",
+      job_title: "Chief Executive",
+      updated_at: "2000-01-01",
+    };
+
+    const decision = decideOwnContact(sara, raw);
+
+    expect(decision).toEqual({
+      ok: true,
+      changed: true,
+      set: { phone: "+91 98000 00099" },
+      log: {
+        action: "employee.edit_own_contact",
+        entityType: "employee",
+        entityId: "sara",
+        before: { phone: "+91 98000 00003" },
+        after: { phone: "+91 98000 00099" },
+      },
+    });
+  });
+
+  it("other keys alone change nothing: changed false", () => {
+    expect(
+      decideOwnContact(sara, { ...contactForm(sara), jobTitle: "Chief Executive", role: "hr_admin", id: "priya" }),
+    ).toEqual({ ok: true, changed: false });
+  });
+
+  it("does not change the stored row", () => {
+    const current = Object.freeze({ ...sara });
+    const copy = { ...current };
+
+    decideOwnContact(current, { phone: "", emergencyContact: "Ali Khan" });
+
+    expect(current).toEqual(copy);
   });
 });

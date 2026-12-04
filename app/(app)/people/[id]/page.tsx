@@ -64,12 +64,23 @@ export default async function ProfilePage({
 
   const notice = readNotice((await searchParams).notice);
 
-  // Only decides whether the button shows: the edit page and its action ask the guard again.
+  // These only decide whether each button shows: each page and its action ask the guard again.
+  const isExited = person.status === "exited";
   const editGate = await authorize("employee.edit", target);
+  const exitGate = await authorize("employee.exit", target);
+  const ownContactGate = await authorize("employee.edit_own_contact", target);
+  const profileHref = `/people/${target.employeeId}`;
+  const buttons = [
+    editGate.ok && !isExited ? { label: PROFILE_TEXT.editButton, href: `${profileHref}/edit` } : null,
+    exitGate.ok && !isExited ? { label: PROFILE_TEXT.exitButton, href: `${profileHref}/exit` } : null,
+    ownContactGate.ok ? { label: PROFILE_TEXT.editContactButton, href: `${profileHref}/contact` } : null,
+  ].filter((button) => button !== null);
   const actions =
-    editGate.ok && person.status !== "exited" ? (
+    buttons.length > 0 ? (
       <HStack gap={3} wrap="wrap">
-        <Button label={PROFILE_TEXT.editButton} href={`/people/${target.employeeId}/edit`} />
+        {buttons.map((button) => (
+          <Button key={button.href} label={button.label} href={button.href} />
+        ))}
       </HStack>
     ) : undefined;
 

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGrant, authorize, employeeTarget } from "@/lib/auth/guard";
-import { addEmployee, editEmployee } from "@/lib/data/people-changes";
+import { addEmployee, editEmployee, editOwnContact, exitEmployee } from "@/lib/data/people-changes";
 import { can } from "@/lib/domain/permissions";
 import type { EmployeeRow } from "@/lib/domain/people-decisions";
 import type { FakeHelper } from "@/tests/helpers/fake-tx";
@@ -475,7 +475,7 @@ describe("editEmployee", () => {
       "an Exited person",
       { ...RAVI_ROW, status: "exited", exit_date: "2026-11-30" } as EmployeeRow,
       { ...formFor(RAVI_ROW), jobTitle: "Senior Developer" },
-      { ok: false, fieldErrors: {}, formError: "exited_read_only", names: { first: "Ravi Kumar" } },
+      { ok: false, fieldErrors: {}, formError: "exited_read_only", names: { exited_read_only: { first: "Ravi Kumar" } } },
     ],
   ])(
     "a refusal (%s) runs no update and no activity_log insert, rolls back, and returns the refusal",
@@ -574,6 +574,510 @@ describe("editEmployee", () => {
     await expect(
       editEmployee(grant, { ...formFor(RAVI_ROW), jobTitle: "Senior Developer" }),
     ).rejects.toMatchObject({ code: "23514", constraint_name: "employees_not_own_manager" });
+    expect(fake.queriesWith(LOG_INSERT)).toHaveLength(0);
+    expect(fake.transactions[0].state).toBe("rolled_back");
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// exitEmployee
+
+/** The company's date, passed in by the caller. Not today, so the test shows the clock is not read. */
+const EXIT_DAY = "2027-03-15";
+
+/** The query that loads everyone whose manager is the person being exited, Exited people included. */
+const REPORTS = "where manager_id =";
+
+/** A row the reports query returns, as it names its columns. */
+function reportRow(id: string, status: "onboarding" | "active" | "exited", managerId = MEERA_ID) {
+  return { id, managerId, role: "employee", status, fullName: `Person ${id.slice(0, 4)}` };
+}
+
+const ACTIVE_REPORT = reportRow("1a1a1a1a-1111-4111-8111-111111111111", "active");
+const EXITED_REPORT = reportRow("2b2b2b2b-2222-4222-8222-222222222222", "exited");
+
+/** The rows the exit's reads return: the person's own row (or none), then their reports. */
+function queueExit(current: EmployeeRow | null, reports: unknown[] = []) {
+  fake.queueRows(CURRENT_ROW, current === null ? [] : [current]);
+  fake.queueRows(REPORTS, reports);
+}
+
+describe("exitEmployee", () => {
+  it("a grant for another action throws before any query", async () => {
+    const grant = await priyasGrantFor(MEERA_ROW, "employee.edit");
+
+    await expect(exitEmployee(grant, EXIT_DAY)).rejects.toThrow(
+      'A grant for "employee.edit" was used where only [employee.exit] is allowed.',
+    );
+
+    expect(fake.queries).toHaveLength(0);
+    expect(fake.transactions).toHaveLength(0);
+  });
+
+  it("a grant whose target is not an employee throws before any query", async () => {
+    mocks.readSessionEmployeeId.mockResolvedValue(priya.id);
+    mocks.getSessionUser.mockResolvedValue(priya);
+    // The real can() refuses employee.exit on any other kind of target. Here it says yes once, so
+    // authorize() makes a real employee.exit grant whose only fault is its target.
+    vi.mocked(can).mockReturnValueOnce(true);
+    const result = await authorize("employee.exit", { kind: "none" });
+    if (!result.ok) throw new Error("authorize() should have made the grant");
+    expect(() => assertGrant(result.grant, "employee.exit")).not.toThrow();
+
+    await expect(exitEmployee(result.grant, EXIT_DAY)).rejects.toThrow(
+      'A grant for a "none" target was used where an employee is needed.',
+    );
+
+    expect(fake.queries).toHaveLength(0);
+    expect(fake.transactions).toHaveLength(0);
+  });
+
+  it.each([
+    ["a good exit", MEERA_ROW, []],
+    ["a refusal (reports)", MEERA_ROW, [ACTIVE_REPORT]],
+    ["a refusal (already Exited)", { ...MEERA_ROW, status: "exited", exit_date: "2026-11-30", demo_login_order: null, demo_login_note: null } as EmployeeRow, []],
+  ])("%s: the first query is the people lock, in the transaction", async (_name, current, reports) => {
+    const grant = await priyasGrantFor(MEERA_ROW, "employee.exit");
+    queueExit(current, reports);
+
+    await exitEmployee(grant, EXIT_DAY);
+
+    expect(fake.transactions).toHaveLength(1);
+    const [first] = fake.queries;
+    expect(first.text).toBe("select pg_advisory_xact_lock(7002)");
+    expect(first.handle).toBe(fake.transactions[0].handle);
+    expect(fake.queriesWith(LOCK)).toHaveLength(1);
+  });
+
+  it.each([
+    ["Ravi", RAVI_ROW],
+    ["Meera", MEERA_ROW],
+  ])("the row loaded and updated is the grant's target (%s)", async (_name, row) => {
+    const grant = await priyasGrantFor(row, "employee.exit");
+    queueExit(row);
+
+    const result = await exitEmployee(grant, EXIT_DAY);
+
+    expect(result).toEqual({ ok: true, employeeId: row.id, changed: true });
+    const handle = fake.transactions[0].handle;
+
+    // The person's row: after the lock, through the transaction, by the grant's id only, with
+    // dates read as YYYY-MM-DD text.
+    const loads = fake.queriesWith(CURRENT_ROW);
+    expect(loads).toHaveLength(1);
+    expect(loads[0].values).toEqual([row.id]);
+    expect(loads[0].handle).toBe(handle);
+    expect(fake.queries.indexOf(loads[0])).toBe(1);
+    expect(loads[0].text).toContain("join_date::text as join_date");
+    expect(loads[0].text).toContain("exit_date::text as exit_date");
+
+    // Their reports: after the lock, through the transaction, by the same id.
+    const reports = fake.queriesWith(REPORTS);
+    expect(reports).toHaveLength(1);
+    expect(reports[0].values).toEqual([row.id]);
+    expect(reports[0].handle).toBe(handle);
+    expect(fake.queries.indexOf(reports[0])).toBeGreaterThan(0);
+
+    // Updated by the same id, and logged against it.
+    const [update] = fake.queriesWith(EMPLOYEE_UPDATE);
+    expect(update.values.at(-1)).toBe(row.id);
+    const [logInsert] = fake.queriesWith(LOG_INSERT);
+    expect(logInsert.values[3]).toBe(row.id);
+  });
+
+  it("the reports query loads every person whose manager is this person, with no status filter (B3)", async () => {
+    const grant = await priyasGrantFor(MEERA_ROW, "employee.exit");
+    queueExit(MEERA_ROW);
+
+    await exitEmployee(grant, EXIT_DAY);
+
+    const [reports] = fake.queriesWith(REPORTS);
+    expect(reports.text).toContain("from employees where manager_id = $1");
+    expect(reports.text).not.toMatch(/\bwhere\b.*\bstatus\b/i);
+    // The fields countDirectReports reads, named as Person names them.
+    for (const column of ['manager_id as "managerId"', "role", "status", 'full_name as "fullName"']) {
+      expect(reports.text).toContain(column);
+    }
+  });
+
+  it.each([
+    [
+      "one Active and one Exited report: exit_has_reports with count 1 (B3)",
+      MEERA_ROW,
+      [ACTIVE_REPORT, EXITED_REPORT],
+      { ok: false, fieldErrors: {}, formError: "exit_has_reports", names: { exit_has_reports: { first: "Meera Iyer", count: 1 } } },
+    ],
+    [
+      "already Exited",
+      { ...MEERA_ROW, status: "exited", exit_date: "2026-11-30", demo_login_order: null, demo_login_note: null } as EmployeeRow,
+      [],
+      { ok: false, fieldErrors: {}, formError: "already_exited", names: { already_exited: { first: "Meera Iyer" } } },
+    ],
+    [
+      "no such person",
+      null,
+      [],
+      { ok: false, fieldErrors: {}, formError: "not_found" },
+    ],
+  ])(
+    "a refusal (%s) runs no update and no activity_log insert, rolls back, and returns the refusal",
+    async (_name, current, reports, expected) => {
+      const grant = await priyasGrantFor(MEERA_ROW, "employee.exit");
+      queueExit(current, reports);
+
+      const result = await exitEmployee(grant, EXIT_DAY);
+
+      expect(result).toEqual(expected);
+      expect(writes()).toEqual([]);
+      expect(fake.queriesWith(LOG_INSERT)).toHaveLength(0);
+      expect(fake.transactions[0].state).toBe("rolled_back");
+    },
+  );
+
+  it("the only report row loaded is Exited: the exit is saved (B3)", async () => {
+    const grant = await priyasGrantFor(MEERA_ROW, "employee.exit");
+    queueExit(MEERA_ROW, [EXITED_REPORT]);
+
+    const result = await exitEmployee(grant, EXIT_DAY);
+
+    expect(result).toEqual({ ok: true, employeeId: MEERA_ID, changed: true });
+    expect(fake.queriesWith(EMPLOYEE_UPDATE)).toHaveLength(1);
+    expect(fake.queriesWith(LOG_INSERT)).toHaveLength(1);
+    expect(fake.transactions[0].state).toBe("committed");
+  });
+
+  it("a good exit: one update employees that sets the four exit columns and updated_at, then one log insert, and no other table", async () => {
+    const grant = await priyasGrantFor(MEERA_ROW, "employee.exit");
+    queueExit(MEERA_ROW);
+
+    const result = await exitEmployee(grant, EXIT_DAY);
+
+    expect(result).toEqual({ ok: true, employeeId: MEERA_ID, changed: true });
+
+    // One update: the helper gets the four exit columns, and the statement adds updated_at.
+    const updates = fake.queriesWith(EMPLOYEE_UPDATE);
+    expect(updates).toHaveLength(1);
+    const [update] = updates;
+    expect(update.text).toBe("update employees set $1, updated_at = now() where id = $2");
+    const helper = update.values[0] as FakeHelper;
+    expect(helper.helper.first).toEqual({
+      status: "exited",
+      exit_date: EXIT_DAY,
+      demo_login_order: null,
+      demo_login_note: null,
+    });
+    expect(helper.helper.rest.flat()).toEqual(["status", "exit_date", "demo_login_order", "demo_login_note"]);
+    expect(update.values[1]).toBe(MEERA_ID);
+
+    // Exactly one log row. Meera is on the sign-in list, so the cleared fields are in it.
+    const logInserts = fake.queriesWith(LOG_INSERT);
+    expect(logInserts).toHaveLength(1);
+    expect(logInserts[0].values).toEqual([
+      PRIYA_ID,
+      "employee.exit",
+      "employee",
+      MEERA_ID,
+      { json: { status: "active", exit_date: null, demo_login_order: 2, demo_login_note: "Manager" } },
+      { json: { status: "exited", exit_date: EXIT_DAY, demo_login_order: null, demo_login_note: null } },
+    ]);
+
+    // The only writes are the update and the log row. No other table is read or written: leave
+    // requests, allocations and checklist tasks stay as they are (FR-022).
+    expect(writes()).toEqual([update, logInserts[0]]);
+    for (const query of fake.queries) {
+      const allowed =
+        query.text === "select pg_advisory_xact_lock(7002)" ||
+        query.text.startsWith("update employees ") ||
+        query.text.startsWith("insert into activity_log ");
+      if (!allowed) {
+        // A read: from employees only, and no other table named anywhere in it.
+        expect(query.text).toMatch(/\bfrom employees\b/);
+        expect(query.text).not.toMatch(/\b(join|departments|leave_\w+|onboarding_tasks|activity_log)\b/);
+      }
+    }
+
+    // Every query ran through the one transaction's handle, in order: lock, reads, update, log.
+    expect(fake.transactions).toHaveLength(1);
+    const handle = fake.transactions[0].handle;
+    expect(fake.queries.every((q) => q.handle === handle)).toBe(true);
+    expect(fake.transactions[0].state).toBe("committed");
+    const order = fake.queries.map((q) => q.text);
+    expect(order.indexOf(update.text)).toBeLessThan(order.indexOf(logInserts[0].text));
+    expect(order.at(-1)).toBe(logInserts[0].text);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// editOwnContact
+
+// editOwnContact(grant, input): a person changes their own phone and emergency contact, and
+// nothing else (contracts/changes.md section 2 "editOwnContact"; data-model.md "employees: what
+// each change sets"; tasks T053 and T054). can() allows employee.edit_own_contact on yourself
+// only, so each grant here is the signed-in person's own, made through employeeTarget() and
+// authorize().
+
+/** Who the signed-in person is, as the session lookup returns them, for one stored row. */
+function userFor(row: EmployeeRow): CurrentUser {
+  return { id: row.id, fullName: row.full_name, role: row.role, status: row.status, managerId: row.manager_id };
+}
+
+/** The signed-in person's grant for an action on their own record. */
+async function ownGrant(row: EmployeeRow, action: Action = "employee.edit_own_contact") {
+  mocks.readSessionEmployeeId.mockResolvedValue(row.id);
+  mocks.getSessionUser.mockResolvedValue(userFor(row));
+  mocks.getEmployeeFacts.mockResolvedValue({ id: row.id, managerId: row.manager_id });
+  const target = await employeeTarget(row.id);
+  if (!target) throw new Error(`${row.full_name}'s record should be found`);
+  const result = await authorize(action, target);
+  if (!result.ok) throw new Error(`${row.full_name} should be allowed ${action} on their own record`);
+  return result.grant;
+}
+
+/** The contact form as it opens, from a stored row. */
+function contactFormFor(row: EmployeeRow): Record<string, string> {
+  return { phone: row.phone ?? "", emergencyContact: row.emergency_contact ?? "" };
+}
+
+/** Priya's stored row: an HR Admin edits her own contact here too. */
+const PRIYA_ROW: EmployeeRow = {
+  id: PRIYA_ID,
+  full_name: "Priya Nair",
+  work_email: "priya@example.com",
+  job_title: "HR Director",
+  department_id: FINANCE_ID,
+  manager_id: null,
+  role: "hr_admin",
+  status: "active",
+  join_date: "2023-06-01",
+  exit_date: null,
+  phone: "+91 98000 00001",
+  emergency_contact: "Raj Nair, +91 98000 00002",
+  demo_login_order: 1,
+  demo_login_note: "Sees everything",
+};
+
+describe("editOwnContact", () => {
+  it("a grant for another action throws before any query", async () => {
+    const grant = await ownGrant(RAVI_ROW, "employee.view_contact");
+
+    await expect(editOwnContact(grant, { ...contactFormFor(RAVI_ROW), phone: "123" })).rejects.toThrow(
+      'A grant for "employee.view_contact" was used where only [employee.edit_own_contact] is allowed.',
+    );
+
+    expect(fake.queries).toHaveLength(0);
+    expect(fake.transactions).toHaveLength(0);
+  });
+
+  it("HR's employee.edit grant for the same person is refused too: it is not this action", async () => {
+    const grant = await priyasGrantFor(RAVI_ROW, "employee.edit");
+
+    await expect(editOwnContact(grant, { phone: "123" })).rejects.toThrow(
+      'A grant for "employee.edit" was used where only [employee.edit_own_contact] is allowed.',
+    );
+
+    expect(fake.queries).toHaveLength(0);
+    expect(fake.transactions).toHaveLength(0);
+  });
+
+  it("a grant whose target is not an employee throws before any query", async () => {
+    mocks.readSessionEmployeeId.mockResolvedValue(RAVI_ID);
+    mocks.getSessionUser.mockResolvedValue(userFor(RAVI_ROW));
+    // The real can() refuses employee.edit_own_contact on any other kind of target. Here it says
+    // yes once, so authorize() makes a real grant whose only fault is its target.
+    vi.mocked(can).mockReturnValueOnce(true);
+    const result = await authorize("employee.edit_own_contact", { kind: "none" });
+    if (!result.ok) throw new Error("authorize() should have made the grant");
+    expect(() => assertGrant(result.grant, "employee.edit_own_contact")).not.toThrow();
+
+    await expect(editOwnContact(result.grant, { phone: "123" })).rejects.toThrow(
+      'A grant for a "none" target was used where an employee is needed.',
+    );
+
+    expect(fake.queries).toHaveLength(0);
+    expect(fake.transactions).toHaveLength(0);
+  });
+
+  it.each([
+    ["a real change", { ...contactFormFor(RAVI_ROW), phone: "+91 90000 11111" }],
+    ["no change", contactFormFor(RAVI_ROW)],
+    ["a refused input", { ...contactFormFor(RAVI_ROW), phone: "1".repeat(31) }],
+  ])("%s: the first query is the people lock, in the transaction", async (_name, input) => {
+    const grant = await ownGrant(RAVI_ROW);
+    fake.queueRows(CURRENT_ROW, [RAVI_ROW]);
+
+    await editOwnContact(grant, input);
+
+    expect(fake.transactions).toHaveLength(1);
+    const [first] = fake.queries;
+    expect(first.text).toBe("select pg_advisory_xact_lock(7002)");
+    expect(first.handle).toBe(fake.transactions[0].handle);
+    expect(fake.queriesWith(LOCK)).toHaveLength(1);
+  });
+
+  it.each([
+    ["Ravi", RAVI_ROW],
+    ["Priya", PRIYA_ROW],
+  ])(
+    "the row loaded and updated is the grant's target (%s), even when the input holds another id or employeeId",
+    async (_name, row) => {
+      const grant = await ownGrant(row);
+      fake.queueRows(CURRENT_ROW, [row]);
+      // Ids in the input are not fields: they must not choose the person.
+      const other = row.id === RAVI_ID ? MEERA_ID : RAVI_ID;
+      const input = { ...contactFormFor(row), phone: "+91 90000 11111", id: other, employeeId: other };
+
+      const result = await editOwnContact(grant, input);
+
+      expect(result).toEqual({ ok: true, employeeId: row.id, changed: true });
+
+      // Loaded after the lock, through the transaction, by the grant's id only.
+      const loads = fake.queriesWith(CURRENT_ROW);
+      expect(loads).toHaveLength(1);
+      expect(loads[0].values).toEqual([row.id]);
+      expect(loads[0].handle).toBe(fake.transactions[0].handle);
+      expect(fake.queries.indexOf(loads[0])).toBe(1);
+
+      // Updated by the same id, and logged against it. The other id appears nowhere.
+      const [update] = fake.queriesWith(EMPLOYEE_UPDATE);
+      expect(update.values.at(-1)).toBe(row.id);
+      const [logInsert] = fake.queriesWith(LOG_INSERT);
+      expect(logInsert.values[0]).toBe(row.id);
+      expect(logInsert.values[3]).toBe(row.id);
+      for (const query of fake.queries) {
+        expect(JSON.stringify(query.values)).not.toContain(other);
+      }
+    },
+  );
+
+  it("the update sets only phone, emergency_contact and updated_at, whatever else the input holds", async () => {
+    const grant = await ownGrant(RAVI_ROW);
+    fake.queueRows(CURRENT_ROW, [RAVI_ROW]);
+
+    const result = await editOwnContact(grant, {
+      phone: "",
+      emergencyContact: "Anita Kumar, +91 90000 22222",
+      // None of these may reach the update, by field name or by column name.
+      fullName: "Someone Else",
+      workEmail: "someone@example.com",
+      jobTitle: "Chief Executive",
+      departmentId: FINANCE_ID,
+      managerId: "none",
+      role: "hr_admin",
+      status: "exited",
+      joinDate: "2020-01-01",
+      job_title: "Chief Executive",
+      role_: "hr_admin",
+      manager_id: PRIYA_ID,
+      demo_login_order: "1",
+      updated_at: "2000-01-01",
+    });
+
+    expect(result).toEqual({ ok: true, employeeId: RAVI_ID, changed: true });
+
+    const updates = fake.queriesWith(EMPLOYEE_UPDATE);
+    expect(updates).toHaveLength(1);
+    const [update] = updates;
+    expect(update.text).toBe("update employees set $1, updated_at = now() where id = $2");
+    const helper = update.values[0] as FakeHelper;
+    expect(helper.helper.first).toEqual({ phone: null, emergency_contact: "Anita Kumar, +91 90000 22222" });
+    expect(helper.helper.rest.flat()).toEqual(["phone", "emergency_contact"]);
+    expect(update.values).toHaveLength(2);
+    expect(update.values[1]).toBe(RAVI_ID);
+  });
+
+  it("a change: exactly one activity_log insert with employee.edit_own_contact, through one handle, after the update", async () => {
+    const grant = await ownGrant(RAVI_ROW);
+    fake.queueRows(CURRENT_ROW, [RAVI_ROW]);
+
+    const result = await editOwnContact(grant, { ...contactFormFor(RAVI_ROW), phone: "+91 90000 11111" });
+
+    expect(result).toEqual({ ok: true, employeeId: RAVI_ID, changed: true });
+
+    const [update] = fake.queriesWith(EMPLOYEE_UPDATE);
+    const helper = update.values[0] as FakeHelper;
+    expect(helper.helper.first).toEqual({ phone: "+91 90000 11111" });
+    expect(helper.helper.rest.flat()).toEqual(["phone"]);
+
+    // Exactly one log row: Ravi acted on his own record, with the changed field, old and new.
+    const logInserts = fake.queriesWith(LOG_INSERT);
+    expect(logInserts).toHaveLength(1);
+    expect(logInserts[0].values).toEqual([
+      RAVI_ID,
+      "employee.edit_own_contact",
+      "employee",
+      RAVI_ID,
+      { json: { phone: "+91 98765 43210" } },
+      { json: { phone: "+91 90000 11111" } },
+    ]);
+    expect(writes()).toEqual([update, logInserts[0]]);
+
+    // Every query ran through the one transaction's handle, in order: lock, read, update, log.
+    expect(fake.transactions).toHaveLength(1);
+    const handle = fake.transactions[0].handle;
+    expect(fake.queries.every((q) => q.handle === handle)).toBe(true);
+    expect(fake.transactions[0].state).toBe("committed");
+    expect(fake.queries.map((q) => q.text)).toEqual([
+      "select pg_advisory_xact_lock(7002)",
+      fake.queriesWith(CURRENT_ROW)[0].text,
+      update.text,
+      logInserts[0].text,
+    ]);
+  });
+
+  it("no change: no update and no activity_log insert, and it says nothing changed", async () => {
+    const grant = await ownGrant(RAVI_ROW);
+    fake.queueRows(CURRENT_ROW, [RAVI_ROW]);
+
+    // The same values, with spaces around them, and fields that are not on this form.
+    const result = await editOwnContact(grant, {
+      phone: ` ${RAVI_ROW.phone} `,
+      emergencyContact: "  ",
+      jobTitle: "Chief Executive",
+      role: "hr_admin",
+    });
+
+    expect(result).toEqual({ ok: true, employeeId: RAVI_ID, changed: false });
+    expect(writes()).toEqual([]);
+    expect(fake.queriesWith(LOG_INSERT)).toHaveLength(0);
+    expect(fake.transactions[0].state).toBe("rolled_back");
+  });
+
+  it.each([
+    [
+      "a phone of 31 characters",
+      [RAVI_ROW],
+      { ...contactFormFor(RAVI_ROW), phone: "1".repeat(31) },
+      { ok: false, fieldErrors: { phone: "phone_too_long" } },
+    ],
+    [
+      "no row for the grant's person",
+      [],
+      { ...contactFormFor(RAVI_ROW), phone: "+91 90000 11111" },
+      { ok: false, fieldErrors: {}, formError: "not_found" },
+    ],
+  ])(
+    "a refusal (%s) runs no update and no activity_log insert, rolls back, and returns the refusal",
+    async (_name, rows, input, expected) => {
+      const grant = await ownGrant(RAVI_ROW);
+      fake.queueRows(CURRENT_ROW, rows);
+
+      const result = await editOwnContact(grant, input);
+
+      expect(result).toEqual(expected);
+      expect(writes()).toEqual([]);
+      expect(fake.queriesWith(LOG_INSERT)).toHaveLength(0);
+      expect(fake.transactions[0].state).toBe("rolled_back");
+    },
+  );
+
+  it("any database error reaches the caller, and nothing is kept", async () => {
+    const grant = await ownGrant(RAVI_ROW);
+    fake.queueRows(CURRENT_ROW, [RAVI_ROW]);
+    fake.failOn(EMPLOYEE_UPDATE, { code: "23514", constraint_name: "employees_phone_length" });
+
+    await expect(
+      editOwnContact(grant, { ...contactFormFor(RAVI_ROW), phone: "+91 90000 11111" }),
+    ).rejects.toMatchObject({ code: "23514", constraint_name: "employees_phone_length" });
     expect(fake.queriesWith(LOG_INSERT)).toHaveLength(0);
     expect(fake.transactions[0].state).toBe("rolled_back");
   });

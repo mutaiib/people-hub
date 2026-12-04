@@ -2,13 +2,14 @@
 // refusal or exactly what to write and log (002 contracts/changes.md §2 and §3
 // "people-decisions.ts"; data-model.md "employees: what each change sets", "onboarding_tasks" and
 // "activity_log", "Who counts as a direct report"; research.md 5; FR-012 to FR-018, FR-023 to
-// FR-025, FR-036; ER-1, ER-4, OB-1, DA-2).
+// FR-025, FR-027, FR-036; ER-1, ER-3, ER-4, OB-1, DA-2).
 // Pure: no database, clock or network. It never reads the clock or makes ids: the caller passes
 // them in. The change functions in lib/data/people-changes.ts load the snapshot, call these and
 // write the answer.
 
 import { diffFields, type LogEntry } from "@/lib/domain/change-log";
 import {
+  checkContactInput,
   checkEmployeeInput,
   readManagerId,
   type FieldErrors,
@@ -17,6 +18,7 @@ import {
 } from "@/lib/domain/employee-input";
 import { buildChecklist, type ChecklistTask, type TemplateTask } from "@/lib/domain/onboarding-copy";
 import {
+  checkExit,
   checkManager,
   checkRoleChange,
   countDirectReports,
@@ -33,12 +35,21 @@ export type Snapshot = {
   template: TemplateTask[];
 };
 
-/** A refused change. `names` carries what a message needs (contracts/changes.md §3). */
+/**
+ * What one message needs. Every name is a full name as stored, never one typed in the same save;
+ * the screen text cuts a first name where the message wants one (contracts/changes.md §3, B6).
+ */
+export type MessageNames = { first?: string; last?: string; count?: number };
+
+/**
+ * A refused change. `names` is keyed by message key, so two messages in one refusal each get their
+ * own values (contracts/changes.md §3, B6). Keys with nothing to name have no entry.
+ */
 export type Refusal = {
   ok: false;
   fieldErrors: FieldErrors;
   formError?: MessageKey;
-  names?: { first?: string; last?: string; count?: number };
+  names?: Partial<Record<MessageKey, MessageNames>>;
 };
 
 /**
@@ -108,13 +119,37 @@ export type EditDecision =
   | { ok: true; changed: false }
   | { ok: true; changed: true; set: EditSet; log: LogEntry };
 
+/**
+ * What an exit sets (data-model.md "employees: what each change sets"; research.md 8): always
+ * these four columns, together, because the database checks them together
+ * (`employees_exit_date_matches_status`, `employees_exited_not_on_sign_in_list`). A narrower
+ * `Partial<EmployeeRow>`; `updated_at` is set by the change function.
+ */
+export type ExitSet = {
+  status: "exited";
+  exit_date: string;
+  demo_login_order: null;
+  demo_login_note: null;
+};
+
+export type ExitDecision = Refusal | { ok: true; set: ExitSet; log: LogEntry };
+
+/**
+ * The only columns a person may set on their own record (data-model.md "employees: what each change
+ * sets"; ER-3). `updated_at` is set by the change function.
+ */
+export type ContactColumns = Pick<EmployeeRow, "phone" | "emergency_contact">;
+
+/** What an own-contact change sets: only the changed columns of the two. A narrower `Partial<EmployeeRow>`. */
+export type ContactSet = Partial<ContactColumns>;
+
+export type ContactDecision =
+  | Refusal
+  | { ok: true; changed: false }
+  | { ok: true; changed: true; set: ContactSet; log: LogEntry };
+
 function trimmed(raw: RawInput, field: "workEmail" | "departmentId" | "managerId" | "role"): string {
   return (raw[field] ?? "").trim();
-}
-
-/** The first word of the full name (contracts/routes.md: "`<first name>` is the first word"). */
-function firstName(fullName: string): string {
-  return fullName.trim().split(/\s+/)[0] ?? "";
 }
 
 /**
@@ -161,7 +196,10 @@ function checkAgainstSnapshot(
       if (!manager.ok) {
         fieldErrors.managerId = manager.reason;
         if (manager.reason === "manager_loop" && manager.chain && manager.chain.length > 0) {
-          names = { first: manager.chain[0], last: manager.chain[manager.chain.length - 1] };
+          // The chain holds the stored full names, from the chosen manager up to this person.
+          names = {
+            manager_loop: { first: manager.chain[0], last: manager.chain[manager.chain.length - 1] },
+          };
         }
       }
     }
@@ -223,8 +261,12 @@ export function decideAdd(raw: RawInput, snapshot: Snapshot, newId: string): Add
  * read-only). Otherwise refuses with every field error found: a field fails its rule; the email is
  * taken by another person; the department does not exist; checkManager refuses the manager (only
  * when it changed, so HR can still edit someone whose manager no longer qualifies);
- * checkRoleChange refuses, given the count from countDirectReports (Exited reports are not
- * counted, B3).
+ * checkRoleChange refuses (only when the role changed, B6: old data may hold an Employee with
+ * reports, and HR can still edit that person's other fields), given the count from
+ * countDirectReports (Exited reports are not counted, B3).
+ *
+ * `names` is keyed by message key and holds full names as stored, never a name typed in this save
+ * (B6).
  *
  * Then compares the nine editable columns with the stored row. Nothing changed → `changed: false`.
  * Otherwise `set` and the `employee.edit` log hold only the changed columns. `status`, `exit_date`
@@ -239,7 +281,7 @@ export function decideEdit(current: EmployeeRow | null, raw: RawInput, snapshot:
       ok: false,
       fieldErrors: {},
       formError: "exited_read_only",
-      names: { first: current.full_name },
+      names: { exited_read_only: { first: current.full_name } },
     };
   }
 
@@ -247,13 +289,14 @@ export function decideEdit(current: EmployeeRow | null, raw: RawInput, snapshot:
   const fieldErrors: FieldErrors = input.ok ? {} : { ...input.fieldErrors };
   let names = checkAgainstSnapshot(raw, snapshot, fieldErrors, current);
 
-  if (!fieldErrors.role) {
-    // No role error means checkEmployeeInput found one of the three roles in this text.
-    const role = trimmed(raw, "role") as Role;
+  // Trusted as a Role only below, behind `!fieldErrors.role`: no role error means
+  // checkEmployeeInput found one of the three roles in this text.
+  const role = trimmed(raw, "role") as Role;
+  if (!fieldErrors.role && role !== current.role) {
     const roleChange = checkRoleChange(role, countDirectReports(current.id, snapshot.people));
     if (!roleChange.ok) {
       fieldErrors.role = roleChange.reason;
-      names = { first: firstName(current.full_name), ...names, count: roleChange.count };
+      names = { ...names, role_has_reports: { first: current.full_name, count: roleChange.count } };
     }
   }
 
@@ -284,6 +327,100 @@ export function decideEdit(current: EmployeeRow | null, raw: RawInput, snapshot:
     set: diff.after as EditSet,
     log: {
       action: "employee.edit",
+      entityType: "employee",
+      entityId: current.id,
+      before: diff.before,
+      after: diff.after,
+    },
+  };
+}
+
+/**
+ * Exit one person (contracts/changes.md §2 "exitEmployee" and §3; research.md 8; FR-019 to
+ * FR-022; ER-1, ER-4, DA-2). `current` is the stored row, loaded under the people lock; null when
+ * there is no such person. `directReportCount` is what countDirectReports gave (Exited reports are
+ * not counted, B3). `today` is the company's date, passed in: this never reads the clock.
+ *
+ * Refuses: no row → `not_found`; then checkExit, in its order: already Exited → `already_exited`;
+ * anyone reporting to them → `exit_has_reports` with the count. `names` holds the full name as
+ * stored (B6).
+ *
+ * Otherwise `set` is the four columns an exit sets: `status`, `exit_date` = `today`, and the two
+ * `demo_login` columns cleared. The `employee.exit` log holds only the ones that changed, so the
+ * `demo_login` fields appear only when they were set.
+ */
+export function decideExit(current: EmployeeRow | null, directReportCount: number, today: string): ExitDecision {
+  if (current === null) {
+    return { ok: false, fieldErrors: {}, formError: "not_found" };
+  }
+
+  const exit = checkExit(current.status, directReportCount);
+  if (!exit.ok) {
+    if (exit.reason === "already_exited") {
+      return {
+        ok: false,
+        fieldErrors: {},
+        formError: "already_exited",
+        names: { already_exited: { first: current.full_name } },
+      };
+    }
+    return {
+      ok: false,
+      fieldErrors: {},
+      formError: "exit_has_reports",
+      names: { exit_has_reports: { first: current.full_name, count: exit.count } },
+    };
+  }
+
+  const set: ExitSet = { status: "exited", exit_date: today, demo_login_order: null, demo_login_note: null };
+  // Never null: the status was not Exited (checkExit), and `set` makes it Exited.
+  const diff = diffFields(current, set) ?? { before: {}, after: {} };
+
+  return {
+    ok: true,
+    set,
+    log: {
+      action: "employee.exit",
+      entityType: "employee",
+      entityId: current.id,
+      before: diff.before,
+      after: diff.after,
+    },
+  };
+}
+
+/**
+ * A person changes their own phone and emergency contact (contracts/changes.md §2
+ * "editOwnContact" and §3; FR-027, FR-028, FR-036; ER-3). `current` is their stored row, loaded
+ * under the people lock.
+ *
+ * Reads only `phone` and `emergencyContact` from `raw` (checkContactInput); every other key, a job
+ * title, role, manager, status or id among them, is ignored. Refuses with every field error found:
+ * `phone_too_long`, `emergency_contact_too_long`. Then compares the two columns with the stored
+ * row. Nothing changed → `changed: false`. Otherwise `set` and the `employee.edit_own_contact` log
+ * hold only the changed columns, so `set` can never hold any other column.
+ */
+export function decideOwnContact(current: EmployeeRow, raw: RawInput): ContactDecision {
+  const input = checkContactInput(raw);
+  if (!input.ok) {
+    return { ok: false, fieldErrors: { ...input.fieldErrors } };
+  }
+
+  const wanted: ContactColumns = {
+    phone: input.value.phone,
+    emergency_contact: input.value.emergencyContact,
+  };
+  const diff = diffFields(current, wanted);
+  if (diff === null) {
+    return { ok: true, changed: false };
+  }
+
+  return {
+    ok: true,
+    changed: true,
+    set: diff.after as ContactSet,
+    log: {
+      action: "employee.edit_own_contact",
       entityType: "employee",
       entityId: current.id,
       before: diff.before,

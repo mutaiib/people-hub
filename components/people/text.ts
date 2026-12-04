@@ -1,6 +1,7 @@
 // Screen text for the People screens, word for word from specs/002-people/contracts/routes.md.
 
 import type { MessageKey } from "@/lib/domain/employee-input";
+import type { MessageNames } from "@/lib/domain/people-decisions";
 import type { EmployeeStatus, Role } from "@/lib/types";
 
 export const ROLE_LABELS: Record<Role, string> = {
@@ -164,20 +165,15 @@ export const CONTACT_TEXT = {
   back: "Back to my profile",
 };
 
-/**
- * What a message needs filled in.
- * `manager_loop`: `first` is the chosen manager's full name, `last` the employee's full name.
- * `role_has_reports`, `exit_has_reports`: `count`, and `first` is the person's first name.
- * `already_exited`: `first` is the person's first name.
- * `exited_read_only`: `first` is the person's full name.
- */
-export type MessageNames = { first?: string; last?: string; count?: number };
-
 function hasReports({ first = "", count = 0 }: MessageNames): string {
   const reports = count === 1 ? "1 person reports to" : `${count} people report to`;
-  return `${reports} ${first}. Give them a new manager first.`;
+  return `${reports} ${firstName(first)}. Give them a new manager first.`;
 }
 
+// `names` is one message's entry, and every name in it is a full name (contracts/changes.md §3):
+// `manager_loop`: `first` is the chosen manager, `last` the employee. `role_has_reports`,
+// `exit_has_reports`: `first` is the person, `count` how many report to them. `already_exited`,
+// `exited_read_only`: `first` is the person.
 const MESSAGES: Record<MessageKey, (names: MessageNames) => string> = {
   name_required: () => "Enter a full name",
   name_too_long: () => "Full name must be 120 characters or fewer",
@@ -199,7 +195,7 @@ const MESSAGES: Record<MessageKey, (names: MessageNames) => string> = {
   phone_too_long: () => "Phone must be 30 characters or fewer",
   emergency_contact_too_long: () => "Emergency contact must be 200 characters or fewer",
   exit_has_reports: hasReports,
-  already_exited: ({ first = "" }) => `${first} has already exited.`,
+  already_exited: ({ first = "" }) => `${firstName(first)} has already exited.`,
   exited_read_only: ({ first = "" }) => `${first} has exited. Their record can't be changed.`,
   not_found: () => "We can't find this person.",
   no_access: () => "You don't have access to this",

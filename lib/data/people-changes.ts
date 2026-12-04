@@ -4,10 +4,14 @@ import type { RawInput } from "@/lib/domain/employee-input";
 import {
   decideAdd,
   decideEdit,
+  decideExit,
+  decideOwnContact,
+  type ContactColumns,
   type EmployeeRow,
   type Refusal,
   type Snapshot,
 } from "@/lib/domain/people-decisions";
+import { countDirectReports, type Person } from "@/lib/domain/reporting";
 import { saveChange, type WriteTx } from "./write";
 
 // The people changes (002 contracts/changes.md section 2; research.md section 4; data-model.md
@@ -92,6 +96,25 @@ async function loadEmployeeRow(tx: WriteTx, id: string): Promise<EmployeeRow | n
     where id = ${id}
   `;
   return rows[0] ?? null;
+}
+
+/**
+ * Everyone whose manager is this person, Exited people included. The query does not filter by
+ * status: countDirectReports decides who counts (contracts/changes.md section 2 "exitEmployee",
+ * amendment B3).
+ */
+async function loadPeopleReportingTo(tx: WriteTx, id: string): Promise<Person[]> {
+  const rows = await tx<Person[]>`
+    select
+      id,
+      manager_id as "managerId",
+      role,
+      status,
+      full_name as "fullName"
+    from employees
+    where manager_id = ${id}
+  `;
+  return [...rows];
 }
 
 /** Whether a database error is the unique email index refusing a second copy of an email. */
@@ -206,6 +229,92 @@ export async function editEmployee(grant: Grant, input: RawInput): Promise<Chang
       }
       throw error;
     }
+
+    // 4. Saved: saveChange writes the log row with the same handle.
+    return { outcome: "saved", result: { ok: true, employeeId: id, changed: true }, log };
+  });
+}
+
+/**
+ * HR exits one employee (contracts/changes.md section 2 "exitEmployee"; research.md section 8;
+ * FR-019 to FR-022). The person is the grant's target: there is no id parameter. `today` is the
+ * company's date, from the caller (todayInZone with COMPANY_TIME_ZONE). One `update employees`
+ * sets the status, the exit date and the cleared sign-in list fields, with one `employee.exit` log
+ * row, together or not at all. No other table is touched: leave, allocations and checklist tasks
+ * stay (FR-022). A refusal writes nothing.
+ */
+export async function exitEmployee(grant: Grant, today: string): Promise<ChangeResult> {
+  const id = grantedEmployeeId(grant, "employee.exit");
+
+  return saveChange<ChangeResult>(grant, async (tx) => {
+    // 1. Lock, then load the person and, if there is one, everyone who reports to them.
+    await lockPeople(tx);
+    const current = await loadEmployeeRow(tx, id);
+    const reportCount =
+      current === null ? 0 : countDirectReports(current.id, await loadPeopleReportingTo(tx, current.id));
+
+    // 2. The rules decide: a refusal, or exactly which columns to set.
+    const decision = decideExit(current, reportCount, today);
+    if (!decision.ok) return { outcome: "refused", result: decision };
+
+    // 3. The four exit columns, named by the keys of `set`, and updated_at.
+    const { set, log } = decision;
+    await tx`
+      update employees
+      set ${tx(set, Object.keys(set))}, updated_at = now()
+      where id = ${id}
+    `;
+
+    // 4. Saved: saveChange writes the log row with the same handle.
+    return { outcome: "saved", result: { ok: true, employeeId: id, changed: true }, log };
+  });
+}
+
+/**
+ * The only columns an own-contact change may write, besides updated_at (data-model.md "employees:
+ * what each change sets"). The update names its columns from this list, not from whatever keys
+ * reach it.
+ */
+const CONTACT_COLUMNS = ["phone", "emergency_contact"] as const satisfies readonly (keyof ContactColumns)[];
+
+/**
+ * A person changes their own phone and emergency contact (contracts/changes.md section 2
+ * "editOwnContact"; FR-027, FR-028, FR-033, FR-035, FR-036; ER-3). The person is the grant's
+ * target, which can() allows only for the signed-in person themselves: there is no id parameter,
+ * and ids in `input` are not read. Only `phone`, `emergency_contact` and `updated_at` are ever
+ * written, with one `employee.edit_own_contact` log row, together or not at all. A refusal or a
+ * save that changes nothing writes nothing. `input` is the form's fields as plain text, keyed by
+ * the field names; every key but `phone` and `emergencyContact` is ignored.
+ */
+export async function editOwnContact(grant: Grant, input: RawInput): Promise<ChangeResult> {
+  const id = grantedEmployeeId(grant, "employee.edit_own_contact");
+
+  return saveChange<ChangeResult>(grant, async (tx) => {
+    // 1. Lock, then load the person.
+    await lockPeople(tx);
+    const current = await loadEmployeeRow(tx, id);
+    // The guard found this person a moment ago and nobody is ever deleted, so this is not expected.
+    // It gets the same answer as the other changes give for a missing row.
+    if (current === null) {
+      return { outcome: "refused", result: { ok: false, fieldErrors: {}, formError: "not_found" } };
+    }
+
+    // 2. The rules decide: a refusal, nothing changed, or which of the two columns to set.
+    const decision = decideOwnContact(current, input);
+    if (!decision.ok) return { outcome: "refused", result: decision };
+    if (!decision.changed) {
+      return { outcome: "no_change", result: { ok: true, employeeId: id, changed: false } };
+    }
+
+    // 3. Only the changed contact columns, and updated_at. decideOwnContact never sets another
+    // column; the column list comes from CONTACT_COLUMNS all the same.
+    const { set, log } = decision;
+    const columns = CONTACT_COLUMNS.filter((column) => Object.hasOwn(set, column));
+    await tx`
+      update employees
+      set ${tx(set, columns)}, updated_at = now()
+      where id = ${id}
+    `;
 
     // 4. Saved: saveChange writes the log row with the same handle.
     return { outcome: "saved", result: { ok: true, employeeId: id, changed: true }, log };

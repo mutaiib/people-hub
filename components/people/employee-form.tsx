@@ -33,35 +33,12 @@ type Props = {
 export function EmployeeForm({ mode, action, departments, managers, initial = {}, cancelHref }: Props) {
   const [state, formAction, isPending] = useActionState(action, { values: initial, fieldErrors: {} });
 
-  // Each answer from the action starts the fields again from the values it returned.
-  const [seen, setSeen] = useState(state);
-  const [attempt, setAttempt] = useState(0);
-  if (seen !== state) {
-    setSeen(state);
-    setAttempt(attempt + 1);
-  }
-
-  const hasFieldErrors = Object.keys(state.fieldErrors).length > 0;
-  const hasErrors = hasFieldErrors || state.formError !== undefined;
-
-  const summary = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (hasErrors) summary.current?.focus();
-  }, [state, hasErrors]);
+  const attempt = useAttempt(state);
 
   return (
     <form action={formAction} noValidate>
       <VStack gap={4} maxWidth={560}>
-        {hasErrors ? (
-          <div ref={summary} tabIndex={-1}>
-            <VStack gap={2}>
-              {hasFieldErrors ? <Banner status="error" role="alert" title={FORM_TEXT.checkFields} /> : null}
-              {state.formError ? (
-                <Banner status="error" role="alert" title={messageText(state.formError, state.names)} />
-              ) : null}
-            </VStack>
-          </div>
-        ) : null}
+        <ErrorSummary state={state} />
         <Fields key={attempt} mode={mode} state={state} departments={departments} managers={managers} />
         <HStack gap={3} vAlign="center" wrap="wrap">
           <Button
@@ -79,6 +56,40 @@ export function EmployeeForm({ mode, action, departments, managers, initial = {}
   );
 }
 
+/** Counts the action's answers. Used as a key, so the fields start again from the returned values. */
+export function useAttempt(state: FormState): number {
+  const [seen, setSeen] = useState(state);
+  const [attempt, setAttempt] = useState(0);
+  if (seen !== state) {
+    setSeen(state);
+    setAttempt(attempt + 1);
+  }
+  return attempt;
+}
+
+/** The messages above a form. Focus moves here each time the action answers with errors. */
+export function ErrorSummary({ state }: { state: FormState }) {
+  const hasFieldErrors = Object.keys(state.fieldErrors).length > 0;
+  const hasErrors = hasFieldErrors || state.formError !== undefined;
+
+  const summary = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (hasErrors) summary.current?.focus();
+  }, [state, hasErrors]);
+
+  if (!hasErrors) return null;
+  return (
+    <div ref={summary} tabIndex={-1}>
+      <VStack gap={2}>
+        {hasFieldErrors ? <Banner status="error" role="alert" title={FORM_TEXT.checkFields} /> : null}
+        {state.formError ? (
+          <Banner status="error" role="alert" title={messageText(state.formError, state.names?.[state.formError])} />
+        ) : null}
+      </VStack>
+    </div>
+  );
+}
+
 type FieldsProps = Pick<Props, "mode" | "departments" | "managers"> & { state: FormState };
 
 function Fields({ mode, state, departments, managers }: FieldsProps) {
@@ -88,7 +99,7 @@ function Fields({ mode, state, departments, managers }: FieldsProps) {
   const set = (field: FieldName) => (next: string) => setValues((current) => ({ ...current, [field]: next }));
   const status = (field: FieldName) => {
     const key = state.fieldErrors[field];
-    return key ? { type: "error" as const, message: messageText(key, state.names) } : undefined;
+    return key ? { type: "error" as const, message: messageText(key, state.names?.[key]) } : undefined;
   };
   const text = (field: FieldName) => ({
     htmlName: field,

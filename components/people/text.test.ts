@@ -27,6 +27,18 @@ describe("messageText", () => {
   });
 });
 
+describe("messageText takes full names and cuts the first name itself (B6)", () => {
+  it("role_has_reports", () => {
+    expect(messageText("role_has_reports", { first: "Vikram Rao", count: 7 })).toBe(
+      "7 people report to Vikram. Give them a new manager first.",
+    );
+  });
+
+  it("already_exited", () => {
+    expect(messageText("already_exited", { first: "Aditi Reddy" })).toBe("Aditi has already exited.");
+  });
+});
+
 describe("formatDate", () => {
   it("writes the day, month name and year", () => {
     expect(formatDate("2026-12-03")).toBe("3 December 2026");
