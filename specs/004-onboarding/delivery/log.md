@@ -8,3 +8,10 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 01:45 | planner4 | plan+tasks+analyze | 45 tasks; analyze 0 critical; C1 Principle VI reading flagged for owner (coordinator decided A under delegation); smaller points accepted
 2026-12-04 23:0x | planner4 | 004 sync check | 9 docs aligned with 001-003 as built (5 build breakers avoided: cast grants, Home parts importing lib/data, missing target-source files, key type order, Set-days log wording); batch plan 8 batches; analyze 0 critical, 0 high
 2026-12-04 23:0x | coordinator | rulings 004 | accept all six: Exited former report's checklist closed to the Manager (003 rule); keep FR-052; Home parts in app/(app)/_home/; SC-012 on live; merge 003 + CLAUDE.md before batch 01; batch plan accepted
+2026-12-05 00:1x | coordinator | decision | merge batches 02+03 into one [Rule] batch (10 tasks, all test-first on Opus) to cut one review cycle; batch 01 (guard) stays alone. Main folder on feature/004-onboarding (develop with 003 merged, 318bf5e); CLAUDE.md → 004 plan
+2026-12-05 00:4x | coordinator | release 0.3.0 | tag v0.3.0 on main 6921698; develop 2a53159 (T063, T064 evidence); phase 3 video people-hub-media/phase-3/phase-3-leave.mp4 from the 13 walkthrough screens (checked by contact sheet)
+2026-12-05 00:5x | coordinator | ruling batch 01 Q | permissions.ts:132 Extract<Target,{kind:"onboarding_task"}> trips T005's text check: add type OnboardingTaskTarget in lib/types.ts (an allowed file) and use it in canCompleteTask's parameter; the check stays strict. Docs first (planner4, E1), then [Rule] on Opus in the same batch
+2026-12-05 01:3x | planner4 | E1 | OnboardingTaskTarget in lib/types.ts; canCompleteTask takes it; check stays strict
+2026-12-05 01:3x | reviewer/auditor | verdict batch 01 | PASS / IN SCOPE
+2026-12-05 01:3x | coordinator | T001 seed | safe now (phase 3 live checks done, reseeded); builder2 runs it at the start of batch 02
+2026-12-05 01:3x | coordinator | close batch 01 | CLOSE: PASS

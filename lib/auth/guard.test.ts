@@ -3,15 +3,20 @@ import {
   assertGrant,
   authorize,
   employeeTarget,
+  filterCompletable,
   filterDecidable,
+  filterNewHires,
+  filterOffWeek,
   getCurrentUser,
   grantedEmployeeId,
   grantedLeaveRequestId,
+  grantedTaskId,
   leaveRequestTarget,
+  onboardingTaskTarget,
   requireUser,
   type Grant,
 } from "@/lib/auth/guard";
-import type { Action, CurrentUser, EmployeeStatus, Target } from "@/lib/types";
+import type { Action, CurrentUser, EmployeeStatus, OnboardingOwner, Target } from "@/lib/types";
 
 // The guard (research.md section 3; tasks T024 and T025). The session and the employee lookup are
 // mocked, so no test reads a cookie, a setting or the database. can() is the real one.
@@ -47,6 +52,15 @@ const mocks = vi.hoisted(() => {
           requesterStatus?: EmployeeStatus;
         } | null>
       >(),
+    getOnboardingTaskFacts:
+      vi.fn<
+        (id: string) => Promise<{
+          taskId: string;
+          owner: OnboardingOwner;
+          employeeId: string;
+          managerId: string | null;
+        } | null>
+      >(),
   };
 });
 
@@ -64,6 +78,10 @@ vi.mock("@/lib/data/employees", () => ({
 
 vi.mock("@/lib/data/leave-facts", () => ({
   getLeaveRequestFacts: mocks.getLeaveRequestFacts,
+}));
+
+vi.mock("@/lib/data/onboarding-facts", () => ({
+  getOnboardingTaskFacts: mocks.getOnboardingTaskFacts,
 }));
 
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
@@ -913,5 +931,343 @@ describe("filterDecidable", () => {
     const rows = [sarasRow, strangersRow];
     filterDecidable(arjun, rows);
     expect(rows).toEqual([sarasRow, strangersRow]);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// 004 Onboarding: a grant for one task, and the three list filters (contracts/permissions.md,
+// "Guard additions"; T005, T006). Every grant here comes from authorize(), except the forged one.
+// ---------------------------------------------------------------------------------------------
+
+/** A new hire with no manager. */
+const NO_MANAGER_HIRE_ID = "e5f6a7b8-9c0d-4e1f-8a2b-3c4d5e6f7a10";
+
+/** The 8 checklist tasks of the seed template, in its order (lib/seed/generate.ts). */
+const TEMPLATE_OWNERS: OnboardingOwner[] = ["hr", "it", "it", "manager", "new_hire", "new_hire", "manager", "hr"];
+
+type TaskRow = { taskId: string; owner: OnboardingOwner; employeeId: string; managerId: string | null; label: string };
+
+/** One checklist: 8 tasks for this new hire, with task ids stored in lower case. */
+function checklist(who: string, employeeId: string, managerId: string | null, idPrefix: string): TaskRow[] {
+  return TEMPLATE_OWNERS.map((owner, index) => ({
+    taskId: `${idPrefix}-0000-4000-8000-00000000000${index}`,
+    owner,
+    employeeId,
+    managerId,
+    label: `${who} ${owner} ${index}`,
+  }));
+}
+
+/** Kabir's checklist: his manager is Arjun. */
+const kabirsTasks = checklist("Kabir", kabir.id, ARJUN_ID, "7a000000");
+/** The checklist of a new hire with no manager. */
+const noManagerTasks = checklist("NoManager", NO_MANAGER_HIRE_ID, null, "7b000000");
+
+const kabirsReadPolicyTask = kabirsTasks[4];
+const kabirsGoalsTask = kabirsTasks[6];
+/** A valid id with no task behind it. */
+const UNKNOWN_TASK_ID = "7c000000-0000-4000-8000-000000000009";
+
+/** The facts the database holds for a task: the four fields, as stored. */
+function factsOf(row: TaskRow) {
+  return { taskId: row.taskId, owner: row.owner, employeeId: row.employeeId, managerId: row.managerId };
+}
+
+describe("onboardingTaskTarget", () => {
+  it("calls redirect('/sign-in') when there is no user, and looks nothing up", async () => {
+    session(null, null);
+    expect(onboardingTaskTarget).toBeTypeOf("function");
+    await expect(onboardingTaskTarget(kabirsReadPolicyTask.taskId)).rejects.toBeInstanceOf(mocks.RedirectCalled);
+    expect(mocks.redirect).toHaveBeenCalledWith("/sign-in");
+    expect(mocks.getOnboardingTaskFacts).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a word", "task"],
+    ["an empty string", ""],
+    ["a UUID with an extra character", `${kabirsReadPolicyTask.taskId}0`],
+    ["a UUID with no dashes", kabirsReadPolicyTask.taskId.replaceAll("-", "")],
+    ["text that tries to change the query", `${kabirsReadPolicyTask.taskId}' or '1'='1`],
+  ])("returns null for %s, with no lookup", async (_name, id) => {
+    signedInAs(priya);
+    expect(onboardingTaskTarget).toBeTypeOf("function");
+    await expect(onboardingTaskTarget(id)).resolves.toBeNull();
+    expect(mocks.getOnboardingTaskFacts).not.toHaveBeenCalled();
+  });
+
+  it("returns null for a UUID with no task behind it (or a template row)", async () => {
+    signedInAs(priya);
+    mocks.getOnboardingTaskFacts.mockResolvedValue(null);
+    await expect(onboardingTaskTarget(UNKNOWN_TASK_ID)).resolves.toBeNull();
+    expect(mocks.getOnboardingTaskFacts).toHaveBeenCalledWith(UNKNOWN_TASK_ID);
+  });
+
+  it("returns the task target with the task, its owner, the new hire and their manager", async () => {
+    signedInAs(kabir);
+    mocks.getOnboardingTaskFacts.mockResolvedValue(factsOf(kabirsReadPolicyTask));
+    await expect(onboardingTaskTarget(kabirsReadPolicyTask.taskId)).resolves.toStrictEqual({
+      kind: "onboarding_task",
+      taskId: kabirsReadPolicyTask.taskId,
+      owner: "new_hire",
+      employeeId: kabir.id,
+      managerId: ARJUN_ID,
+    });
+    expect(mocks.getOnboardingTaskFacts).toHaveBeenCalledWith(kabirsReadPolicyTask.taskId);
+  });
+
+  it("returns managerId null for a new hire with no manager", async () => {
+    signedInAs(priya);
+    const task = noManagerTasks[3];
+    mocks.getOnboardingTaskFacts.mockResolvedValue(factsOf(task));
+    await expect(onboardingTaskTarget(task.taskId)).resolves.toStrictEqual({
+      kind: "onboarding_task",
+      taskId: task.taskId,
+      owner: "manager",
+      employeeId: NO_MANAGER_HIRE_ID,
+      managerId: null,
+    });
+  });
+
+  it("gives the ids as stored, not as typed, for a known id typed in upper case (B1)", async () => {
+    signedInAs(arjun);
+    const typed = kabirsGoalsTask.taskId.toUpperCase();
+    expect(typed).not.toBe(kabirsGoalsTask.taskId);
+    mocks.getOnboardingTaskFacts.mockResolvedValue(factsOf(kabirsGoalsTask));
+    await expect(onboardingTaskTarget(typed)).resolves.toStrictEqual({
+      kind: "onboarding_task",
+      taskId: kabirsGoalsTask.taskId,
+      owner: "manager",
+      employeeId: kabir.id,
+      managerId: ARJUN_ID,
+    });
+    expect(mocks.getOnboardingTaskFacts).toHaveBeenCalledWith(typed);
+  });
+});
+
+describe("a grant for one task", () => {
+  /** Kabir's grant to mark his own "Read the leave policy" task, with the target onboardingTaskTarget() gave him. */
+  async function kabirsTaskGrant() {
+    signedInAs(kabir);
+    mocks.getOnboardingTaskFacts.mockResolvedValue(factsOf(kabirsReadPolicyTask));
+    const target = await onboardingTaskTarget(kabirsReadPolicyTask.taskId);
+    if (!target) throw new Error("Kabir's task should be found");
+    const result = await authorize("onboarding.complete_task", target);
+    if (!result.ok) throw new Error("Kabir should be allowed to mark his own new hire task");
+    return { grant: result.grant, target };
+  }
+
+  /** grantedTaskId refuses this grant. It must exist, so a missing function can't pass as a refusal. */
+  function expectNoTaskId(grant: Grant, ...allowedActions: Action[]) {
+    expect(grantedTaskId).toBeTypeOf("function");
+    expect(() => grantedTaskId(grant, ...allowedActions)).toThrow(Error);
+  }
+
+  describe("grantedTaskId", () => {
+    it("returns the task id from a grant for the right action on a task", async () => {
+      const { grant } = await kabirsTaskGrant();
+      expect(grantedTaskId(grant, "onboarding.complete_task")).toBe(kabirsReadPolicyTask.taskId);
+    });
+
+    it("throws for a grant of another action", async () => {
+      const { grant } = await kabirsTaskGrant();
+      expectNoTaskId(grant, "onboarding.view");
+      expectNoTaskId(grant, "leave.approve", "employee.edit");
+      // The same grant passes for its own action, so it failed for the action.
+      expect(grantedTaskId(grant, "onboarding.complete_task")).toBe(kabirsReadPolicyTask.taskId);
+    });
+
+    it.each([
+      [
+        "employee (Sara, leave.view of herself)",
+        sara,
+        "leave.view",
+        { kind: "employee", employeeId: sara.id, managerId: ARJUN_ID },
+      ],
+      [
+        "leave_request (Priya, leave.approve of Sara's request)",
+        priya,
+        "leave.approve",
+        { kind: "leave_request", requestId: SARAS_REQUEST_ID, employeeId: sara.id, managerId: ARJUN_ID },
+      ],
+      ["none (Sara, onboarding.list_my_tasks)", sara, "onboarding.list_my_tasks", { kind: "none" }],
+    ] as [string, CurrentUser, Action, Target][])(
+      "throws for a grant whose target kind is %s",
+      async (_name, person, action, target) => {
+        signedInAs(person);
+        const result = await authorize(action, target);
+        if (!result.ok) throw new Error("This person should be allowed");
+        // A real grant for this action: only the target's kind is wrong.
+        expect(() => assertGrant(result.grant, action)).not.toThrow();
+        expectNoTaskId(result.grant, action);
+      },
+    );
+
+    // The one grant in this file that authorize() did not make.
+    it("throws for a grant forged with a type cast, with a task target", async () => {
+      const { grant: real, target } = await kabirsTaskGrant();
+      const forged = {
+        [Symbol("grant")]: true,
+        user: kabir,
+        action: "onboarding.complete_task",
+        target,
+      } as unknown as Grant;
+      expectNoTaskId(forged, "onboarding.complete_task");
+      // The real one still gives the id, so the forged one failed for being forged.
+      expect(grantedTaskId(real, "onboarding.complete_task")).toBe(kabirsReadPolicyTask.taskId);
+    });
+
+    it("throws for a copy of a real grant, with a task target", async () => {
+      const { grant: real, target } = await kabirsTaskGrant();
+      const copy = { ...real };
+      expect(copy.target).toEqual(target);
+      expectNoTaskId(copy, "onboarding.complete_task");
+      expect(grantedTaskId(real, "onboarding.complete_task")).toBe(kabirsReadPolicyTask.taskId);
+    });
+  });
+});
+
+// 003's employeeTarget() gives an Exited person no manager. Phase 4 relies on it for
+// onboarding.view (contracts/permissions.md, "Exited people").
+describe("employeeTarget (Exited people, onboarding.view)", () => {
+  /** Kabir, Exited, still with manager_id pointing at Arjun. */
+  const exitedKabirFacts = { id: kabir.id, managerId: ARJUN_ID, status: "exited" as const };
+
+  it("an Exited person's target has managerId null, so onboarding.view refuses their former Manager and allows an HR Admin", async () => {
+    signedInAs(arjun);
+    mocks.getEmployeeFacts.mockResolvedValue(exitedKabirFacts);
+    const arjunsTarget = await employeeTarget(kabir.id);
+    expect(arjunsTarget).toStrictEqual({ kind: "employee", employeeId: kabir.id, managerId: null });
+    if (!arjunsTarget) throw new Error("Kabir's record should be found");
+    expect((await authorize("onboarding.view", arjunsTarget)).ok).toBe(false);
+
+    signedInAs(priya);
+    const priyasTarget = await employeeTarget(kabir.id);
+    if (!priyasTarget) throw new Error("Kabir's record should be found");
+    expect((await authorize("onboarding.view", priyasTarget)).ok).toBe(true);
+
+    // While Kabir is Onboarding, Arjun is allowed, so the status decided the refusal.
+    signedInAs(arjun);
+    mocks.getEmployeeFacts.mockResolvedValue({ ...exitedKabirFacts, status: "onboarding" });
+    const onboardingTarget = await employeeTarget(kabir.id);
+    if (!onboardingTarget) throw new Error("Kabir's record should be found");
+    expect((await authorize("onboarding.view", onboardingTarget)).ok).toBe(true);
+  });
+});
+
+/** Rows about one person each, for filterNewHires and filterOffWeek. */
+type PersonRow = { employeeId: string; managerId: string | null; label: string };
+
+const kabirsRow: PersonRow = { employeeId: kabir.id, managerId: ARJUN_ID, label: "Kabir (direct report)" };
+const sarasPersonRow: PersonRow = { employeeId: sara.id, managerId: ARJUN_ID, label: "Sara (direct report)" };
+const arjunsOwnRow: PersonRow = { employeeId: ARJUN_ID, managerId: priya.id, label: "Arjun's own" };
+const reportsReportPersonRow: PersonRow = {
+  employeeId: REPORTS_REPORT_ID,
+  managerId: sara.id,
+  label: "report's report",
+};
+const strangersPersonRow: PersonRow = { employeeId: STRANGER_ID, managerId: OTHER_MANAGER_ID, label: "stranger" };
+const priyasOwnRow: PersonRow = { employeeId: priya.id, managerId: null, label: "Priya's own" };
+const noManagerPersonRow: PersonRow = { employeeId: NO_MANAGER_HIRE_ID, managerId: null, label: "no manager" };
+
+const allPersonRows = [
+  strangersPersonRow,
+  kabirsRow,
+  priyasOwnRow,
+  arjunsOwnRow,
+  noManagerPersonRow,
+  reportsReportPersonRow,
+  sarasPersonRow,
+];
+
+// filterNewHires(): who is in the Onboarding list. onboarding.view decides each row.
+describe("filterNewHires", () => {
+  it("as Priya (HR Admin), keeps every row", () => {
+    expect(filterNewHires).toBeTypeOf("function");
+    expect(filterNewHires(priya, allPersonRows)).toEqual(allPersonRows);
+  });
+
+  it("as Arjun (Manager), keeps his direct reports and his own row, and drops the rest", () => {
+    expect(filterNewHires).toBeTypeOf("function");
+    expect(filterNewHires(arjun, allPersonRows)).toEqual([kabirsRow, arjunsOwnRow, sarasPersonRow]);
+  });
+
+  it("as Sara (Employee), keeps only her own row", () => {
+    expect(filterNewHires).toBeTypeOf("function");
+    expect(filterNewHires(sara, allPersonRows)).toEqual([sarasPersonRow]);
+  });
+
+  it("keeps the order of the rows, and the rows themselves", () => {
+    expect(filterNewHires).toBeTypeOf("function");
+    const reversed = [...allPersonRows].reverse();
+    const kept = filterNewHires(arjun, reversed);
+    expect(kept.map((row) => row.label)).toEqual(["Sara (direct report)", "Arjun's own", "Kabir (direct report)"]);
+    expect(kept[0]).toBe(sarasPersonRow);
+  });
+
+  it("gives an empty list for an empty list", () => {
+    expect(filterNewHires).toBeTypeOf("function");
+    expect(filterNewHires(priya, [])).toEqual([]);
+  });
+});
+
+// filterCompletable(): "My tasks" and the "Mark as done" buttons. onboarding.complete_task decides
+// each row.
+describe("filterCompletable", () => {
+  const allTaskRows = [...kabirsTasks, ...noManagerTasks];
+  const labels = (rows: TaskRow[]) => rows.map((row) => row.label);
+
+  it("as Kabir (the new hire), keeps his two new hire tasks and drops his other six", () => {
+    expect(filterCompletable).toBeTypeOf("function");
+    expect(labels(filterCompletable(kabir, kabirsTasks))).toEqual(["Kabir new_hire 4", "Kabir new_hire 5"]);
+    // And no task of another new hire.
+    expect(labels(filterCompletable(kabir, allTaskRows))).toEqual(["Kabir new_hire 4", "Kabir new_hire 5"]);
+  });
+
+  it("as Arjun (Kabir's manager), keeps Kabir's two manager tasks only", () => {
+    expect(filterCompletable).toBeTypeOf("function");
+    expect(labels(filterCompletable(arjun, allTaskRows))).toEqual(["Kabir manager 3", "Kabir manager 6"]);
+  });
+
+  it("as Priya (HR Admin), keeps every hr and it task and the manager tasks of a new hire with no manager, and no new hire task of anyone else", () => {
+    expect(filterCompletable).toBeTypeOf("function");
+    expect(labels(filterCompletable(priya, allTaskRows))).toEqual([
+      "Kabir hr 0",
+      "Kabir it 1",
+      "Kabir it 2",
+      "Kabir hr 7",
+      "NoManager hr 0",
+      "NoManager it 1",
+      "NoManager it 2",
+      "NoManager manager 3",
+      "NoManager manager 6",
+      "NoManager hr 7",
+    ]);
+  });
+
+  it.each([
+    ["HR Admin", { ...priya, status: "exited" as const }],
+    ["Manager", { ...arjun, status: "exited" as const }],
+    ["Employee (the new hire)", { ...kabir, status: "exited" as const }],
+  ])("as an Exited %s, keeps nothing", (_role, person) => {
+    expect(filterCompletable).toBeTypeOf("function");
+    expect(filterCompletable(person, allTaskRows)).toEqual([]);
+  });
+});
+
+// filterOffWeek(): who is in "Off this week". leave.view_off_week decides each row.
+describe("filterOffWeek", () => {
+  it("as Arjun (Manager), keeps his direct reports, and drops his own row and a report's report", () => {
+    expect(filterOffWeek).toBeTypeOf("function");
+    expect(filterOffWeek(arjun, allPersonRows)).toEqual([kabirsRow, sarasPersonRow]);
+  });
+
+  it("as Priya (HR Admin), keeps everyone, herself included", () => {
+    expect(filterOffWeek).toBeTypeOf("function");
+    expect(filterOffWeek(priya, allPersonRows)).toEqual(allPersonRows);
+  });
+
+  it("as Sara (Employee), keeps nothing, not even her own row", () => {
+    expect(filterOffWeek).toBeTypeOf("function");
+    expect(filterOffWeek(sara, allPersonRows)).toEqual([]);
   });
 });

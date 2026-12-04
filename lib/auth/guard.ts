@@ -4,9 +4,10 @@ import { redirect } from "next/navigation";
 import { readSessionEmployeeId } from "@/lib/auth/session";
 import { getEmployeeFacts, getSessionUser } from "@/lib/data/employees";
 import { getLeaveRequestFacts } from "@/lib/data/leave-facts";
+import { getOnboardingTaskFacts } from "@/lib/data/onboarding-facts";
 import { can } from "@/lib/domain/permissions";
 import { UUID_PATTERN } from "@/lib/domain/sign-in";
-import type { Action, CurrentUser, Target } from "@/lib/types";
+import type { Action, CurrentUser, OnboardingOwner, Target } from "@/lib/types";
 
 // The guard: the only door to data (research.md section 3).
 // Every page, server action and route handler calls authorize() first. It is the only code that
@@ -103,6 +104,33 @@ export async function leaveRequestTarget(
   };
 }
 
+/**
+ * The target for one checklist task: which task, who owns it, the new hire, and the new hire's
+ * manager now, loaded before can() is asked. Null if the id is not a UUID, there is no such task,
+ * or the row is a template row. The only maker of a task target (004 contracts/permissions.md). It
+ * never calls can(): the caller passes the target to authorize().
+ */
+export async function onboardingTaskTarget(
+  taskId: string,
+): Promise<Extract<Target, { kind: "onboarding_task" }> | null> {
+  // Signed in first, so a signed-out visitor never learns whether an id exists.
+  await requireUser();
+  if (!UUID_PATTERN.test(taskId)) return null;
+  const facts = await getOnboardingTaskFacts(taskId);
+  if (!facts) return null;
+  // The ids as stored, not as typed, so letter case can't matter (B1). The manager is kept as
+  // stored, whatever the new hire's status, as leaveRequestTarget() does for a requester: a task of
+  // an Exited new hire is refused by the rule, not here (004 contracts/permissions.md, "Exited
+  // people").
+  return {
+    kind: "onboarding_task",
+    taskId: facts.taskId,
+    owner: facts.owner,
+    employeeId: facts.employeeId,
+    managerId: facts.managerId,
+  };
+}
+
 /** Asks can() whether the signed-in person may do this action on this target. */
 export async function authorize(action: Action, target: Target): Promise<AuthorizeResult> {
   const user = await requireUser();
@@ -161,6 +189,19 @@ export function grantedLeaveRequestId(grant: Grant, ...allowedActions: Action[])
 }
 
 /**
+ * The id of the one checklist task this grant is for. Throws unless authorize() made this grant, it
+ * is for one of these actions, and its target is a task. Data functions about one task take no id:
+ * they call this instead, so a grant for one task can't be used on another.
+ */
+export function grantedTaskId(grant: Grant, ...allowedActions: Action[]): string {
+  assertGrant(grant, ...allowedActions);
+  if (grant.target.kind !== "onboarding_task") {
+    throw new Error(`A grant for a "${grant.target.kind}" target was used where a task is needed.`);
+  }
+  return grant.target.taskId;
+}
+
+/**
  * The rows this person may approve, in the order given: the rows of the Approvals list
  * (003 research.md section 3). One rule, leave.approve, decides both the list and the button.
  * Pure: it reads nothing and changes nothing.
@@ -176,5 +217,52 @@ export function filterDecidable<T extends { requestId: string; employeeId: strin
       employeeId: row.employeeId,
       managerId: row.managerId,
     }),
+  );
+}
+
+/**
+ * The new hires this person may see, in the order given: the rows of the Onboarding list and of
+ * "Onboarding in progress" on Home (004 research.md section 3). onboarding.view decides each row.
+ * Pure: it reads nothing and changes nothing.
+ */
+export function filterNewHires<T extends { employeeId: string; managerId: string | null }>(
+  user: CurrentUser,
+  rows: T[],
+): T[] {
+  return rows.filter((row) =>
+    can(user, "onboarding.view", { kind: "employee", employeeId: row.employeeId, managerId: row.managerId }),
+  );
+}
+
+/**
+ * The tasks this person may mark as done, in the order given: "My tasks" on Home and the "Mark as
+ * done" buttons on a checklist (004 research.md section 3). onboarding.complete_task decides each
+ * row. Pure: it reads nothing and changes nothing.
+ */
+export function filterCompletable<
+  T extends { taskId: string; owner: OnboardingOwner; employeeId: string; managerId: string | null },
+>(user: CurrentUser, rows: T[]): T[] {
+  return rows.filter((row) =>
+    can(user, "onboarding.complete_task", {
+      kind: "onboarding_task",
+      taskId: row.taskId,
+      owner: row.owner,
+      employeeId: row.employeeId,
+      managerId: row.managerId,
+    }),
+  );
+}
+
+/**
+ * The people off this week whom this person may see, in the order given: "Off this week" on Home
+ * (004 research.md section 3). leave.view_off_week decides each row. Pure: it reads nothing and
+ * changes nothing.
+ */
+export function filterOffWeek<T extends { employeeId: string; managerId: string | null }>(
+  user: CurrentUser,
+  rows: T[],
+): T[] {
+  return rows.filter((row) =>
+    can(user, "leave.view_off_week", { kind: "employee", employeeId: row.employeeId, managerId: row.managerId }),
   );
 }

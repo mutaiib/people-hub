@@ -13,12 +13,14 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 const CODE_FILE = /\.tsx?$/;
 const TEST_FILE = /\.(test|type-test)\.tsx?$/;
-/** The one maker of an employee or leave request target, and the file where the Target type is written. */
+/** The one maker of an employee, leave request or task target, and the file where the Target type is written. */
 const SKIPPED_FILES = ["lib/auth/guard.ts", "lib/types.ts"];
 /** A hand-made employee target, in any quote style. */
 const HAND_MADE_TARGET = /kind\s*:\s*["'`]employee["'`]/;
 /** A hand-made leave request target, in any quote style (003: only leaveRequestTarget() makes one). */
 const HAND_MADE_REQUEST_TARGET = /kind\s*:\s*["'`]leave_request["'`]/;
+/** A hand-made task target, in any quote style (004: only onboardingTaskTarget() and the filters make one). */
+const HAND_MADE_TASK_TARGET = /kind\s*:\s*["'`]onboarding_task["'`]/;
 
 /**
  * The data functions about one person. Each file is always checked, so a missing one fails
@@ -30,8 +32,11 @@ const PER_PERSON_FILES = [
   "lib/data/leave.ts",
   "lib/data/leave-changes.ts",
 ];
-/** 003 adds requestId: a data function about one request gets its id from grantedLeaveRequestId(). */
-const ID_PARAMETERS = new Set(["employeeId", "managerId", "requestId"]);
+/**
+ * 003 adds requestId: a data function about one request gets its id from grantedLeaveRequestId().
+ * 004 adds taskId: a data function about one task gets its id from grantedTaskId().
+ */
+const ID_PARAMETERS = new Set(["employeeId", "managerId", "requestId", "taskId"]);
 
 /** Every code file under dir, as repo paths with forward slashes. */
 function codeFiles(dir: string): string[] {
@@ -148,6 +153,11 @@ describe("an employee target is made only by employeeTarget()", () => {
     const offenders = files.filter((file) => HAND_MADE_REQUEST_TARGET.test(read(file)));
     expect(offenders, `These files make a leave request target by hand: ${offenders.join(", ")}`).toEqual([]);
   });
+
+  it('no file under app/ or lib/ writes kind: "onboarding_task" by hand (004)', () => {
+    const offenders = files.filter((file) => HAND_MADE_TASK_TARGET.test(read(file)));
+    expect(offenders, `These files make a task target by hand: ${offenders.join(", ")}`).toEqual([]);
+  });
 });
 
 describe("the id-parameter scanner", () => {
@@ -219,6 +229,25 @@ describe("the id-parameter scanner", () => {
     ]);
     expect(scan("export function b(grant: Grant, { request: { requestId: r } }: Input) {}")).toEqual([
       "b({ request: { requestId: r } })",
+    ]);
+  });
+
+  // 004: a data function about one task takes no task id either (contracts/permissions.md).
+  it("catches a plain parameter named taskId (004)", () => {
+    expect(scan("export function a(grant: Grant, taskId: string) {}")).toEqual(["a(taskId)"]);
+    expect(scan("export const b = async (grant: Grant, taskId: string) => {};")).toEqual(["b(taskId)"]);
+  });
+
+  it("catches ({ taskId }) and ({ id: taskId }), destructured (004)", () => {
+    expect(scan("export function a(grant: Grant, { taskId }: { taskId: string }) {}")).toEqual(["a({ taskId })"]);
+    expect(scan("export async function b(grant: Grant, { id: taskId }: Input) {}")).toEqual([
+      "b({ id: taskId })",
+    ]);
+  });
+
+  it("catches ({ taskId: id }), destructured by the property name (004)", () => {
+    expect(scan("export const a = async (grant: Grant, { taskId: id }: Input) => {};")).toEqual([
+      "a({ taskId: id })",
     ]);
   });
 

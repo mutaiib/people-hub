@@ -3,8 +3,8 @@ import { sql } from "./db";
 import type { CurrentUser, EmployeeStatus, Role } from "@/lib/types";
 
 // Every other data function takes a grant from the guard (research.md section 3).
-// These five are the only functions that take no grant, and the list stays at five
-// (002 research.md section 2; 003 research.md section 2):
+// These six are the only functions that take no grant, and the list stays at six
+// (002 research.md section 2; 003 research.md section 2; 004 research.md section 2):
 // - listDemoUsers: the sign-in list, shown before anyone is signed in.
 // - getSessionUser: the session lookup the guard itself uses.
 // - getEmployeeFacts: whose record it is, who their manager is, and their status. For the guard
@@ -12,6 +12,9 @@ import type { CurrentUser, EmployeeStatus, Role } from "@/lib/types";
 // - getLeaveRequestFacts (lib/data/leave-facts.ts): whose request it is and who their manager is.
 //   For the guard only: it is called only by leaveRequestTarget() in lib/auth/guard.ts, after
 //   requireUser().
+// - getOnboardingTaskFacts (lib/data/onboarding-facts.ts): which task it is, who owns it, the new
+//   hire and their manager. For the guard only: it is called only by onboardingTaskTarget() in
+//   lib/auth/guard.ts, after requireUser().
 // - the database ping.
 
 type DemoUser = {

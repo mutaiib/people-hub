@@ -151,6 +151,11 @@ Each is pure and keeps the order of `rows`.
   today; T006 changes it to six and adds this function.
 - Do not write the words `kind: "onboarding_task"`, `kind: "employee"` or `kind:
   "leave_request"` in a type outside the guard either. The coverage test reads the file's text.
+- (E1) `lib/types.ts` exports `type OnboardingTaskTarget = Extract<Target, { kind:
+  "onboarding_task" }>`. `canCompleteTask` in `lib/domain/permissions.ts` takes that type as its
+  `task` parameter. Any other file that needs the type imports it by name. The check stays
+  strict: it still fails on the words anywhere outside `lib/auth/guard.ts` and `lib/types.ts`,
+  and it skips no other file.
 
 ## Which screen asks for which action
 
