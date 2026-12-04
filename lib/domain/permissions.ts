@@ -67,6 +67,11 @@ export function can(user: PermissionUser, action: Action, target: Target): boole
       if (user.role === "manager") return isSelf(user, target) || isDirectReport(user, target);
       return isSelf(user, target);
 
+    // Open the list of requests waiting for a decision (003, LV-5). Which rows it holds is decided
+    // per row by leave.approve.
+    case "leave.list_pending":
+      return target.kind === "none" && (user.role === "hr_admin" || user.role === "manager");
+
     case "onboarding.complete_task":
       return target.kind === "onboarding_task" && canCompleteTask(user, target);
 
