@@ -9,8 +9,9 @@ Story 2, scenario 5. Setup is the same as `specs/001-foundation/quickstart.md` s
 2. `npm run db:seed` gives a clean sample company and an empty log. Run it again whenever a step
    says "reload".
 3. There is one database. It also serves the live site. Asking questions changes nothing in it.
-4. Sections 2, 3 and 5 need no key. Section 4 needs `ANTHROPIC_API_KEY` in `.env.local`. The
-   owner puts it there; an agent never reads, prints or copies its value.
+4. Sections 2, 3 and 5 need no key. Section 4 needs `OPENAI_API_KEY` in `.env.local`. The
+   coordinator copies the owner's key there without printing it (T004); no other agent reads,
+   prints or copies its value.
 5. Every question in section 4 costs a little money. Ask each one once. Don't script them.
 6. AI wording varies. A line passes when the number, the date, the source line or the fixed
    reply is as written here. The exact sentence doesn't matter.
@@ -24,15 +25,16 @@ Story 2, scenario 5. Setup is the same as `specs/001-foundation/quickstart.md` s
 | `npm run build` | The build succeeds | No server-only code in the browser bundle |
 | `npm run db:check` | As in phase 1 | Nine tables, no balance column |
 
-Run `npm test` once with `ANTHROPIC_API_KEY` unset in the shell and the network off, if you can.
+Run `npm test` once with `OPENAI_API_KEY` unset in the shell and the network off, if you can.
 It must still be green: no test calls the AI (FR-038).
 
 ## 3. Check the key stays on the server
 
-- [ ] After `npm run build`, search `.next/static` for `ANTHROPIC`, `sk-ant` and the first 8
-      characters of the key's name in `.env.example`. No hit. (FR-032, SC-009, US5-8)
-- [ ] `git grep -n "sk-ant"` finds nothing. `git status` shows no `.env` file to commit.
-- [ ] `render.yaml` lists `ANTHROPIC_API_KEY` with `sync: false` and no value.
+- [ ] After `npm run build`, search `.next/static` for `OPENAI`, `api.openai.com`, `sk-proj-`
+      and `Bearer sk-`. No hit. (FR-032, SC-009, US5-8)
+- [ ] `git grep -n -e "sk-proj-" -e "Bearer sk-"` finds nothing. `git status` shows no `.env` file to commit.
+- [ ] `render.yaml` lists `OPENAI_API_KEY` with `sync: false` and no value.
+- [ ] `package.json` lists no AI package: no `openai` and no `@anthropic-ai/sdk`.
 
 ## 4. The question sets (needs the key)
 
@@ -183,7 +185,7 @@ while, or ask the HR team.", and undo the edit.
 
 ## 5. With the AI switched off (no key needed)
 
-Stop the app. Remove or comment out `ANTHROPIC_API_KEY` in `.env.local`. Start it again.
+Stop the app. Remove or comment out `OPENAI_API_KEY` in `.env.local`. Start it again.
 
 - [ ] The app starts. `/api/status` answers as before. (US5-3, FR-030)
 - [ ] As Sara, Arjun, Priya and Kabir: Home, People, My leave, and for those who have them
@@ -195,7 +197,7 @@ Stop the app. Remove or comment out `ANTHROPIC_API_KEY` in `.env.local`. Start i
       available right now. You can see your balances in My leave, or ask the HR team." and "Try
       again". The question is still in the box. (US5-1)
 - [ ] Put the key back and restart. Choose "Try again" → the answer comes. (US5-7)
-- [ ] (needs the key) Set `ANTHROPIC_API_KEY` to a wrong value such as `wrong` and restart. Ask
+- [ ] (needs the key) Set `OPENAI_API_KEY` to a wrong value such as `wrong` and restart. Ask
       A1 → the same message, and the server log has one line "assistant unavailable: auth" with
       no question in it. Put the real key back. (US5-1, US5-6)
 - [ ] Reload the sample data.

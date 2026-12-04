@@ -76,7 +76,7 @@ For one question, and only for the life of that request:
 
 | Name | Where | Needed | What it is |
 |---|---|---|---|
-| `ANTHROPIC_API_KEY` | `.env.local` on a laptop; Render's dashboard for the live site | No. Without it the assistant shows "isn't available" and everything else works | The key for the Claude API. Secret. Read only by `getAssistantKey()` in `lib/config.ts` |
+| `OPENAI_API_KEY` | `.env.local` on a laptop; Render's dashboard for the live site | No. Without it the assistant shows "isn't available" and everything else works | The owner's key for the OpenAI API. Secret. Read only by `getAssistantKey()` in `lib/config.ts`, and sent only to `api.openai.com`, in a request header, by `lib/assistant/client.ts` |
 
 ## Sample data
 

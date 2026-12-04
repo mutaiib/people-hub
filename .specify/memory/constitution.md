@@ -1,5 +1,41 @@
 <!--
 Sync Impact Report
+- Version change: 1.0.1 → 1.1.0 (MINOR: the AI service named in the technology constraints
+  changes from the Claude API to the OpenAI API; no principle changed)
+- Modified principles: none. Principle VII names no AI service and reads as before.
+- Modified sections:
+  - Technology & Data Constraints: "AI: Claude API with tool use, called only from the server"
+    now reads "AI: OpenAI API with tool use, called only from the server". "With tool use" and
+    "only from the server" are kept.
+  - Development Workflow & Quality Gates, Skills by stage: the HR assistant row no longer names
+    the `claude-api` skill. It reads "none: plain HTTP to the OpenAI API, as the feature's
+    contract says".
+  - Not changed: the Models rule. Planning and task creation still run on Claude Fable. That
+    rule is about the agents that write the product, not about the HR assistant's AI service.
+- Added sections: none
+- Removed sections: none
+- Why MINOR and not PATCH: the words changed are few, but the rule they state is different (a
+  different AI service), so it is more than a wording fix. Version set by the coordinator's
+  ruling.
+- Templates and guidance:
+  ✅ .specify/templates/plan-template.md, spec-template.md, tasks-template.md (no change: none
+     names an AI service)
+  ✅ AGENTS.md ("Skills to use": the HR assistant line already says OpenAI over plain HTTP, no
+     skill, no AI package)
+  ✅ CLAUDE.md (no change: it imports AGENTS.md)
+  ✅ specs/005-assistant/plan.md (Constitution Check, Complexity Tracking and Open Points 2
+     updated: the breach recorded under 1.0.1 is closed)
+  ✅ specs/005-assistant/research.md (section 1), delivery/prd-change.md
+  ⚠ ../PeopleHub-PRD.md §6, AI row: still read "Claude API" when this report was written. The
+     coordinator changes it to "OpenAI API" (specs/005-assistant/delivery/log.md, ruling 3; the
+     exact line is in specs/005-assistant/delivery/prd-change.md). The Word copy,
+     PeopleHub-PRD.docx, is left for the owner.
+- Deferred TODOs: none
+- Approval: the owner decided the AI service on 2026-12-04 (specs/005-assistant/delivery/log.md,
+  owner line of 2026-12-04 23:1x). This amendment was ruled by the coordinator under the owner's
+  delegated authority (same log, line dated 2026-12-05 01:0x). Not committed yet.
+
+Earlier report (1.0.1)
 - Version change: 1.0.0 → 1.0.1 (PATCH: wording of the release gate; no principle changed)
 - Modified principles: none
 - Modified sections: Development Workflow & Quality Gates
@@ -164,7 +200,7 @@ every agent that works on it.
 - **Schema changes:** versioned Supabase CLI migrations from day one, plus a seed with the demo users
   and sample data. Never change the live schema by hand.
 - **Hosting:** Render deploys the `main` branch.
-- **AI:** Claude API with tool use, called only from the server.
+- **AI:** OpenAI API with tool use, called only from the server.
 - **Sign-in:** a demo page that lists seeded users by role. Sample data only, never real people.
 - **Speed:** every page loads in under 2 seconds with 500 employees.
 
@@ -192,7 +228,7 @@ every agent that works on it.
 | Specs, docs, screen text | `plain-language` |
 | Screens | `better-interface` (accessibility, layout, type, colour, UI polish, wording) |
 | HR dashboard numbers | `dataviz` |
-| HR assistant | `claude-api` |
+| HR assistant | none: plain HTTP to the OpenAI API, as the feature's contract says |
 | Before a release | `code-review`, `security-review` (permissions), `simplify`, `run` + a browser walkthrough per role |
 
 **Gates.**
@@ -222,4 +258,4 @@ every agent that works on it.
 - `AGENTS.md` holds runtime guidance for agents, and `CLAUDE.md` imports it. Neither may contradict
   this file.
 
-**Version**: 1.0.1 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-04
+**Version**: 1.1.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-04

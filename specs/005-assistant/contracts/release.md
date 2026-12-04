@@ -48,14 +48,14 @@ Each line gets "pass" or a finding. The reviewer may add lines; none may be drop
 
 **Secrets and the browser (Principle II)**
 
-12. No `NEXT_PUBLIC_` variable exists (`tests/no-public-env.test.ts`). `ANTHROPIC_API_KEY`,
+12. No `NEXT_PUBLIC_` variable exists (`tests/no-public-env.test.ts`). `OPENAI_API_KEY`,
     `DATABASE_URL` and `SESSION_SECRET` are read only in `lib/config.ts`.
 13. No client component imports `lib/data/`, `lib/auth/` or `lib/assistant/`. `npm run build`
     succeeds, which proves no `server-only` file is in the browser bundle.
 14. `git grep` finds no key, password or connection string in the repository, the README or the
     spec folders. `.env*` files are ignored by git.
-15. Search the built browser files (`.next/static`) for `ANTHROPIC`, `sk-ant` and `postgres://`.
-    No hit.
+15. Search the built browser files (`.next/static`) for `OPENAI`, `api.openai.com`, `sk-proj-`,
+    `Bearer sk-` and `postgres://`. No hit.
 
 **The assistant (Principle VII)**
 
@@ -65,7 +65,9 @@ Each line gets "pass" or a finding. The reviewer may add lines; none may be drop
     `askAction` and `makeToolRunner` together.
 18. Nothing the AI returns is rendered as HTML. Nothing the AI returns is used as an id, a query
     or an address.
-19. The server log line for a failed question holds no question, reply, user or key.
+19. The server log line for a failed question holds no question, reply, user or key. The key is
+    sent only in the `Authorization` header of the one `fetch` in `lib/assistant/client.ts`, and
+    only to `api.openai.com`. No request to the AI holds who is asking.
 
 **Data (Principle IX; PRD §3)**
 

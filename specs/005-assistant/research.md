@@ -4,40 +4,80 @@
 
 Phases 1 to 4 fixed the stack, the guard, the tables and the leave rules. This file records only
 what phase 5 must decide. Each point has a decision, a reason, and what we turned down. "001"
-means `specs/001-foundation`, and so on. "The skill" means the `claude-api` skill, which
-AGENTS.md names for the HR assistant.
+means `specs/001-foundation`, and so on.
 
-## 1. Which Claude surface and which model
+**Amended 2026-12-04 (D1).** The owner decided the assistant uses the owner's OpenAI key, not
+the Claude API (`delivery/log.md`, owner and coordinator lines of 2026-12-04 23:1x). Sections 1,
+5, 7, 8 and 12 were rewritten for that. The tools, the data they can reach, the reply rules, the
+fixed wording and every limit a person can see are unchanged.
 
-**Decision**: the Messages API with tool use, called from our own server through the official
-TypeScript SDK, `@anthropic-ai/sdk`. The model is `claude-opus-5-5` (Claude Opus 5.5), with
-`output_config.effort` set to `"low"`. We write the loop ourselves with `client.messages.create`.
+## 1. Which AI service, which API and which model
 
-**Why**:
+**Decision**: OpenAI's Chat Completions API with tool calling ("function calling"), called from
+our own server over plain HTTP with `fetch`. The address is
+`https://api.openai.com/v1/chat/completions`. The model is `gpt-4.1-mini`. We add no package. We
+write the loop ourselves.
 
-- PRD §6 and the constitution both say "Claude API … with tool use, called only from the server".
-- The tools must run inside our server. They need a grant from our guard, and they read through
-  `lib/data/`. A hosted agent product would run the loop somewhere that has neither.
-- The skill says to default to `claude-opus-5-5` unless the owner names another model. It is the
-  current Opus. Our questions are simple look-ups, and the skill says such routes "do well at
-  `low`" effort. Opus 5.5's own default is `medium`, so we set it.
-- A hand-written loop needs no beta feature, and it gives us three things we need: a hard cap on
-  rounds, one deadline for the whole question, and the list of tools that really ran.
+**Why OpenAI**: the owner decided it (`delivery/log.md`, 2026-12-04: "the HR assistant uses the
+owner's OpenAI key, not Claude"). The owner already has this key and pays for it. This is an
+owner decision about the stack, not a design choice of this plan. The constitution says "OpenAI
+API" since version 1.1.0. PRD §6 gets the same one-line change (`delivery/prd-change.md`; plan,
+Open Points 2).
 
-**What Opus 5.5 does not accept** (the skill; each one is a 400 error): `thinking: { type:
-"disabled" }`, a thinking budget, `temperature` / `top_p` / `top_k`, a forced `tool_choice`
-(`any` or `tool`), and a prefilled assistant turn. We send none of them. `tool_choice` is left at
-its default, `auto`.
+**Why Chat Completions, and this model** (coordinator decision D1):
+
+- The owner's other project calls the same address with the same key and the same model, over
+  plain `fetch`, and it works
+  (`../interview-starter/.claude/reference/order-desk/lib/ai/openai.ts`). We know the key can
+  use this model.
+- Chat Completions does the two things we need: the AI can ask for our tools, and the last
+  message can be held to a JSON shape (section 5).
+- Our questions are simple look-ups: one or two tool calls, then two or three sentences.
+  `gpt-4.1-mini` is fast and cheap for that, so a typical answer stays well inside 10 seconds.
+
+**Why no package (no `openai` SDK)**:
+
+- The coordinator's decision D1 says "plain HTTP (fetch, no new package)".
+- We call one address with one JSON body and read one JSON reply. `fetch` and
+  `AbortSignal.timeout` are built into Node.js 22, which the app already runs on.
+- The SDK would bring its own retries (two by default) and its own timeouts. We want no retry
+  and one deadline that we control (section 7), so we would switch most of that off anyway.
+- No package means nothing new to install, audit or keep up to date, and the plan keeps "no new
+  dependency".
+- What we give up: the SDK's ready-made types and error classes. We write a few small types and
+  one error class by hand in `lib/assistant/client.ts`, and they hold only the fields we read.
+  That file gets its own tests, with `fetch` replaced by a spy.
+
+**What stays the same as before D1**: the tools must run inside our server. They need a grant
+from our guard, and they read through `lib/data/`. A hand-written loop gives us the three things
+we need: a hard cap on rounds, one deadline for the whole question, and the list of tools that
+really ran.
+
+**What we send and what we leave out** (`contracts/assistant.md` §7):
+
+- `temperature: 0`, so the same question and the same data give as near the same answer as the
+  model can manage. The answers are numbers and dates, not creative writing.
+- `store: false`, so OpenAI is asked not to keep the request for its own dashboard tools.
+- `max_completion_tokens`, the current name for the cap on one reply.
+- No `tool_choice` (the default, `auto`, lets the AI decide whether to look something up), no
+  `stream`, and no `user` field (we never tell the AI service who is asking).
+- No `parallel_tool_calls`. The default lets the AI ask for two tools in one turn, which saves a
+  round for a question that needs two sources. OpenAI says a `strict` tool schema is not
+  guaranteed when two tools are asked for in one turn. Nothing here depends on that guarantee:
+  each tool checks its own input (section 3).
 
 **Turned down**:
-- *Managed Agents.* Anthropic would host the loop and the tools' sandbox. Our tools can't leave
-  our server, the PRD names the Claude API, and it is a beta product.
-- *The SDK's tool runner.* It writes the loop for us, but it is a beta helper, and we would still
-  have to hook in the round cap, the deadline and the source list.
-- *Claude Haiku or Sonnet.* Cheaper and faster. The skill says model choice for cost is the
-  owner's call, never ours. It is one constant if the owner wants it (plan, Open Points).
+- *The `openai` package.* See "Why no package".
+- *OpenAI's Responses API.* It is OpenAI's newer API. D1 names Chat Completions, the owner's
+  working code uses it, and it does all we need.
+- *OpenAI's Assistants API or any hosted agent.* It would run the loop on OpenAI's side. Our
+  tools can't leave our server.
+- *A larger model, such as `gpt-4.1`.* Slower and dearer, for look-ups that don't need it. It is
+  one constant if the owner wants it (plan, Open Points).
 - *Streaming the answer.* The reply is a small JSON object, read whole and checked before
   anything is shown (section 5). There is nothing to show early.
+- *Keeping the Claude API as a second choice behind a setting.* Two code paths to test for one
+  feature, and the owner asked for one.
 
 ## 2. Three permission actions
 
@@ -117,7 +157,8 @@ numbers; the extra rows cost a few milliseconds).
 
 ## 5. A structured reply, and the source line written by the server
 
-**Decision**: every request sets `output_config.format` to a JSON schema with two fields:
+**Decision**: every request sets `response_format` to a strict JSON schema (OpenAI calls this
+"Structured Outputs") with two fields:
 
 ```json
 { "kind": "answer | not_in_sources | other_people | cannot_change | own_requests | working_days | whole_question", "text": "…" }
@@ -145,22 +186,27 @@ the AI. A policy read that finds no document does not count.
 - With rule 3, the six replies that aren't grounded answers are fixed words we can write in
   `contracts/routes.md` and test exactly: "can't answer", "only your own balances", "can't change
   anything", "can't see requests", "don't count working days", "ask the whole question".
-- The skill says structured outputs work with tool use on Opus 5.5 and guarantee the shape.
+- OpenAI's Structured Outputs work together with tool calling on `gpt-4.1-mini`, and with
+  `strict: true` the last message follows the schema. The server still parses it in a try and
+  checks it (`parseFinal`), so a wrong shape becomes "isn't available", never a crash.
 
 **What is still the AI's job**: reading the tool results correctly and writing a true sentence.
 Rule 1 can't check that. The question sets in quickstart 4 do, by hand.
 
-**If the reply is broken**: `stop_reason` other than `end_turn`, text that is not the JSON shape,
-an unknown kind, or an empty text for an `answer` → the "isn't available" message (spec FR-031).
-The one exception is `stop_reason: "refusal"`: the AI declined, so the person gets the fixed
-`not_in_sources` reply (spec, Edge Cases).
+**If the reply is broken**: a `finish_reason` other than `stop` or `tool_calls`, text that is not
+the JSON shape, an unknown kind, or an empty text for an `answer` → the "isn't available" message
+(spec FR-031). A reply cut off at the cap has `finish_reason: "length"`, so it is never shown.
+
+**If the AI declines** (the same rule as before D1; spec, Edge Cases): the person gets the fixed
+`not_in_sources` reply. OpenAI shows a refusal in two ways, and both count: the last message has
+a `refusal` text instead of content, or `finish_reason` is `content_filter`.
 
 **Turned down**:
 - *Ask the AI to end its answer with "Source: …".* The AI would be writing the source.
-- *The API's citations feature.* It cites documents passed in the request, not tool results, and
-  the skill says it can't be combined with a JSON output format.
-- *A fourth tool called "give_final_answer".* A forced tool call is rejected by Opus 5.5, and the
-  surface test should be able to say "exactly three tools".
+- *A fourth tool called "give_final_answer".* The structured reply already fixes the shape, and
+  the surface test should be able to say "exactly three tools".
+- *Plain JSON mode (`response_format: { type: "json_object" }`).* It promises JSON but not our
+  two fields.
 - *Free text for the "can't" replies.* Each would be AI wording with no source, which is exactly
   what FR-023 forbids.
 
@@ -184,44 +230,53 @@ is no earlier "assistant" turn a visitor could forge.
 | Limit | Value | What happens at the limit |
 |---|---|---|
 | Whole question, on the server | 25 seconds from the start of the action | unavailable |
-| Each call to the AI | the time left, passed as the request's `timeout` | unavailable |
-| SDK retries | `maxRetries: 0` | – |
+| Each call to the AI | 20 seconds, or the time left if that is less, as the `fetch` call's `AbortSignal.timeout` | unavailable |
+| Retries | none: one `fetch` per call | – |
 | Calls to the AI for one question | 4 | unavailable |
-| `max_tokens` for one call | 4096 | `stop_reason: "max_tokens"` → unavailable |
+| `max_completion_tokens` for one call | 4096 | `finish_reason: "length"` → unavailable |
 | Waiting in the browser | 30 seconds, then the same message | – |
 
-Every failure becomes the one outcome `unavailable`: no key, a wrong key, a rate limit from the
-provider, a network error, a timeout, a 5xx, a cut-off reply, a broken reply, too many rounds, or
-a data function that throws. `runAssistant` never throws. The page shows the FR-028 message and
-"Try again", and keeps the question in the box.
+Every failure becomes the one outcome `unavailable`: no key, a wrong key, a rate limit or an
+empty account at the provider, a network error, a timeout, a 5xx, a cut-off reply, a broken
+reply, too many rounds, or a data function that throws. `runAssistant` never throws. The page
+shows the FR-028 message and "Try again", and keeps the question in the box.
 
-**Why**: spec FR-028, FR-031, FR-034 and SC-008. The SDK retries twice by default, and the skill
-warns that wall-clock time can reach `timeout × (retries + 1)`; with retries off and the
-remaining time as each call's timeout, 25 seconds is a real ceiling. A typical question is two
-calls (look up, then answer); four leaves room for a question that needs all three sources.
-4096 tokens is far more than a short answer needs, and it leaves room for the model's thinking,
-which Opus 5.5 can't switch off.
+**Why**: spec FR-028, FR-031, FR-034 and SC-008.
 
-**Turned down**: *retrying inside the action* (the person can press "Try again"); *16 000
-`max_tokens`, the skill's general default* (spec FR-034 asks for a cap, and answers are a few
-sentences); *an `AbortController`* (the per-request timeout does the same job with what the
-skill's SDK notes document).
+- D1 sets a 20-second timeout on a call to the AI. One question can take up to four calls, so
+  20 seconds a call alone could add up to 80. The 25-second budget for the whole question stays,
+  and each call gets the smaller of 20 seconds and the time left. So 25 seconds is still a real
+  ceiling, under the spec's 30.
+- `fetch` does not retry, and we add none. A second try would double the wait.
+- A typical question is two calls (look up, then answer); four leaves room for a question that
+  needs all three sources one after the other.
+- 4096 tokens is far more than a short answer or a year's holiday list needs. It is only a
+  ceiling.
+- How the loop tells failures apart, for the one log line: HTTP 401 or 403 → `auth`; 429 →
+  `rate_limited` (OpenAI also answers 429 when the account has no credit left); another status →
+  `api_<status>`; `AbortSignal.timeout` firing → `timeout`; a failed connection → `connection`.
+
+**Turned down**: *retrying inside the action* (the person can press "Try again"); *20 seconds
+as the only limit* (four slow calls would pass the spec's 30 seconds); *a longer answer cap*
+(spec FR-034 asks for a cap, and answers are a few sentences).
 
 ## 8. The key and the client
 
 **Decision**:
 
 - `lib/config.ts` gains `getAssistantKey(): string | null`. It returns
-  `process.env.ANTHROPIC_API_KEY` or null. It is not part of `getConfig()`, so a missing key
+  `process.env.OPENAI_API_KEY` or null. It is not part of `getConfig()`, so a missing key
   stops nothing.
-- `lib/assistant/client.ts` is the only file that constructs the SDK client:
-  `new Anthropic({ apiKey, maxRetries: 0 })`. `getAssistantClient()` returns null when there is
-  no key. The key is passed in, so the app behaves the same on a laptop that happens to have
-  other Claude sign-ins.
+- `lib/assistant/client.ts` is the only file that calls the AI service. `getAssistantClient()`
+  returns null when there is no key. Otherwise it returns a client with one method, which sends
+  one `POST` with the key in the `Authorization: Bearer` header. The key goes nowhere else: not
+  into the body, a log, an error message or anything sent to the browser.
 - The rest of the code sees only a small interface, `AssistantClient`, with one method,
   `create(body, options)`. Tests pass a fake.
-- `render.yaml` lists `ANTHROPIC_API_KEY` with `sync: false`, so its value is typed into Render's
+- `render.yaml` lists `OPENAI_API_KEY` with `sync: false`, so its value is typed into Render's
   dashboard and never into git. `.env.example` gets the name and a comment.
+- The key is the owner's existing OpenAI key. The coordinator copies it into `.env.local` and
+  into Render's dashboard without printing it (tasks, T004). No other agent sees its value.
 
 **Why**: spec FR-030 and FR-032, and Principle II ("Never put a key in browser code or a
 `NEXT_PUBLIC_*` variable"). Every file under `lib/assistant/` imports `server-only`, so a client
@@ -273,8 +328,9 @@ server actions, and 001's guard-coverage test already checks every `actions.ts` 
 
 **Decision**: `tests/helpers/fake-assistant-client.ts` exports `fakeClient(script)`. `script` is
 a list of replies (or errors) to give in order. The fake records every request body it was sent.
-The loop, the tools and the action are tested with it. No test file imports `@anthropic-ai/sdk`
-for anything but types, and `npm test` needs no key and no network.
+The loop, the tools and the action are tested with it. The client itself
+(`lib/assistant/client.ts`) is tested with the global `fetch` replaced by a spy. `npm test` needs
+no key and no network.
 
 **What only a person can check**: that real answers are true and read well. Quickstart 4 has five
 fixed question sets (44 questions) with the expected number, source or fixed reply for each. They

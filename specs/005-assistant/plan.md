@@ -2,8 +2,10 @@
 
 **Branch**: `feature/005-assistant` | **Date**: 2026-12-04 | **Spec**: [spec.md](./spec.md)
 **Input**: Feature specification from `specs/005-assistant/spec.md`
-**Planned on**: Claude Fable 5.2 (`claude-fable-5-2`), as the constitution requires. The AI design
-follows the `claude-api` skill.
+**Planned on**: Claude Fable 5.2 (`claude-fable-5-2`), as the constitution requires.
+**Amended**: 2026-12-04, D1: the assistant calls the OpenAI API, not the Claude API. The owner
+decided it (`delivery/log.md`, 2026-12-04 23:1x). Only the AI service, its key and the code that
+calls it changed. The tools, the data limits, the reply rules and the screen did not.
 
 ## Summary
 
@@ -12,8 +14,9 @@ writes the README, so the owner can ship v1.0.0.
 
 The main design choices (details in [research.md](./research.md)):
 
-- The assistant calls the Claude API from the server with tool use (PRD §6). The model is Claude
-  Opus 5.5 (`claude-opus-5-5`), at low effort. The key is read on the server only.
+- The assistant calls the OpenAI API (Chat Completions) from the server with tool calling, over
+  plain HTTP with `fetch`. The model is `gpt-4.1-mini`. The key is read on the server only.
+  (Constitution 1.1.0 names the OpenAI API. PRD §6 gets the same change; see Open Points 2.)
 - There are exactly three tools, all read-only. None takes a person. Each is tied to a grant the
   guard made for the signed-in person before the AI is called.
 - The balance tool reads through phase 3's `getLeaveOverview`, so the assistant and the My leave
@@ -22,25 +25,26 @@ The main design choices (details in [research.md](./research.md)):
 - The AI's last message is a small structured reply: a kind and a text. PeopleHub, not the AI,
   writes the "Source:" line from the tools that ran, and swaps in fixed wording for every kind
   that isn't a grounded answer.
-- Each question gets at most 4 calls to the AI and 25 seconds. Anything that goes wrong ends in
-  one message: "The HR assistant isn't available right now…".
+- Each question gets at most 4 calls to the AI and 25 seconds, and no single call may take more
+  than 20 seconds. Anything that goes wrong ends in one message: "The HR assistant isn't
+  available right now…".
 - A person gets 20 questions an hour, counted in memory.
 - No other page imports the assistant. The app starts with no key.
 - Automated tests use a fake client. No test calls the real API.
 - The release work is three documents: a permission review, a release checklist (20 PRD
   requirements, 21 permission cells, the rule tests, one timed demo) and a README.
-- One new package (`@anthropic-ai/sdk`) and one new setting (`ANTHROPIC_API_KEY`). No table,
-  column, index or migration.
+- No new package and one new setting (`OPENAI_API_KEY`). No table, column, index or migration.
 
 ## Technical Context
 
 **Language/Version**: TypeScript 5 in strict mode, on Node.js 22 (unchanged)
-**Primary Dependencies**: Next.js 16 (App Router), React 19, Astryx, `postgres` (postgres.js),
-and one new package: `@anthropic-ai/sdk` (the official Claude SDK)
+**Primary Dependencies**: Next.js 16 (App Router), React 19, Astryx, `postgres` (postgres.js).
+No new package: the AI is called with Node's built-in `fetch`
 **Storage**: Supabase Postgres through `lib/data/` only. No migration in this phase. Questions
 and answers are not stored
 **Testing**: Vitest (`npm test`) for `can()`, the pure reply rules, the tools, the loop with a
-fake client, the limiter and the action; `npm run measure` for the page's speed; fixed question
+fake client, the client with a fake `fetch`, the limiter and the action; `npm run measure` for
+the page's speed; fixed question
 sets asked by hand ([quickstart.md](./quickstart.md)); a browser walkthrough per role
 **Target Platform**: the Render web service from phase 1
 **Project Type**: web application: one Next.js app
@@ -50,7 +54,7 @@ typical answer in under 10 seconds; a reply or a message within 30 seconds, alwa
 never reaches the browser, the repository or a log; no other page depends on the AI; nine tables;
 one database serves the laptop and the live site; tests never call the real API
 **Scale/Scope**: 1 changed address, 1 server action, 3 new permission actions (27 in all), 3
-tools, 1 pure rule file, 5 files under `lib/assistant/`, 1 data file, 1 new package, 1 new
+tools, 1 pure rule file, 5 files under `lib/assistant/`, 1 data file, 0 new packages, 1 new
 setting, 0 schema changes; 3 release documents
 
 **Depends on**: `specs/001-foundation` to `specs/004-onboarding` being built in full. Phase 5
@@ -69,7 +73,7 @@ questions.
 
 | Principle | Before design | After design | How this plan meets it |
 |---|---|---|---|
-| I. Spec-Driven Development | Pass | Pass | Spec clarified. PRD IDs AI-1 to AI-4 named. Every FR and SC is mapped below. Review findings follow spec FR-042: restore an approved spec, or go to the owner. This plan writes no app code |
+| I. Spec-Driven Development | Pass | Pass | Spec clarified (it names no AI service, so D1 changed no line of it). PRD IDs AI-1 to AI-4 named. Every FR and SC is mapped below. Review findings follow spec FR-042: restore an approved spec, or go to the owner. This plan writes no app code |
 | II. Server-Enforced Permissions | Pass | Pass | Three new actions in the one `can()`. The page and the action call the guard. Each tool holds a grant; the balance grant is for the asker and no one else (`contracts/permissions.md`). The key is server-only; a test fails if it appears elsewhere |
 | III. Test-First Business Rules | Pass | Pass | The question check, the reply rule, the tools, the loop, the limiter and the action are tested first, with a fake client. `can()` rows first, then the rule |
 | IV. Data Integrity by Design | Pass | Pass | No balance is stored or worked out by the AI. Numbers come from 003's `buildCards` through `getLeaveOverview`. Dates are calendar dates in the company time zone |
@@ -93,11 +97,15 @@ owner's decision (spec Clarifications; `delivery/log.md`, 2026-12-04):
 - This is recorded as an interpretation, not a breach. If the owner later reads Principle VI as
   "HR needs a screen", that is a PRD change first (a new §5 row), then a spec.
 
-**Technology constraints**: nine tables, no schema change. One new package and one new setting,
-both recorded in Complexity Tracking. Render deploys `main`. The AI is the Claude API with tool
-use, called only from the server, as the constitution names.
+**Technology constraints**: nine tables, no schema change. No new package. One new setting,
+recorded in Complexity Tracking. Render deploys `main`. The AI is the OpenAI API with tool use,
+called only from the server, as the constitution names (version 1.1.0).
 
-**Result**: all gates pass, before and after design, with the one interpretation above. Seven
+**The AI service (D1).** The owner decided the assistant uses the OpenAI API. The constitution
+was amended to say so (version 1.1.0, Technology line and skills table), so the plan and the
+constitution agree. No principle changed: Principle VII names no AI service.
+
+**Result**: all gates pass, before and after design, with the one interpretation above. Eight
 points are recorded in Complexity Tracking.
 
 ## Requirement Map
@@ -129,11 +137,11 @@ points are recorded in Complexity Tracking.
 | FR-027 Plain text only | React text rendering; no `dangerouslySetInnerHTML`; the surface test |
 | FR-028 "Isn't available", Try again | `runAssistant` outcomes; `ask-panel.tsx`; research 7 |
 | FR-029 No other page depends on it | the surface test (imports); quickstart 5 (AI off) |
-| FR-030 Starts with no key | `getAssistantKey()` returns null; `getAssistantClient()` returns null; research 8 |
-| FR-031 No half answers | `stop_reason` `max_tokens` → unavailable; `parseFinal` |
+| FR-030 Starts with no key | `getAssistantKey()` returns null; `getAssistantClient()` returns null; research 8; `client.test.ts` |
+| FR-031 No half answers | `finish_reason` `length` → unavailable; `parseFinal` |
 | FR-032 Key on the server | research 8; `tests/no-public-env.test.ts` (001); the surface test; `render.yaml` `sync: false` |
 | FR-033 20 questions an hour | `createLimiter` (`contracts/assistant.md` §2); research 9 |
-| FR-034 Caps on one question | `MAX_ROUNDS` 4, `MAX_TOKENS` 4096, `TOTAL_BUDGET_MS` 25 000 |
+| FR-034 Caps on one question | `MAX_ROUNDS` 4, `MAX_TOKENS` 4096, `TOTAL_BUDGET_MS` 25 000, `CALL_TIMEOUT_MS` 20 000 |
 | FR-035 One server-side check | `contracts/permissions.md`; `askAction` guard calls |
 | FR-036 Permission table | `contracts/permissions.md` |
 | FR-037, FR-038 Permission and reach tests, no AI | `contracts/permissions.md` (required tests); `contracts/assistant.md` (required tests); fake client |
@@ -232,19 +240,18 @@ lib/
 │   ├── prompt.ts                     + systemPrompt, FINAL_SCHEMA
 │   ├── run.ts                        + runAssistant: the loop (+ test)
 │   ├── limit.ts                      + createLimiter, questionLimiter (+ test)
-│   └── client.ts                     + getAssistantClient: the only file that makes the SDK client
+│   └── client.ts                     + getAssistantClient: the only file that calls the AI service, with fetch (+ test)
 └── data/
     └── assistant.ts                  + listPolicyDocuments, listHolidaysOfYear (+ test)
 
 tests/
 ├── helpers/fake-assistant-client.ts  + A scripted client for tests
-├── assistant-surface.test.ts         + Three tools only; who imports what; where the key name appears
+├── assistant-surface.test.ts         + Three tools only; who imports what; no AI package; where the key name and the AI's address appear
 └── target-source.test.ts             ~ Also reads lib/data/assistant.ts and lib/assistant/*.ts
 
 scripts/measure.ts                    ~ /assistant
-.env.example                          ~ ANTHROPIC_API_KEY (name and comment only)
-render.yaml                           ~ ANTHROPIC_API_KEY, sync: false
-package.json, package-lock.json       ~ @anthropic-ai/sdk
+.env.example                          ~ OPENAI_API_KEY (name and comment only)
+render.yaml                           ~ OPENAI_API_KEY, sync: false
 README.md                             + The README (contracts/readme.md)
 ```
 
@@ -254,32 +261,35 @@ that talks to the AI. It sits beside `lib/data/` (the only door to the database)
 
 ## Complexity Tracking
 
-No constitution violation. Seven points are recorded so nobody is surprised:
+No constitution violation. Eight points are recorded so nobody is surprised:
 
 | Point | Why it is needed | Simpler choice turned down |
 |---|---|---|
 | Principle VI read as "stored as data", with no policy screen | The owner's answer to Q3, the same as 004's Q1. PRD LV-7 and §5 name no policy editor | A policy screen: a permission with no §5 row, so a PRD change first |
-| One new package, `@anthropic-ai/sdk` | PRD §6 and the constitution name the Claude API. The `claude-api` skill says to use the official SDK, never hand-written HTTP | `fetch` to the API by hand: we would rewrite retries, timeouts and typed errors |
-| One new setting, `ANTHROPIC_API_KEY` | The key must live on the server. It is optional: the app starts without it (spec FR-030) | Making it required like `DATABASE_URL`: a missing key would stop every page |
+| The AI is the OpenAI API, not the Claude API this plan first used | The owner's decision, D1 (`delivery/log.md`, 2026-12-04): the assistant uses the owner's OpenAI key. Constitution 1.1.0 names the OpenAI API. PRD §6 gets the same one-line change (`delivery/prd-change.md`) | Staying on the Claude API: against the owner's decision and the constitution |
+| Hand-written HTTP with `fetch`, and no AI package | D1 says "plain HTTP (fetch, no new package)". One address, one JSON body. `fetch` and `AbortSignal.timeout` are built into Node.js 22. The owner's other project does the same with this key (research 1) | The `openai` package: a new dependency whose retries and timeouts we would switch off. The cost of our choice is a few hand-written types, one error class and a test file for the client |
+| One new setting, `OPENAI_API_KEY` | The key must live on the server. It is optional: the app starts without it (spec FR-030) | Making it required like `DATABASE_URL`: a missing key would stop every page |
 | Three new actions for one page | Each kind of read needs a grant for its own action (002 research 1). Each is a row of spec FR-036 | Opening the policy and holidays with the `assistant` section grant: a section grant would then open data |
 | The limiter is kept in memory | The owner's answer to Q4. It needs no table. It resets on a restart and counts per server process; Render runs one | A count in the database: a tenth table for a demo guard |
-| No fallback model when the AI declines | A declined HR question should get "ask the HR team" anyway. The `claude-api` skill turns a fallback on by default; this plan leaves it off and says so (Open Points) | The fallback: a beta feature and a second model for a case the fixed reply already covers |
+| No second model when the AI declines | A declined HR question should get "ask the HR team" anyway (spec, Edge Cases) | A second model to ask again: more cost and more waiting for a case the fixed reply already covers |
 | Phase 1 code changes: three action names, three rules, `getAssistantKey()`, `render.yaml`, `.env.example` | Spec FR-036 and FR-032 | Reading `process.env` inside `lib/assistant/`: settings would then be read in two places |
 
 ## Open Points for the Owner
 
 1. **Phases 2 to 4 must be built first.** This worktree holds their documents but not their
    code. Phase 5 tasks start with a check that 004's tasks T001 to T043 are done on the branch.
-2. **The key is yours to make and place** (owner tasks). Create it in the Claude Console, set a
-   monthly spending limit on that workspace, and put `ANTHROPIC_API_KEY` in `.env.local` and in
-   Render's dashboard. No agent sees its value. Everything builds and tests without it; only the
-   hand-asked question sets and the live checklist need it.
-3. **The model is Claude Opus 5.5** (`claude-opus-5-5`), the `claude-api` skill's default, at low
-   effort. A leave question with one or two look-ups costs roughly one cent at its list price. If
-   you want a cheaper or faster model, name it; it is one constant.
-4. **No fallback model.** If the AI declines a question, the person sees the "I can't answer
-   that… Please ask the HR team." reply. The skill's default is to turn on a server-side fallback
-   to another model. Say so if you want it.
+2. **The PRD's stack row.** The constitution now says "OpenAI API" (version 1.1.0). PRD §6, the
+   AI row, gets the same change; the exact line is in `delivery/prd-change.md`. The coordinator
+   changes the Markdown PRD (`delivery/log.md`, ruling 3). The Word copy is yours to change.
+3. **The key is your existing OpenAI key** (D1). The coordinator copies it into `.env.local` and
+   into Render's dashboard without printing it (T004). No other agent sees its value.
+   Everything builds and tests without it; only the hand-asked question sets and the live
+   checklist need it. Please check the OpenAI project has a monthly budget set: the spec counts
+   on a spending limit with the provider.
+4. **The model is `gpt-4.1-mini`** (D1), the model your other project uses with this key. A
+   leave question with one or two look-ups costs well under one cent at its list price. If you
+   want another model, name it; it is one constant. Leave balances and the policy text are sent
+   to OpenAI to answer a question; the asker's name, role and id are not.
 5. **The limit counts per person, in memory.** It doesn't stop someone who signs in as each
    sample user in turn (6 × 20 questions an hour). Your spending limit is the real ceiling.
 6. **Fixed wording for everything except grounded answers.** "I can only see your own leave

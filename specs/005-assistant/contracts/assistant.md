@@ -4,7 +4,12 @@ Everything the server does between "a question arrives" and "a reply goes back".
 in `contracts/routes.md`. Permissions are in `contracts/permissions.md`.
 
 Every file under `lib/assistant/` and `lib/data/` starts with `import "server-only";`.
-`lib/domain/assistant.ts` is pure: no database, no clock, no network, no SDK import.
+`lib/domain/assistant.ts` is pure: no database, no clock, no network, no import from
+`lib/assistant/`.
+
+The AI is OpenAI's Chat Completions API, called over plain HTTP with `fetch` (research 1). There
+is no AI package. The request and reply types are written by hand in `lib/assistant/client.ts`
+(§6), and hold only the fields this contract uses.
 
 ## 1. Pure rules: `lib/domain/assistant.ts`
 
@@ -88,7 +93,7 @@ count; `max: 1` works.
 ## 3. The tools: `lib/assistant/tools.ts`
 
 ```ts
-export const TOOL_DEFS: readonly Anthropic.Tool[];   // exactly three, in the order below
+export const TOOL_DEFS: readonly ToolDef[];   // ToolDef is in §6; exactly three, in the order below
 
 type ToolGrants = { policy: Grant; holidays: Grant; balances: Grant };
 type ToolOutcome =
@@ -98,9 +103,10 @@ type ToolOutcome =
 makeToolRunner(grants: ToolGrants, today: string): (name: string, input: unknown) => Promise<ToolOutcome>
 ```
 
-**The three definitions.** Each has `strict: true` and `additionalProperties: false`.
+**The three definitions.** Each is `{ type: "function", function: { name, description, parameters,
+strict: true } }`, and each `parameters` schema has `additionalProperties: false`.
 
-| `name` | `description` | `input_schema` |
+| `name` | `description` | `parameters` |
 |---|---|---|
 | `get_leave_policy` | "Returns the company's leave policy documents: each one's title and full text. Use it for any question about leave rules, such as how many days people get, carry-over, half days or who approves leave." | `{ type: "object", properties: {}, required: [], additionalProperties: false }` |
 | `get_holidays` | "Returns the company holiday list for one calendar year: each holiday's date (YYYY-MM-DD) and name, in date order. A date that is not in the list is not a company holiday. An empty list means the list has nothing for that year yet." | `{ type: "object", properties: { year: { type: "integer", description: "The calendar year, for example 2027" } }, required: ["year"], additionalProperties: false }` |
@@ -135,8 +141,8 @@ only the fields named here. Extra fields are ignored and never passed on.
 and `@/lib/data/leave`. Test grants are cast objects that hold `user`, `action` and `target`, as
 in 003's change-function tests.
 
-- `TOOL_DEFS`: exactly three, with the names above in that order; each is `strict` with
-  `additionalProperties: false`; the only property in any schema is `year`.
+- `TOOL_DEFS`: exactly three, with the names above in that order; each has `type` `"function"`
+  and is `strict` with `additionalProperties: false`; the only property in any schema is `year`.
 - `makeToolRunner` throws, and calls no data function, when: the policy grant is for another
   action; the holidays grant is for another action; the balances grant is for `leave.apply`; the
   balances grant's target is `{ kind: 'none' }`; **the balances grant is an HR Admin's valid
@@ -260,29 +266,97 @@ checks the prompt holds the date and the year and none of the test user's name, 
 ## 6. The client: `lib/assistant/client.ts`
 
 ```ts
+export type ToolDef = {
+  type: "function";
+  function: { name: string; description: string; parameters: object; strict: true };
+};
+export type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
+
+export type ChatMessage =
+  | { role: "system"; content: string }
+  | { role: "user"; content: string }
+  | { role: "assistant"; content: string | null; tool_calls?: ToolCall[] }
+  | { role: "tool"; tool_call_id: string; content: string };
+
+export type ChatRequest = {
+  model: string;
+  max_completion_tokens: number;
+  temperature: number;
+  store: false;
+  messages: ChatMessage[];
+  tools: ToolDef[];
+  response_format: { type: "json_schema"; json_schema: { name: string; strict: true; schema: object } };
+};
+
+// Only the parts of OpenAI's reply that the loop reads. Any of them may be missing.
+export type ChatResponse = {
+  choices?: {
+    finish_reason?: string | null;
+    message?: { content?: string | null; refusal?: string | null; tool_calls?: ToolCall[] };
+  }[];
+};
+
+export class AssistantHttpError extends Error {
+  readonly status: number;       // the HTTP status OpenAI answered with
+  constructor(status: number);   // message: "AI service answered <status>"; name: "AssistantHttpError"
+}
+
+export const API_URL = "https://api.openai.com/v1/chat/completions";
+
 export type AssistantClient = {
-  create(body: Anthropic.MessageCreateParamsNonStreaming, options: { timeout: number }): Promise<Anthropic.Message>;
+  create(body: ChatRequest, options: { timeout: number }): Promise<ChatResponse>;   // timeout in milliseconds
 };
 getAssistantClient(): AssistantClient | null
 ```
 
-- `getAssistantKey()` (in `lib/config.ts`) returns `process.env.ANTHROPIC_API_KEY || null`.
-- `getAssistantClient()` returns null when the key is null. Otherwise it returns `{ create: (body,
-  options) => sdk.messages.create(body, options) }` where `sdk = new Anthropic({ apiKey,
-  maxRetries: 0 })`. The SDK client is made once and reused.
-- This is the only file in the repository that contains `new Anthropic(`. `timeout` is in
-  milliseconds in the TypeScript SDK.
-- If a type name in this contract doesn't match the installed SDK, use the SDK's own exported
-  name for the same thing (the `claude-api` skill: write first, let the compiler point to the
-  name). Don't define a look-alike type by hand.
+- `getAssistantKey()` (in `lib/config.ts`) returns `process.env.OPENAI_API_KEY || null`.
+- `getAssistantClient()` returns null when the key is null. Otherwise it returns a client whose
+  `create(body, options)` does exactly this, once, with no retry:
+
+  ```ts
+  const res = await fetch(API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(options.timeout),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new AssistantHttpError(res.status);
+  return (await res.json()) as ChatResponse;
+  ```
+
+- Under `lib/assistant/`, this is the only file that contains `fetch(`, and in the app's code
+  it is the only file that holds the text `api.openai.com` (§8, checks 3 and 4).
+- An `AssistantHttpError` holds the status and nothing else. It never holds the key, the request
+  or the reply's body. The error reply's body is not read.
+- Nothing here is logged. The client imports nothing but `getAssistantKey` from `@/lib/config`.
+- There is no AI package. Do not install `openai` or any other one, and do not add a retry.
+
+**Required tests** (`lib/assistant/client.test.ts`), written first. Replace the global `fetch`
+with a spy (`vi.stubGlobal`) and set the key with `vi.stubEnv`. No test reaches the network, and
+the test key is a made-up word such as `test-key`.
+
+- No key (`OPENAI_API_KEY` unset or `""`) → `getAssistantClient()` is null and `fetch` is not
+  called.
+- With a key, one `create(body, { timeout: 5000 })` → `fetch` was called once, with `API_URL`,
+  method `POST`, the header `Authorization` equal to `Bearer test-key`, `Content-Type`
+  `application/json`, a `body` that is `JSON.stringify` of the body given, an `AbortSignal` in
+  `signal`, and `cache` `no-store`.
+- `fetch` resolves with `ok: true` and a JSON reply → `create` resolves with that reply.
+- `fetch` resolves with status 401, 429 and 500 → `create` rejects with an `AssistantHttpError`
+  whose `status` is that number, each time after exactly one `fetch` call (no retry). The error's
+  message does not hold `test-key` or the reply's body.
+- `fetch` rejects (a `TypeError`, as a lost connection gives) → `create` rejects with that same
+  error.
 
 ## 7. The loop: `lib/assistant/run.ts`
 
 ```ts
-export const MODEL = "claude-opus-5-5";
+export const MODEL = "gpt-4.1-mini";
 export const MAX_TOKENS = 4096;
 export const MAX_ROUNDS = 4;
 export const TOTAL_BUDGET_MS = 25_000;
+export const CALL_TIMEOUT_MS = 20_000;
 const MIN_CALL_MS = 1_000;
 
 type RunInput = {
@@ -299,109 +373,153 @@ type RunResult =
 runAssistant(input: RunInput): Promise<RunResult>     // never throws
 ```
 
-**Every request body** is exactly:
+**Every request body** is exactly these seven fields and no other:
 
 ```ts
 {
   model: MODEL,
-  max_tokens: MAX_TOKENS,
-  system: systemPrompt({ today }),
-  tools: [...TOOL_DEFS],
-  output_config: { effort: "low", format: { type: "json_schema", schema: FINAL_SCHEMA } },
+  max_completion_tokens: MAX_TOKENS,
+  temperature: 0,
+  store: false,
   messages,
+  tools: [...TOOL_DEFS],
+  response_format: {
+    type: "json_schema",
+    json_schema: { name: "assistant_reply", strict: true, schema: FINAL_SCHEMA },
+  },
 }
 ```
 
-No `thinking`, `temperature`, `top_p`, `top_k`, `tool_choice`, `stream`, `metadata` or beta
-header. `messages` starts as `[{ role: "user", content: question }]`.
+No `tool_choice`, `parallel_tool_calls`, `stream`, `user`, `metadata`, `n` or
+`web_search_options`. `messages` starts as `[{ role: "system", content: systemPrompt({ today })
+}, { role: "user", content: question }]`.
 
 **Steps**
 
 1. `deadline = now() + TOTAL_BUDGET_MS`. `read = []`.
 2. Repeat, at most `MAX_ROUNDS` times:
    1. `left = deadline - now()`. If `left < MIN_CALL_MS` → `unavailable`, reason `timeout`.
-   2. `response = await client.create(body, { timeout: left })`.
-   3. By `response.stop_reason`:
-      - `"tool_use"`: take every block of type `tool_use` from `response.content`. Push `{ role:
-        "assistant", content: response.content }` (the whole content, unchanged). Run each tool
-        with `runTool(block.name, block.input)`, in order. For each, add a block `{ type:
-        "tool_result", tool_use_id: block.id, content: outcome.content }`, with `is_error: true`
-        when `ok` is false; when `ok` is true and `source` is not null, add `source` to `read`.
-        Push **one** user message that holds all the result blocks. Go round again.
-      - `"end_turn"`: join the `text` of every block of type `text`. `final = parseFinal(joined)`.
-        Null → `unavailable`, reason `bad_reply`. Otherwise → `{ outcome: "final", final, read }`.
-      - `"refusal"`: → `{ outcome: "final", final: { kind: "not_in_sources", text: "" }, read:
-        [] }`.
-      - anything else (`"max_tokens"`, `"pause_turn"`, `"stop_sequence"`, null) →
-        `unavailable`, reason `stopped_<stop_reason>`.
+   2. `response = await client.create(body, { timeout: Math.min(CALL_TIMEOUT_MS, left) })`.
+   3. `choice = response.choices?.[0]`. No choice, or no `choice.message` → `unavailable`,
+      reason `bad_reply`. Then, by `choice.finish_reason`:
+      - `"tool_calls"`: `calls = choice.message.tool_calls ?? []`. An empty list →
+        `unavailable`, reason `bad_reply`. Otherwise push `{ role: "assistant", content:
+        choice.message.content ?? null, tool_calls: calls }` (the calls unchanged). Then, for
+        each call in order:
+        - `JSON.parse(call.function.arguments)` inside a try. If it fails, the result's content
+          is `"The tool input was not valid JSON."` and no tool runs.
+        - Otherwise `outcome = await runTool(call.function.name, parsed)`. The result's content
+          is `outcome.content`. When `ok` is true and `source` is not null, add `source` to
+          `read`.
+        - Push **one** message for this call: `{ role: "tool", tool_call_id: call.id, content }`.
+
+        Go round again.
+      - `"stop"`: if `choice.message.refusal` is a string that is not empty → `{ outcome:
+        "final", final: { kind: "not_in_sources", text: "" }, read: [] }` (the AI declined).
+        Otherwise `final = parseFinal(choice.message.content ?? "")`. Null → `unavailable`,
+        reason `bad_reply`. Otherwise → `{ outcome: "final", final, read }`.
+      - `"content_filter"`: the AI service held the reply back → the same result as a refusal:
+        `{ outcome: "final", final: { kind: "not_in_sources", text: "" }, read: [] }`.
+      - anything else (`"length"`, `"function_call"`, a missing or null value) → `unavailable`,
+        reason `stopped_<finish_reason>`.
 3. Still asking for tools after `MAX_ROUNDS` calls → `unavailable`, reason `too_many_rounds`.
-4. Anything thrown, anywhere above, is caught. The reason is, checked in this order with
-   `instanceof`: `Anthropic.AuthenticationError` → `auth`; `Anthropic.RateLimitError` →
-   `rate_limited`; `Anthropic.APIConnectionError` → `connection` (this covers a timeout);
-   `Anthropic.APIError` → `api_<status>`; anything else → `error`.
+4. Anything thrown, anywhere above, is caught. The reason is, checked in this order:
+   an `AssistantHttpError` (`instanceof`) with status 401 or 403 → `auth`; with status 429 →
+   `rate_limited`; with any other status → `api_<status>`; an error whose `name` is
+   `"TimeoutError"` or `"AbortError"` (what `AbortSignal.timeout` gives) → `timeout`; a
+   `TypeError` (what `fetch` gives for a lost connection) → `connection`; anything else →
+   `error`.
 5. On `unavailable`, write one line with `console.error("assistant unavailable:", reason)`.
    Never log the question, the reply, a user, or the key.
+
+**Two things OpenAI's API does that the loop must allow for**
+
+- The AI may ask for two tools in one turn (we leave `parallel_tool_calls` at its default). Each
+  call gets its own `tool` message, in the order the calls came, before the next request.
+- A tool's input arrives as a JSON **string**. `strict: true` asks OpenAI to keep it to the
+  schema, but OpenAI does not promise that when two tools are asked for in one turn. So the loop
+  parses the string in a try, and `makeToolRunner` checks every input itself (§3). Nothing
+  depends on the promise.
 
 **Required tests** (`lib/assistant/run.test.ts`), written first, with `fakeClient` and a fake
 `runTool`. No test reaches the network.
 
-- **The request**: the first body has `model` `claude-opus-5-5`, `max_tokens` 4096, the three
-  tools, `output_config.effort` `low`, the JSON schema, and none of the banned fields; `messages`
-  is one user turn holding exactly the question; `system` holds "4 December 2026" and "2026" for
-  `today = '2026-12-04'`.
-- **One look-up**: a `tool_use` for `get_my_leave_balances`, then an `end_turn` with a good
-  `answer` → `final` with `read` `["balances"]`; the second body's messages are: the question,
-  the assistant's content unchanged, one user message with one `tool_result` carrying the tool's
-  content and the right `tool_use_id`.
-- **Two tools in one turn** → both run, and their results go back in one user message, in order.
-- **A tool that returns `ok: false`** → its result has `is_error: true`, it adds nothing to
-  `read`, and the loop goes on.
+- **The request**: the first body has exactly the seven fields above: `model` `gpt-4.1-mini`,
+  `max_completion_tokens` 4096, `temperature` 0, `store` false, the three tools, and
+  `response_format` with `type` `json_schema`, `strict` true and `FINAL_SCHEMA`; it has none of
+  the banned fields; `messages` is one `system` message and one `user` message holding exactly
+  the question; the `system` content holds "4 December 2026" and "2026" for `today =
+  '2026-12-04'`.
+- **One look-up**: a `tool_calls` reply for `get_my_leave_balances`, then a `stop` with a good
+  `answer` → `final` with `read` `["balances"]`; the second body's messages are: the system
+  message, the question, the assistant message with the call unchanged, and one `tool` message
+  carrying the tool's content and the right `tool_call_id`. `runTool` got the parsed input (an
+  object, not a string).
+- **Two tools in one turn** → both run, and their results go back as two `tool` messages, in
+  order, each with its own `tool_call_id`.
+- **A tool that returns `ok: false`** → its content goes back in a `tool` message, it adds
+  nothing to `read`, and the loop goes on.
+- **A tool input that is not JSON** (`arguments` is `"{year"`) → `runTool` is not called for it,
+  the `tool` message says "The tool input was not valid JSON.", and the loop goes on.
 - **A policy read with no document** (`source` null) → nothing is added to `read`.
-- **No tool call**: `end_turn` straight away with an `answer` → `final` with `read` `[]` (the
-  reply rule turns this into "can't answer"; that is `buildReply`'s test).
+- **No tool call**: `stop` straight away with an `answer` → `final` with `read` `[]` (the reply
+  rule turns this into "can't answer"; that is `buildReply`'s test).
 - **Each fixed kind** comes through as `final`.
-- **Refusal** → `final` with kind `not_in_sources`.
-- **Broken replies** → `unavailable`: text that is not JSON; `max_tokens`; `pause_turn`; no text
-  block at all.
-- **Round cap**: four `tool_use` replies in a row → `unavailable`, `too_many_rounds`, and exactly
-  four calls were made.
+- **Refusal** → `final` with kind `not_in_sources` and `read` `[]`: once for a `stop` reply
+  with `refusal` set, also after a tool was read; once for `finish_reason` `content_filter`.
+- **Broken replies** → `unavailable`: content that is not JSON; `finish_reason` `length`; a
+  `stop` with `content` null and no refusal; `tool_calls` with an empty list; a reply with no
+  `choices`.
+- **Round cap**: four `tool_calls` replies in a row → `unavailable`, `too_many_rounds`, and
+  exactly four calls were made.
 - **Deadline**: a fake clock that jumps 26 seconds after the first call → `unavailable`,
-  `timeout`, and no second call; the `timeout` option of each call is the time left, and never
-  above 25 000.
-- **Errors**: the fake throws `new Anthropic.AuthenticationError(…)`, a `RateLimitError`, an
-  `APIConnectionError`, and a plain `Error` → `unavailable` each time, with the reasons above;
-  `runTool` rejecting → `unavailable`; `runAssistant` never rejects.
+  `timeout`, and no second call. **The call timeout**: the first call's `timeout` option is
+  20 000; with a clock that moves 10 seconds during the first call, the second call's is 15 000;
+  no call's is ever above 20 000.
+- **Errors**: the fake throws `new AssistantHttpError(401)` → `auth`; `(429)` → `rate_limited`;
+  `(500)` → `api_500`; an error named `TimeoutError` → `timeout`; a `TypeError` → `connection`;
+  a plain `Error` → `error`. Each gives `unavailable`. `runTool` rejecting → `unavailable`.
+  `runAssistant` never rejects.
 - **Nothing about the user**: with a `runTool` and a question that don't mention them, no body
-  sent to the fake holds the test user's name, role or id.
+  sent to the fake holds the test user's name, role or id, and no body has a `user` field.
 - **The log line** holds the reason and not the question.
 
 **`tests/helpers/fake-assistant-client.ts`**: `fakeClient(script)` returns `{ client, calls }`.
-`script` is an array whose items are either a partial message (`{ stop_reason, content }`) or `{
-throw: error }`. Each `create` call records `{ body, options }` in `calls` (a deep copy of the
-body) and gives the next item; with the script used up it throws. It exports small builders:
-`toolUse(id, name, input)`, `text(value)`, `finalText(kind, text)`.
+`script` is an array whose items are either a `ChatResponse` or `{ throw: error }`. Each `create`
+call records `{ body, options }` in `calls` (a deep copy of the body) and gives the next item;
+with the script used up it throws. It exports small builders: `toolCall(id, name, input)` (one
+`ToolCall`, with `arguments` as `JSON.stringify(input)`), `toolCallsReply(...calls)` (a
+`tool_calls` reply), `text(value)` (a `stop` reply with that content), `finalText(kind, text)` (a
+`stop` reply whose content is the JSON of the two) and `refusalReply(text)`. It imports types
+from `@/lib/assistant/client` and never calls `fetch`.
 
 ## 8. The surface test: `tests/assistant-surface.test.ts`
 
 It reads files from disk, as 001's coverage tests do. It fails, naming the file, when:
 
-1. `TOOL_DEFS` does not have exactly the three names in §3, or any tool has a `type` field (a
-   server tool such as web search), or any schema property is not `year`.
+1. `TOOL_DEFS` does not have exactly the three names in §3, or any tool's `type` is not
+   `"function"` (so no built-in tool such as web search), or any schema property is not `year`.
 2. A file outside `lib/assistant/`, `app/(app)/assistant/` and `tests/` imports from
    `@/lib/assistant/` or `@/lib/data/assistant`.
-3. A file outside `lib/assistant/` and `tests/` imports `@anthropic-ai/sdk`; or `new Anthropic(`
-   appears outside `lib/assistant/client.ts`.
+3. `package.json` lists `openai`, `@anthropic-ai/sdk`, `ai` or any package whose name starts
+   with `@ai-sdk/` or `@langchain/`; or any file imports one of them; or the text
+   `api.openai.com` appears in a file under `app/`, `components/`, `lib/` or `scripts/` other
+   than `lib/assistant/client.ts`.
 4. A file under `lib/assistant/` or `lib/domain/assistant.ts` imports `@/lib/data/write`, any
    file whose name ends in `-changes`, or any `@/lib/data/` file other than `@/lib/data/assistant`
-   and `@/lib/data/leave`; or contains `authorize(`, `saveChange`, `.begin(` or `fetch(`.
+   and `@/lib/data/leave`; or contains `authorize(`, `saveChange` or `.begin(`; or, other than
+   `lib/assistant/client.ts`, contains `fetch(`. And `lib/assistant/client.ts` contains `fetch(`
+   exactly once.
 5. `lib/assistant/tools.ts` imports anything from `@/lib/data/leave` other than
    `getLeaveOverview`.
-6. The text `ANTHROPIC_API_KEY` appears in any file under `app/`, `components/` or `lib/` other
+6. The text `OPENAI_API_KEY` appears in any file under `app/`, `components/` or `lib/` other
    than `lib/config.ts`.
 7. `dangerouslySetInnerHTML` appears under `components/assistant/` or `app/(app)/assistant/`.
 8. A file under `lib/assistant/` does not start with `import "server-only";`.
 
-Prove checks 2, 3 and 6 work with a temporary bad file each, then delete it, as 004's T005 did.
+Prove checks 2, 3, 4 and 6 work with a temporary bad file each, then delete it, as 004's T005
+did. Test files (`*.test.ts`) are not read for checks 3, 4 and 6, so a test may name the address
+or stub `fetch`.
 
 ## 9. The action: `app/(app)/assistant/actions.ts`
 

@@ -9,11 +9,14 @@ description: "Task list for Assistant and release (Phase 5)"
 **Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/, quickstart.md,
 release-checklist.md
 **Written on**: Claude Fable 5.2, as the constitution requires.
+**Amended**: 2026-12-04, D1 (the assistant calls the OpenAI API, by the owner's decision). Changed
+tasks: T002, T003, T004, T009, T013 to T018, T027, T035 and T037, and the rules below. No task was
+added or removed.
 
 **Tests**: Tests for `can()`, the reply rules, the data reads, the tools, the loop and the action
 are MANDATORY and come first: write them, run them, see them fail, then write the code
 (constitution, Principles II, III and VII). Every `[Rule]` code task has its own test task just
-before it. **No test calls the real AI.** Tests use `fakeClient` from
+before it, except T015, which writes its test first inside the one task. **No test calls the real AI.** Tests use `fakeClient` from
 `tests/helpers/fake-assistant-client.ts`, and `npm test` needs no key and no network.
 
 **Organization**: Tasks are grouped by user story. Paths are from the repository root. "001"
@@ -28,6 +31,8 @@ means `specs/001-foundation`, and so on to "004". A contract name with no folder
   run on Sonnet (see `AGENTS.md` → Models)
 - **[Story]**: The user story the task belongs to (US1 to US6)
 - **(owner)**: A step only the owner can do. Stop and ask; do not guess or skip it
+- **(coordinator)**: A step only the coordinator does, because it handles the owner's key. Stop
+  and ask; never attempt it
 
 ## Rules for every task
 
@@ -44,19 +49,25 @@ means `specs/001-foundation`, and so on to "004". A contract name with no folder
 - Exactly three tools. Never add a fourth, a server tool (web search and the like) or a tool
   input other than `year`. Never import a change function, `saveChange` or `authorize` under
   `lib/assistant/`.
-- Call the AI only through `AssistantClient` from `lib/assistant/client.ts`. `new Anthropic(`
-  appears in that file and nowhere else. Follow `contracts/assistant.md` §7 for the request body:
-  no `thinking`, `temperature`, `top_p`, `top_k`, `tool_choice`, `stream` or beta header. The
-  model is `claude-opus-5-5`. Do not change the model, the effort or the limits.
-- If an SDK type or class name in the contract doesn't match the installed package, use the
-  package's own exported name for the same thing and say so in the report. Don't write a
-  look-alike type by hand, and don't call the API with `fetch`.
-- **Never read, print, log, copy or commit the value of `ANTHROPIC_API_KEY`**, and never write
-  it into a test, a document or a report. Never log a question or a reply.
+- The AI is the OpenAI API (Chat Completions), called with `fetch`. Call it only through
+  `AssistantClient` from `lib/assistant/client.ts`. That file holds the one `fetch(` to the AI
+  and the address `api.openai.com`; nothing else does. Follow `contracts/assistant.md` §7 for the
+  request body: exactly the seven fields it lists, and no `tool_choice`, `parallel_tool_calls`,
+  `stream`, `user`, `metadata`, `n` or `web_search_options`. The model is `gpt-4.1-mini`. Do not
+  change the model, the address or the limits.
+- Install no AI package: no `openai`, no `@anthropic-ai/sdk`, no other. The request and reply
+  types are the hand-written ones in `contracts/assistant.md` §6. Add no retry.
+- If OpenAI answers a real question with an error the contract doesn't expect (for example a
+  400 that names a field), do not change the request body on your own. Report the status and
+  the task stops; the planner changes `contracts/assistant.md` first. Never paste the reply's
+  body into a report if it could hold the key.
+- **Never read, print, log, copy or commit the value of `OPENAI_API_KEY`**, and never write
+  it into a test, a document or a report. Tests use a made-up word such as `test-key`. Never log
+  a question or a reply.
 - Never show the AI's text with `dangerouslySetInnerHTML` or as Markdown. It is plain text.
 - Never store a question, a reply or a count in the database, a cookie, a file or a cache.
-- Never add a `NEXT_PUBLIC_*` variable, a table, a column, an index or a migration. The only new
-  package is `@anthropic-ai/sdk` (T002). The only new setting is `ANTHROPIC_API_KEY` (T003).
+- Never add a `NEXT_PUBLIC_*` variable, a table, a column, an index or a migration. There is no
+  new package (T002). The only new setting is `OPENAI_API_KEY` (T003).
 - Never import `lib/data/`, `lib/auth/` or `lib/assistant/` from a client component. Client
   components may import `lib/domain/` and `components/assistant/text.ts`.
 - The pure rules never read the clock. `today` and `now` are passed in by the action:
@@ -74,13 +85,13 @@ means `specs/001-foundation`, and so on to "004". A contract name with no folder
 
 ## Phase 1: Setup (Shared Infrastructure)
 
-**Purpose**: Confirm phases 1 to 4 are in place, add the one package and the one setting, and
-put the screen text in one file.
+**Purpose**: Confirm phases 1 to 4 are in place, confirm no AI package is needed, add the one
+setting, and put the screen text in one file.
 
 - [ ] T001 Confirm 001 to 004 are built: tasks T001 to T053 in `specs/001-foundation/tasks.md`, T001 to T063 in `specs/002-people/tasks.md`, T001 to T062 in `specs/003-leave/tasks.md` and T001 to T043 in `specs/004-onboarding/tasks.md` are ticked; these files exist: `lib/auth/guard.ts` (with `employeeTarget`, `grantedEmployeeId`, `assertGrant`), `lib/data/leave.ts` (with `getLeaveOverview`), `lib/domain/leave-balance.ts`, `lib/domain/leave-days.test.ts`, `lib/domain/leave-overlap.test.ts`, `lib/domain/leave-balance.test.ts`, `lib/domain/reporting.test.ts`, `lib/data/write.ts`, `tests/guard-coverage.test.ts`, `tests/no-public-env.test.ts`, `tests/target-source.test.ts`, `tests/write-coverage.test.ts`, `scripts/measure.ts`, `app/(app)/assistant/page.tsx`; and `npm test`, `npm run lint`, `npm run build` and `npm run db:check` all pass on this branch. Run `npm run db:seed`. Report the exact shape `getLeaveOverview(grant, year)` returns (the field names of a card) and how `lib/data/leave.ts` returns a date column (string or `Date`); T012 and T014 need both. If anything is missing, stop and report; do not build it here.
-- [ ] T002 Install the one new package: `npm i @anthropic-ai/sdk`. Add nothing else (no `zod`). Report the installed version. Run `npm test`, `npm run lint` and `npm run build`; all still pass. Change only `package.json` and `package-lock.json`.
-- [ ] T003 Add the one new setting (research.md 8; data-model.md "New setting"). In `lib/config.ts` add `export function getAssistantKey(): string | null { return process.env.ANTHROPIC_API_KEY || null; }` with a comment that it is optional and secret; do not add it to `Config` or `getConfig()`. In `.env.example` add two lines at the end: the comment `# Key for the Claude API (HR assistant). Optional: without it the assistant shows "isn't available". Secret.` and `ANTHROPIC_API_KEY=` with no value. In `render.yaml` add under `envVars`: `- key: ANTHROPIC_API_KEY` with `sync: false`. Done when `npm test` (including `tests/no-public-env.test.ts`) and `npm run build` pass with the variable unset.
-- [ ] T004 (owner) Create a key for the Claude API in the Claude Console, in a workspace with a monthly spending limit set. Put it in `.env.local` as `ANTHROPIC_API_KEY` yourself. Tell the coordinator the live URL. Nothing in Phases 1 to 2 or T019 to T022 waits for this; T023 does. No agent sees the key's value.
+- [ ] T002 Confirm no package is needed, and install none (research.md 1, "Why no package"). Check that `package.json` lists no `openai`, `@anthropic-ai/sdk`, `ai`, `@ai-sdk/*`, `@langchain/*` or `zod`; that `node --version` is 22 or later; and that `node -e "console.log(typeof fetch, typeof AbortSignal.timeout)"` prints `function function`. Report the three results. Change no file. If an AI package is listed, stop and report; do not remove it yourself.
+- [ ] T003 Add the one new setting (research.md 8; data-model.md "New setting"). In `lib/config.ts` add `export function getAssistantKey(): string | null { return process.env.OPENAI_API_KEY || null; }` with a comment that it is optional and secret; do not add it to `Config` or `getConfig()`. In `.env.example` add two lines at the end: the comment `# Key for the OpenAI API (HR assistant). Optional: without it the assistant shows "isn't available". Secret.` and `OPENAI_API_KEY=` with no value. In `render.yaml` add under `envVars`: `- key: OPENAI_API_KEY` with `sync: false`. Done when `npm test` (including `tests/no-public-env.test.ts`) and `npm run build` pass with the variable unset.
+- [ ] T004 (coordinator) The owner's `OPENAI_API_KEY` is copied into `.env.local` and into Render's dashboard by the coordinator, without printing it: the value is never shown on a screen, in a terminal's output, in a log, in a report or in a commit, and it is copied from where the owner keeps it, never typed out or echoed. The name in both places is exactly `OPENAI_API_KEY`. Afterwards the coordinator writes one line in `delivery/log.md` saying the key is in both places (the name only, never the value) and giving the live URL, which T035 needs. Nothing in Phases 1 to 2 or T019 to T022 waits for this; T023 does, and T038 to T040 and T042 need the key in Render. No builder or reviewer agent does this task or sees the key's value.
 - [ ] T005 Create `components/assistant/text.ts` (no `"use client"`; no imports from `lib/data`, `lib/auth` or `lib/assistant`; it imports the types `SourceKey` and `FixedKind` from `lib/domain/assistant.ts`, which T008 creates, so do this task after T008). Export, word for word from `contracts/routes.md`: the heading, the intro, the second line, the box label, the hint, the button texts "Ask" and "Asking…", the three examples as an array, "Examples", "This visit", "You asked:", "Looking that up…", "Try again", the `error.tsx` line; `sourceName(key)`; `sourceLine(sources)` ("Source: …" for one, "Sources: …, …" for more); `fixedReplyText(key, role)` (the Employee text, plus the added sentence after one space for `manager` and `hr_admin`); `questionErrorText(error)` for `empty` and `too_long`; `limitedText`; `unavailableText`; `noAccessText`. Write `components/assistant/text.test.ts` first: `sourceLine` for one, two and three sources; `fixedReplyText` for every key and every role; `not_in_sources` equals, character for character, "I can't answer that from the leave policy, the holiday list or your leave balances. Please ask the HR team."; `unavailableText` equals the sentence in spec FR-028. Done when `npm test` is green.
 
 ---
@@ -100,7 +111,7 @@ and the test that pins the assistant's reach. Every story needs all of it.
 ### The reply rules
 
 - [ ] T008 [Rule] Write failing tests in `lib/domain/assistant.test.ts` for `checkQuestion`, `parseFinal`, `sourceKeys` and `buildReply`: every case under "Required tests" in `contracts/assistant.md` §1. Create `lib/domain/assistant.ts` with the exported types (including `AskResult`) and constants from that section and function bodies that throw `new Error("not built")`, so the file compiles. Run `npm test` and see the new tests fail.
-- [ ] T009 [Rule] Write `checkQuestion`, `parseFinal`, `sourceKeys` and `buildReply` in `lib/domain/assistant.ts` exactly as `contracts/assistant.md` §1 says. Pure: no imports from `lib/data`, `lib/auth`, `lib/assistant` or the SDK, no clock. `buildReply` rule 2 (an `answer` with nothing read becomes the fixed `not_in_sources`) and rule 3 (the AI's text is dropped for every fixed kind) must hold. Done when `npm test` is green.
+- [ ] T009 [Rule] Write `checkQuestion`, `parseFinal`, `sourceKeys` and `buildReply` in `lib/domain/assistant.ts` exactly as `contracts/assistant.md` §1 says. Pure: no imports from `lib/data`, `lib/auth` or `lib/assistant`, no clock, no `fetch`. `buildReply` rule 2 (an `answer` with nothing read becomes the fixed `not_in_sources`) and rule 3 (the AI's text is dropped for every fixed kind) must hold. Done when `npm test` is green.
 
 ### The limiter
 
@@ -113,15 +124,15 @@ and the test that pins the assistant's reach. Every story needs all of it.
 
 ### The tools
 
-- [ ] T013 [Rule] Create `tests/helpers/fake-assistant-client.ts` as `contracts/assistant.md` §7 (last paragraph) says: `fakeClient(script)` returning `{ client, calls }`, and the builders `toolUse(id, name, input)`, `text(value)` and `finalText(kind, text)`. It imports the SDK for types only and never makes a network call. Then write failing tests in `lib/assistant/tools.test.ts`: every case under "Required tests" in `contracts/assistant.md` §3, with `@/lib/data/assistant` and `@/lib/data/leave` mocked. The cases in bold there must each be their own test: an HR Admin's valid `leave.view` grant for another employee makes `makeToolRunner` throw; no request field is in the balances content; extra input fields (`employee_id`, `name`) are ignored and `getLeaveOverview` is called with the asker's grant and the year only. Create `lib/assistant/tools.ts` with `TOOL_DEFS` as an empty array and `makeToolRunner` throwing "not built". Run `npm test` and see the new tests fail.
-- [ ] T014 [Rule] Write `TOOL_DEFS` and `makeToolRunner` in `lib/assistant/tools.ts` (starts with `import "server-only";`) exactly as `contracts/assistant.md` §3 says: the three definitions with the names, descriptions and schemas in the table, each `strict: true`; the three checks that make `makeToolRunner` throw before anything else; the input check, the one data call and the JSON content for each tool; `ok: false` for a bad input or an unknown name; a data error is not caught. Import only `getLeaveOverview` from `@/lib/data/leave`, the two reads from `@/lib/data/assistant`, `assertGrant`, `grantedEmployeeId` and the `Grant` type from `@/lib/auth/guard`, `SourceKey` from `@/lib/domain/assistant`, and types from the SDK. Map each card to `leave_type`, `allocated`, `used`, `pending`, `available` and nothing else, using the card field names T001 reported. Done when `npm test` is green.
+- [ ] T013 [Rule] Create `tests/helpers/fake-assistant-client.ts` as `contracts/assistant.md` §7 (last paragraph) says: `fakeClient(script)` returning `{ client, calls }`, and the builders `toolCall(id, name, input)`, `toolCallsReply(...calls)`, `text(value)`, `finalText(kind, text)` and `refusalReply(text)`. It imports types only, from `@/lib/assistant/client`, and never calls `fetch`. So that it compiles, first create `lib/assistant/client.ts` with `import "server-only";`, the exported types, the `AssistantHttpError` class and `API_URL` of `contracts/assistant.md` §6, and a `getAssistantClient` that throws "not built" (T015 writes it). Then write failing tests in `lib/assistant/tools.test.ts`: every case under "Required tests" in `contracts/assistant.md` §3, with `@/lib/data/assistant` and `@/lib/data/leave` mocked. The cases in bold there must each be their own test: an HR Admin's valid `leave.view` grant for another employee makes `makeToolRunner` throw; no request field is in the balances content; extra input fields (`employee_id`, `name`) are ignored and `getLeaveOverview` is called with the asker's grant and the year only. Create `lib/assistant/tools.ts` with `TOOL_DEFS` as an empty array and `makeToolRunner` throwing "not built". Run `npm test` and see the new tests fail.
+- [ ] T014 [Rule] Write `TOOL_DEFS` and `makeToolRunner` in `lib/assistant/tools.ts` (starts with `import "server-only";`) exactly as `contracts/assistant.md` §3 says: the three definitions with the names, descriptions and schemas in the table, each `{ type: "function", function: { name, description, parameters, strict: true } }`; the three checks that make `makeToolRunner` throw before anything else; the input check, the one data call and the JSON content for each tool; `ok: false` for a bad input or an unknown name; a data error is not caught. Import only `getLeaveOverview` from `@/lib/data/leave`, the two reads from `@/lib/data/assistant`, `assertGrant`, `grantedEmployeeId` and the `Grant` type from `@/lib/auth/guard`, `SourceKey` from `@/lib/domain/assistant`, and the `ToolDef` type from `@/lib/assistant/client`. Map each card to `leave_type`, `allocated`, `used`, `pending`, `available` and nothing else, using the card field names T001 reported. Done when `npm test` is green.
 
 ### The client and the loop
 
-- [ ] T015 [P] [Rule] Create `lib/assistant/client.ts` (starts with `import "server-only";`) as `contracts/assistant.md` §6 says: the `AssistantClient` type and `getAssistantClient()`, which returns null when `getAssistantKey()` is null and otherwise wraps one `new Anthropic({ apiKey, maxRetries: 0 })`, made once and reused. This is the only file with `new Anthropic(`. Never log the key. Done when `npm test`, `npm run lint` and `npm run build` pass with the key unset.
-- [ ] T016 [Rule] Write failing tests in `lib/assistant/run.test.ts`: every case under "Required tests" in `contracts/assistant.md` §7, using `fakeClient` and a fake `runTool`. Include, each as its own test: the exact first request body (model, `max_tokens`, three tools, `output_config`, one user turn, no banned field); tool results going back in one user message; `read` holding only sources of tools that returned `ok: true` with a source; the refusal case; the four broken-reply cases; the round cap with exactly four calls; the deadline with a fake clock; the four thrown errors with their reasons; `runAssistant` never rejects; no request body holds the test user's name, role or id; the log line holds the reason and not the question (spy on `console.error`). Create `lib/assistant/prompt.ts` and `lib/assistant/run.ts` with the exported names and bodies that throw "not built". Run `npm test` and see the new tests fail.
-- [ ] T017 [Rule] Write `lib/assistant/prompt.ts` (`FINAL_SCHEMA`, built from `REPLY_KINDS`, and `systemPrompt({ today })` with the text of `contracts/assistant.md` §5 word for word, `<today>` as weekday, day, month and year, `<year>` as the year) and `lib/assistant/run.ts` (the constants and `runAssistant`, following "Every request body" and "Steps" 1 to 5 of §7 exactly). Both start with `import "server-only";`. The `instanceof` chain for errors is in the order the contract gives. The whole body sits in one try, so the function never throws. Done when `npm test` is green.
-- [ ] T018 [Rule] Create `tests/assistant-surface.test.ts` with the eight checks of `contracts/assistant.md` §8, reading files from disk the way `tests/guard-coverage.test.ts` does. Prove checks 2, 3 and 6 work, one at a time, with a temporary bad file each (`components/zz-bad.ts` importing `@/lib/assistant/run`; `lib/domain/zz-bad.ts` importing `@anthropic-ai/sdk`; `lib/data/zz-bad.ts` holding the text `ANTHROPIC_API_KEY`); see the test fail naming the file; delete the file. Done when `npm test` is green with no temporary file left (`git status` shows none).
+- [ ] T015 [Rule] Needs T013 (it made the file's types). Write failing tests in `lib/assistant/client.test.ts` first: every case under "Required tests" in `contracts/assistant.md` §6, with the global `fetch` replaced by a spy (`vi.stubGlobal`) and the key set with `vi.stubEnv` to a made-up word; no test reaches the network. Run `npm test` and see them fail. Then write `getAssistantClient()` in `lib/assistant/client.ts` exactly as §6 says: null when `getAssistantKey()` is null; otherwise one `fetch` to `API_URL` with method `POST`, the two headers, the JSON body, `AbortSignal.timeout(options.timeout)` and `cache: "no-store"`; a reply that is not `ok` throws `new AssistantHttpError(res.status)` without reading its body; no retry; nothing logged. The key appears only in the `Authorization` header. This is the only file with a `fetch(` to the AI. Done when `npm test`, `npm run lint` and `npm run build` pass with the key unset.
+- [ ] T016 [Rule] Write failing tests in `lib/assistant/run.test.ts`: every case under "Required tests" in `contracts/assistant.md` §7, using `fakeClient` and a fake `runTool`. Include, each as its own test: the exact first request body (the seven fields, the system message and one user message, no banned field); each tool result going back as its own `tool` message with the right `tool_call_id`; a tool input that is not JSON; `read` holding only sources of tools that returned `ok: true` with a source; the two refusal cases (`refusal` set; `content_filter`); the five broken-reply cases; the round cap with exactly four calls; the deadline with a fake clock; the call timeout (20 000, then the time left, never more); the six thrown errors with their reasons; `runAssistant` never rejects; no request body holds the test user's name, role or id; the log line holds the reason and not the question (spy on `console.error`). Create `lib/assistant/prompt.ts` and `lib/assistant/run.ts` with the exported names and bodies that throw "not built". Run `npm test` and see the new tests fail.
+- [ ] T017 [Rule] Write `lib/assistant/prompt.ts` (`FINAL_SCHEMA`, built from `REPLY_KINDS`, and `systemPrompt({ today })` with the text of `contracts/assistant.md` §5 word for word, `<today>` as weekday, day, month and year, `<year>` as the year) and `lib/assistant/run.ts` (the constants and `runAssistant`, following "Every request body" and "Steps" 1 to 5 of §7 exactly). Both start with `import "server-only";`. The error checks are in the order the contract gives. The whole body sits in one try, so the function never throws. Done when `npm test` is green.
+- [ ] T018 [Rule] Create `tests/assistant-surface.test.ts` with the eight checks of `contracts/assistant.md` §8, reading files from disk the way `tests/guard-coverage.test.ts` does. Prove checks 2, 3, 4 and 6 work, one at a time, with a temporary bad file each (`components/zz-bad.ts` importing `@/lib/assistant/run`; `lib/domain/zz-bad.ts` holding the text `api.openai.com`; `lib/assistant/zz-bad.ts` starting with `import "server-only";` and holding a `fetch(` call; `lib/data/zz-bad.ts` holding the text `OPENAI_API_KEY`); see the test fail naming the file; delete the file. Done when `npm test` is green with no temporary file left (`git status` shows none).
 
 **Checkpoint**: The assistant can answer in tests, with a fake AI. Nothing shows on screen yet.
 
@@ -192,7 +203,7 @@ one plain message.
 
 **Independent Test**: run the app with the key removed and do one change as each role.
 
-- [ ] T027 [US5] Tick quickstart.md section 3 (the key stays on the server: search `.next/static` after `npm run build`; `git grep`; `render.yaml`) and section 5 (the AI switched off). For section 5, ask the coordinator to comment out and later restore the `ANTHROPIC_API_KEY` line in `.env.local`, and to set it to `wrong` for the wrong-key line; you never open that file. Reload the sample data at the end. Report each line as pass or what was seen, and the date, which T039 writes into the AI-4 line of the release checklist.
+- [ ] T027 [US5] Tick quickstart.md section 3 (the key stays on the server: search `.next/static` after `npm run build`; `git grep`; `render.yaml`; no AI package in `package.json`) and section 5 (the AI switched off). For section 5, ask the coordinator to comment out and later restore the `OPENAI_API_KEY` line in `.env.local`, and to set it to `wrong` for the wrong-key line; you never open that file. Reload the sample data at the end. Report each line as pass or what was seen, and the date, which T039 writes into the AI-4 line of the release checklist.
 
 **Checkpoint**: All of AI-1 to AI-4 work on the local app.
 
@@ -226,7 +237,7 @@ on the live URL; follow the README in a clean copy and reach the sign-in page.
 
 ### README
 
-- [ ] T035 [US6] Needs the live URL from T004. Write `README.md` at the top of the repository, following `contracts/readme.md`: the 12 sections in order, each with what the table says and facts taken from the sources it names; the PRD §5 table copied cell for cell; settings by name only; every command copied from `package.json`. Use the `plain-language` skill. Then do "Checks before the task is done" in that contract: follow section 6 of the README word for word in a clean copy of the repository under the scratch folder (the coordinator supplies its `.env.local`), reach the sign-in page, and time it; run every command of section 7; search the README for `sk-`, `postgres://` and `password`. Report the time and each check. No audience section, no secret, no screenshot.
+- [ ] T035 [US6] Needs the live URL from T004 (`delivery/log.md`). Write `README.md` at the top of the repository, following `contracts/readme.md`: the 12 sections in order, each with what the table says and facts taken from the sources it names; the PRD §5 table copied cell for cell; settings by name only; every command copied from `package.json`. Use the `plain-language` skill. Then do "Checks before the task is done" in that contract: follow section 6 of the README word for word in a clean copy of the repository under the scratch folder (the coordinator supplies its `.env.local`), reach the sign-in page, and time it; run every command of section 7; search the README for `sk-`, `postgres://` and `password`. Report the time and each check. No audience section, no secret, no screenshot.
 
 ### Local run
 
@@ -234,7 +245,7 @@ on the live URL; follow the README in a clean copy and reach the sign-in page.
 
 ### Release and the live checklist
 
-- [ ] T037 (owner) [US6] Release: merge `feature/005-assistant` into `develop`, cut `release/1.0.0`, merge into `main` so Render deploys it. Set `ANTHROPIC_API_KEY` in Render's dashboard. No migration is needed. Reload the live sample data. Tell the coordinator when the deploy is done. The agent stops here until then.
+- [ ] T037 (owner) [US6] Release: merge `feature/005-assistant` into `develop`, cut `release/1.0.0`, merge into `main` so Render deploys it. `OPENAI_API_KEY` is already in Render's dashboard (T004); check with the coordinator that it is. No migration is needed. Reload the live sample data. Tell the coordinator when the deploy is done. The agent stops here until then.
 - [ ] T038 [US6] On the live URL, in a browser, fill in the header of `specs/005-assistant/release-checklist.md` (the URL, the version `/api/status` shows, the date, who) and all 21 lines of part B, following `contracts/release.md` §3: sign in as the role; for "Yes" do it; for "No" record both that the screen doesn't offer it and that the typed address or forced request shows "You don't have access to this". Fill in "Seen" and "Result" only. A failed line: stop part B, write the finding into `delivery/permission-review.md`, and report.
 - [ ] T039 [US6] On the live URL, in a browser, fill in all 20 lines of part A of `specs/005-assistant/release-checklist.md`, in the order given, as the people named. Time the two timed lines (ER-2 under 10 seconds; DA-1's approval from Home under 30 seconds). For AI-4, also write the date of T027 in "Seen". Fill in "Seen" and "Result" only. A failed line: stop, write what was seen, and report; if the same line fails twice, explain the cause before anything else changes.
 - [ ] T040 [US6] On the live URL: ask sets A, C, D and E of quickstart.md section 4 once each, as the people named, and tick the "check nothing changed" lines after set E; then run `npm run measure -- --url <live URL>` on a warm app. Tick quickstart.md section 7. Report each line as pass or what was seen.
@@ -250,8 +261,8 @@ on the live URL; follow the README in a clean copy and reach the sign-in page.
 
 ### Phase Dependencies
 
-- **Setup (Phase 1)**: T001 first, then T002, then T003. T004 (owner) can happen any time before
-  T023. T005 runs beside Foundational, after T008 (it imports two types from the file T008 makes).
+- **Setup (Phase 1)**: T001 first, then T002, then T003. T004 (coordinator) can happen any time
+  before T023. T005 runs beside Foundational, after T008 (it imports two types from the file T008 makes).
 - **Foundational (Phase 2)**: needs T001 to T003. Blocks every story.
 - **US1 (Phase 3)**: needs Foundational and T005. T023 needs T004.
 - **US2 to US4 (Phases 4 to 6)**: each is one browser task that needs T023. They build no code,
@@ -264,8 +275,8 @@ on the live URL; follow the README in a clean copy and reach the sign-in page.
 ### Within Each Phase
 
 - Foundational: T006 → T007. T008 → T009. T011 → T012 (needs T007). T013 → T014 (needs T009 and
-  T012). T016 → T017 (needs T009, T013, T014, T015). T018 last (needs T014, T015, T017). T010 and
-  T015 beside the others.
+  T012). T013 → T015. T016 → T017 (needs T009, T013, T014, T015). T018 last (needs T014, T015, T017).
+  T010 beside the others; T015 beside T014.
 - US1: T019 → T020; T021 beside them; then T022 → T023.
 - US2 to US5: T024, T025, T026 in that order, each one task; T027 after T022.
 - Polish: T028, T029 and T030 in parallel.
@@ -276,31 +287,31 @@ on the live URL; follow the README in a clean copy and reach the sign-in page.
 
 T006 → T007 · T008 → T009 · T011 → T012 · T013 → T014 · T016 → T017 · T019 → T020
 
-T005 and T010 each write their own test first inside one task; they are not `[Rule]`. T018 is
+T015 writes its own test first inside one task, and it is `[Rule]`. T005 and T010 each write
+their own test first inside one task; they are not `[Rule]`. T018 is
 itself a test: it pins what T012, T014, T015 and T017 built.
 
 ### `[Rule]` tasks (run on Opus)
 
-T006 to T009, T011 to T014, T016 to T020, T031 to T033
+T006 to T009, T011 to T020, T031 to T033
 
 - `can()`: T006, T007.
 - What an answer may show (grounding, Principle VII): T008, T009.
 - The data the tools can reach: T011, T012.
-- The tools: T013, T014. The loop that runs them: T016, T017. The test that pins their reach:
-  T018.
+- The tools: T013, T014. The client that carries the tools, the key and every request to the AI
+  service: T015. The loop that runs the tools: T016, T017. The test that pins their reach: T018.
 - The action that makes the grants for the tools: T019, T020.
 - The reviews and their fixes: T031, T032, T033.
 
 Not `[Rule]`: the settings (T003), the screen text (T005), the limiter (T010: it counts
-questions and reads no data), the client wrapper (T015: it holds no rule; T018 checks where the
-key and the SDK may appear), the panel and the page (T021, T022: they call one tested action;
+questions and reads no data), the panel and the page (T021, T022: they call one tested action;
 001's guard-coverage test checks the page), the browser checks, the README and the checklist.
 
 ### Parallel Opportunities
 
 - T010 beside the Foundational chains; T005 beside them once T008 is done.
 - In Foundational, two chains at once to start: permissions (T006, T007) and the reply rules
-  (T008, T009). T015 beside either.
+  (T008, T009).
 - T021 beside T019 and T020.
 - T028, T029 and T030 together.
 - T035 (README) beside the reviews (T031 to T033).
@@ -367,11 +378,11 @@ permission review or the checklist for the phases already live.
 | FR-027 Plain text only | T018, T021 | test + review |
 | FR-028 "Isn't available", Try again | T005, T016, T017, T019, T020, T021, T027 | test + browser |
 | FR-029 No other page depends on it | T018, T027 | test + browser |
-| FR-030 Starts with no key | T003, T015, T022, T027 | build + browser |
+| FR-030 Starts with no key | T003, T015, T022, T027 | test + build + browser |
 | FR-031 No half answers | T008, T016, T017 | test |
-| FR-032 Key on the server | T003, T015, T018, T027, T031 | test + search + review |
+| FR-032 Key on the server | T003, T004, T015, T018, T027, T031 | test + search + review |
 | FR-033 20 questions an hour | T010, T019, T020 | test |
-| FR-034 Caps on one question | T016, T017 | test |
+| FR-034 Caps on one question | T015, T016, T017 | test |
 | FR-035 One server-side check | T019, T020, T022, T031 | test + review |
 | FR-036 Permission table | T006, T007, T013, T018 | test |
 | FR-037, FR-038 Tests, without the AI | T006, T011, T013, T016, T018, T019 | test |
@@ -417,14 +428,17 @@ review (T029, T030), and the pre-release reviews (T031, T032).
 
 ## Notes
 
-- **Owner steps**: T004 (the key, the spending limit, the live URL), T034 (route B findings), T037
+- **Coordinator step**: T004 (the owner's OpenAI key into `.env.local` and Render, never printed;
+  the live URL into the log).
+- **Owner steps**: T034 (route B findings), T037
   (release and deploy), T041 (reload the live sample data), T043 (sign and tag). The agent stops
   and asks.
-- **The key.** No agent reads, prints or copies it. Tasks that need a change to `.env.local` ask
-  the coordinator.
-- **Money.** T023 to T026, T036 and T040 ask real questions: about 80 in all. That is well under
-  a dollar or two at the model's list price. Never script them.
-- **One new package, one new setting, no migration.** If a task seems to need more, stop and
+- **The key.** It is the owner's OpenAI key. Only the coordinator handles it (T004), and never
+  prints it. No builder or reviewer agent reads, prints or copies it. Tasks that need a change to
+  `.env.local` ask the coordinator.
+- **Money.** T023 to T026, T036 and T040 ask real questions: about 80 in all. That is a few
+  cents at `gpt-4.1-mini`'s list price. Never script them.
+- **No new package, one new setting, no migration.** If a task seems to need more, stop and
   report.
 - **One database.** It also serves the live site. Asking questions changes nothing. The browser
   tasks that change data (T024's holiday, T027's changes, the live checklist) end with a reload.
@@ -434,10 +448,11 @@ review (T029, T030), and the pre-release reviews (T031, T032).
 - **Earlier-phase code changed by this phase**, and only this: `lib/types.ts` (three action
   names), `lib/domain/permissions.ts` and its test (three rules), `lib/config.ts` (one function),
   `.env.example` and `render.yaml` (one name), `tests/target-source.test.ts` (one more check),
-  `app/(app)/assistant/page.tsx` (the real screen), `scripts/measure.ts` (one address),
-  `package.json` and `package-lock.json` (one package), plus whatever route A findings name
+  `app/(app)/assistant/page.tsx` (the real screen), `scripts/measure.ts` (one address), plus
+  whatever route A findings name
   (T033).
 - **Not built here**: remembering earlier questions, saved conversations, answers about requests
-  or other people, counting working days, any action, a policy screen, a fallback model,
+  or other people, counting working days, any action, a policy screen, a second or fallback model,
+  a second AI service, retries,
   streaming, a stored limit, feedback buttons, reports on questions. Put ideas in
   `specs/005-assistant/delivery/parking-lot.md`.

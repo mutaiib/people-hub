@@ -660,8 +660,8 @@ Phase 5 adds no new kind of record. It only reads.
   paid for by the owner, so a person can ask 20 questions in an hour. The count is kept in
   memory, so it starts again when the site restarts (Clarifications). The owner also sets a
   spending limit with the AI provider, outside PeopleHub.
-- **The AI service is paid and outside PeopleHub.** The owner provides the key and puts it in
-  the server's settings for the laptop and the live site. Agents never see or handle its value.
+- **The AI service is paid and outside PeopleHub.** The coordinator copies the owner's key
+  into `.env.local` and Render without printing it. No agent reads, prints or copies the key.
 - **Automated checks don't call the AI.** They test the tools, the permission rows, the source
   line and the failure messages with a stand-in. Whether real answers read well is checked by
   hand on the live URL, with the question sets in SC-001 to SC-006.
