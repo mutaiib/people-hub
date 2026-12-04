@@ -94,3 +94,15 @@ quickstart.
 - No check changed data (sign-in, page loads and the measure script only read), so I did not run
   `npm run db:seed`.
 - Files written: this report only. `specs/001-foundation/tasks.md` is unchanged. Nothing committed.
+
+## 6. Note, 2026-12-04: SC-007 closed, T055 ticked
+
+The coordinator timed SC-007 on the next deploy (0.2.0, `main` 6bca276, not the 1cc73ad deploy
+above). The builder copied this from `specs/002-people/delivery/log.md` and did not measure it again:
+
+> 2026-12-04 11:1x | coordinator | deploy 0.2.0 | GitHub deployment 8276353976: in_progress 04:02:26Z, success 04:04:10Z. Poll (2 s) saw 6bca276 at 04:05:09 laptop time. Laptop clock is ~67 s fast (GitHub Date header 04:04:17 vs laptop 04:05:24-26; Render Date header agrees), so first seen live ≈ 04:04:02Z ±2 s, before the success mark. SC-007 (new version within 1 min of deploy finishing): PASS. The 001 T055 "71 s" reading matches the same ~67 s skew
+
+So "within a minute" in section 1 is now **PASS**. By the same line, the 71 s in section 1 matches
+a laptop clock that runs about 67 s fast. The "NOT ticked" result at the top is replaced by this
+note. T055 is ticked in `specs/001-foundation/tasks.md`.
+
