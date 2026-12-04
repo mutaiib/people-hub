@@ -43,4 +43,10 @@ describe("formatDate", () => {
   it("writes the day, month name and year", () => {
     expect(formatDate("2026-12-03")).toBe("3 December 2026");
   });
+
+  // The join date field shows a refused value through this. A crafted post can send one that is not
+  // a real date; it must come back as typed, not throw (and lose the form) or show another date.
+  it.each(["2026-13-01", "2026-02-30", "tomorrow"])("gives back %s as it is when it is not a real date", (text) => {
+    expect(formatDate(text)).toBe(text);
+  });
 });

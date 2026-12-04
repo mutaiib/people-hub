@@ -10,6 +10,7 @@ import { EmployeeForm } from "@/components/people/employee-form";
 import { COMMON_TEXT, EDIT_TEXT, firstName, messageText } from "@/components/people/text";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getEmployeeForEdit, getProfile, listDepartments, listManagerChoices } from "@/lib/data/people";
+import { NO_MANAGER } from "@/lib/domain/employee-input";
 
 type Params = Promise<{ id: string }>;
 
@@ -84,7 +85,7 @@ export default async function EditEmployeePage({ params }: { params: Params }) {
           workEmail: person.workEmail,
           jobTitle: person.jobTitle,
           departmentId: person.departmentId,
-          managerId: person.managerId ?? "none",
+          managerId: person.managerId ?? NO_MANAGER,
           role: person.role,
           joinDate: person.joinDate,
           phone: person.phone ?? "",

@@ -62,3 +62,12 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 06:34 | coordinator | routing | Q1-Q4 → planner B7 (Q2 race on exit vs own contact save is a rule question)
 2026-12-04 06:36 | reviewer/auditor | verdict batch 06 | PASS / IN SCOPE
 2026-12-04 06:36 | coordinator | close batch 06 | CLOSE: PASS
+2026-12-04 06:36 | coordinator | phase end US1-US6 | /clear builder, reviewer, auditor; separate US phase review skipped: T060-T062 run code/security/permission reviews on Opus over all 002 code
+2026-12-04 06:36 | coordinator | batch 07 start | B7 catch-up, then T057-T063
+2026-12-04 08:1x | builder | batch 07 report | B7 + T057-T062 ticked; T063 not ticked (SC-008 run 4 FAIL on slow network; SC-001 not timed); stuck query seen twice (ClientRead); 3 questions
+2026-12-04 08:1x | coordinator | check | dev db: no open query now; select 1 = ~205 ms warm (2.4 s first connect); live /api/status 200 (cold start 21.7 s, then 0.8 s), version 1cc73ad
+2026-12-04 08:1x | coordinator | routing | Q1-Q3 + stuck-query decision → planner (B8); review + audit of batch 07 in parallel
+2026-12-04 08:2x | reviewer/auditor | verdict batch 07 | PASS (m1 double back link = Q1, m2 T059 run-time states not all checked, m3 = Q3) / IN SCOPE
+2026-12-04 08:2x | planner | B8 | Q1 one link (routes.md holds); Q2 exported functions only; Q3 components may import plain values from lib/domain; hung query: no db.ts change for 0.2.0, seed 3-minute stop rule, T063 re-run on good connection, T065 is the gate
+2026-12-04 08:2x | coordinator | decision | accept B8 as written. Reason: cause not verified and failed twice (AGENTS.md stop rule); db.ts is phase-1 code already live; minimum work. Checked node_modules/postgres 4.2.0 README: query_timeout exists, so the parking-lot fix is real. m2 goes into batch 08 (run-time loading and error states)
+2026-12-04 08:3x | coordinator | close batch 07 | CLOSE: PASS

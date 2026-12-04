@@ -1055,6 +1055,13 @@ describe("editOwnContact", () => {
       { ...contactFormFor(RAVI_ROW), phone: "+91 90000 11111" },
       { ok: false, fieldErrors: {}, formError: "not_found" },
     ],
+    [
+      // Amendment B7: the guard saw Ravi Active, but HR exited him before the lock.
+      "the row loaded under the lock is Exited",
+      [{ ...RAVI_ROW, status: "exited", exit_date: "2026-11-30", demo_login_order: null, demo_login_note: null }],
+      { ...contactFormFor(RAVI_ROW), phone: "+91 90000 11111" },
+      { ok: false, fieldErrors: {}, formError: "exited_read_only", names: { exited_read_only: { first: "Ravi Kumar" } } },
+    ],
   ])(
     "a refusal (%s) runs no update and no activity_log insert, rolls back, and returns the refusal",
     async (_name, rows, input, expected) => {

@@ -12,7 +12,7 @@ import { Link } from "@astryxdesign/core/Link";
 import { Selector } from "@astryxdesign/core/Selector";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
-import { ADD_TEXT, COMMON_TEXT, FIELD_TEXT, FORM_TEXT, messageText } from "@/components/people/text";
+import { ADD_TEXT, COMMON_TEXT, FIELD_TEXT, FORM_TEXT, formatDate, messageText } from "@/components/people/text";
 import type { FieldName } from "@/lib/domain/employee-input";
 
 type Values = Partial<Record<FieldName, string>>;
@@ -107,13 +107,7 @@ function Fields({ mode, state, departments, managers }: FieldsProps) {
     onChange: set(field),
     status: status(field),
   });
-  const select = (field: FieldName) => ({
-    htmlName: field,
-    value: value(field),
-    onChange: (next: string) => set(field)(next),
-    status: status(field),
-    width: "100%",
-  });
+  const select = (field: FieldName) => ({ ...text(field), width: "100%" });
 
   return (
     <VStack gap={4}>
@@ -152,6 +146,7 @@ function Fields({ mode, state, departments, managers }: FieldsProps) {
           label={FIELD_TEXT.joinDate}
           {...JOIN_DATE_NAME}
           presentation="native"
+          format={formatDate}
           placeholder=""
           value={(value("joinDate") || undefined) as ISODateString | undefined}
           onChange={(next) => set("joinDate")(next ?? "")}

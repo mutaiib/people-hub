@@ -16,14 +16,19 @@ export const STATUS_LABELS: Record<EmployeeStatus, string> = {
   exited: "Exited",
 };
 
-/** A calendar date written YYYY-MM-DD, shown as "3 December 2026". */
+/**
+ * A calendar date written YYYY-MM-DD, shown as "3 December 2026". Text that is not a real date, as
+ * a refused join date can be, comes back as it is: it never throws and never shows another date.
+ */
 export function formatDate(isoDate: string): string {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== isoDate) return isoDate;
   return new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
     month: "long",
     year: "numeric",
     timeZone: "UTC",
-  }).format(new Date(`${isoDate}T00:00:00Z`));
+  }).format(date);
 }
 
 /** The first word of the full name. */

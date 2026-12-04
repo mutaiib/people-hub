@@ -48,7 +48,7 @@ export function DirectoryFilters({ departments, q, departmentId, status, isFilte
             ...departments.map(({ id, name }) => ({ value: id, label: name })),
           ]}
           value={department}
-          onChange={(value: string) => setDepartment(value)}
+          onChange={setDepartment}
           width={220}
         />
         <Selector
@@ -59,7 +59,7 @@ export function DirectoryFilters({ departments, q, departmentId, status, isFilte
             ...STATUSES.map((value) => ({ value, label: STATUS_LABELS[value] })),
           ]}
           value={chosenStatus}
-          onChange={(value: string) => setChosenStatus(value)}
+          onChange={setChosenStatus}
           width={220}
         />
         <Button label={DIRECTORY_TEXT.searchButton} type="submit" variant="primary" />

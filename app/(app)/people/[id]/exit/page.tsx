@@ -10,6 +10,7 @@ import { ExitConfirm } from "@/components/people/exit-confirm";
 import { COMMON_TEXT, EXIT_TEXT, firstName, messageText } from "@/components/people/text";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getProfile } from "@/lib/data/people";
+import { checkExit } from "@/lib/domain/reporting";
 
 type Params = Promise<{ id: string }>;
 
@@ -42,14 +43,10 @@ export default async function ExitEmployeePage({ params }: { params: Params }) {
 
   const first = firstName(person.fullName);
   const profileHref = `/people/${target.employeeId}`;
-  const reports = person.directReports.length;
-  // Why the person can't be exited, if they can't. The action decides again when it runs.
-  const refusal =
-    person.status === "exited"
-      ? messageText("already_exited", { first: person.fullName })
-      : reports > 0
-        ? messageText("exit_has_reports", { first: person.fullName, count: reports })
-        : null;
+  // Why the person can't be exited, if they can't: the exit rule itself, on what the page shows.
+  // The action decides again when it runs.
+  const exit = checkExit(person.status, person.directReports.length);
+  const refusal = exit.ok ? null : messageText(exit.reason, { first: person.fullName, count: exit.count });
 
   return (
     <VStack gap={4} padding={6}>

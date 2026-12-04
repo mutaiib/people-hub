@@ -726,6 +726,26 @@ describe("decideOwnContact", () => {
     ).toEqual({ ok: true, changed: false });
   });
 
+  // Amendment B7: HR may exit the person between the guard and the lock. The row read under the
+  // lock is the one that counts, and an Exited record is read-only (FR-018).
+  it.each([
+    ["a real change", { phone: "+91 98000 00099", emergencyContact: "" }],
+    ["the form as it opens", { phone: "+91 98000 00003", emergencyContact: "" }],
+    ["a phone of 31 characters", { phone: "1".repeat(31), emergencyContact: "x".repeat(201) }],
+  ])("refuses an Exited person whatever raw holds (%s): exited_read_only with the full name, no set", (_name, raw) => {
+    const exitedSara = { ...sara, status: "exited" as const, exit_date: "2026-06-30" };
+
+    const decision = decideOwnContact(exitedSara, raw);
+
+    expect(decision).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "exited_read_only",
+      names: { exited_read_only: { first: "Sara Khan" } },
+    });
+    expect(decision).not.toHaveProperty("set");
+  });
+
   it("does not change the stored row", () => {
     const current = Object.freeze({ ...sara });
     const copy = { ...current };

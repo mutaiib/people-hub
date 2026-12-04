@@ -394,13 +394,24 @@ export function decideExit(current: EmployeeRow | null, directReportCount: numbe
  * "editOwnContact" and §3; FR-027, FR-028, FR-036; ER-3). `current` is their stored row, loaded
  * under the people lock.
  *
- * Reads only `phone` and `emergencyContact` from `raw` (checkContactInput); every other key, a job
+ * Refuses first an Exited person → `exited_read_only` with their full name, whatever `raw` holds:
+ * HR may have exited them after the guard looked, and an Exited record is read-only (FR-018,
+ * amendment B7). Then reads only `phone` and `emergencyContact` from `raw` (checkContactInput); every other key, a job
  * title, role, manager, status or id among them, is ignored. Refuses with every field error found:
  * `phone_too_long`, `emergency_contact_too_long`. Then compares the two columns with the stored
  * row. Nothing changed → `changed: false`. Otherwise `set` and the `employee.edit_own_contact` log
  * hold only the changed columns, so `set` can never hold any other column.
  */
 export function decideOwnContact(current: EmployeeRow, raw: RawInput): ContactDecision {
+  if (current.status === "exited") {
+    return {
+      ok: false,
+      fieldErrors: {},
+      formError: "exited_read_only",
+      names: { exited_read_only: { first: current.full_name } },
+    };
+  }
+
   const input = checkContactInput(raw);
   if (!input.ok) {
     return { ok: false, fieldErrors: { ...input.fieldErrors } };

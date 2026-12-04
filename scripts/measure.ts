@@ -8,12 +8,18 @@ import { generateCompany } from "@/lib/seed/generate";
 
 const LOADS = 5;
 const LIMIT_MS = 2000;
+// Wide enough for a profile address, "/people/" and a 36-character id.
+const ADDRESS_WIDTH = 48;
 // A request that never answers must not hang the run.
 const GIVE_UP_MS = 30_000;
 
-// Every address in contracts/routes.md. The last one stands for "anything else".
+// Every address in contracts/routes.md. "/no-such-page" stands for "anything else". The profile
+// addresses need an id, so main() adds them (specs/002-people/research.md section 11).
 const PUBLIC_ADDRESSES = ["/sign-in", "/api/status"];
-const ADDRESSES = [...PUBLIC_ADDRESSES, ...SECTIONS.map((section) => section.href), "/no-such-page"];
+const PEOPLE_SEARCHES = ["/people?q=an", "/people?status=exited"];
+const ADDRESSES = [...PUBLIC_ADDRESSES, ...SECTIONS.map((section) => section.href), ...PEOPLE_SEARCHES, "/no-such-page"];
+// The row for the six users' own profiles: a different address for each, reported on one line.
+const OWN_PROFILE = "/people/<own id>";
 
 /** Loads one address and returns the time until the whole answer has arrived. */
 async function load(base: URL, path: string, cookie: string): Promise<number> {
@@ -57,23 +63,28 @@ async function main() {
   if (!secret) throw new Error("Missing setting: SESSION_SECRET. See .env.example.");
 
   // The ids are the same at every size and on every day, so any date will do.
-  const users = generateCompany({ size: 150, today: "2026-01-01" })
-    .employees.filter((employee) => employee.demo_login_order !== null)
+  const { employees } = generateCompany({ size: 150, today: "2026-01-01" });
+  const meera = employees.find((employee) => employee.full_name === "Meera Iyer");
+  if (!meera) throw new Error("The sample company has no Meera Iyer.");
+  const addresses = [...ADDRESSES, `/people/${meera.id}`];
+  const users = employees
+    .filter((employee) => employee.demo_login_order !== null)
     .sort((a, b) => a.demo_login_order! - b.demo_login_order!);
 
-  console.log(`Measuring ${base.origin}: ${ADDRESSES.length} addresses, ${users.length} users, ${LOADS} loads each.`);
-  const times = new Map<string, number[]>(ADDRESSES.map((path) => [path, []]));
+  console.log(`Measuring ${base.origin}: ${addresses.length + 1} addresses, ${users.length} users, ${LOADS} loads each.`);
+  const times = new Map<string, number[]>([...addresses, OWN_PROFILE].map((path) => [path, []]));
   for (const user of users) {
     const cookie = `ph_session=${signSession(user.id, secret)}`;
-    for (const path of ADDRESSES) {
+    for (const path of addresses) {
       for (let i = 0; i < LOADS; i++) times.get(path)!.push(await load(base, path, cookie));
     }
+    for (let i = 0; i < LOADS; i++) times.get(OWN_PROFILE)!.push(await load(base, `/people/${user.id}`, cookie));
   }
 
   const ms = (time: number) => `${Math.round(time)} ms`.padStart(10);
-  console.log(`${"Address".padEnd(18)}${"Median".padStart(10)}${"Slowest".padStart(10)}`);
+  console.log(`${"Address".padEnd(ADDRESS_WIDTH)}${"Median".padStart(10)}${"Slowest".padStart(10)}`);
   for (const [path, list] of times) {
-    console.log(`${path.padEnd(18)}${ms(median(list))}${ms(Math.max(...list))}`);
+    console.log(`${path.padEnd(ADDRESS_WIDTH)}${ms(median(list))}${ms(Math.max(...list))}`);
   }
 
   const slow = [...times].filter(([, list]) => Math.max(...list) >= LIMIT_MS).map(([path]) => path);
