@@ -735,9 +735,13 @@ describe("decideApprove: steps 1 to 4, before the balance", () => {
     ).toEqual({ firstName: "Sara" });
   });
 
-  it("refuses when the requester is not there, with requester_exited", () => {
+  it("refuses when the requester is not there, with not_found and no details", () => {
     const request = twoDays();
-    expect(refused(decideApprove(request, null, snapshot([request]), DECIDE)).formError).toBe("requester_exited");
+    expect(refused(decideApprove(request, null, snapshot([request]), DECIDE))).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "not_found",
+    });
   });
 
   it("accepts a requester who is active or onboarding", () => {
@@ -937,8 +941,12 @@ describe("decideReject: steps 1 to 4, as for approve", () => {
     });
   });
 
-  it("refuses when the requester is not there, with requester_exited", () => {
-    expect(refused(decideReject(twoDays(), null, COMMENT, DECIDE)).formError).toBe("requester_exited");
+  it("refuses when the requester is not there, with not_found and no details", () => {
+    expect(refused(decideReject(twoDays(), null, COMMENT, DECIDE))).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "not_found",
+    });
   });
 
   it("accepts a requester who is active or onboarding", () => {

@@ -130,7 +130,7 @@ type ApplyChoices = {
 /** What the apply form needs: the active leave types, the holidays and this year's cards. */
 export async function getApplyChoices(grant: Grant, thisYear: number): Promise<ApplyChoices> {
   const id = grantedEmployeeId(grant, "leave.apply");
-  const [typeRows, allocationRows, requestRows, holidayRows] = await Promise.all([
+  const [typeRows, allocationRows, requestRows, holidays] = await Promise.all([
     sql<(Omit<LeaveType, "daysPerYear"> & { daysPerYear: string | null })[]>`
       select
         id,
@@ -160,11 +160,7 @@ export async function getApplyChoices(grant: Grant, thisYear: number): Promise<A
       from leave_requests
       where employee_id = ${id}
     `,
-    sql<{ date: string }[]>`
-      select holiday_date::text as date
-      from holidays
-      where extract(year from holiday_date)::text in ${sql([String(thisYear), String(thisYear + 1)])}
-    `,
+    loadHolidayDates(new Set([thisYear, thisYear + 1])),
   ]);
 
   const leaveTypes = typeRows.map((row) => ({
@@ -172,12 +168,11 @@ export async function getApplyChoices(grant: Grant, thisYear: number): Promise<A
     daysPerYear: row.daysPerYear === null ? null : Number(row.daysPerYear),
   }));
   const allocations = allocationRows.map((row) => ({ ...row, days: Number(row.days) }));
-  const holidays = holidayRows.map((row) => row.date);
 
   return {
     leaveTypes: leaveTypes.filter((type) => type.isActive).map(({ id, name }) => ({ id, name })),
-    holidays,
-    cards: buildCards(leaveTypes, allocations, requestRows, thisYear, new Set(holidays)),
+    holidays: [...holidays],
+    cards: buildCards(leaveTypes, allocations, requestRows, thisYear, holidays),
   };
 }
 

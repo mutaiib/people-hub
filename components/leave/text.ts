@@ -3,6 +3,7 @@
 // wrong" is written by app/(app)/error.tsx, which the leave form pages render.
 
 import { COMMON_TEXT, firstName, formatDate } from "@/components/people/text";
+import type { LeaveRefusal } from "@/lib/domain/leave-decisions";
 import type { LeaveMessageKey } from "@/lib/domain/leave-input";
 import type { LeaveRequestStatus } from "@/lib/types";
 
@@ -287,18 +288,8 @@ export const REMOVE_HOLIDAY_TEXT = {
   cancel: COMMON_TEXT.cancel,
 };
 
-/** What a message needs besides its key (contracts/changes.md, `details`). */
-export type MessageDetails = {
-  available?: number;
-  needed?: number;
-  typeName?: string;
-  year?: number;
-  firstName?: string;
-  start?: string;
-  end?: string;
-  thisYear?: number;
-  nextYear?: number;
-};
+/** What a message needs besides its key: the rules' own `details` (contracts/changes.md §1). */
+export type MessageDetails = NonNullable<LeaveRefusal["details"]>;
 
 const MESSAGES: Record<LeaveMessageKey, (d: MessageDetails) => string> = {
   leave_type_required: () => "Choose a leave type",

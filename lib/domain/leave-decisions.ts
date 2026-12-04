@@ -169,8 +169,9 @@ function firstWord(fullName: string): string {
 
 /**
  * Steps 1 to 4, shared by approve and reject (contracts/changes.md §1 "decideApprove"): the request
- * is there, it is still pending, the requester has not exited, and the decider is not the
- * requester. When every check passes it gives back the request and the requester, no longer null.
+ * is there, it is still pending, the requester is there and has not exited, and the decider is not
+ * the requester. When every check passes it gives back the request and the requester, no longer
+ * null.
  */
 function checkDecidable(
   request: RequestRow | null,
@@ -183,13 +184,14 @@ function checkDecidable(
   // 2. Only a pending request can be decided (FR-023).
   if (request.status !== "pending") return { ok: false, fieldErrors: {}, formError: "not_pending" };
 
-  // 3. Not for a person who has exited (FR-025).
-  if (requester === null || requester.status === "exited") {
+  // 3. The requester is there (a guard: no employee is ever deleted), and has not exited (FR-025).
+  if (requester === null) return { ok: false, fieldErrors: {}, formError: "not_found" };
+  if (requester.status === "exited") {
     return {
       ok: false,
       fieldErrors: {},
       formError: "requester_exited",
-      ...(requester ? { details: { firstName: firstWord(requester.fullName) } } : {}),
+      details: { firstName: firstWord(requester.fullName) },
     };
   }
 

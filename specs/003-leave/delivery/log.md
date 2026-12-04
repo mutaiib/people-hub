@@ -48,3 +48,7 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 20:5x | coordinator | decision | accept C2 as written
 2026-12-04 20:5x | reviewer/auditor | verdict batch 08 | PASS / IN SCOPE
 2026-12-04 20:5x | coordinator | close batch 08 | CLOSE: PASS
+2026-12-04 21:0x | coordinator | batch 09 start | C2 catch-up 1 + T059-T061 reviews on Opus
+2026-12-04 22:0x | coordinator | rulings batch 09 | Q1 fix: leaveRequestTarget clears managerId for an Exited requester, as employeeTarget does (spec 335, least privilege) → planner C3 docs, then [Rule] test-first in batch 10; Q2 (re-check decider under lock), Q3 (end_before_start live text), Q4 (reject page exited message) → parking lot: small race window or cosmetic, refusals already safe
+2026-12-04 22:2x | reviewer/auditor | verdict batch 09 | PASS / IN SCOPE
+2026-12-04 22:2x | coordinator | close batch 09 | CLOSE: PASS
