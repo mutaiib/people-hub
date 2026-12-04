@@ -34,6 +34,8 @@ const DIRECT_REPORT = "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d02"; // reports to ME
 const INDIRECT_REPORT = "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d03"; // reports to DIRECT_REPORT
 const SOMEONE_ELSE = "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d04"; // reports to OTHER_MANAGER
 const OTHER_MANAGER = "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d05";
+// The id of the leave request in every leave_request target. can() does not read it.
+const REQUEST_ID = "7a2b3c4d-5e6f-4a7b-9c8d-0e1f2a3b4c01";
 
 function user(role: Role, status: EmployeeStatus, managerId: string | null = null): CurrentUser {
   return {
@@ -141,6 +143,7 @@ const TARGET_KIND: Record<TableAction, "none" | "employee" | "leave_request" | "
     "leave.approve": "leave_request",
     "leave.reject": "leave_request",
     "leave.view": "employee",
+    "leave.list_pending": "none",
     "leave.configure": "none",
     "onboarding.complete_task": "onboarding_task",
     "activity_log.view": "none",
@@ -167,6 +170,7 @@ function target(action: TableAction, relation: Relation, owner?: OnboardingOwner
     if (!owner) throw new Error(`${action} needs a task owner`);
     return { kind, owner, ...ids };
   }
+  if (kind === "leave_request") return { kind, requestId: REQUEST_ID, ...ids };
   return { kind, ...ids };
 }
 
@@ -339,6 +343,11 @@ const ACTIONS_TABLE: Row[] = [
   ["leave.view", "employee", "indirect report", false],
   ["leave.view", "employee", "someone else", false],
 
+  // leave.list_pending (003): HR Admin Yes, Manager Yes, Employee No.
+  ["leave.list_pending", "hr_admin", "none", true],
+  ["leave.list_pending", "manager", "none", true],
+  ["leave.list_pending", "employee", "none", false],
+
   // leave.configure: HR Admin Yes, Manager No, Employee No.
   ["leave.configure", "hr_admin", "none", true],
   ["leave.configure", "manager", "none", false],
@@ -443,11 +452,19 @@ describe("can: a manager and someone who is not their report", () => {
   const notTheirReport = PEOPLE["someone else"];
 
   it("may not approve their leave", () => {
-    expect(can(manager, "leave.approve", { kind: "leave_request", ...notTheirReport })).toBe(false);
+    expect(
+      can(manager, "leave.approve", {
+        kind: "leave_request",
+        requestId: REQUEST_ID,
+        ...notTheirReport,
+      }),
+    ).toBe(false);
   });
 
   it("may not reject their leave", () => {
-    expect(can(manager, "leave.reject", { kind: "leave_request", ...notTheirReport })).toBe(false);
+    expect(
+      can(manager, "leave.reject", { kind: "leave_request", requestId: REQUEST_ID, ...notTheirReport }),
+    ).toBe(false);
   });
 
   it("may not view their balances and leave history", () => {
@@ -460,11 +477,15 @@ describe("can: a manager and an indirect report", () => {
   const indirect = PEOPLE["indirect report"];
 
   it("may not approve their leave", () => {
-    expect(can(manager, "leave.approve", { kind: "leave_request", ...indirect })).toBe(false);
+    expect(
+      can(manager, "leave.approve", { kind: "leave_request", requestId: REQUEST_ID, ...indirect }),
+    ).toBe(false);
   });
 
   it("may not reject their leave", () => {
-    expect(can(manager, "leave.reject", { kind: "leave_request", ...indirect })).toBe(false);
+    expect(
+      can(manager, "leave.reject", { kind: "leave_request", requestId: REQUEST_ID, ...indirect }),
+    ).toBe(false);
   });
 
   it("may not view their balances and leave history", () => {
@@ -501,6 +522,7 @@ describe("can: self-approval is refused for every role (FR-011, LV-5)", () => {
     expect(
       can(user(role, "active", MY_MANAGER), action, {
         kind: "leave_request",
+        requestId: REQUEST_ID,
         employeeId: ME,
         managerId: MY_MANAGER,
       }),
@@ -513,6 +535,7 @@ describe("can: self-approval is refused for every role (FR-011, LV-5)", () => {
       expect(
         can(user(role, "active", null), action, {
           kind: "leave_request",
+          requestId: REQUEST_ID,
           employeeId: ME,
           managerId: null,
         }),
@@ -526,7 +549,12 @@ describe("can: self-approval is refused for every role (FR-011, LV-5)", () => {
     "refuses an active %s: %s on their own request that names them as manager",
     (role, action) => {
       expect(
-        can(user(role, "active"), action, { kind: "leave_request", employeeId: ME, managerId: ME }),
+        can(user(role, "active"), action, {
+          kind: "leave_request",
+          requestId: REQUEST_ID,
+          employeeId: ME,
+          managerId: ME,
+        }),
       ).toBe(false);
     },
   );
@@ -561,12 +589,18 @@ describe("can: an Exited user has no rights (FR-012)", () => {
 describe("can: a manager with no manager (LV-5)", () => {
   // The manager has no manager, so their own request has no managerId.
   const managerWithNoManager = user("manager", "active", null);
-  const theirOwnRequest: Target = { kind: "leave_request", employeeId: ME, managerId: null };
+  const theirOwnRequest: Target = {
+    kind: "leave_request",
+    requestId: REQUEST_ID,
+    employeeId: ME,
+    managerId: null,
+  };
 
   it("may approve a direct report's leave", () => {
     expect(
       can(managerWithNoManager, "leave.approve", {
         kind: "leave_request",
+        requestId: REQUEST_ID,
         employeeId: DIRECT_REPORT,
         managerId: ME,
       }),
@@ -800,4 +834,37 @@ describe("can: an Exited user and the People actions (002)", () => {
       expect(can(user(role, "exited", MY_MANAGER), action, t)).toBe(false);
     },
   );
+});
+
+// ---------------------------------------------------------------------------------------------
+// Leave (003): named cases (specs/003-leave/contracts/permissions.md, "Required tests").
+// ---------------------------------------------------------------------------------------------
+
+describe("can: an HR Admin and the request of a person who has a manager", () => {
+  const hrAdmin = user("hr_admin", "active", MY_MANAGER);
+  // Someone in another manager's team: the HR Admin is not their manager.
+  const theirRequest: Target = {
+    kind: "leave_request",
+    requestId: REQUEST_ID,
+    ...PEOPLE["someone else"],
+  };
+
+  it("may approve it", () => {
+    expect(can(hrAdmin, "leave.approve", theirRequest)).toBe(true);
+  });
+
+  it("may reject it", () => {
+    expect(can(hrAdmin, "leave.reject", theirRequest)).toBe(true);
+  });
+});
+
+describe("can: leave.view of an Exited person", () => {
+  // employeeTarget() gives an Exited person no manager (002 amendment B3), so managerId is null.
+  const exitedPerson = { employeeId: "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d06", managerId: null };
+
+  it("lets an HR Admin view an Exited person's balances and leave history", () => {
+    expect(
+      can(user("hr_admin", "active", MY_MANAGER), "leave.view", employee(exitedPerson)),
+    ).toBe(true);
+  });
 });

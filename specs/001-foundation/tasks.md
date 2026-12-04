@@ -177,7 +177,7 @@ III). Other tests are included only where the plan asks for them.
 - [x] T052 Confirm Principle V holds for this phase: search `app/` and `lib/data/` for `insert`, `update` and `delete` statements and confirm there are none outside `scripts/`. Phase 1 has no write path, so no activity log row is due. Report the result in one line.
 - [x] T053 Run `npm test` (type checking and tests), `npm run lint`, `npm run build` and `npm run db:check`, then every section of quickstart.md from 2 to 8 on the local app. Report each box as pass or fail.
 - [ ] T054 (owner) Deploy, following quickstart.md section 9: create the Render service from `render.yaml` and set `DATABASE_URL` and `SESSION_SECRET` there to the same values as `.env.local`; run `npm run db:migrate` and `npm run db:seed`. The owner decides when to merge into `develop` and ship `release/0.1.0` (see "Open Points" in plan.md).
-- [ ] T055 After the deploy, check the live site: `/api/status` shows the shipped commit within a minute (SC-007); repeat quickstart.md section 4 on the live URL; run `npm run measure -- --url <live URL>` on a warm app. Report each line as pass or fail.
+- [x] T055 After the deploy, check the live site: `/api/status` shows the shipped commit within a minute (SC-007); repeat quickstart.md section 4 on the live URL; run `npm run measure -- --url <live URL>` on a warm app. Report each line as pass or fail.
 
 ---
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
+import { PROFILE_LINK_TEXT } from "@/components/leave/text";
 import { NoAccess } from "@/components/no-access";
 import { Profile } from "@/components/people/profile";
 import { COMMON_TEXT, NOTICES, PROFILE_TEXT, type Notice } from "@/components/people/text";
@@ -69,11 +70,14 @@ export default async function ProfilePage({
   const editGate = await authorize("employee.edit", target);
   const exitGate = await authorize("employee.exit", target);
   const ownContactGate = await authorize("employee.edit_own_contact", target);
+  const leaveGate = await authorize("leave.view", target);
   const profileHref = `/people/${target.employeeId}`;
+  const leaveHref = leaveGate.user.id === target.employeeId ? "/my-leave" : `${profileHref}/leave`;
   const buttons = [
     editGate.ok && !isExited ? { label: PROFILE_TEXT.editButton, href: `${profileHref}/edit` } : null,
     exitGate.ok && !isExited ? { label: PROFILE_TEXT.exitButton, href: `${profileHref}/exit` } : null,
     ownContactGate.ok ? { label: PROFILE_TEXT.editContactButton, href: `${profileHref}/contact` } : null,
+    leaveGate.ok ? { label: PROFILE_LINK_TEXT.viewLeave, href: leaveHref } : null,
   ].filter((button) => button !== null);
   const actions =
     buttons.length > 0 ? (

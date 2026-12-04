@@ -41,6 +41,7 @@ export const ACTIONS = [
   "leave.approve",
   "leave.reject",
   "leave.view",
+  "leave.list_pending",
   "leave.configure",
   "onboarding.complete_task",
   "activity_log.view",
@@ -55,6 +56,6 @@ export type Target =
   | { kind: "section"; section: SectionId }
   | { kind: "employee"; employeeId: string; managerId: string | null }
   /** `employeeId` is who asked; `managerId` is their manager. */
-  | { kind: "leave_request"; employeeId: string; managerId: string | null }
+  | { kind: "leave_request"; requestId: string; employeeId: string; managerId: string | null }
   /** `employeeId` is the new hire; `managerId` is their manager. */
   | { kind: "onboarding_task"; owner: OnboardingOwner; employeeId: string; managerId: string | null };
