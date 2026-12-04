@@ -24,7 +24,12 @@ const HAND_MADE_REQUEST_TARGET = /kind\s*:\s*["'`]leave_request["'`]/;
  * The data functions about one person. Each file is always checked, so a missing one fails
  * instead of being skipped (amendment B2: T028 for people.ts, T033 for people-changes.ts).
  */
-const PER_PERSON_FILES = ["lib/data/people.ts", "lib/data/people-changes.ts"];
+const PER_PERSON_FILES = [
+  "lib/data/people.ts",
+  "lib/data/people-changes.ts",
+  "lib/data/leave.ts",
+  "lib/data/leave-changes.ts",
+];
 /** 003 adds requestId: a data function about one request gets its id from grantedLeaveRequestId(). */
 const ID_PARAMETERS = new Set(["employeeId", "managerId", "requestId"]);
 

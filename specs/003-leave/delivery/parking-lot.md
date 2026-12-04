@@ -6,3 +6,4 @@
 - 2026-12-04 | builder (batch 02) | `findOverlap` has no test that it leaves the array it is given unchanged | The contract implies it is pure but lists no such case
 - 2026-12-04 | builder (batch 02) | `lib/domain/employee-input.ts` and `lib/domain/leave-input.ts` each have their own `length` and `trimmed` helpers | One shared helper could serve both
 - 2026-12-04 | builder (batch 03) | `app/(app)/my-leave/loading.tsx` and `app/(app)/people/[id]/leave/loading.tsx` draw almost the same skeleton | One shared skeleton in `components/leave/` would serve both; the plan names no such file
+- 2026-12-04 | builder (batch 04) | The "queries still waiting" counter that proves one query at a time lives only in `lib/data/leave-changes.test.ts` | Move it into `tests/helpers/fake-tx.ts` so the approve, reject, cancel and settings tests can use it (same aim as the sync check's line above)

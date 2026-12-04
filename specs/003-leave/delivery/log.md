@@ -23,3 +23,7 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 14:1x | coordinator | screen check after batch 03 | local dev, real db: Sara My leave (Annual 18/0/3/15 matches her pending 22-24 Dec, 3 working days), year links 2026/2027, request table with Cancel request link (page comes in batch 07); Arjun → Sara's profile → View leave works; Arjun → Meera's leave: "You don't have access to this". Shots: people-hub-media/phase-3/check-03
 2026-12-04 14:3x | reviewer/auditor | verdict batch 03 | PASS / OUT OF SCOPE (typeOption lacked "days") → fix round 1 test-first → IN SCOPE
 2026-12-04 14:3x | coordinator | close batch 03 | CLOSE: PASS
+2026-12-04 14:3x | coordinator | batch 04 start | builder2: T019-T022 ([Rule], Opus)
+2026-12-04 15:2x | coordinator | order | batch 06 before 05: batch 04 Q1 (holiday years in approve) must be answered before T029, the planner is on 002 B12; batch 06 does not touch approval
+2026-12-04 15:4x | reviewer/auditor | verdict batch 04 | PASS (4 notes, none blocking; reviewer resent after an API error) / IN SCOPE
+2026-12-04 15:4x | coordinator | close batch 04 | CLOSE: PASS on the staged tree only (batch 06 running in the same folder)
