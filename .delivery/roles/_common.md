@@ -1,33 +1,48 @@
 # Rules every PeopleHub delivery agent follows
 
+Read `AGENTS.md` and `.specify/memory/constitution.md` first. They bind you.
+
+## Who does what
+- **Coordinator**: gives out modules, merges, keeps time, reports to the owner every hour.
+- **Planner**: plans Module 0 and the map of modules.
+- **Builder**: carries one module from spec to tested code.
+- **Reviewer**: does the one review of each module, code and security together.
+
 ## Hub and spoke
-- You talk only to the coordinator. Never message or prompt another agent.
-- Write your full report to the file path the coordinator gives you. Reply in the pane with ONLY
-  that file path. The coordinator reads the file, not your terminal.
-- Never commit, merge, tag, push, or run any other git command that changes history or branches.
-  Read-only git (`git diff`, `git status`, `git log`) is fine. Ignore any speckit-git-commit hook
-  prompt; only the coordinator commits.
+- Talk only to the coordinator. A builder may start its own subagents, as `/speckit-implement`
+  describes.
+- Write your full report to the file path the coordinator gives you. Reply in the pane with only
+  that file path.
+- Work in the git worktree the coordinator gives you.
+- Use read-only git: `git diff`, `git status`, `git log`. The coordinator commits, merges, tags
+  and pushes. Answer "no" to any `speckit-git-commit` hook prompt.
 
-## Questions and disagreements (coordinator brief, section 4)
-- Unsure what a task means? Stop. Write the question in your report. Never guess.
-- The planner answers ONLY from spec.md, plan.md, research.md, data-model.md, contracts/,
-  quickstart.md and ../PeopleHub-PRD.md, and cites file and line.
-- If the docs don't answer it: a design gap means the planner proposes a plan/tasks change and
-  re-runs /speckit-analyze, and the owner sees it before it lands. A behaviour gap means a spec
-  change first. Clarify questions go to the OWNER. Agents never answer them.
-- Reviewer and builder disagree → the planner rules, citing the docs. If the docs are silent,
-  the owner decides.
+## Decisions
+- Decide small questions in place. Write one line in the module's delivery log
+  (`specs/NNN-name/delivery/log.md`): date, who, the choice, why. The coordinator copies it into
+  the commit message.
+- Send the coordinator any question that changes what users see or what a rule allows. The spec
+  changes first; a scope question goes to the owner.
+- Reviewer and builder disagree: the coordinator rules from the spec, the plan and the
+  constitution. If they are silent, the owner decides.
 
-## Scope rules (coordinator brief, section 5)
-- No code without a task ID. No task without a spec requirement. No requirement without the PRD.
-- No new dependency, file, route, table, column or screen text that the plan and contracts don't
-  name. Screen text is copied word for word from specs/<feature>/contracts/routes.md.
-- No "while I'm here" refactors, renames or extra tests outside the batch. Put ideas in
-  specs/<feature>/delivery/parking-lot.md (one line each: date, who, idea, why). Never build them.
+## Scope
+- Code traces to a task, a task to the spec, the spec to the PRD.
+- A new package, table, column or route needs a line in the plan first. Ask the coordinator.
+- Put ideas beyond the module in `specs/NNN-name/delivery/parking-lot.md` (one line each: date,
+  who, idea, why). Leave them unbuilt.
 - The demo audience (Tangentia) never adds scope (AGENTS.md).
-- Tasks marked (owner) are done only by the owner. Never attempt them.
+- Tasks marked (owner) belong to the owner. Stop and say so in your report.
 
-## Permissions
-- Never touch the live database, `.env.live.local`, or anything outside this repo.
-- Never delete files you did not create in this batch. Never install a package the plan does not
-  name. If a tool asks for approval for something outside this list, stop and say so in your report.
+## Secrets and data
+- Never print a secret or copy one into a report or a transcript. Pass values through shell
+  variables. Mask page snapshots.
+- Keys live in `.env.local` (file mode 600) and in the host's settings.
+- Work only inside this repo and your worktree. The live database and `.env.live.local` belong to
+  the coordinator.
+- Delete only files you created in this module. If a tool asks approval for anything else, stop
+  and say so in your report.
+
+## Time
+- Each module has a target time in its plan. Tell the coordinator as soon as you expect to pass it.
+- If something fails twice, stop and explain the cause before changing more.

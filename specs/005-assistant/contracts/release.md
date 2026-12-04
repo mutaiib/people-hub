@@ -20,13 +20,15 @@ Each line gets "pass" or a finding. The reviewer may add lines; none may be drop
 1. Every `page.tsx`, `route.ts` and `actions.ts` under `app/` calls `authorize(` or
    `requireUser(` before it reads or writes (`tests/guard-coverage.test.ts` is green, and each
    file is read by eye).
-2. `can()` is called only in `lib/auth/guard.ts`. No page, action or data function decides
-   access by looking at `user.role` itself. A role check that only picks wording or layout is
+2. `can()` is called only in `lib/auth/guard.ts` and in the menu rule `visibleSections()` in
+   `lib/domain/sections.ts` (001 T021), which only picks the menu entries. No page, action or
+   data function decides access by looking at `user.role` itself. A role check that only picks wording or layout is
    listed and judged.
-3. Every exported function under `lib/data/` takes a grant first and checks it, except the
-   grant-free reads the plans name: the sign-in list, the session lookup, the database ping,
-   `getEmployeeFacts`, `getLeaveRequestFacts` and `getOnboardingTaskFacts`. Only
-   `lib/auth/guard.ts` imports the last three.
+3. Every exported function under `lib/data/` that reads or writes data takes a grant first and
+   checks it, except the grant-free reads the plans name: the sign-in list, the session lookup,
+   the database ping, `getEmployeeFacts`, `getLeaveRequestFacts` and `getOnboardingTaskFacts`.
+   Only `lib/auth/guard.ts` imports the last three. Two exports read no data and take no grant:
+   `connectionSecurity()` (the database TLS settings) and the `sql` client in `db.ts`.
 4. No data function about one person, request or task takes an id. Targets of kind `employee`,
    `leave_request` and `onboarding_task` are made only in `lib/auth/guard.ts`
    (`tests/target-source.test.ts` is green).
@@ -48,8 +50,10 @@ Each line gets "pass" or a finding. The reviewer may add lines; none may be drop
 
 **Secrets and the browser (Principle II)**
 
-12. No `NEXT_PUBLIC_` variable exists (`tests/no-public-env.test.ts`). `OPENAI_API_KEY`,
-    `DATABASE_URL` and `SESSION_SECRET` are read only in `lib/config.ts`.
+12. No `NEXT_PUBLIC_` variable exists (`tests/no-public-env.test.ts`). In the app,
+    `OPENAI_API_KEY`, `DATABASE_URL` and `SESSION_SECRET` are read only in `lib/config.ts`.
+    Outside the app, the laptop script `scripts/measure.ts` reads `SESSION_SECRET` (001 T047):
+    `lib/config.ts` is server-only, so a script can't import it.
 13. No client component imports `lib/data/`, `lib/auth/` or `lib/assistant/`. `npm run build`
     succeeds, which proves no `server-only` file is in the browser bundle.
 14. `git grep` finds no key, password or connection string in the repository, the README or the
@@ -78,7 +82,7 @@ Each line gets "pass" or a finding. The reviewer may add lines; none may be drop
 
 21. **Exited people.** `employeeTarget()` and `leaveRequestTarget()` give an Exited person
     `managerId: null` (002 amendment B3; 003 "Exited people" and amendment C3).
-    `onboardingTaskTarget()` keeps the manager as stored, and the rule refuses the task (004).
+    `onboardingTaskTarget()` does the same for an Exited new hire (004 amendment E2).
     As a Manager, the typed address of an Exited former report's leave page, request and
     checklist is refused. Every people change decides on the row read under its lock (B7).
 22. **Grants.** `assertGrant` accepts only a grant `authorize()` made, and `grantedEmployeeId`,

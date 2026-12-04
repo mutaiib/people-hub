@@ -55,7 +55,7 @@ const input: ReportInput = {
   when: "2026-12-04 15:30:00 Asia/Kolkata",
   model: "gpt-4.1",
   runsPerCase: 1,
-  partial: false,
+  kind: "full",
   commit: "abc1234",
   fingerprint: "0123456789ab",
   cases,
@@ -66,7 +66,9 @@ describe("reportText", () => {
   const report = reportText(input);
 
   it("holds the header", () => {
-    for (const part of [input.when, "gpt-4.1", "abc1234", "0123456789ab", "full"]) expect(report).toContain(part);
+    for (const part of [input.when, "gpt-4.1", "abc1234", "0123456789ab", "Kind of run: full\n"]) {
+      expect(report).toContain(part);
+    }
     expect(report).not.toContain("not a gate");
   });
 
@@ -121,8 +123,15 @@ describe("reportText", () => {
   });
 
   it("marks a partial run as partial and not a gate", () => {
-    const partial = reportText({ ...input, partial: true });
-    expect(partial).toContain("partial");
-    expect(partial).toContain("not a gate");
+    const partial = reportText({ ...input, kind: "partial" });
+    expect(partial).toContain("Kind of run: partial (not a gate)");
+    expect(partial).toContain("(partial run, not a gate)");
+  });
+
+  it("marks a smoke run as smoke and not a gate", () => {
+    const smoke = reportText({ ...input, kind: "smoke" });
+    expect(smoke).toContain("Kind of run: smoke (not a gate)");
+    expect(smoke).toContain("(smoke run, not a gate)");
+    expect(smoke).not.toContain("partial");
   });
 });
