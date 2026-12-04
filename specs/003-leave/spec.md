@@ -332,6 +332,7 @@ that a request across that day counts one day fewer.
 - **HR Admin with direct reports:** HR Admins see everyone's requests anyway.
 - **Requester has exited:** their pending requests don't show in Approvals and can't be decided.
   Their history stays readable by HR. Phase 2 already says exit changes no leave record.
+  A Manager no longer sees an Exited former report's leave.
 - **Onboarding people:** they can apply like anyone else.
 - **Leave type switched off:** its card is hidden unless the person has used or pending days of
   that type in the year shown. Requests already made can still be approved, rejected or
@@ -541,6 +542,10 @@ that a request across that day counts one day fewer.
 - **FR-057**: "Today" and every date in this phase are calendar dates in the company time zone
   [§6].
 - **FR-058**: No screen or record in this phase may hold salary or government ID numbers [§3].
+- **FR-059**: Every page in this phase MUST have a browser tab title: the page's heading, then
+  " · PeopleHub". This is the phase 1 rule (`specs/001-foundation/contracts/routes.md`, "Browser
+  tab titles"), carried to the new pages as phase 2 did (constitution, Principle VIII; WCAG 2.2
+  AA, 2.4.2).
 
 ### Key Entities *(include if feature involves data)*
 

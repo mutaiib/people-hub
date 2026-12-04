@@ -4,9 +4,13 @@ The pure leave rules, how each change is saved, and what each read returns. Cove
 FR-043 and FR-049 to FR-054. Table details are in `data-model.md`. Screen words are in
 `contracts/routes.md`.
 
-Everything in `specs/002-people/contracts/changes.md` still holds: `saveChange`, `WriteTx`, the
-`saved` / `no_change` / `refused` results, `diffFields`, `isCalendarDate`, `addDays`,
-`grantedEmployeeId`, `employeeTarget`, and the two coverage tests.
+Everything in `specs/002-people/contracts/changes.md` still holds, as built: `saveChange`,
+`WriteTx` and `WorkResult` (`lib/data/write.ts`); the `saved` / `no_change` / `refused` results;
+`LogEntry` and `diffFields` (`lib/domain/change-log.ts`; `diffFields` compares plain values
+only); `isCalendarDate` and `addDays` (`lib/domain/dates.ts`; `addDays` throws on text that is
+not a real date); `grantedEmployeeId` and `employeeTarget`; and the two coverage tests.
+`saveChange` calls `assertGrant(grant, grant.action)` before it opens the transaction (002
+amendment B4), so a grant that `authorize()` did not make never reaches `work`.
 
 All dates are `YYYY-MM-DD` text. All day counts are numbers in steps of 0.5.
 
@@ -343,6 +347,21 @@ Each takes a grant first and does all its work inside one `saveChange` call. Eac
 the lock it loads what the rule needs through `tx`, calls the pure decide function, and writes
 what that returns. A refusal returns `refused`; "nothing changed" returns `no_change`.
 
+**One query at a time.** Inside `work`, every query on `tx` is awaited before the next one
+starts: `await` the lock, then each read, then each write, in turn. No `Promise.all`, no array of
+queries, no query left un-awaited (research 6; 002 parking lot). The helper that loads the
+snapshot awaits its four reads one after the other, as `loadSnapshot` in
+`lib/data/people-changes.ts` does.
+
+**Grants in tests.** Every test that needs a grant gets it from `authorize()`, as
+`lib/data/people-changes.test.ts` does: mock `@/lib/auth/session`, `@/lib/data/employees`,
+`next/navigation` and React's `cache`, and here also `@/lib/data/leave-facts`
+(`getLeaveRequestFacts`); make the target with `employeeTarget()` or `leaveRequestTarget()`; call
+`authorize(action, target)`. For the one case the real `can()` never allows (a `leave.approve`
+grant with an employee target), wrap `can` in a mock for that test, as that file does. A cast
+object or a copy is refused by `assertGrant`,
+`grantedEmployeeId`, `grantedLeaveRequestId` and `saveChange` (002 `contracts/changes.md` §5).
+
 ### `lib/data/leave-changes.ts` (imports `server-only`)
 
 ```ts
@@ -380,12 +399,13 @@ Steps, the same for all four:
 `todayInZone(COMPANY_TIME_ZONE, new Date())`.
 
 **Required tests** (`lib/data/leave-changes.test.ts`, with `@/lib/data/db` mocked by 002's fake
-transaction in `tests/helpers/fake-tx.ts`; test grants are cast objects that hold `user`,
-`action` and `target`):
+transaction in `tests/helpers/fake-tx.ts`; grants as "Grants in tests" above):
 
 - Each function: a grant for another action throws before any query; a grant whose target is the
-  wrong kind throws.
-- The lock is the first query of each function.
+  wrong kind throws; a grant forged with a cast, and a copy of a real grant, throw before any
+  query and `begin` is never called.
+- The lock is the first query of each function, and every query ran through the transaction's
+  handle, none through the shared client.
 - `applyForLeave`: the inserted row's `employee_id` is the grant's target, whatever `input`
   holds; a refusal runs no `insert` and writes no log row; a save runs one `insert into
   leave_requests` and exactly one `activity_log` insert through the same handle.
@@ -395,8 +415,12 @@ transaction in `tests/helpers/fake-tx.ts`; test grants are cast objects that hol
 - Two approvals one after the other for two requests that together don't fit: the second, given
   rows that show the first as approved, is refused and writes nothing.
 
-**Race test** (`tests/approval-race.db.test.ts`): described in `quickstart.md` section 3. It is
-skipped unless `RUN_DB_TESTS` is `1`.
+**Race test** (`lib/data/approval-race.db.test.ts`): described in `quickstart.md` section 3. It
+is skipped unless `RUN_DB_TESTS` is `1`. It is in `lib/data/` and imports the client as `./db`,
+because lint refuses that import anywhere else but `scripts/`. Its two grants are real ones: it
+mocks only `@/lib/auth/session` (the HR Admin's id), `next/navigation` and React's `cache`, then
+calls the real `leaveRequestTarget()` and `authorize('leave.approve', target)` for each request,
+once, before the rounds.
 
 ### `lib/data/leave-settings-changes.ts` (imports `server-only`)
 
@@ -411,7 +435,7 @@ editHoliday(grant, holidayId: string, input, today: string): Promise<SettingsCha
 removeHoliday(grant, holidayId: string): Promise<SettingsChangeResult>
 ```
 
-All six need a grant for `leave.configure` (`assertGrant`). A leave type id or holiday id is an
+All six need a grant for `leave.configure` (`assertGrant`, called before `saveChange`). A leave type id or holiday id is an
 ordinary argument: these are settings, not one person's data. A value that is not a UUID is
 treated as "not found" without a query.
 
@@ -427,7 +451,8 @@ treated as "not found" without a query.
 
 **Required tests** (`lib/data/leave-settings-changes.test.ts`, same fake):
 
-- Each function: a grant for another action throws before any query; the lock is the first query;
+- Each function: a grant for another action throws before any query; a forged grant and a copied
+  grant throw before any query; the lock is the first query;
   a refusal writes nothing and no log row; a save runs its write and exactly one `activity_log`
   insert through the same handle.
 - `editLeaveType` and `editHoliday`: nothing changed → no write and no log row.
@@ -453,6 +478,8 @@ about one person or one request takes **no id**: it reads it from the grant.
 | `listHolidays(grant, year)` | `leave.configure` | Holidays of that year, by date |
 | `getHoliday(grant, holidayId)` | `leave.configure` | One holiday row or null |
 
+- Reads here use the shared `sql` client, outside any transaction. They may be started together;
+  the client sends one query at a time on each connection (`max_pipeline: 1`).
 - `listPendingForApprover` selects `pending` requests whose requester's status is not `exited`,
   ordered by `created_at`, then passes them through `filterDecidable(grant.user, rows)`. It works
   out `available` with `buildCards`-style maths from one extra read of the listed people's

@@ -7,22 +7,30 @@ Story 3, scenario 2. Setup is the same as `specs/001-foundation/quickstart.md` s
 
 1. Phases 1 and 2 are built and their checks pass.
 2. `npm run db:seed` gives a clean sample company. Run it again whenever a step says "reload".
+   It takes under 2 minutes. If it runs longer than 3, stop it with Ctrl+C: it is waiting behind
+   an open query, and the live site waits too (002 quickstart, section 1).
 3. There is one database. It also serves the live site. Everything you do here shows there until
-   you reload.
+   you reload. "The database" below always means this one.
+4. From the laptop every query takes about 240 to 400 ms, so a page can take a few seconds. If a
+   page does not finish in 30 seconds, stop and report; change no code. A query that hangs shows
+   the error screen after 10 seconds (002 T069).
 
 ## 2. Check the rules (no browser needed)
 
 | Command | It passes when | Covers |
 |---|---|---|
 | `npm test` | Type checking passes and every test is green | FR-042, FR-043, FR-048, SC-005, SC-006, US2-5 to US2-10, US3-9 to US3-12, US4-3, US4-4 |
-| `npm run lint` | No errors | Only `lib/data/` reaches the database |
+| `npm run lint` | No errors | Only `lib/data/` reaches the database (the race test is in `lib/data/` for this reason) |
 | `npm run build` | The build succeeds | No server-only code in the browser bundle |
 | `npm run db:check` | Every line says PASS, including the three "made later" lines | Nine tables, no balance column (FR-004). No Data API role, and not PUBLIC, can run a function in `public`, now or later (`contracts/database.md`) |
 
 ## 3. Two approvals at once (real database)
 
-`npm run test:race` runs `tests/approval-race.db.test.ts` against the dev database, then reloads
-the sample data. It runs only when someone asks for it. `npm test` skips the file. The test:
+`npm run test:race` runs `lib/data/approval-race.db.test.ts` against the database, then reloads
+the sample data. It runs only when someone asks for it. `npm test` skips the file. From the
+laptop it takes about 10 to 15 minutes, so the test sets its own time limit (30 minutes); Vitest's
+usual 5 seconds would stop it. If a round fails with a query time-out, stop and report; do not
+raise the 10-second limit. The test:
 
 1. stops with "Run npm run db:seed first" if a leave type named "ZZ race test" already exists;
 2. picks one Active person who is not a sign-in user and one HR Admin from the sample data;
@@ -30,8 +38,10 @@ the sample data. It runs only when someone asks for it. `npm test` skips the fil
    an allocation of 1 day for this year;
 4. inserts two Pending one-day requests of that type for that person, on two different working
    days this year;
-5. calls `approveLeave` for both at the same moment (`Promise.all`), with test grants for the HR
-   Admin;
+5. calls `approveLeave` for both at the same moment (`Promise.all` of the two calls: two
+   transactions on two connections), with real grants for the HR Admin, made once before the
+   rounds by `leaveRequestTarget()` and `authorize('leave.approve', target)` with only the
+   session mocked (`contracts/changes.md` §2, "Race test");
 6. checks that exactly one is Approved and the other was refused with `approve_over_balance`;
 7. sets both requests back to Pending and repeats, 100 times in all.
 
@@ -112,6 +122,10 @@ data was loaded today.
 - [ ] The menu has no Leave settings. `/leave-settings` shows "You don't have access to this".
       (US6-8)
 - [ ] Apply for one day of leave for yourself. Open Approvals: it is not there. (US3-7)
+- [ ] Find an Exited person whose manager was Arjun (People, status Exited; or as Priya, exit one
+      of his reports who has no reports, and reload afterwards). As Arjun, their profile has no
+      "View leave" link and `/people/<their id>/leave` shows "You don't have access to this". As
+      Priya, the link is there and opens. (US5-2, US5-3; 002 amendment B3)
 
 ### Sara again
 
@@ -155,12 +169,15 @@ data was loaded today.
 - [ ] Edit the holiday's name, then remove it. You see "Changes saved.", then "Holiday removed."
       (US7-4)
 
-### Leave that has started (dev database)
+### Leave that has started (the database)
 
 - [ ] Give Sara approved leave that starts today:
       `insert into leave_requests (id, employee_id, leave_type_id, start_date, end_date, status,
-      decided_by, decided_at) select gen_random_uuid(), '<Sara's id>', id, current_date,
-      current_date, 'approved', '<Arjun's id>', now() from leave_types where code = 'casual';`
+      decided_by, decided_at) select gen_random_uuid(), '<Sara's id>', id,
+      (now() at time zone 'Asia/Kolkata')::date, (now() at time zone 'Asia/Kolkata')::date,
+      'approved', '<Arjun's id>', now() from leave_types where code = 'casual';`
+      (Use the value of `COMPANY_TIME_ZONE` if it is not `Asia/Kolkata`. The app's "today" is
+      the company's date, not the database's; 002 amendment B3, Q2.)
       As Sara, that request has no "Cancel request" link. Type its cancel address: you see "You
       can't cancel leave that has already started." and no button. (US4-3)
 - [ ] As Arjun, open your own profile. Sara shows "On leave". (SC-001)
@@ -174,7 +191,7 @@ data was loaded today.
       "Approve". The row shows "Sara has … of Casual left for <year>. This request needs 2 days."
       Set Casual back to 6. (US3-10)
 
-### The log (dev database)
+### The log (the database)
 
 - [ ] Note `select count(*) from activity_log`. Make: one apply, one refused apply, one approval,
       one rejection, one cancel, one new leave type, one leave type edit, one edit that changes
@@ -189,10 +206,14 @@ data was loaded today.
 
 ## 5. Speed
 
-1. `npm run db:seed -- --size 500`
-2. `npm run build && npm start`, then `npm run measure` in a second terminal.
-3. It passes when every address, the new leave addresses included, is under 2 seconds. (SC-011)
-4. `npm run db:seed` to go back to 150.
+SC-011 is judged on the live URL (section 6), as 002 did (002 amendment B9): the laptop's link to
+the database adds 240 to 400 ms to every query, and the live server sits beside the database. A
+local run only shows that the script reaches every new address.
+
+1. `npm run build && npm start`, then open the app once, then `npm run measure` in a second
+   terminal.
+2. Every new leave address is in the output for the users who may open it, and none ends on the
+   error screen. Report the times; they are not judged here.
 
 ## 6. On the live URL, after the release deploy
 
@@ -202,5 +223,8 @@ data was loaded today.
 - [ ] As Priya: change a leave type's days, set next year's days for everyone, and add a holiday.
       Each shows on Sara's screen at her next page load, with no new release. (SC-009)
 - [ ] As Arjun and as Sara: the buttons and typed addresses in section 4 are refused. (SC-010)
-- [ ] `npm run measure -- --url <live URL>` on a warm app. (SC-011)
-- [ ] The owner reloads the live sample data if the demo needs a clean state.
+- [ ] `npm run db:seed -- --size 500`, then `npm run measure -- --url <live URL>` on a warm app
+      (open it once first). Every address, the new leave addresses included, is under 2 seconds.
+      (SC-011)
+- [ ] End with `npm run db:seed`: there is one database, so this is also the live sample data.
+      Stop it if it runs longer than 3 minutes.

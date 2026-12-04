@@ -34,6 +34,55 @@ Words in `<angle brackets>` are filled in. `<first name>` is the first word of t
 - Every data function gets the grant for its own action. No page passes an employee id or a
   request id to a data function (`contracts/permissions.md`).
 
+## Error screens of the form and confirm pages
+
+Next.js shows the nearest `error.tsx` above a page. So without a file of its own, a failure on
+`/my-leave/apply` would show "We can't load your leave." (002 found the same and added T068.)
+Each of these nine pages gets its own `error.tsx`, which shows the phase 1 screen, "Something
+went wrong" and "Try again":
+
+`/my-leave/apply`, `/my-leave/requests/[id]/cancel`, `/approvals/[id]/reject`,
+`/leave-settings/types/new`, `/leave-settings/types/[id]/edit`, `/leave-settings/allocations`,
+`/leave-settings/holidays/new`, `/leave-settings/holidays/[id]/edit`,
+`/leave-settings/holidays/[id]/remove`.
+
+- Each file is like `app/(app)/people/new/error.tsx`: a `"use client"` file that renders the
+  default export of `app/(app)/error.tsx` with the props it was given. It writes no text.
+- The four pages with a "We can't load …" text keep it: `/my-leave`, `/approvals`,
+  `/leave-settings`, `/people/[id]/leave`. Their `error.tsx` follows
+  `app/(app)/people/error.tsx` (the props are `error` and `retry`).
+- These nine pages have no loading screen of their own. They show their section's skeleton, as
+  002's form pages do.
+
+## Browser tab titles
+
+001's rule holds (`specs/001-foundation/contracts/routes.md`, "Browser tab titles"; spec FR-059):
+a page's tab title is its heading, then " · PeopleHub". The root layout adds " · PeopleHub"; a
+page sets only the first part.
+
+| Address | Tab title |
+|---|---|
+| `/my-leave`, `/approvals`, `/leave-settings` | "My leave", "Approvals", "Leave settings" (as in phase 1: keep the `metadata` export) |
+| `/my-leave/apply` | "Apply for leave" |
+| `/my-leave/requests/[id]/cancel` | "Cancel this request?" |
+| `/approvals/[id]/reject` | "Reject <first name>'s request?" |
+| `/people/[id]/leave` | "<full name>'s leave" |
+| `/leave-settings/types/new` | "Add leave type" |
+| `/leave-settings/types/[id]/edit` | "Edit <name>" |
+| `/leave-settings/allocations` | "Set days for everyone" |
+| `/leave-settings/holidays/new` | "Add holiday" |
+| `/leave-settings/holidays/[id]/edit` | "Edit <name>" |
+| `/leave-settings/holidays/[id]/remove` | "Remove <name>?" |
+| Any `[id]` address with an unknown or badly formed id | "Page not found" |
+
+- A page with a fixed title and no `[id]` sets it with `export const metadata`.
+- The six `[id]` pages use `generateMetadata`, as `app/(app)/people/[id]/page.tsx` does. It makes
+  the same guard calls as the page, in the same order, and reads the name with the same data
+  function and grant as the page. A null target, leave type or holiday gives "Page not found"
+  (`COMMON_TEXT.pageNotFound` in `components/people/text.ts`; do not copy the words). If the
+  guard refuses, it sets no title, and the tab shows "PeopleHub".
+- A page that shows "You don't have access to this" keeps the title of its address, as in phase 1.
+
 ## Labels used on every screen
 
 | Value | Shown as |
@@ -123,6 +172,9 @@ Words in `<angle brackets>` are filled in. `<first name>` is the first word of t
   - Buttons: "Cancel request" (submit) and a link "Keep request" → `/my-leave`
 - When it can't: no button. Show the `leave_started` or `not_cancellable` message and the link
   "Back to My leave".
+- When the action refuses with a form error (the request changed after the page loaded): the same
+  as "when it can't". The form shows the message only: no text, no button and no second link. The
+  link back at the top of the page is the one link (002 amendments B7 and B8).
 - After the cancel: go to `/my-leave?notice=cancelled` (with `year=<next year>` when the request
   is for next year).
 
@@ -170,6 +222,9 @@ Words in `<angle brackets>` are filled in. `<first name>` is the first word of t
 - Buttons: "Reject request" (submit) and a link "Cancel" → `/approvals`
 - When the request is no longer Pending: no form. Show the `not_pending` message and the link
   "Back to Approvals".
+- When the action refuses with a form error (`not_pending`, `requester_exited`, `not_found`,
+  `no_access`): the form shows the message only, with no field and no button. A field error on
+  the comment keeps the form and what was typed.
 - After the rejection: go to `/approvals?notice=rejected`.
 
 ## A person's leave: `/people/[id]/leave`
@@ -310,6 +365,8 @@ Words in `<angle brackets>` are filled in. `<first name>` is the first word of t
 - Text: "<date with weekday> will count as a working day again. Leave requests across it will
   use one more day."
 - Buttons: "Remove holiday" (submit) and a link "Cancel" → `/leave-settings`
+- When the action refuses with a form error (`holiday_not_found`, `no_access`): the form shows
+  the message only, with no button.
 - After the removal: go to `/leave-settings?year=<the holiday's year>&notice=holiday_removed`.
 
 ## Messages

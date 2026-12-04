@@ -37,11 +37,12 @@ person or one request. 002 already ruled that a section grant must not open data
 
 **Decision**: the guard gains `leaveRequestTarget(requestId)`. It works like 002's
 `employeeTarget`: it calls `requireUser()`, returns null for a bad or unknown id, and otherwise
-returns `{ kind: 'leave_request', requestId, employeeId, managerId }`. `managerId` is the manager
+returns `{ kind: 'leave_request', requestId, employeeId, managerId }`, with the ids as stored (002
+amendment B1). `managerId` is the manager
 of the person who asked, **as of now**. The `leave_request` target type gains the field
 `requestId`. A new helper, `grantedLeaveRequestId(grant, …actions)`, hands the id to data
-functions. Approve, reject and cancel take **no request id**: they act on the request in the
-grant.
+functions. It calls `assertGrant` first, so only a grant `authorize()` made gets an id.
+Approve, reject and cancel take **no request id**: they act on the request in the grant.
 
 It reads through one new grant-free function, `getLeaveRequestFacts(id)` in
 `lib/data/leave-facts.ts`, which returns three ids and nothing else.
@@ -58,6 +59,24 @@ exists. Only `lib/auth/guard.ts` may call it, and only after `requireUser()`.
 **This changes phase 1 code**: `lib/types.ts` (one field on one target kind, one action name),
 `lib/domain/permissions.test.ts` (existing `leave_request` test targets gain a `requestId`),
 `lib/auth/guard.ts` (three functions). `can()` itself ignores `requestId`.
+
+**Exited people (sync check)**: 002 ruled that an Exited person is no one's direct report (002
+amendment B3). `employeeTarget()` now gives an Exited person `managerId: null`, so a Manager
+can't open an Exited former report's leave. `getEmployeeFacts` returns the status for that. This
+is phase 2 code too (`contracts/permissions.md`, "Exited people").
+
+*Turned down*: a check in the page (a rule outside `can()`); a status field on the target (every
+`can()` rule and test would change); leaving it (the profile would offer "View leave" to a
+person 002 says is no longer the manager).
+
+**002's rule B7 does not carry over.** 002 made every people change decide on the locked row,
+because an Exited record is read-only (002 FR-018). A leave request is not part of that record,
+and an Exited person may have Pending requests anyway (spec FR-025). If an exit lands between the
+guard and a leave save, the worst result is one more request that nobody can decide. So apply
+and cancel do not re-read the person's status. Approve and reject do read it (`decideApprove`
+step 3), under the leave lock. An exit takes the people lock (7002), not the leave lock, so one
+can still land in the same instant; the result is an Approved request of an Exited person, which
+no screen shows as "On leave" (002 leaves Exited people out).
 
 **Turned down**: *keep the request id as an argument and compare it inside each function* (002
 turned the same idea down); *put the status in the target so `can()` could refuse a decided
@@ -128,6 +147,16 @@ lock it reads what the rules need through the write handle, runs the pure rule, 
   result, so it is refused if the days no longer fit (spec FR-022, SC-007).
 - The lock ends with the transaction, so it is safe with the pooler in transaction mode. It is a
   different key from 002's people lock (7002), so leave and people changes don't block each other.
+- **One query at a time on `tx`** (sync check; 002 parking lot, last line). Inside `work`, each
+  query is awaited before the next one starts: no `Promise.all`, no array of queries, no query
+  left un-awaited. `max_pipeline: 1` in `lib/data/db.ts` (002 T070) is not applied inside a
+  transaction, and queries sent together there can hang on Supabase's pooler. The snapshot's four
+  reads run one after the other. Order also matters for the rule: the lock must be answered
+  before the first read is sent.
+- **The 10-second limit** (`query_timeout: 10`, 002 T069) covers the wait for the lock too. A
+  leave change that waits longer fails; `saveChange` rolls back and nothing is saved. A leave
+  change is about ten short queries, so the wait is well under that, also from the laptop.
+- `saveChange` checks the grant itself before it opens the transaction (002 amendment B4).
 
 **Why**: PRD §6: "Approval and balance check run in one database transaction, so two approvals
 cannot overspend a balance". A transaction alone is not enough at the default isolation level:
@@ -135,9 +164,12 @@ two transactions could each read the old state. The lock closes that. One lock f
 the simplest thing that is clearly right; a leave change takes a few milliseconds.
 
 **Proof**: unit tests show the second decision is refused when it sees the first one's result. A
-real-database test (`tests/approval-race.db.test.ts`) sends two approvals at once, 100 times, and
-checks that exactly one wins each time. It runs only when asked for (`npm run test:race`), because
-it writes to the shared database.
+real-database test (`lib/data/approval-race.db.test.ts`) sends two approvals at once, 100 times,
+and checks that exactly one wins each time. It runs only when asked for (`npm run test:race`),
+because it writes to the shared database. It sits in `lib/data/` because lint lets only that
+folder (and `scripts/`) import the database client. The two approvals are two `saveChange` calls,
+so two transactions on two connections; starting those together is the point of the test and
+breaks no rule above.
 
 **Turned down**: *a lock per employee* (settings changes would need every lock; more code for no
 visible gain); *serializable transactions with retries* (more code, same result); *`select … for
@@ -198,6 +230,14 @@ what a pure function does).
   002's exit page. No dialog code.
 - The year switch on My leave and on the holiday list is a link with `?year=` in the address.
 - Every action calls the guard again and calls `revalidatePath` before it redirects.
+- Each form and confirm page has its own `error.tsx` that renders `app/(app)/error.tsx`, as 002's
+  T068 files do. Otherwise a failure there would show the section's "We can't load …" text.
+- After an action refuses with a form error on a confirm or reject page, the form shows the
+  message and no button (002 amendments B7 and B8).
+- Every page has a tab title: its heading (001 rule; 002 FR-041; spec FR-059).
+- No file under `components/` imports from `lib/data` or `lib/auth`, not even a type. A component
+  declares its own props, or uses types from `lib/domain/` or from its section's `actions.ts`
+  (as `components/people/employee-form.tsx` does).
 - Another person's leave is at `/people/[id]/leave`, reached by "View leave" on the profile
   (Clarifications, Q5). It reuses the My leave components with no buttons.
 
@@ -233,7 +273,10 @@ reads Approved requests only. `npm run db:seed` puts the sample company back.
 
 **Decision**: add the new addresses to `scripts/measure.ts`: `/my-leave`, `/my-leave?year=<next>`,
 `/my-leave/apply`, `/approvals`, `/leave-settings` and `/people/<Sara's id>/leave`, each for the
-users who may open it. Same limit: under 2 seconds at size 500.
+users who may open it. Same limit: under 2 seconds at size 500. **Pass or fail is judged on the
+live URL** (quickstart 6), as 002 decided for its own speed check (002 amendment B9): the laptop
+is 240 to 400 ms from the database for every query, and the live server sits beside it. A local
+run is reported, not judged.
 
 **Why**: spec SC-011. My leave is five small queries for one person. Approvals is one query for
 Pending rows plus four for the people in the list.
