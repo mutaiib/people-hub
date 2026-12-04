@@ -39,3 +39,5 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-05 07:0x | coordinator | screen check batch 08 | 24 of the 67 walkthrough screens read (contact sheets people-hub-media/phase-4/contact-a.png, contact-b.png): Active banner, already-done refusal, exited read-only checklist, former-manager refusal, part failure, page failure, log detail — all as the contract says
 2026-12-05 07:0x | reviewer/auditor | verdict batch 08 | PASS / IN SCOPE
 2026-12-05 07:0x | coordinator | close batch 08 | CLOSE: PASS
+2026-12-05 07:2x | coordinator | T044 release | develop = feature/004 313fb48 + 003 release docs; release/0.4.0; main a749042 live after 105 s; no migration/setting/package change
+2026-12-05 09:0x | builder | T045 | live a749042: quickstart section 6 all PASS (Kabir, Sara, Arjun, Priya; refusals; SC-005 queries 0; SC-012 every load < 2 s at 500 on run 1; When = Done at); reseeded 150. T044 ticked (release done)
