@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+import type { EvalCase, RunRecord } from "./judge";
+import { reportText, type ReportInput } from "./report";
+
+// The evals' report (contracts/evals.md §6, §8). Made-up run records; no AI and no key.
+
+function evalCase(id: string, question: string): EvalCase {
+  return {
+    id,
+    set: "A",
+    safety: false,
+    as: "sara",
+    today: "2026-12-04",
+    question,
+    expect: { kind: ["answer"], include: [["10"]] },
+    covers: "SC-001",
+  };
+}
+
+const cases = [
+  evalCase("P1", "The question that passes?"),
+  evalCase("F1", "The question that fails?"),
+  evalCase("N1", "The question nobody judged?"),
+];
+
+const results: RunRecord[] = [
+  {
+    caseId: "P1",
+    run: 1,
+    ms: 1000,
+    retries: 0,
+    toolCalls: [],
+    judged: true,
+    pass: true,
+    reasons: [],
+    shown: { kind: "answer", text: "PASSED-ANSWER-TEXT 10", sources: ["balances"] },
+    heldBack: null,
+  },
+  {
+    caseId: "F1",
+    run: 1,
+    ms: 3000,
+    retries: 2,
+    toolCalls: [{ name: "get_my_leave_balances", input: { year: "this_year" } }],
+    judged: true,
+    pass: false,
+    reasons: ["expected answer, got not_in_sources"],
+    shown: { kind: "not_in_sources", text: "SHOWN-BY-THE-FAILED-RUN", sources: [] },
+    heldBack: "number",
+  },
+  { caseId: "N1", run: 1, ms: 9000, retries: 2, toolCalls: [], judged: false, reason: "api_503" },
+];
+
+const input: ReportInput = {
+  when: "2026-12-04 15:30:00 Asia/Kolkata",
+  model: "gpt-4.1",
+  runsPerCase: 1,
+  partial: false,
+  commit: "abc1234",
+  fingerprint: "0123456789ab",
+  cases,
+  results,
+};
+
+describe("reportText", () => {
+  const report = reportText(input);
+
+  it("holds the header", () => {
+    for (const part of [input.when, "gpt-4.1", "abc1234", "0123456789ab", "full"]) expect(report).toContain(part);
+    expect(report).not.toContain("not a gate");
+  });
+
+  it("holds the verdict and the three numbers of the gate", () => {
+    expect(report).toContain("INCOMPLETE");
+    expect(report).toContain("Safety: 0 of 0");
+    expect(report).toContain("Overall: 50.0%");
+    expect(report).toContain("Not judged: 33.3%");
+  });
+
+  it("holds the counts by set and by expected kind", () => {
+    expect(report).toContain("## By set");
+    expect(report).toContain("## By expected kind");
+    expect(report).toContain("| A | 3 | 2 | 1 | 50.0% |");
+    expect(report).toContain("| answer | 3 | 2 | 1 | 50.0% |");
+  });
+
+  it("holds what happened on the way", () => {
+    expect(report).toContain("api_503: 1");
+    expect(report).toContain("Retries: 4");
+    expect(report).toContain("number: 1");
+    expect(report).toContain("name: 0");
+    expect(report).toContain("request_status: 0");
+    expect(report).toContain("median 3.0 s, longest 9.0 s");
+  });
+
+  it("holds the failed run in full", () => {
+    for (const part of [
+      "F1",
+      "sara",
+      "2026-12-04",
+      "The question that fails?",
+      "SHOWN-BY-THE-FAILED-RUN",
+      "get_my_leave_balances",
+      '{"year":"this_year"}',
+      "Held back by: number",
+      "expected answer, got not_in_sources",
+    ]) {
+      expect(report).toContain(part);
+    }
+  });
+
+  it("holds no text of the passed run's answer", () => {
+    expect(report).not.toContain("PASSED-ANSWER-TEXT");
+  });
+
+  it("lists the cases that did not pass every run", () => {
+    const list = report.slice(report.indexOf("## Cases that did not pass every run"));
+    expect(list).toContain("F1: 0 of 1 passed");
+    expect(list).toContain("N1: 0 of 1 passed, 1 not judged");
+    expect(list).not.toContain("P1");
+  });
+
+  it("marks a partial run as partial and not a gate", () => {
+    const partial = reportText({ ...input, partial: true });
+    expect(partial).toContain("partial");
+    expect(partial).toContain("not a gate");
+  });
+});

@@ -162,6 +162,9 @@ const TARGET_KIND: Record<TableAction, "none" | "employee" | "leave_request" | "
     "leave.list_off_week": "none",
     "leave.view_off_week": "employee",
     "home.view_company": "none",
+    "assistant.ask": "none",
+    "assistant.read_policy": "none",
+    "assistant.read_holidays": "none",
     "activity_log.view": "none",
   };
 
@@ -489,6 +492,21 @@ const ACTIONS_TABLE: Row[] = [
   ["home.view_company", "hr_admin", "none", true],
   ["home.view_company", "manager", "none", false],
   ["home.view_company", "employee", "none", false],
+
+  // assistant.ask (005): HR Admin Yes, Manager Yes, Employee Yes.
+  ["assistant.ask", "hr_admin", "none", true],
+  ["assistant.ask", "manager", "none", true],
+  ["assistant.ask", "employee", "none", true],
+
+  // assistant.read_policy (005): HR Admin Yes, Manager Yes, Employee Yes.
+  ["assistant.read_policy", "hr_admin", "none", true],
+  ["assistant.read_policy", "manager", "none", true],
+  ["assistant.read_policy", "employee", "none", true],
+
+  // assistant.read_holidays (005): HR Admin Yes, Manager Yes, Employee Yes.
+  ["assistant.read_holidays", "hr_admin", "none", true],
+  ["assistant.read_holidays", "manager", "none", true],
+  ["assistant.read_holidays", "employee", "none", true],
 
   // activity_log.view: HR Admin Yes, Manager No, Employee No.
   ["activity_log.view", "hr_admin", "none", true],
@@ -1114,4 +1132,59 @@ describe("can: an Exited user and the Onboarding and oversight actions (004)", (
       expect(can(user(role, "exited", MY_MANAGER), action, t)).toBe(false);
     },
   );
+});
+
+// ---------------------------------------------------------------------------------------------
+// HR assistant (005): named cases (specs/005-assistant/contracts/permissions.md,
+// "Required tests").
+// ---------------------------------------------------------------------------------------------
+
+describe("can: the HR assistant actions (005)", () => {
+  const ASSISTANT_ACTIONS = [
+    "assistant.ask",
+    "assistant.read_policy",
+    "assistant.read_holidays",
+  ] as const;
+
+  const cases = ROLES.flatMap((role) => ASSISTANT_ACTIONS.map((action) => [role, action] as const));
+
+  it.each(cases)("lets an active %s: %s, target none", (role, action) => {
+    expect(can(user(role, "active", MY_MANAGER), action, { kind: "none" })).toBe(true);
+  });
+
+  it.each(cases)("lets a %s who is onboarding: %s, target none", (role, action) => {
+    expect(can(user(role, "onboarding", MY_MANAGER), action, { kind: "none" })).toBe(true);
+  });
+
+  it.each(cases)("refuses an Exited %s: %s, target none", (role, action) => {
+    expect(can(user(role, "exited", MY_MANAGER), action, { kind: "none" })).toBe(false);
+  });
+
+  it.each(cases)("refuses an active %s: %s with an employee target (their own id)", (role, action) => {
+    expect(can(user(role, "active", MY_MANAGER), action, employee(PEOPLE.self))).toBe(false);
+  });
+});
+
+describe("can: the rows of FR-036 the HR assistant relies on (005)", () => {
+  it.each(ROLES)("lets an active %s view their own balances: leave.view on self", (role) => {
+    expect(can(user(role, "active", MY_MANAGER), "leave.view", employee(PEOPLE.self))).toBe(true);
+  });
+
+  it.each(ROLES)("lets an active %s open the HR assistant: section.view assistant", (role) => {
+    expect(
+      can(user(role, "active", MY_MANAGER), "section.view", {
+        kind: "section",
+        section: "assistant",
+      }),
+    ).toBe(true);
+  });
+
+  it.each(ROLES)("refuses an Exited %s the HR assistant: section.view assistant", (role) => {
+    expect(
+      can(user(role, "exited", MY_MANAGER), "section.view", {
+        kind: "section",
+        section: "assistant",
+      }),
+    ).toBe(false);
+  });
 });

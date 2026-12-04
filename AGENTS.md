@@ -59,7 +59,10 @@ These rules apply to every agent and subagent, on any tool. The source of truth 
 ## Skills to use
 - Specs, docs, screen text: `plain-language`.
 - Screens: `better-interface` before a feature merges.
-- HR dashboard: `dataviz`. HR assistant: `claude-api`.
+- HR dashboard: `dataviz`.
+- HR assistant: no skill. It calls the OpenAI API (Chat Completions) over plain HTTP with `fetch`,
+  as `specs/005-assistant/contracts/assistant.md` says. Do not use the `claude-api` skill for it,
+  and do not add an AI package.
 - Before a release: `code-review`, `security-review`, `simplify`, and `run` with a browser walkthrough
   for each role.
 

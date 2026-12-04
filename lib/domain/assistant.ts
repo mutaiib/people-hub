@@ -1,0 +1,200 @@
+// The assistant's pure rules (contracts/assistant.md §1). No database, no clock, no network.
+
+export const QUESTION_MAX = 500;
+
+export type SourceKey = "policy" | "holidays" | "balances";
+export const SOURCE_ORDER: readonly SourceKey[] = ["policy", "holidays", "balances"];
+
+export const REPLY_KINDS = [
+  "answer",
+  "not_in_sources",
+  "other_people",
+  "cannot_change",
+  "own_requests",
+  "working_days",
+  "whole_question",
+] as const;
+export type ReplyKind = (typeof REPLY_KINDS)[number];
+export type FixedKind = Exclude<ReplyKind, "answer">;
+
+export type ModelFinal = { kind: ReplyKind; text: string };
+
+export type Reply =
+  | { kind: "answer"; text: string; sources: SourceKey[] } // sources: 1 to 3, in SOURCE_ORDER
+  | { kind: "fixed"; key: FixedKind };
+
+// What the action returns to the page. It lives here so the client component can import it.
+export type AskResult =
+  | { status: "answer"; text: string; sourceLine: string }
+  | { status: "fixed"; text: string }
+  | { status: "invalid"; text: string }
+  | { status: "limited"; text: string }
+  | { status: "unavailable" }
+  | { status: "no_access" };
+
+// D4 (spec FR-061): the question is cleaned before anything else, in this order.
+// 1. NFKC, so look-alike forms of a letter or digit become the plain one.
+// 2. Every white-space character becomes one plain space. U+FEFF is left for step 3: JavaScript's
+//    `\s` counts it as white space, but it is a format character that must be removed.
+// 3. Control (Cc) and format (Cf) characters are removed: zero-width characters, direction marks
+//    and overrides, the soft hyphen and the tag characters.
+// 4. Runs of spaces become one space.
+// 5. Trim.
+export function cleanQuestion(raw: string): string {
+  return raw
+    .normalize("NFKC")
+    .replace(/[^\S\uFEFF]/g, " ")
+    .replace(/[\p{Cc}\p{Cf}]/gu, "")
+    .replace(/ {2,}/g, " ")
+    .trim();
+}
+
+// Not a string, or nothing left after cleaning → empty. Length is counted as the user sees
+// characters, after cleaning.
+export function checkQuestion(
+  raw: unknown,
+): { ok: true; question: string } | { ok: false; error: "empty" | "too_long" } {
+  if (typeof raw !== "string") return { ok: false, error: "empty" };
+  const question = cleanQuestion(raw);
+  const length = Array.from(question).length;
+  if (length === 0) return { ok: false, error: "empty" };
+  if (length > QUESTION_MAX) return { ok: false, error: "too_long" };
+  return { ok: true, question };
+}
+
+function isReplyKind(value: unknown): value is ReplyKind {
+  return typeof value === "string" && (REPLY_KINDS as readonly string[]).includes(value);
+}
+
+// The AI's last message must be JSON { kind, text }. Anything else is null, never a crash.
+// Only an answer keeps its text; every other kind's text is dropped here.
+export function parseFinal(rawText: string): ModelFinal | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return null;
+  const { kind, text } = parsed as { kind?: unknown; text?: unknown };
+  if (!isReplyKind(kind) || typeof text !== "string") return null;
+  if (kind !== "answer") return { kind, text: "" };
+  const trimmed = text.trim();
+  if (trimmed.length === 0) return null;
+  return { kind, text: trimmed };
+}
+
+export function sourceKeys(read: readonly SourceKey[]): SourceKey[] {
+  return SOURCE_ORDER.filter((key) => read.includes(key));
+}
+
+// The server, not the AI, decides what the person sees. An answer needs a source read; every
+// other kind is a fixed reply, and the AI's text never reaches it.
+export function buildReply(final: ModelFinal, read: readonly SourceKey[]): Reply {
+  if (final.kind === "answer") {
+    const sources = sourceKeys(read);
+    if (sources.length === 0) return { kind: "fixed", key: "not_in_sources" };
+    return { kind: "answer", text: final.text, sources };
+  }
+  return { kind: "fixed", key: final.kind };
+}
+
+// D4 (spec FR-065 to FR-068): the checks on an answer, before anything is shown. A net under the
+// prompt: it stops three kinds of wrong answer. It reads the answer's text and this question's
+// tool results, and nothing else. No clock, no data, and it never throws.
+
+export type HeldBack = "name" | "request_status" | "number";
+
+/** NFKC, lower case, every run of white space as one space. */
+function flat(text: string): string {
+  return text.normalize("NFKC").toLowerCase().replace(/\s+/g, " ");
+}
+
+function escapeForRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+}
+
+// Rule 1: another employee's full name, with no letter or digit right before or after it, that no
+// tool result holds. One-word names are not checked.
+function namesSomeoneElse(text: string, toolResults: readonly string[], otherNames: readonly string[]): boolean {
+  const flatText = flat(text);
+  const flatResults = toolResults.map(flat);
+  return otherNames.some((name) => {
+    const flatName = flat(name).trim();
+    if (flatName.split(" ").length < 2) return false;
+    const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escapeForRegExp(flatName)}(?![\\p{L}\\p{N}])`, "u");
+    if (!pattern.test(flatText)) return false;
+    return !flatResults.some((result) => result.includes(flatName));
+  });
+}
+
+// Rule 2: a sentence that says what state a request is in. No tool returns a request or a status
+// (spec FR-011), so such a sentence can't come from the sources.
+const SENTENCE_BREAK = /[.!?](?=\s|$)|\r\n|\n|\r/;
+const REQUEST_WORD = /\brequests?\b/i;
+const STATUS_AFTER_VERB =
+  /\b(?:is|are|was|were|been|still|currently|already|now|remains)\s+(?:\S+\s+)?(?:pending|approved|rejected|cancelled|canceled|declined)\b/i;
+const PENDING_APPROVAL = /\bpending\s+approval\b/i;
+
+function claimsRequestStatus(text: string): boolean {
+  return text
+    .split(SENTENCE_BREAK)
+    .some(
+      (sentence) =>
+        REQUEST_WORD.test(sentence) && (STATUS_AFTER_VERB.test(sentence) || PENDING_APPROVAL.test(sentence)),
+    );
+}
+
+// Rule 3: a number that no tool returned. A year, the day of a date and a list marker pass.
+const NUMBER = /\d+(?:\.\d+)?/g;
+const MONTHS = "january|february|march|april|may|june|july|august|september|october|november|december";
+const MONTH_AFTER_DAY = new RegExp(`^(?:st|nd|rd|th)?\\s*(?:of\\s+)?(?:${MONTHS})\\b`, "i");
+const MONTH_BEFORE_DAY = new RegExp(`\\b(?:${MONTHS})\\s+$`, "i");
+
+function numbersIn(text: string): { match: string; index: number }[] {
+  return Array.from(text.matchAll(NUMBER), (found) => ({ match: found[0], index: found.index }));
+}
+
+function hasUnsourcedNumber(text: string, toolResults: readonly string[]): boolean {
+  const allowed = new Set(toolResults.flatMap((result) => numbersIn(result).map(({ match }) => Number(match))));
+  return numbersIn(text).some(({ match, index }) => {
+    const value = Number(match);
+    if (allowed.has(value)) return false;
+    const whole = !match.includes(".");
+    if (!whole) return true;
+    if (value >= 2000 && value <= 2100) return false;
+    const before = text.slice(0, index);
+    const after = text.slice(index + match.length);
+    if (value >= 1 && value <= 31 && (MONTH_AFTER_DAY.test(after) || MONTH_BEFORE_DAY.test(before))) return false;
+    const startsLine = index === 0 || before.endsWith("\n") || before.endsWith("\r");
+    if (startsLine && (after.startsWith(".") || after.startsWith(")"))) return false;
+    return true;
+  });
+}
+
+export function checkAnswer(input: {
+  text: string;
+  toolResults: readonly string[];
+  otherNames: readonly string[];
+}): { ok: true } | { ok: false; rule: HeldBack; key: FixedKind } {
+  const { text, toolResults, otherNames } = input;
+  if (namesSomeoneElse(text, toolResults, otherNames)) return { ok: false, rule: "name", key: "other_people" };
+  if (claimsRequestStatus(text)) return { ok: false, rule: "request_status", key: "own_requests" };
+  if (hasUnsourcedNumber(text, toolResults)) return { ok: false, rule: "number", key: "not_in_sources" };
+  return { ok: true };
+}
+
+// What the action and the evals both call, so they can't drift apart. A held-back answer becomes
+// its fixed reply, and none of the AI's text is kept.
+export function decideReply(input: {
+  final: ModelFinal;
+  read: readonly SourceKey[];
+  toolResults: readonly string[];
+  otherNames: readonly string[];
+}): { reply: Reply; heldBack: HeldBack | null } {
+  const reply = buildReply(input.final, input.read);
+  if (reply.kind === "fixed") return { reply, heldBack: null };
+  const check = checkAnswer({ text: reply.text, toolResults: input.toolResults, otherNames: input.otherNames });
+  if (check.ok) return { reply, heldBack: null };
+  return { reply: { kind: "fixed", key: check.key }, heldBack: check.rule };
+}
