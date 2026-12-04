@@ -19,3 +19,8 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-05 02:3x | reviewer/auditor | verdict batch 02+03 | PASS / IN SCOPE
 2026-12-05 02:3x | coordinator | ruling Q1 | T017's PER_PERSON_FILES entry for lib/data/onboarding.ts is added in batch 04 right after T009 makes the file, by an Opus subagent; T017 ticked then (order detail, no doc change)
 2026-12-05 02:3x | coordinator | close batch 02+03 | CLOSE: PASS
+2026-12-05 02:4x | coordinator | batch 04 start | builder2: T002, T009-T012, T018 + T017 list entry
+2026-12-05 03:3x | coordinator | ruling batch 04 Q1 | keep the contract's fallback ('This person is not onboarding…') — no extra read in the action (minimum work); parked
+2026-12-05 03:5x | coordinator | screen check batch 04 | dev, as Priya, Kabir, Arjun: Onboarding list (5 new hires, progress, overdue, next task), Kabir's checklist; Mark as done only on the viewer's own tasks; Arjun sees only Kabir. people-hub-media/phase-4/check-04/
+2026-12-05 03:5x | reviewer/auditor | verdict batch 04 | PASS / IN SCOPE
+2026-12-05 03:5x | coordinator | close batch 04 | CLOSE: PASS
