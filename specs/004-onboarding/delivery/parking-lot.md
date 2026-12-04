@@ -10,3 +10,5 @@
 - 2026-12-04 | builder (batch 02, Opus subagent) | `parseLogFilters` keeps an upper-case UUID as typed; the "Who did it" list may then not show it as chosen | Check in T034 or T036
 - 2026-12-04 | builder (batch 03, Opus subagent) | The "queries still waiting" counter now has copies in `leave-changes.test.ts` (two) and `onboarding-changes.test.ts` | It could live in `tests/helpers/fake-tx.ts`
 - 2026-12-04 | builder (batch 03, Opus subagent) | `lockPeople` (key 7002) is written in both `people-changes.ts` and `onboarding-changes.ts` | One shared helper would keep the key in one place
+- 2026-12-04 | builder (batch 05) | "Set days for everyone" in the log reads "had 1 days" when the old value was 1 | The contract writes "had <value> days"; a "1 day" form needs a contract change first
+- 2026-12-04 | builder (batch 05) | A log page past the end with no filter shows "No activity yet" although older pages exist (only by typing the address) | A contract change could give it its own line

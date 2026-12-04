@@ -24,3 +24,8 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-05 03:5x | coordinator | screen check batch 04 | dev, as Priya, Kabir, Arjun: Onboarding list (5 new hires, progress, overdue, next task), Kabir's checklist; Mark as done only on the viewer's own tasks; Arjun sees only Kabir. people-hub-media/phase-4/check-04/
 2026-12-05 03:5x | reviewer/auditor | verdict batch 04 | PASS / IN SCOPE
 2026-12-05 03:5x | coordinator | close batch 04 | CLOSE: PASS
+2026-12-05 04:0x | coordinator | batch 05 start | builder2: T022-T027, T031-T035 (Home, Activity log)
+2026-12-05 04:4x | coordinator | rulings batch 05 | Q1 keep links under empty parts (contract puts them under the table); Q2 keep 'Nobody is onboarding right now.' alone (same as 003 Approvals); deviation 1 (client filter form, GET) accepted, same as 002 directory-filters
+2026-12-05 05:0x | coordinator | screen check batch 05 | dev, Home as Priya/Arjun/Kabir (right parts per role; headcount 39/33/29/21/19/6 matches T022); Kabir marks a task done: 63%→75%, one log row 'Completed an onboarding task'. Two items for batch 06: (a) log 'When' 19:34 vs 'Done at' 19:35 — done_at likely from the app clock, log time from the DB clock; use one clock; (b) Activity log From/To fields show mm/dd/yyyy, rest of app '4 December 2026' (002 T059 pattern: format={formatDate}). people-hub-media/phase-4/check-05/
+2026-12-05 05:0x | reviewer/auditor | verdict batch 05 | PASS / IN SCOPE
+2026-12-05 05:0x | coordinator | close batch 05 | CLOSE: PASS

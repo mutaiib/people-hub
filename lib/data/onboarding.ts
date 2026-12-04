@@ -1,7 +1,7 @@
 import "server-only";
 import { sql } from "./db";
-import { assertGrant, filterNewHires, grantedEmployeeId, type Grant } from "@/lib/auth/guard";
-import { isOverdue, progress, type ChecklistRow, type Progress } from "@/lib/domain/onboarding";
+import { assertGrant, filterCompletable, filterNewHires, grantedEmployeeId, type Grant } from "@/lib/auth/guard";
+import { isOverdue, progress, sortOpenTasks, type ChecklistRow, type Progress } from "@/lib/domain/onboarding";
 import type { EmployeeStatus, OnboardingOwner } from "@/lib/types";
 
 // The onboarding reads (004 contracts/changes.md section 3; data-model.md, "What each screen
@@ -161,4 +161,42 @@ export async function getChecklist(grant: Grant, today: string): Promise<Checkli
   }));
 
   return { person, tasks, progress: progress(tasks, today) };
+}
+
+type OpenTaskRow = {
+  taskId: string;
+  title: string;
+  owner: OnboardingOwner;
+  sortOrder: number;
+  employeeId: string;
+  hireName: string;
+  managerId: string | null;
+  dueDate: string;
+};
+
+type MyTask = OpenTaskRow & { overdue: boolean; own: boolean };
+
+/** The open tasks the signed-in person may mark done, earliest due date first, on `today`. */
+export async function listMyTasks(grant: Grant, today: string): Promise<MyTask[]> {
+  assertGrant(grant, "onboarding.list_my_tasks");
+  const open = await sql<OpenTaskRow[]>`
+    select
+      t.id as "taskId",
+      t.title,
+      t.owner,
+      t.sort_order as "sortOrder",
+      t.employee_id as "employeeId",
+      e.full_name as "hireName",
+      e.manager_id as "managerId",
+      t.due_date::text as "dueDate"
+    from onboarding_tasks t
+    join employees e on e.id = t.employee_id
+    where t.done_by is null
+      and e.status = 'onboarding'
+  `;
+  return sortOpenTasks(filterCompletable(grant.user, [...open])).map((task) => ({
+    ...task,
+    overdue: isOverdue({ dueDate: task.dueDate, doneBy: null }, today),
+    own: task.employeeId === grant.user.id,
+  }));
 }
