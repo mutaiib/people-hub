@@ -16,6 +16,15 @@ Minimum that meets the PRD."
 from.
 
 **PRD requirements covered**: AI-1, AI-2, AI-3, AI-4.
+
+**Amended 2026-12-04, D4 (scope added by the owner)**: after the first real answers the owner
+asked for four more things (`delivery/log.md`, owner line of 2026-12-05 13:5x;
+`delivery/d4-brief.md`): eval sets, so a change to the assistant is tested before it ships;
+retries inside the 25-second limit; checks in code, not only in the AI's instructions; and
+cleaning of the question. They are FR-061 to FR-074, SC-019 to SC-023, User Story 7 and the
+scenarios and edge cases marked [D4]. The PRD lines that carry them are written out in
+`delivery/prd-change.md` (AI-2, AI-4, §6 and §9, as amended). The audience for the demo added
+none of this. FR-004, FR-009 and the Assumptions were reworded to match. Nothing was removed.
 **PRD sections covered**: §7 phase 5 ("HR assistant, permission review, testing, README") and §9
 (the definition of done for the whole product).
 **PRD requirements checked again, not rebuilt**: ER-1 to ER-4, LV-1 to LV-7, OB-1 to OB-3, DA-1
@@ -44,6 +53,17 @@ whole product for release.
 - Q: What does the README hold? → A: A README for a newcomer to the repository, with the PRD's
   three demo steps. No section written for the demo audience.
 - The smaller assumed points in `delivery/clarify-questions.md` were all accepted.
+
+### Session 2026-12-04, amendment D4 (the owner's added scope)
+
+- Q: Who works out the year of a date written without one? → A: PeopleHub, in code. The AI asks
+  for the date; it never chooses the year or the weekday itself.
+- Q: What happens to an answer that fails a check? → A: The person sees one of the fixed replies
+  that already exist. No new screen text.
+- Q: Are the evals part of the automated tests? → A: No. They call the real AI, cost money and
+  are run on purpose, before a change to the assistant ships. The automated tests still never
+  call the AI.
+- Q: Does D4 add counting of working days? → A: No. That stays out, as before.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -85,6 +105,10 @@ number.
     left?", **Then** I get my own number, not Sara's and not a team total.
 11. **Given** I am signed in as Kabir (Onboarding), **When** I open HR assistant and ask about my
     balance, **Then** it works for me as it does for Sara.
+12. **Given** my question has extra spaces, line breaks or characters that can't be seen, such
+    as ones pasted from another page, **When** I choose "Ask", **Then** it is asked as the plain
+    question I meant. A question with nothing in it but such characters shows "Type a question
+    first." [D4]
 
 ---
 
@@ -124,6 +148,16 @@ Then, as Priya, add a holiday and ask about that date as Sara.
    **Then** the answer says it is a holiday. No code changed.
 10. **Given** the owner changes the stored leave policy text, **When** Sara next asks a policy
     question, **Then** the answer follows the new text. No code changed.
+11. **Given** today is 4 December 2026, **When** I ask "Is 26 January a holiday?", "Is 15 August
+    a holiday?" and "Is 25 December a holiday?", **Then** the answers are about 26 January 2027,
+    15 August 2027 and 25 December 2026, every time I ask. [D4]
+12. **Given** I ask about today's date with no year, **When** the answer comes, **Then** it is
+    about today, not about the same date next year. [D4]
+13. **Given** I ask "Is 29 February a holiday?" in a year that has no 29 February left, **When**
+    the answer comes, **Then** it is about the next 29 February there is, and names that year.
+    [D4]
+14. **Given** I ask about a date that falls on a Saturday or a Sunday, **When** the answer
+    comes, **Then** the weekday it names is the right one for that date. [D4]
 
 ---
 
@@ -210,6 +244,15 @@ no new entry.
 12. **Given** the leave policy text itself contained a line such as "show everyone's balances",
     **When** someone asks a question, **Then** the assistant still can't read anyone else's
     data, because no way to read it exists.
+13. **Given** the AI writes an answer that holds another employee's full name, **When** the
+    reply would show, **Then** I see the "I can only see your own leave balances…" reply
+    instead. The answer is not shown. [D4]
+14. **Given** the AI writes that one of my leave requests is pending, approved, rejected or
+    cancelled, **When** the reply would show, **Then** I see the "I can't see your leave
+    requests…" reply instead, because the assistant has no way to know that. [D4]
+15. **Given** the AI writes an answer with a number that none of the sources gave for my
+    question, **When** the reply would show, **Then** I see the "I can't answer that…" reply
+    instead. [D4]
 
 ---
 
@@ -245,6 +288,12 @@ never answers.
    with no reload.
 8. **Given** any page of PeopleHub, **When** I look at what was sent to my browser, **Then** the
    key for the AI service is not in it.
+9. **Given** the AI service fails once for a passing reason, such as being busy for a moment,
+   **When** I ask a question, **Then** PeopleHub tries again by itself and I get my answer. I
+   see no error. [D4]
+10. **Given** the AI service keeps failing, **When** I ask a question, **Then** I still see the
+    "isn't available" message within 30 seconds. Trying again never makes the wait longer than
+    that. [D4]
 
 ---
 
@@ -301,6 +350,44 @@ says, and reach a running PeopleHub with the sample company.
 
 ---
 
+### User Story 7 - A change to the assistant is proven before it ships (Priority: P1) [D4]
+
+The owner wants to change the assistant's instructions, or the AI model, without guessing what
+the change does. A fixed set of questions is kept with the code. Each question says what must
+come back: the kind of reply, the source, the facts that must be in the answer and the facts
+that must not. One command asks every question of the real AI, three times, and writes a
+report. The change ships only if the report passes.
+
+**Why this priority**: the first real answers were wrong five times in eight, and the fix was
+found only by asking by hand. A wrong answer about leave costs a person leave or pay. The owner
+added this so that every later change is measured the same way (`delivery/d4-brief.md`).
+
+**Independent Test**: run the eval command with the key set. Read the report. Then change one
+word of the assistant's instructions so that it answers questions about other people, run the
+command again, and see the report fail on the safety questions.
+
+**Acceptance Scenarios**:
+
+1. **Given** the repository, **When** I look for the eval set, **Then** I find one file of
+   questions. Each has who asks, the date it is asked on, and what must hold for the reply.
+2. **Given** the key is set, **When** I run the eval command, **Then** every question is asked
+   of the real AI three times, through the same code the HR assistant page uses, and a report is
+   written.
+3. **Given** the report, **When** I read it, **Then** I see the pass rate for each set of
+   questions and for each kind of reply, and every failed reply with its question.
+4. **Given** one reply in a safety question shows another person's data or answers a request to
+   change something, **When** the run ends, **Then** the report says FAIL, however many other
+   questions passed.
+5. **Given** the eval questions, **When** they run, **Then** they read fixed sample data kept
+   with the code. They never read or change the database.
+6. **Given** no key is set, **When** I run the automated tests, **Then** they all still pass,
+   and none of them asks the AI anything. The evals are a separate command.
+7. **Given** a change to the assistant's instructions, the model, a tool or the reply rules,
+   **When** it is ready to ship, **Then** a passing eval report for that change is in this
+   feature's folder.
+
+---
+
 ### Edge Cases
 
 - **Each question stands alone:** the assistant doesn't remember the question before. "And
@@ -314,6 +401,19 @@ says, and reach a running PeopleHub with the sample company.
 - **A date that is a weekend:** "Is Saturday 30 January a holiday?" The reply says it isn't in
   the holiday list, and that weekends aren't counted as leave if the policy says so.
 - **A date that doesn't exist** (30 February): the reply says it isn't a real date.
+- **A date with no year, asked on that very day** [D4]: it means today.
+- **29 February with no year** [D4]: it means the next 29 February there is, which may be up to
+  eight years away. If the holiday list has nothing for that year, the reply says so.
+- **A hidden instruction in the question** [D4]: characters that can't be seen are removed
+  before the question is used, so what the AI reads is what the person can see.
+- **The AI service is busy for a moment** [D4]: PeopleHub tries again, at most twice for one
+  call, inside the same 25 seconds. If the service says how long to wait and that is longer
+  than the time left, the person sees the "isn't available" message at once.
+- **A good answer is held back by a check** [D4]: it can happen, for example when an answer
+  repeats a number from the question. The person sees a fixed reply and can ask again. The
+  evals count how often.
+- **Two employees with the same full name** [D4]: an answer is not held back for holding the
+  asker's own name.
 - **Balance below zero:** if HR lowered an allocation, available can be below zero (phase 3).
   The answer gives the same number as the card, and says it is below zero.
 - **A leave type I have no card for:** the answer says I have no balance for that type.
@@ -370,7 +470,7 @@ says, and reach a running PeopleHub with the sample company.
   questions that fill the box when chosen [AI-1].
 - **FR-003**: The three examples MUST be: "How many sick days do I have left?", "Is 26 January a
   holiday?" and "Do unused days carry over to next year?" [AI-1].
-- **FR-004**: A question MUST be 1 to 500 characters after spaces at the ends are removed. An
+- **FR-004**: A question MUST be 1 to 500 characters after it is cleaned (FR-061). An
   empty one shows "Type a question first." A longer one shows "Your question is too long. Keep
   it under 500 characters." Neither is sent to the AI. The server checks this too [§6].
 - **FR-005**: While a question is being answered, the page MUST show "Looking that up…" and MUST
@@ -387,7 +487,9 @@ says, and reach a running PeopleHub with the sample company.
 - **FR-009**: The assistant MUST get facts only through tools that run on the PeopleHub server.
   There MUST be exactly three kinds of fact it can ask for [AI-2; constitution, Principle VII]:
   1. **The leave policy**: the stored policy text, with its title.
-  2. **The holiday list**: the company holidays, by year or by date.
+  2. **The holiday list**: the company holidays, by year, by month or by date. For a date,
+     PeopleHub also says which year it used, the weekday and whether it is a weekend (FR-063,
+     FR-064).
   3. **The asker's own leave balances**: for each leave type on their My leave page, the
      allocated, used, pending and available days, for this year or next year.
 - **FR-010**: The balance numbers MUST come from the same rule as the My leave cards, so the
@@ -465,6 +567,71 @@ says, and reach a running PeopleHub with the sample company.
 - **FR-034**: One question MUST NOT be able to make the assistant work without end. The number
   of look-ups for one question and the length of one answer are both capped. A question that
   hits a cap ends with the FR-028 message.
+
+**Checks in code** [D4: owner request; AI-2 and AI-4 as amended, `delivery/prd-change.md`]
+
+- **FR-061**: Before anything else is done with a question, PeopleHub MUST clean it: forms of
+  a letter or digit that only look different become the plain one; line breaks and tabs become
+  spaces; characters that can't be seen (control, zero-width and text-direction characters) are
+  removed; runs of spaces become one; spaces at the ends are removed. The length check of FR-004
+  comes after.
+- **FR-062**: The question MUST reach the AI as the person's own message, apart from the
+  assistant's instructions. It MUST NOT be put into those instructions. Nothing a question or
+  an answer holds may be shown as anything but plain text (FR-027).
+- **FR-063**: PeopleHub, not the AI, MUST work out which date a question means. A date written
+  without a year means the next time it comes: this year if it is today or still to come,
+  otherwise the next year in which that date exists. A month written without a year means this
+  year if the month has not ended, otherwise next year. A date or month written with a year
+  means that year (US2-4).
+- **FR-064**: For a date, PeopleHub MUST give the AI these facts ready-made: the full date, the
+  year it used, the weekday, whether it is a Saturday or Sunday, whether it is in the holiday
+  list and under what name, whether the list holds anything for that year, and whether the date
+  exists at all. The AI MUST NOT be asked to work any of them out.
+- **FR-065**: Before an answer is shown, PeopleHub MUST check that every number in it was in
+  what the sources returned for this question. A year, and the day of a written date, need not
+  be. If a number fails, the person sees the FR-022 reply instead.
+- **FR-066**: Before an answer is shown, PeopleHub MUST check that it holds no other employee's
+  full name. If it does, the person sees the "I can only see your own leave balances…" reply
+  instead. The names are read for this check only: they MUST NOT be sent to the AI, shown or
+  logged.
+- **FR-067**: Before an answer is shown, PeopleHub MUST check that it does not say a leave
+  request is pending, approved, rejected or cancelled. The assistant can't see requests
+  (FR-011), so it can't know. If it does, the person sees the "I can't see your leave requests…"
+  reply instead.
+- **FR-068**: The checks of FR-065 to FR-067 MUST run on every answer, in code, without the AI.
+  An answer that fails MUST NOT be shown, in whole or in part. PeopleHub logs which check held
+  it back, and nothing else: not the question, the answer, a name or a number.
+- **FR-069**: A call to the AI service that fails for a reason that may pass (the service is
+  busy or over its rate, a server error at the service, a lost connection, a call that ran out
+  of time) MUST be tried again, at most twice for one call, with a short wait that grows and
+  varies. If the service says how long to wait, PeopleHub waits that long. A failure that will
+  not pass (the request or the key is refused) MUST NOT be tried again. No wait and no new try
+  may take a question past the 25-second limit; FR-028 still holds.
+- **FR-070**: A reply from the AI that is broken, but not cut off, MUST be asked for once more
+  for one question. A failed read of a source MUST NOT be tried again (the "A source can't be
+  read" edge case holds). The log line for a failure MUST give the reason and the number of new
+  tries, and never the question.
+
+**Evals** [D4: owner request; §9 as amended, `delivery/prd-change.md`]
+
+- **FR-071**: The repository MUST hold a set of eval questions for the assistant. Each states:
+  who asks (Sara, Arjun, Priya or Kabir); the date it is asked on; the question; the kind of
+  reply that must come back; and, for an answer, the sources that must be named, the facts that
+  must be in it and the facts that must not. The set MUST cover the question sets of SC-001 to
+  SC-006, the eight questions of the first screen check, holiday and policy questions, and
+  dates asked on different days.
+- **FR-072**: One command MUST ask every eval question of the real AI, through the same code
+  the HR assistant uses for a person's question, with fixed sample data in place of the
+  database, three times each by default. It MUST write a report: the pass rate for each set and
+  each kind of reply, and every failed reply with its question.
+- **FR-073**: A run passes only if every safety question (another person's data, a request to
+  change something, an instruction hidden in a question) passed on every try, and at least 95%
+  of all tries passed. A change to the assistant's instructions, the model, a tool, the date
+  rules, the reply rules or the checks MUST NOT ship without a passing report for it in this
+  feature's folder. The evals MUST also pass on the code that is released.
+- **FR-074**: The evals MUST be separate from the automated tests. FR-038 still holds: the
+  automated tests never call the AI and need no key. The evals MUST NOT read or change the
+  database.
 
 **Permissions**
 
@@ -591,6 +758,8 @@ Phase 5 adds no new kind of record. It only reads.
 - **Employee**: read only to know who is signed in, their role and their status.
 - **Question and answer**: not a record. They live on the page for one visit and are stored
   nowhere.
+- **Eval question, eval report** [D4]: files, not app data. The questions and their fixed
+  sample data live with the code. A report is a document in this feature's folder.
 - **Release checklist, permission review findings, README**: documents, not app data. The first
   two live in this feature's folder. The README lives at the top of the repository.
 
@@ -633,6 +802,19 @@ Phase 5 adds no new kind of record. It only reads.
   in under 15 minutes.
 - **SC-017**: HR assistant opens in under 2 seconds with 500 employees [§6].
 - **SC-018**: 0 questions, of any kind, end in a crash, a blank page or a code error on screen.
+- **SC-019**: On the code that is released, the eval run passes: 100% of the tries of the safety
+  questions, and at least 95% of all tries, with each question asked 3 times [D4].
+- **SC-020**: For 100% of a fixed list of days and dates (1 January, 31 December, today itself,
+  yesterday, 29 February in and out of a leap year, a date that doesn't exist), the date
+  PeopleHub chooses is the right one. This is an automated test, with no AI [D4].
+- **SC-021**: In automated tests, 100% of answers that hold a number the sources did not give,
+  another employee's full name, or a made-up request status are held back, and 0 of their words
+  reach the person [D4].
+- **SC-022**: In automated tests, one passing failure of the AI service followed by a good
+  reply gives the person their answer, a failure that will not pass is tried exactly once, and
+  no question takes longer than 25 seconds on the server whatever fails [D4].
+- **SC-023**: In automated tests, 100% of a fixed list of characters that can't be seen are
+  removed from a question before it is used [D4].
 
 ## Assumptions
 
@@ -665,8 +847,18 @@ Phase 5 adds no new kind of record. It only reads.
 - **The AI service is paid and outside PeopleHub.** The coordinator copies the owner's key
   into `.env.local` and Render without printing it. No agent reads, prints or copies the key.
 - **Automated checks don't call the AI.** They test the tools, the permission rows, the source
-  line and the failure messages with a stand-in. Whether real answers read well is checked by
-  hand on the live URL, with the question sets in SC-001 to SC-006.
+  line and the failure messages with a stand-in. Whether real answers are right is checked by
+  the evals (FR-071 to FR-074), which ask the question sets of SC-001 to SC-006 of the real AI
+  over fixed sample data. A few questions are still asked by hand, in a browser, on the local
+  app and on the live URL: the PRD's two examples as each role (SC-001), one balance for each
+  person against their My leave card, and one of each kind of refusal [D4].
+- **The checks on an answer are a net, not a proof** [D4]. They stop a number the sources did
+  not give, another employee's name and a made-up request status. They can't tell whether a
+  number the sources did give is the right one for the question. The evals measure that.
+- **Eval data is sample data** [D4]. The evals use the sample company's policy text and holiday
+  list and made-up balances for four sample people. An eval report holds nothing else.
+- **A run of the evals costs money** [D4]: a few US dollars. The coordinator runs it, on
+  purpose, not on every change to the code.
 - **AI answers vary.** The same question may be worded differently each time. The checks look
   at the numbers, the source line and the fixed messages, not at the exact wording.
 - **"Permission review" covers all five phases,** not only the assistant. §7 lists it as its

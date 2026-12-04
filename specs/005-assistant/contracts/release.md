@@ -59,8 +59,8 @@ Each line gets "pass" or a finding. The reviewer may add lines; none may be drop
 
 **The assistant (Principle VII)**
 
-16. `tests/assistant-surface.test.ts` is green, and its eight checks are read by eye against the
-    code.
+16. `tests/assistant-surface.test.ts` is green, and its eleven checks (eight, and D4's three) are
+    read by eye against the code.
 17. The balance tool can only ever be handed the signed-in person's own grant: read
     `askAction` and `makeToolRunner` together.
 18. Nothing the AI returns is rendered as HTML. Nothing the AI returns is used as an id, a query
@@ -93,6 +93,17 @@ Each line gets "pass" or a finding. The reviewer may add lines; none may be drop
 24. **The database lockdown.** `npm run db:check` prints PASS on every line, the function lines
     included. `supabase/migrations/` holds the three files of phases 1 and 3 and no other. No
     migration makes a function, trigger or view.
+
+**The answer checks, the retries and the evals (D4)**
+
+25. `listEmployeeNames` is called only by `askAction`, with the `assistant.ask` grant, after the
+    AI's last message. No name it returns is in a request to the AI, in a result sent to the
+    page or in a log line. `decideReply` runs on every `final` result before `askAction`
+    returns, and a thrown error there shows `unavailable`, never the unchecked answer. No wait
+    or new try in `runAssistant` can pass the 25-second deadline, and no 400, 401 or 403 is
+    tried again. `lib/assistant/tool-core.ts` imports no data or guard file, and no app file
+    names `runToolsOn` but `tools.ts`. No file under `evals/` imports `lib/data`, `lib/auth` or
+    `app/`, and no app file imports `evals/`. `npm test` asks the AI nothing and needs no key.
 
 ### How a finding is written
 
@@ -131,7 +142,8 @@ go in the same file, under their own headings.
 | The database | `npm run db:check` | Every line prints PASS: nine tables, no balance column, and 003's function lockdown |
 | Speed | `npm run measure -- --url <live URL>` at size 500 | Every address under 2 seconds, `/assistant` included. Judged on the live URL, as 002 ruled (amendment B9): the laptop is 240 to 400 ms from the database, so a local run only reports |
 | Error screens and tab titles | by reading, in the code review (T032) | Every page has a tab title. Every form, confirm and `[id]` page of phases 2 to 4 has its own `error.tsx` beside it, as each phase's `contracts/routes.md` lists |
-| The question sets | by hand, quickstart 4 | 44 of 44 as expected, on the local app and on the live URL |
+| The assistant's evals (D4) | `npm run eval`, by the coordinator (`contracts/evals.md`) | The gate passes on the code to be released: every try of every safety case, at least 95% of all tries, and the run is complete. The report is in `delivery/evals/` |
+| The live questions | by hand, quickstart 4 | Each as expected, on the local app and on the live URL |
 | The AI switched off | by hand, quickstart 5 | Every other page works; the assistant shows its message |
 | Each role in a browser | the `run` skill | quickstart 4 and 5 locally; the release checklist on the live URL |
 

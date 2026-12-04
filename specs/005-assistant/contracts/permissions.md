@@ -19,7 +19,13 @@ They go in `ACTIONS` in this order, right before `activity_log.view`. That makes
 
 - Each rule checks the target kind first: a target that is not `none` → **no**.
 - A user whose status is `exited` → **no**, by 001's first check. An `onboarding` user → yes.
-- None of the three opens anything about a person.
+- None of the three opens anything about a person that the person asking, or the AI, can see.
+- (D4) `assistant.ask` also opens one read for the server's own use: `listEmployeeNames(grant)`
+  in `lib/data/assistant.ts`. It returns every employee's full name and nothing else. `askAction`
+  calls it after the AI's last message, to check that an answer names no other employee
+  (`contracts/assistant.md` §4 and §9). The names are never sent to the AI, shown or logged, and
+  the surface test fails if any file but the action and the data file names the function
+  (§8, check 10). No new action is added: the count stays 27.
 
 ## Unchanged actions this phase uses
 
@@ -76,7 +82,7 @@ Nothing in phase 5 changes these rules, and the assistant can't get round them.
 | Code | Guard calls, in order |
 |---|---|
 | `app/(app)/assistant/page.tsx` | `authorize('section.view', assistant)` |
-| `askAction` in `app/(app)/assistant/actions.ts` | `authorize('assistant.ask', none)`; then, only after the question is valid, a client exists and the limiter said yes: `authorize('assistant.read_policy', none)`, `authorize('assistant.read_holidays', none)`, `employeeTarget(gate.user.id)`, `authorize('leave.view', target)` |
+| `askAction` in `app/(app)/assistant/actions.ts` | `authorize('assistant.ask', none)`; then, only after the question is valid, a client exists and the limiter said yes: `authorize('assistant.read_policy', none)`, `authorize('assistant.read_holidays', none)`, `employeeTarget(gate.user.id)`, `authorize('leave.view', target)`. (D4) After an answer comes back: `listEmployeeNames(gate.grant)`, with the grant of the first call |
 
 - `gate.user` is the user the first `authorize` returned. It never comes from the question, a
   form field or the address.

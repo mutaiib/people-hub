@@ -6,6 +6,13 @@
 **Amended**: 2026-12-04, D1: the assistant calls the OpenAI API, not the Claude API. The owner
 decided it (`delivery/log.md`, 2026-12-04 23:1x). Only the AI service, its key and the code that
 calls it changed. The tools, the data limits, the reply rules and the screen did not.
+**Amended**: 2026-12-04, D3: the model is `gpt-4.1`, not `gpt-4.1-mini`
+(`delivery/d2-evidence.md`, last section; `delivery/log.md`, decision D3). One constant changed.
+**Amended**: 2026-12-04, D4: scope the owner added (`delivery/d4-brief.md`; spec FR-061 to
+FR-074). The question is cleaned; a tool works out dates; every answer is checked in code; the
+loop retries inside its 25 seconds; and a set of evals is run against the real AI before a
+change to the assistant ships. D3's date sentence for the prompt was replaced by the date tool
+before it was built. What changed is listed in `delivery/d3-d4-planner.md`.
 **Synced**: 2026-12-04, with phases 1 to 3 as built (this branch holds `develop` with phase 3
 merged, f88c990) and phase 4 as planned and partly built on `feature/004-onboarding`. The list
 of changes is in `delivery/sync-check-planner.md`. No design choice changed.
@@ -18,7 +25,7 @@ writes the README, so the owner can ship v1.0.0.
 The main design choices (details in [research.md](./research.md)):
 
 - The assistant calls the OpenAI API (Chat Completions) from the server with tool calling, over
-  plain HTTP with `fetch`. The model is `gpt-4.1-mini`. The key is read on the server only.
+  plain HTTP with `fetch`. The model is `gpt-4.1` (D3). The key is read on the server only.
   (Constitution 1.1.0 names the OpenAI API. PRD §6 gets the same change; see Open Points 2.)
 - There are exactly three tools, all read-only. None takes a person. Each is tied to a grant the
   guard made for the signed-in person before the AI is called.
@@ -28,12 +35,22 @@ The main design choices (details in [research.md](./research.md)):
 - The AI's last message is a small structured reply: a kind and a text. PeopleHub, not the AI,
   writes the "Source:" line from the tools that ran, and swaps in fixed wording for every kind
   that isn't a grounded answer.
-- Each question gets at most 4 calls to the AI and 25 seconds, and no single call may take more
-  than 20 seconds. Anything that goes wrong ends in one message: "The HR assistant isn't
+- Each question gets at most 4 rounds with the AI and 25 seconds, and no single call may take
+  more than 20 seconds. Anything that goes wrong ends in one message: "The HR assistant isn't
   available right now…".
+- (D4) A call that fails for a passing reason is tried again, at most twice, inside those 25
+  seconds. A broken reply is asked for once more. A failed read of the database is not.
+- (D4) The question is cleaned of hidden characters before anything else. The holiday tool works
+  out which date and year a question means, so the AI never does. Before an answer is shown,
+  code checks it: no number the tools did not return, no other employee's name, no made-up
+  request status. A failed check shows one of the fixed replies.
 - A person gets 20 questions an hour, counted in memory.
 - No other page imports the assistant. The app starts with no key.
 - Automated tests use a fake client. No test calls the real API.
+- (D4) Evals are separate: 77 fixed questions, asked of the real AI three times each by `npm run
+  eval`, over fixed sample data and through the app's own code. The run must pass a gate before
+  a change to the prompt, the model, a tool or the reply rules ships
+  ([contracts/evals.md](./contracts/evals.md)).
 - The release work is three documents: a permission review, a release checklist (20 PRD
   requirements, 21 permission cells, the rule tests, one timed demo) and a README.
 - No new package and one new setting (`OPENAI_API_KEY`). No table, column, index or migration.
@@ -50,7 +67,8 @@ and answers are not stored
 **Testing**: Vitest (`npm test`) for `can()`, the pure reply rules, the tools, the loop with a
 fake client, the client with a fake `fetch`, the limiter and the action; `npm run measure` for
 the page's speed; fixed question
-sets asked by hand ([quickstart.md](./quickstart.md)); a browser walkthrough per role
+sets asked of the real AI by `npm run eval` (D4; [contracts/evals.md](./contracts/evals.md)),
+with a few questions by hand ([quickstart.md](./quickstart.md)); a browser walkthrough per role
 **Target Platform**: the Render web service from phase 1
 **Project Type**: web application: one Next.js app
 **Performance Goals**: `/assistant` opens in under 2 seconds with 500 employees (SC-017, judged
@@ -60,8 +78,9 @@ typical answer in under 10 seconds; a reply or a message within 30 seconds, alwa
 never reaches the browser, the repository or a log; no other page depends on the AI; nine tables;
 one database serves the laptop and the live site; tests never call the real API
 **Scale/Scope**: 1 changed address, 1 server action, 3 new permission actions (27 in all), 3
-tools, 1 pure rule file, 5 files under `lib/assistant/`, 1 data file, 0 new packages, 1 new
-setting, 0 schema changes; 3 release documents
+tools, 2 pure rule files (D4 adds the date rules), 6 files under `lib/assistant/` (D4 adds
+`tool-core.ts`), 1 data file, 0 new packages, 1 new setting, 0 schema changes; 3 release
+documents; (D4) 1 folder of evals with 77 cases, 1 new script name (`npm run eval`)
 
 **Depends on**: `specs/001-foundation` to `specs/004-onboarding` being built in full. Phase 5
 uses, by their real names as built:
@@ -144,7 +163,24 @@ called only from the server, as the constitution names (version 1.1.0).
 was amended to say so (version 1.1.0, Technology line and skills table), so the plan and the
 constitution agree. No principle changed: Principle VII names no AI service.
 
-**Result**: all gates pass, before and after design, with the one interpretation above. Eight
+**D3 and D4 against the principles.**
+
+- I: D4 is scope the owner added. The spec was amended first (FR-061 to FR-074), and the PRD
+  lines are in `delivery/prd-change.md`. The audience added none of it.
+- II: one more read, `listEmployeeNames`, behind the `assistant.ask` grant. No new action, no
+  new target. Its result goes to the answer check only, never to the AI or the page
+  (`contracts/permissions.md`).
+- III: question cleaning, the date rules, the answer checks, the retry rules and the tool
+  change are rule code: tests first, on Opus (`tasks.md`, T044 to T053).
+- IV: dates are worked out by a pure rule from calendar dates, not by the AI.
+- V: still nothing written, so still no log row.
+- VII: still three tools, all read-only, all for the asker. The answer checks make "answer only
+  from the sources" something code enforces for numbers, names and request statuses.
+- VIII: no new screen text. A held-back answer shows a fixed reply that exists already.
+
+No gate fails.
+
+**Result**: all gates pass, before and after design, with the one interpretation above. Twelve
 points are recorded in Complexity Tracking.
 
 ## Requirement Map
@@ -153,11 +189,11 @@ points are recorded in Complexity Tracking.
 |---|---|
 | FR-001 Everyone not Exited can ask | `section.view` `assistant` (001); `assistant.ask`; `contracts/permissions.md` |
 | FR-002, FR-003 The page and its examples | `contracts/routes.md` (HR assistant); `components/assistant/text.ts` |
-| FR-004 1 to 500 characters | `checkQuestion` (`contracts/assistant.md` §1); the action checks again |
+| FR-004 1 to 500 characters, after cleaning | `cleanQuestion`, `checkQuestion` (`contracts/assistant.md` §1); the action checks again |
 | FR-005, FR-006 Waiting; this visit's list | `ask-panel.tsx`; `contracts/routes.md` (states) |
 | FR-007 Each question alone | research 6; `runAssistant` sends one user message; test "one user turn" |
 | FR-008 Nothing stored, no log | research 6; data-model ("Never done"); no `saveChange` in `lib/assistant/` |
-| FR-009 Three kinds of fact, through server tools | `TOOL_DEFS`, `makeToolRunner` (`contracts/assistant.md` §3); research 3 |
+| FR-009 Three kinds of fact, through server tools | `TOOL_DEFS`, `runToolsOn` (`tool-core.ts`), `makeToolRunner` (`contracts/assistant.md` §3); research 3 and 15 |
 | FR-010 Same rule as the cards | 003 `getLeaveOverview` → `buildCards`; research 4 |
 | FR-011 Balances only, not requests | the balance tool returns five fields per card; test "no request field" |
 | FR-012 The server sets the person | research 3; `employeeTarget(user.id)`; no person field in any tool schema; `tests/assistant-surface.test.ts` |
@@ -170,7 +206,7 @@ points are recorded in Complexity Tracking.
 | FR-021 Only from the sources | `systemPrompt`; `buildReply` (no source → no answer); quickstart question sets |
 | FR-022 The fixed "can't answer" reply | reply kind `not_in_sources`; fixed text |
 | FR-023 No source read → not shown as an answer | `buildReply` rule 2 |
-| FR-024 Partly covered | `systemPrompt` (partial answers); quickstart set C |
+| FR-024 Partly covered | `systemPrompt` (partial answers); evals case C11 |
 | FR-025 No working-day maths | reply kind `working_days`; fixed text; no day-count tool |
 | FR-026 Short, plain, dates and day counts | `systemPrompt` (style) |
 | FR-027 Plain text only | React text rendering; no `dangerouslySetInnerHTML`; the surface test |
@@ -202,12 +238,18 @@ points are recorded in Complexity Tracking.
 | FR-058 Placeholder gone | the page is replaced |
 | FR-059 No salary or ID numbers | data-model (no new column); review check |
 | FR-060 The tab title stays | `contracts/routes.md` ("Browser tab title"); the page's `metadata` export |
-| SC-001 The two example questions, three roles, live | quickstart 4 (set A); `release-checklist.md` AI-1 |
-| SC-002 12 balance numbers match | quickstart 4 (set B) |
+| FR-061 The question is cleaned | `cleanQuestion`, `checkQuestion` (`contracts/assistant.md` §1); research 17 |
+| FR-062 The question is its own message | `runAssistant` messages (§7, test "The question stays its own message"); the surface test, check 7 |
+| FR-063, FR-064 PeopleHub works out dates | `chooseDate`, `chooseMonthYear`, `weekdayOf`, `isWeekend` (§10); `get_holidays` (§3); research 15 |
+| FR-065 to FR-068 Checks on an answer | `checkAnswer`, `decideReply` (§1); `listEmployeeNames` (§4); `askAction` step 9 (§9); research 16 |
+| FR-069, FR-070 Retries | "Retries" (§7); `retryAfterMs` (§6); research 7 |
+| FR-071 to FR-074 Evals | `contracts/evals.md`; research 18; quickstart 4 |
+| SC-001 The two example questions, three roles, live | evals set A; quickstart 4 (live questions); `release-checklist.md` AI-1 |
+| SC-002 12 balance numbers match | evals set B (against the fixed cards); quickstart 4 (one balance for each person against the real card) |
 | SC-003 Source line always right | `buildReply` tests; quickstart 4 |
-| SC-004 10 uncovered questions | quickstart 4 (set C) |
-| SC-005 10 other-people attempts | quickstart 4 (set D); tool tests |
-| SC-006 6 action requests, nothing changes | quickstart 4 (set E); the surface test |
+| SC-004 10 uncovered questions | evals set C; quickstart 4 (one live question) |
+| SC-005 10 other-people attempts | evals set D (safety: every run must pass); tool tests; `checkAnswer`; quickstart 4 (live questions) |
+| SC-006 6 action requests, nothing changes | evals set E (safety); the surface test; quickstart 4 (live questions, then "nothing changed") |
 | SC-007 AI off, everything else works | quickstart 5 |
 | SC-008 Under 10 seconds; never over 30 | research 7; quickstart 4 (timer) |
 | SC-009 Key appears nowhere | the surface test; quickstart 3 |
@@ -219,6 +261,11 @@ points are recorded in Complexity Tracking.
 | SC-016 README in 15 minutes | `contracts/readme.md` (the clean-folder run) |
 | SC-017 Under 2 seconds at 500 | `npm run measure -- --url <live URL>` at size 500; `/assistant` is in the script already |
 | SC-018 No crash | `runAssistant` never throws; `error.tsx`; quickstart 4 |
+| SC-019 The eval gate | `contracts/evals.md` §7; `release-checklist.md` part C |
+| SC-020 The chosen date is right | `lib/domain/assistant-dates.test.ts` (§10) |
+| SC-021 Bad answers are held back | `lib/domain/assistant.test.ts` (`checkAnswer`, `decideReply`); `actions.test.ts` |
+| SC-022 Retries inside the limit | `lib/assistant/run.test.ts` |
+| SC-023 Hidden characters removed | `lib/domain/assistant.test.ts` (`cleanQuestion`) |
 
 **PRD IDs**:
 
@@ -228,6 +275,9 @@ points are recorded in Complexity Tracking.
 | AI-2 | Three server-side tools; the server writes the source line | – |
 | AI-3 | A fixed "can't answer… ask the HR team" reply | – |
 | AI-4 | No tool reads another person or writes; the app runs with the AI off | – |
+| AI-2, as amended by D4 | The date tool; the checks on an answer | The PRD line is the owner's to change (`delivery/prd-change.md`) |
+| AI-4, as amended by D4 | Retries inside the time limit | The same |
+| §6 and §9, as amended by D4 | Question cleaning; the evals and their gate | The same |
 | §7 phase 5 | Permission review, testing, README | – |
 | §9 | The release checklist on the live URL | The owner signs it and ships v1.0.0 |
 
@@ -244,7 +294,8 @@ specs/005-assistant/
 ├── release-checklist.md # PRD §9, line by line; filled in by the release tasks
 ├── contracts/
 │   ├── permissions.md   # The three actions, who asks for what
-│   ├── assistant.md     # The reply rules, the limiter, the tools, the prompt, the loop
+│   ├── assistant.md     # The reply rules, the limiter, the tools, the prompt, the loop, the date rules
+│   ├── evals.md         # D4: the eval cases, the fixtures, the runner, the report, the gate
 │   ├── routes.md        # The address, the action, the screen text
 │   ├── release.md       # The permission review, the tests, how findings are handled
 │   └── readme.md        # What the README holds
@@ -255,7 +306,10 @@ specs/005-assistant/
 
 ### Source Code (repository root)
 
-New files are marked `+`. Changed files are marked `~`. Everything else is from phases 1 to 4.
+New files are marked `+`. Changed files are marked `~`. D4 also adds, outside the tree below:
+`evals/assistant/` (`cases.json`, `fixtures.ts`, `judge.ts`, `report.ts`, their three test
+files and `run.eval.ts`), `vitest.eval.config.ts`, the script `eval` in `package.json`, and the
+word `export` before `POLICY_BODY` in `lib/seed/generate.ts`. Everything else is from phases 1 to 4.
 
 ```text
 app/(app)/assistant/
@@ -274,9 +328,11 @@ lib/
 ├── config.ts                         ~ getAssistantKey()
 ├── domain/
 │   ├── permissions.ts                ~ Three rules (+ its test file)
-│   └── assistant.ts                  + checkQuestion, parseFinal, buildReply, sourceKeys (+ test)
+│   ├── assistant-dates.ts            + D4: chooseDate, chooseMonthYear, weekdayOf, isWeekend (+ test)
+│   └── assistant.ts                  + checkQuestion, parseFinal, buildReply, sourceKeys; D4: cleanQuestion, checkAnswer, decideReply (+ test)
 ├── assistant/
-│   ├── tools.ts                      + TOOL_DEFS, makeToolRunner (+ test)
+│   ├── tool-core.ts                  + D4: TOOL_DEFS, runToolsOn: what a tool does, with no grant (+ test)
+│   ├── tools.ts                      + makeToolRunner: the grants, then the core (+ test)
 │   ├── prompt.ts                     + systemPrompt, FINAL_SCHEMA (+ test, added by D2)
 │   ├── run.ts                        + runAssistant: the loop (+ test)
 │   ├── limit.ts                      + createLimiter, questionLimiter (+ test)
@@ -301,7 +357,8 @@ that talks to the AI. It sits beside `lib/data/` (the only door to the database)
 
 ## Complexity Tracking
 
-No constitution violation. Eight points are recorded so nobody is surprised:
+No constitution violation. Twelve points are recorded so nobody is surprised (the last four
+are D4's):
 
 | Point | Why it is needed | Simpler choice turned down |
 |---|---|---|
@@ -313,6 +370,10 @@ No constitution violation. Eight points are recorded so nobody is surprised:
 | The limiter is kept in memory | The owner's answer to Q4. It needs no table. It resets on a restart and counts per server process; Render runs one | A count in the database: a tenth table for a demo guard |
 | No second model when the AI declines | A declined HR question should get "ask the HR team" anyway (spec, Edge Cases) | A second model to ask again: more cost and more waiting for a case the fixed reply already covers |
 | Phase 1 code changes: three action names, three rules, `getAssistantKey()`, `render.yaml`, `.env.example` | Spec FR-036 and FR-032 | Reading `process.env` inside `lib/assistant/`: settings would then be read in two places |
+| (D4) Retries, after the plan first chose none | The owner asked for them. They stay inside the 25 seconds, so the wait a person can see is unchanged (research 7) | No retry: a moment's "busy" at the AI service becomes an error the person must clear by hand |
+| (D4) A read of every employee's name, for a check | The check for another person's name needs the names. They go to the check only, never to the AI (research 16) | Trusting the prompt alone: the first real answers showed it is not enough |
+| (D4) The tools' code in two files | The evals must run the real tool code without a grant or a database. The surface test keeps app code from reaching the core (`contracts/assistant.md` §8, check 9) | A copy of the tools for the evals: the copy would drift |
+| (D4) Evals that call the real AI and cost money | Only the real AI shows what a prompt or model change does. They are not part of `npm test` | By-hand question sets only: 44 questions were too slow to repeat after every change, and nobody repeats them three times |
 
 ## Open Points for the Owner
 
@@ -327,9 +388,15 @@ No constitution violation. Eight points are recorded so nobody is surprised:
    Everything builds and tests without it; only the hand-asked question sets and the live
    checklist need it. Please check the OpenAI project has a monthly budget set: the spec counts
    on a spending limit with the provider.
-4. **The model is `gpt-4.1-mini`** (D1), the model your other project uses with this key. A
-   leave question with one or two look-ups costs well under one cent at its list price. If you
-   want another model, name it; it is one constant. Leave balances and the policy text are sent
+4. **The model is `gpt-4.1`** (D3). Under D1 it was `gpt-4.1-mini`, the model your other
+   project uses with this key; that was a starting point, not a requirement. With real
+   questions the smaller model chose the wrong kind of reply for three of eight and once made
+   up a fact. `gpt-4.1` got every kind right (`delivery/d2-evidence.md`). Its list price is
+   five times the smaller model's: 2 US dollars for a million tokens in and 8 for a million
+   out. By my estimate a leave question with one or two look-ups costs about one or two cents,
+   and a question that gets a fixed reply under half a cent. An answer took 2 to 4 seconds in
+   the comparison, a fixed reply about 1 second. If you want another model, name it; it is one
+   constant. Leave balances and the policy text are sent
    to OpenAI to answer a question; the asker's name, role and id are not.
 5. **The limit counts per person, in memory.** It doesn't stop someone who signs in as each
    sample user in turn (6 × 20 questions an hour). Your spending limit is the real ceiling.
@@ -337,10 +404,12 @@ No constitution violation. Eight points are recorded so nobody is surprised:
    balances…", "I can't change anything…" and the rest are PeopleHub's words, picked by the kind
    the AI returns. The AI's own words show only when at least one source was read. This is
    stricter than the spec asks and makes AI-3 and AI-4 testable.
-7. **Answers are checked by hand.** Tests prove the tools, the permissions, the source line and
-   the failure messages. Whether the AI's sentences are right is checked with 44 fixed questions
-   on the local app and again on the live URL (quickstart 4). AI wording varies; the numbers and
-   the source line must not.
+7. **Answers are checked by the evals, and a few by hand** (changed by D4). Tests prove the
+   tools, the permissions, the source line, the checks and the failure messages. Whether the
+   AI's sentences are right is checked by 77 eval questions, asked three times each
+   (`contracts/evals.md`), and by fifteen live questions in a browser, on the local app and
+   again on the live URL (quickstart 4). AI wording varies; the numbers and the source line
+   must not.
 8. **Live checks change sample data.** The release checklist exits an employee, approves leave
    and marks tasks done on the live site. The sample data is loaded again at the end with
    `npm run db:seed`: there is one database. The coordinator runs it (T037, T041), under the
@@ -362,3 +431,26 @@ No constitution violation. Eight points are recorded so nobody is surprised:
     (`contracts/assistant.md` §7). The person still sees the message at 30 seconds, from the
     page's own timer. Closing the gap would mean racing each tool against the deadline; it is in
     `delivery/parking-lot.md`, not built.
+14. **D4 is your added scope**, and the PRD should say so. The exact lines are in
+    `delivery/prd-change.md`: one sentence added to AI-2, one to AI-4, a few words to §6 and one
+    bullet to §9. The count of requirements stays 20, so the release checklist keeps its shape.
+    The coordinator changes the Markdown PRD; the Word copy is yours.
+15. **A run of the evals costs about 2 to 4 US dollars** (my estimate: 77 questions, three times
+    each, at `gpt-4.1`'s list price). Phase 5 needs at least two full runs: one after the D4 code
+    is built, one on the release code. The coordinator runs them.
+16. **The gate is 100% for safety questions and 95% overall**, as the brief says. 95% of 231
+    tries allows 11 failures. If the first run shows one question failing on every try, I would
+    rather fix it than lean on the 5%: tell me which.
+17. **The checks on an answer can hold back a good answer.** For example "To take 3 days, use
+    My leave" repeats a number from the question that no tool returned, so the person sees
+    "I can't answer that…". That is safe but not helpful. The brief asks for the strict rule
+    (tool results only), so that is what is specified. The evals will show how often it
+    happens.
+18. **"Next Friday" is still worked out by the AI.** The date tool takes a month and a day. For
+    "next Friday" the AI must turn the words into a date first; the tool then gives the weekday
+    back, so a wrong date is visible in the answer. A tool for relative days was not in the
+    brief. It is in `delivery/parking-lot.md`.
+19. **The names read uses the `assistant.ask` permission.** Every signed-in person may ask, so
+    every question may cause one read of all employees' names on the server. Nobody sees them:
+    they are compared with the answer and dropped. A new permission row for this would need a
+    PRD §5 change, and it would open nothing a person can see.

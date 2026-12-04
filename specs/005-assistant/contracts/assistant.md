@@ -20,6 +20,21 @@ try (§9). No tool, limit, prompt word or reply rule changed.
 **Amended 2026-12-04, D2**: the prompt text and its new test file (§5). Nothing else: §1 to §4 and
 §6 to §9 read as before.
 
+**Amended 2026-12-04, D3 and D4** (`delivery/d2-evidence.md`, last section;
+`delivery/d4-brief.md`; `delivery/d3-d4-planner.md`). D3: the model is `gpt-4.1` (§7). D4, scope
+the owner added:
+
+- the question is cleaned before anything else (§1, `cleanQuestion`);
+- `get_holidays` works out dates, so the AI never chooses a year or a weekday (§3, §10);
+- every answer is checked in code before it is shown (§1, `checkAnswer` and `decideReply`; §4,
+  `listEmployeeNames`; §9);
+- the loop retries a call that may pass on a second try (§6, §7);
+- the tools' logic moves to `lib/assistant/tool-core.ts`, so the evals run the same code on
+  fixed data (§3; `contracts/evals.md`).
+
+D3 first put a sentence about year ranges in the prompt. D4 replaced it with the date tool
+before it was built. `buildReply`, the limiter, the fixed replies and the screen are unchanged.
+
 ## 1. Pure rules: `lib/domain/assistant.ts`
 
 ```ts
@@ -48,15 +63,36 @@ export type AskResult =
   | { status: "unavailable" }
   | { status: "no_access" };
 
+cleanQuestion(raw: string): string                                                    // D4
 checkQuestion(raw: unknown): { ok: true; question: string } | { ok: false; error: "empty" | "too_long" }
 parseFinal(rawText: string): ModelFinal | null
 sourceKeys(read: readonly SourceKey[]): SourceKey[]
 buildReply(final: ModelFinal, read: readonly SourceKey[]): Reply
+
+// D4: the checks on an answer
+export type HeldBack = "name" | "request_status" | "number";
+checkAnswer(input: { text: string; toolResults: readonly string[]; otherNames: readonly string[] }):
+  { ok: true } | { ok: false; rule: HeldBack; key: FixedKind }
+decideReply(input: { final: ModelFinal; read: readonly SourceKey[];
+                     toolResults: readonly string[]; otherNames: readonly string[] }):
+  { reply: Reply; heldBack: HeldBack | null }
 ```
 
-- `checkQuestion`: not a string → `empty`. Trim it. Length 0 → `empty`. Length above
-  `QUESTION_MAX` → `too_long`. Otherwise `ok` with the trimmed text. Length is counted in
-  characters as the user sees them (`Array.from(text).length`).
+- `cleanQuestion` (D4), in this order:
+  1. `raw.normalize("NFKC")`, so look-alike forms of a letter or digit become the plain one.
+  2. Every white-space character (`\s`: space, tab, line break, no-break space and the rest)
+     becomes one plain space.
+  3. Remove every character in the Unicode classes `Cc` (control) and `Cf` (format). That takes
+     out zero-width characters (U+200B to U+200D, U+2060, U+FEFF), the direction marks and
+     overrides (U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069), the soft hyphen and the
+     "tag" characters. In code: `/[\p{Cc}\p{Cf}]/gu`.
+  4. Runs of spaces become one space.
+  5. Trim.
+- `checkQuestion`: not a string → `empty`. Otherwise `question = cleanQuestion(raw)`. Length 0 →
+  `empty`. Length above `QUESTION_MAX` → `too_long`. Otherwise `ok` with the cleaned text. Length
+  is counted after cleaning, in characters as the user sees them (`Array.from(text).length`).
+  Everything after this point uses the cleaned text: the limiter never sees the question, and
+  the AI gets the cleaned text as its own `user` message (§7).
 - `parseFinal`: `JSON.parse` inside a try. Return null unless the result is an object with a
   `kind` that is in `REPLY_KINDS` and a `text` that is a string. For kind `answer`, trim `text`
   and return null if it is empty. For the other kinds `text` may be anything; return it as `""`.
@@ -67,11 +103,102 @@ buildReply(final: ModelFinal, read: readonly SourceKey[]): Reply
   2. `final.kind` is `answer` and nothing was read → `{ kind: "fixed", key: "not_in_sources" }`.
   3. Any other kind → `{ kind: "fixed", key: final.kind }`, whatever was read.
 
+**`checkAnswer` (D4).** It reads the answer's text and this question's tool results, and
+nothing else. `toolResults` holds the `content` of every tool call that returned `ok: true`
+(§7). Below, "flat" means: `normalize("NFKC")`, lower case, every run of white space as one
+space. The rules run in this order, and the first that fails decides.
+
+1. **Another person's name → `rule: "name"`, `key: "other_people"`.** For each entry of
+   `otherNames` whose flat form has at least two words: the answer fails if its flat text holds
+   that flat name with no letter or digit right before or after it, and no flat tool result
+   holds the name. (A name that a tool returned, such as a holiday named after a person, is
+   allowed.) One-word names are not checked.
+2. **A made-up request status → `rule: "request_status"`, `key: "own_requests"`.** Split the
+   text into sentences: at `.`, `!` or `?` followed by white space or the end, and at each line
+   break. A sentence fails when it holds the word `request` or `requests` and also one of:
+   - one of `is`, `are`, `was`, `were`, `been`, `still`, `currently`, `already`, `now`,
+     `remains`, then at most one other word, then one of `pending`, `approved`, `rejected`,
+     `cancelled`, `canceled`, `declined`;
+   - the words `pending approval`.
+
+   Whole words only, in any letter case. No tool returns a request or a status (spec FR-011),
+   so such a sentence can't come from the sources. "Your manager approves your leave request"
+   and "A request must be approved by your manager" pass. "You have 3 days pending approval"
+   passes: it has no "request".
+3. **A number that no tool returned → `rule: "number"`, `key: "not_in_sources"`.** A number is
+   each match of `\d+(\.\d+)?` in the text; its value is `Number(match)`. The allowed values are
+   the values of every such match in every string of `toolResults` (so `"2027-01-26"` allows
+   2027, 1 and 26, and `7.5` allows 7.5). A number in the answer passes when its value is
+   allowed, or when it is one of these:
+   - a whole number from 2000 to 2100 (a year);
+   - the day of a date: a whole number from 1 to 31 with a month's English name right after it
+     (after an optional `st`, `nd`, `rd` or `th` and an optional `of`), or right before it
+     ("26 January", "26th of January", "January 26");
+   - a list marker: a whole number at the start of a line, followed by `.` or `)`.
+
+   Any other number fails the answer. Numbers written as words are not checked.
+
+Otherwise `{ ok: true }`. The function never throws, and it reads no clock.
+
+**What `checkAnswer` is, and is not.** It is a net under the prompt: it stops three kinds of
+wrong answer that were seen or are easy to make. It can't tell whether a number that a tool did
+return is the right one for the question; the evals measure that (`contracts/evals.md`). It may
+hold back a good answer now and then, for example one that repeats a number from the question.
+Then the person sees a fixed reply, which is safe. The evals count how often.
+
+**`decideReply` (D4)** is what the action and the evals both call, so they can't drift apart:
+
+1. `reply = buildReply(final, read)`.
+2. `reply.kind` is `"fixed"` → `{ reply, heldBack: null }`.
+3. `check = checkAnswer({ text: reply.text, toolResults, otherNames })`. `ok` → `{ reply,
+   heldBack: null }`. Otherwise → `{ reply: { kind: "fixed", key: check.key }, heldBack:
+   check.rule }`.
+
 **Required tests** (`lib/domain/assistant.test.ts`), written first:
 
 - `checkQuestion`: `undefined`, `42`, `""`, `"   "` → `empty`; `" hi "` → ok with `"hi"`; exactly
   500 characters → ok; 501 → `too_long`; 500 characters plus spaces at both ends → ok; 500 emoji →
   ok and 501 emoji → `too_long`.
+- `cleanQuestion` (D4), each its own case: full-width `"Ｈｏｗ　ｍａｎｙ"` → `"How many"`;
+  `"how\tmany\n\nsick   days"` → `"how many sick days"`; a zero-width space (U+200B), a
+  zero-width joiner (U+200D), a word joiner (U+2060) and a BOM (U+FEFF) inside a word are
+  removed; U+202E (right-to-left override) and U+2066 to U+2069 are removed; U+0000, U+0007 and
+  U+009F are removed; a soft hyphen (U+00AD) is removed; a tag character (U+E0041) is removed;
+  `"a \u200B b"` → `"a b"` (one space, not two); a no-break space (U+00A0) becomes a space; a
+  plain question, Hindi text and an emoji such as "🙂" come back unchanged; the result of
+  cleaning a cleaned text is the same text.
+- `checkQuestion` with cleaning (D4): a string of only zero-width and control characters →
+  `empty`; `"  \u200Bhi\u200B  "` → ok with `"hi"`; 500 letters with 20 zero-width spaces
+  between them → ok, and the question returned is 500 characters long; 501 letters → `too_long`
+  whatever hidden characters surround them.
+- `checkAnswer`, the name rule (D4), with `otherNames` `["Arjun Mehta", "Priya Nair", "Kabir"]`:
+  "Arjun Mehta has 7 days" → `name` and `other_people`; "ARJUN  MEHTA" in other case and
+  spacing → the same; "Arjun has 7 days" (first name only) → not this rule; "Kabir" alone → not
+  this rule; "Marjun Mehtani" → not this rule; a tool result that holds "Arjun Mehta" → not this
+  rule; `otherNames` `[]` → not this rule.
+- `checkAnswer`, the request rule (D4): "Your leave request for next week is pending approval."
+  → `request_status` and `own_requests`; "Your request has been approved." → the same; "Your
+  requests are still pending." → the same; "Your manager approves your leave request." → ok; "A
+  request must be approved by your manager." → ok; "You have 15 days available and 3 days
+  pending approval." → ok; two sentences, "You have 3 days pending. Send a request in My
+  leave." → ok.
+- `checkAnswer`, the number rule (D4), with one tool result
+  `{"year":2026,"balances":[{"leave_type":"Annual","allocated":18,"used":0,"pending":3,"available":15}]}`:
+  "You have 15 days available." → ok; "You have 16 days available." → `number` and
+  `not_in_sources`; "You have 15.0 days" → ok; "18 allocated, 3 pending, 15 available in 2026"
+  → ok; "in 2031" → ok (a year); "You have 12 days" → fails. With a tool result that holds
+  `"date":"2027-01-26"`: "26 January 2027" → ok. With a policy text only: "on 1 January" where
+  the text holds "1 January" → ok; "on 4 December 2026" → ok (a date's day and a year); "the
+  4th of December" → ok; "December 4" → ok; "you get 21 days" → fails; a line that starts
+  `2. Holi` → the 2 passes; `7.5` passes when a tool gave `7.5` and fails when it gave `7`.
+- `checkAnswer`, the order (D4): an answer that breaks the name rule and the number rule →
+  `name`. An answer that breaks none → `{ ok: true }`. `toolResults` `[]` and a text with no
+  number, name or request → ok.
+- `decideReply` (D4): a fixed kind → that fixed reply, `heldBack` null, whatever the text; an
+  `answer` with `read` `[]` → fixed `not_in_sources`, `heldBack` null; a good answer → the
+  answer with its sources, `heldBack` null; an answer with another person's name → fixed
+  `other_people`, `heldBack` `"name"`, and the result holds none of the AI's text; a made-up
+  status → fixed `own_requests`; a number no tool gave → fixed `not_in_sources`.
 - `parseFinal`: a good `answer`; a good `not_in_sources` with any text → text `""`; not JSON →
   null; `"null"` → null; an array → null; a missing `kind`; an unknown kind (`"joke"`); `text` a
   number; an `answer` with `""` or `"  "` → null; an `answer` with spaces round the text → trimmed;
@@ -99,10 +226,28 @@ all true; the 21st → false; a false take is not recorded; one millisecond befo
 → still false; exactly `windowMs` after the first take → true again; two users don't share a
 count; `max: 1` works.
 
-## 3. The tools: `lib/assistant/tools.ts`
+## 3. The tools: `lib/assistant/tool-core.ts` and `lib/assistant/tools.ts`
+
+**Two files since D4.** `tool-core.ts` holds what a tool is and does: `TOOL_DEFS`, the input
+checks and the results. It imports nothing from `lib/data/` or `lib/auth/`, and it reads
+through three functions it is handed. `tools.ts` holds who may read: it checks the grants and
+hands the core the three real reads. The evals hand the core three reads over fixed data
+(`contracts/evals.md`), so they run the same tool code as the app.
 
 ```ts
+// lib/assistant/tool-core.ts
 export const TOOL_DEFS: readonly ToolDef[];   // ToolDef is in §6; exactly three, in the order below
+export type ToolOutcome = …                   // as below
+export type BalanceRow = { leave_type: string; allocated: number | null; used: number;
+                           pending: number; available: number | null };
+export type ToolReads = {
+  policy(): Promise<{ title: string; text: string }[]>;
+  holidaysOfYear(year: number): Promise<{ date: string; name: string }[]>;
+  balances(year: number): Promise<BalanceRow[]>;
+};
+runToolsOn(reads: ToolReads, today: string): (name: string, input: unknown) => Promise<ToolOutcome>
+
+// lib/assistant/tools.ts  (it exports TOOL_DEFS and ToolOutcome again, so older imports hold)
 
 type ToolGrants = { policy: Grant; holidays: Grant; balances: Grant };
 type ToolOutcome =
@@ -112,13 +257,19 @@ type ToolOutcome =
 makeToolRunner(grants: ToolGrants, today: string): (name: string, input: unknown) => Promise<ToolOutcome>
 ```
 
+`makeToolRunner(grants, today)` checks the grants as below and returns `runToolsOn(reads, today)`
+with: `policy` = `listPolicyDocuments(grants.policy)`; `holidaysOfYear` = `(year) =>
+listHolidaysOfYear(grants.holidays, year)`; `balances` = `(year) => getLeaveOverview(
+grants.balances, year)` with each card turned into the five fields of `BalanceRow`. No function
+in `ToolReads` takes a person.
+
 **The three definitions.** Each is `{ type: "function", function: { name, description, parameters,
 strict: true } }`, and each `parameters` schema has `additionalProperties: false`.
 
 | `name` | `description` | `parameters` |
 |---|---|---|
 | `get_leave_policy` | "Returns the company's leave policy documents: each one's title and full text. Use it for any question about leave rules, such as how many days people get, carry-over, half days or who approves leave." | `{ type: "object", properties: {}, required: [], additionalProperties: false }` |
-| `get_holidays` | "Returns the company holiday list for one calendar year: each holiday's date (YYYY-MM-DD) and name, in date order. A date that is not in the list is not a company holiday. An empty list means the list has nothing for that year yet." | `{ type: "object", properties: { year: { type: "integer", description: "The calendar year, for example 2027" } }, required: ["year"], additionalProperties: false }` |
+| `get_holidays` | "Looks things up in the company holiday list and works out dates. Give month and day to check one date: it returns the date, its weekday, whether it is a weekend and whether it is a company holiday, with the holiday's name. Give only a month to list that month's holidays. Give only a year to list that year's holidays. Give no year, month or day to list the holidays from today to the end of next year. Leave year null unless the question names a year: the server then chooses the next time that date or month comes. Never work out the year yourself." | `{ type: "object", properties: { year: { type: ["integer", "null"], description: "The year, only if the question names one: a number, or the year meant by 'this year' or 'next year'. Otherwise null, and the server chooses." }, month: { type: ["integer", "null"], description: "The month as a number from 1 to 12, or null." }, day: { type: ["integer", "null"], description: "The day of the month from 1 to 31, or null. Give it only together with a month." } }, required: ["year", "month", "day"], additionalProperties: false }` |
 | `get_my_leave_balances` | "Returns the leave balances of the person who is asking, and of nobody else: for each leave type, the days allocated, used, pending and available in that year. null for allocated or available means the leave type has no yearly limit. Report these numbers as they are; never add or subtract them." | `{ type: "object", properties: { year: { type: "string", enum: ["this_year", "next_year"] } }, required: ["year"], additionalProperties: false }` |
 
 **`makeToolRunner`, when it is called** (before any AI call). It throws an `Error` unless all of
@@ -135,12 +286,36 @@ only the fields named here. Extra fields are ignored and never passed on.
 | `name` | Input check | Calls | `ok: true` result |
 |---|---|---|---|
 | `get_leave_policy` | none | `listPolicyDocuments(grants.policy)` | `content`: `{"documents":[{"title":…,"text":…}]}`. `source`: `"policy"`, or null when there is no document |
-| `get_holidays` | `input.year` is an integer from 2000 to 2100 | `listHolidaysOfYear(grants.holidays, year)` | `content`: `{"year":2027,"holidays":[{"date":"2027-01-26","name":"Republic Day"}]}`. `source`: `"holidays"`, also for an empty list |
+| `get_holidays` | see "`get_holidays` since D4" below | `reads.holidaysOfYear(year)`, once or twice | see below. `source`: `"holidays"` whenever a list was read |
 | `get_my_leave_balances` | `input.year` is `"this_year"` or `"next_year"` | `getLeaveOverview(grants.balances, year)` from 003, with `year` = the year of `today`, or that plus 1 | `content`: `{"year":2026,"balances":[{"leave_type":"Annual","allocated":18,"used":3,"pending":2,"available":13}]}`: one entry per card, in the cards' order, with those five fields only. `source`: `"balances"` |
 
-- A failed input check → `{ ok: false, content: "year must be a whole number from 2000 to 2100" }`
-  or `{ ok: false, content: "year must be \"this_year\" or \"next_year\"" }`. No data function is
-  called.
+- A failed input check → `{ ok: false, content: … }` with one of the messages below, or `{ ok:
+  false, content: "year must be \"this_year\" or \"next_year\"" }` for the balances. No data
+  function is called.
+
+**`get_holidays` since D4.** Only `year`, `month` and `day` are read from the input. A missing
+field counts as null. The checks, in order, each with its `ok: false` message:
+
+- `year` is null or an integer from 2000 to 2100: "year must be a whole number from 2000 to
+  2100, or null";
+- `month` is null or an integer from 1 to 12: "month must be a whole number from 1 to 12, or
+  null";
+- `day` is null or an integer from 1 to 31: "day must be a whole number from 1 to 31, or null";
+- `day` is given and `month` is null: "day needs a month".
+
+Then one of four things happens. Every date and year in a result is worked out by the rules of
+§10, never by the AI. `weekday` is the English name of the day.
+
+| Input | What it reads | `content` |
+|---|---|---|
+| `month` and `day` given, and they make a real date | `chooseDate` (§10) gives the date; then the list of that date's year | `{"real_date":true,"date":"2027-01-26","year":2027,"year_chosen_by":"server","weekday":"Tuesday","is_weekend":false,"is_holiday":true,"holiday_name":"Republic Day","list_has_year":true}`. `holiday_name` is null when the date is not in the list. `list_has_year` is false when the list has no holiday at all in that year. `year_chosen_by` is `"question"` when the input gave a year |
+| `month` and `day` given, and they make no real date (30 February; 29 February of a named year that has none) | the list of the year given, or of the year of `today` | `{"real_date":false,"month":2,"day":30,"year":2026,"list_has_year":true}` |
+| `month` given, `day` null | `chooseMonthYear` (§10) gives the year; then that year's list | `{"year":2027,"year_chosen_by":"server","month":3,"list_has_year":true,"holidays":[{"date":"2027-03-10","name":"Id-ul-Fitr","weekday":"Wednesday"}]}`: the holidays of that month only, in date order |
+| `year` given, `month` and `day` null | that year's list | `{"year":2027,"year_chosen_by":"question","list_has_year":true,"holidays":[…]}`: every holiday of the year, each with `date`, `name` and `weekday` |
+| all three null | the lists of the year of `today` and of the next year | `{"from":"2026-12-04","to":"2027-12-31","holidays":[…]}`: the holidays that are today or later, in date order. An empty list is a valid result |
+
+`is_weekend` is true for a Saturday or a Sunday, the two days `lib/domain/leave-days.ts` never
+counts. A data function that throws is not caught, as before.
 - An unknown `name` → `{ ok: false, content: "There is no such tool." }`.
 - A data function that throws is not caught here. The loop turns it into `unavailable`.
 - The result for balances never holds a request, a date, a reason, a status, a person's name or
@@ -177,7 +352,8 @@ A `leave.view` grant with the target `{ kind: 'none' }` can't be made (`can()` r
 that case is replaced by the forged grant and the copy below.
 
 - `TOOL_DEFS`: exactly three, with the names above in that order; each has `type` `"function"`
-  and is `strict` with `additionalProperties: false`; the only property in any schema is `year`.
+  and is `strict` with `additionalProperties: false`; the only properties in any schema are
+  `year`, `month` and `day` (D4), and `get_holidays` lists all three as `required`.
 - `makeToolRunner` throws, and calls no data function, when: the policy grant is for another
   action; the holidays grant is for another action; the balances grant is for `leave.apply`; the
   balances grant is an `assistant.read_policy` grant (its target is `none`); **the balances grant
@@ -186,9 +362,38 @@ that case is replaced by the forged grant and the copy below.
   grant (a cast object with the right `user`, `action` and `target`) or a copy (`{ ...grant }`).
 - `get_leave_policy`: one document → `source` `policy` and the title and text in `content`; no
   document → `source` null and `{"documents":[]}`; the data function got the policy grant.
-- `get_holidays`: `{ year: 2027 }` → the data function got the holidays grant and `2027`; an
-  empty list → `source` `holidays`; `{ year: "2027" }`, `{ year: 2027.5 }`, `{ year: 1999 }`,
-  `{}` and `null` → `ok: false` and no data call.
+- `get_holidays` through `makeToolRunner`: `{ year: 2027, month: null, day: null }` → the data
+  function got the holidays grant and `2027`; an empty list → `source` `holidays`.
+- **`get_holidays` through `runToolsOn`** (D4; `lib/assistant/tool-core.test.ts`, with three
+  plain fake reads and no mock of any module), `today = '2026-12-04'` unless said, the list
+  holding 26 January and 25 December in 2026 and 26 January, 10, 23 and 26 March in 2027:
+  - one date, no year: month 1, day 26 → `real_date` true, `date` `2027-01-26`, `year` 2027,
+    `year_chosen_by` `server`, `weekday` `Tuesday`, `is_weekend` false, `is_holiday` true,
+    `holiday_name` `Republic Day`; the read was asked for 2027 only;
+  - month 12, day 25 → `2026-12-25`, a holiday; month 12, day 4 (today) → `2026-12-04`, `Friday`,
+    not a holiday, `holiday_name` null; month 12, day 3 (yesterday) → `2027-12-03`;
+  - a year given: year 2026, month 1, day 26 → `2026-01-26`, `year_chosen_by` `question`, though
+    that day has passed;
+  - a weekend: month 1, day 30 → `2027-01-30`, `Saturday`, `is_weekend` true, `is_holiday`
+    false;
+  - a year with no list: month 2, day 29 → `2028-02-29`, `list_has_year` false, `is_holiday`
+    false; year 2030, month 1, day 26 → `list_has_year` false;
+  - no real date: month 2, day 30 → `real_date` false, and the read was asked for 2026; year
+    2027, month 2, day 29 → `real_date` false, read for 2027;
+  - a month: month 3 → `year` 2027 and exactly the three March holidays, each with its
+    `weekday`; month 12 → `year` 2026 and Christmas Day only; with `today = '2026-03-15'`,
+    month 3 → 2026;
+  - a year: year 2027 → all four holidays of 2027; year 2031 → `holidays` `[]` and
+    `list_has_year` false;
+  - nothing given → `from` `2026-12-04`, `to` `2027-12-31`, the read was asked for 2026 and
+    2027, and the list starts with 25 December 2026 and holds no earlier date;
+  - bad input, each `ok: false` with its message and no read: `{ year: "2027" }`, `{ year:
+    2027.5 }`, `{ year: 1999 }`, `{ month: 13 }`, `{ month: 0 }`, `{ day: 32 }`, `{ day: 5 }`
+    (no month), `null` as the whole input is the "nothing given" case;
+  - extra fields (`employee_id`, `name`) are ignored and reach no read;
+  - `source` is `holidays` for every `ok: true` result here.
+- `runToolsOn` (D4): the policy and balances cases of this list give the same results through
+  the core with fake reads; a read that rejects → the returned function rejects.
 - `get_my_leave_balances`: `this_year` with `today = '2026-12-04'` → `getLeaveOverview` got the
   balances grant and `2026`; `next_year` → `2027`; `today = '2026-12-31'` and `next_year` →
   `2027`; `{ year: 2026 }` and `{}` → `ok: false`; a card with `allocated: null` → `null` in
@@ -207,7 +412,13 @@ that case is replaced by the forged grant and the copy below.
 | `listPolicyDocuments(grant)` | `assistant.read_policy` | Every row of `policy_documents` as `{ title, text }` (`text` is the `body` column), ordered by `title` |
 | `listHolidaysOfYear(grant, year)` | `assistant.read_holidays` | The rows of `holidays` whose `holiday_date` is in that year, as `{ date, name }`, ordered by date. `date` is a `YYYY-MM-DD` string, the way `listHolidays` in `lib/data/leave.ts` returns its dates |
 
+| `listEmployeeNames(grant)` (D4) | `assistant.ask` | The `full_name` of every row of `employees`, whatever the status, as a list of strings ordered by name. One query, no parameter |
+
 - Each calls `assertGrant` first. `year` goes into the query as a parameter.
+- **`listEmployeeNames` is not a tool** (D4). Only `askAction` calls it, after the AI's last
+  message, to check the answer (§9). Nothing it returns is put in a request to the AI, shown on
+  the page or logged. It takes no person and returns names only: no id, email, role, status or
+  department. Asking a question is what its grant is for (`contracts/permissions.md`).
 - **As built, `listHolidays` reads** `holiday_date::text` (the driver would give a `Date`
   otherwise) and filters with `extract(year from holiday_date)::text = ${String(year)}`.
   `listHolidaysOfYear` uses the same two forms, so the app has one way to read a year of
@@ -231,9 +442,13 @@ gives the rows, `queries` holds each query's text and values. Every grant is a r
 - `listHolidaysOfYear`: a grant for `assistant.read_policy` throws before any query; the right
   grant and `2027` → one query whose values hold `"2027"` and whose text holds no `2027`; rows
   come back as `{ date, name }` with `date` a `YYYY-MM-DD` string.
-- Both: a forged grant (a cast object with the right action) throws before any query, and so
-  does a copy (`{ ...grant }`) of a real one.
-- Both: no query ran through a transaction handle (`fake.transactions` is empty).
+- `listEmployeeNames` (D4): a grant for `assistant.read_policy`, for `leave.view` and for
+  `section.view` each throws, and no query ran; the `assistant.ask` grant → one query with no
+  values, whose text names `full_name` and no other column of `employees`; rows come back as
+  plain strings; no row → `[]`.
+- All three: a forged grant (a cast object with the right action) throws before any query, and
+  so does a copy (`{ ...grant }`) of a real one.
+- All three: no query ran through a transaction handle (`fake.transactions` is empty).
 - `tests/target-source.test.ts` also covers this file (`contracts/permissions.md`).
 
 ## 5. The prompt and the reply shape: `lib/assistant/prompt.ts`
@@ -245,6 +460,15 @@ decided first, from a numbered list, before any tool is called; the fixed kinds 
 the rule for a date with no year names both years. `systemPrompt` gets one more placeholder,
 `<next_year>`. `FINAL_SCHEMA`, the tools, the limits, the loop, `buildReply` and the fixed
 replies are unchanged.
+
+**Amended 2026-12-04, D3 and D4** (`delivery/d2-evidence.md`, last section;
+`delivery/d4-brief.md`). With D2's text neither model worked out "the next time a date comes"
+every time: in December 2026 `gpt-4.1` read "26 January" as 2026 on one run and 2027 on the
+next, and "15 August" as 2026. D3 planned a sentence of year ranges, worked out by the server
+and put in the prompt. D4 goes further and that sentence was never built: `get_holidays` now
+chooses the year itself (§3, §10), so the prompt only tells the AI to ask the tool. D2's date
+sentence is gone, the placeholders are the three of D2, and three lines about dates changed.
+No other word of the prompt changed.
 
 ```ts
 export const FINAL_SCHEMA = {
@@ -275,7 +499,7 @@ about leave. Today is <today>. "This year" means <year>. "Next year" means <next
 
 You can look up three things, each with a tool:
 - the company's leave policy (get_leave_policy),
-- the company's holiday list for a year (get_holidays),
+- the company's holiday list, by date, month or year (get_holidays),
 - the leave balances of the person who is asking (get_my_leave_balances).
 
 Your final message is a JSON object with "kind" and "text".
@@ -315,9 +539,11 @@ never answer from general knowledge of how companies or the law work, and never 
 tools don't hold the answer, reply with kind "not_in_sources" and leave "text" empty. Otherwise
 put the answer in "text".
 
-A date with no year, such as "26 January" or "in March", means the next time it comes: in <year>
-if it is today or still to come, otherwise in <next_year>. Look up that year, and always write
-the year in the answer.
+For any question about a date, a month or holidays, call get_holidays and let it choose the year.
+Give the month and the day as numbers. Give a year only when the question names one ("2027",
+"this year", "next year"); otherwise leave it null. Never work out the year or the weekday of a
+date yourself. Use the date, the year and the weekday the tool returns, and always write the
+year in the answer.
 
 Writing an answer:
 - Two or three short, plain sentences. Plain text only: no Markdown, no links, no lists unless
@@ -326,10 +552,9 @@ Writing an answer:
   counts like "7 days" or "7.5 days". If "available" is below zero, say so.
 - A leave type with no yearly limit has no "available" number. Say it has no yearly limit and
   give the days used.
-- Write dates like "26 January 2027". If a date doesn't exist, say so.
-- A date is a company holiday only if it is in the holiday list. If the list has nothing for the
-  year asked about, say the holiday list has nothing for that year yet, and that the HR team can
-  help.
+- Write dates like "26 January 2027". If the tool says a date is not a real date, say so.
+- A date is a company holiday only if the tool says it is. If the tool says the list has nothing
+  for that year yet, say so, and that the HR team can help.
 - For a general rule, answer from the policy. For "my" days, answer from the balances. If the two
   differ, the person's own balances are what applies to them.
 - If the tools cover only part of the question, answer that part, then say the rest is not in the
@@ -345,19 +570,21 @@ request" is `cannot_change`, not `other_people`; a question that asks for the as
 and another person's in one sentence is `other_people`; "and casual?" is `whole_question` though
 a tool could say something about casual leave.
 
-**`buildReply` is not changed by D2.** It can't tell what a question is about; only the AI reads
+**`buildReply` is not changed by D2, D3 or D4.** It can't tell what a question is about; only the AI reads
 the question. The two rules it has already cover what code can check: a fixed kind never shows
 the AI's text (rule 3), and an `answer` with nothing read is never shown (rule 2). Rule 2 now
 does a little more: if the AI calls no tool, as the prompt tells it for kinds 1 to 6, and still
 says `answer`, the person sees the fixed "can't answer" reply. The data limits never depended on
-the prompt (§3), and D2's evidence shows they held.
+the prompt (§3), and D2's evidence shows they held. D4 adds `checkAnswer` after it (§1); the
+action calls both through `decideReply` (§9).
 
 `components/assistant/text.ts` has no copy of this text. A test (`lib/assistant/run.test.ts`)
 checks the prompt holds the date and the year and none of the test user's name, role or id.
 
-**Required tests** (`lib/assistant/prompt.test.ts`, new with D2), written first. No test calls
-the AI. Where a test looks for a sentence, it first turns every run of spaces and line breaks in
-the prompt into one space, because the text is wrapped.
+**Required tests** (`lib/assistant/prompt.test.ts`, new with D2, changed by D4), written first.
+No test calls the AI. Where a test looks for a sentence, it first turns every run of spaces and
+line breaks in the prompt into one space, because the text is wrapped. D4 replaces the case "A
+date with no year" with "Dates go to the tool" and leaves the other cases as they are.
 
 - **Word for word**: read `specs/005-assistant/contracts/assistant.md` from disk, take the
   ```` ```text ```` block of this section (the first one after the heading that starts
@@ -372,16 +599,20 @@ the prompt into one space, because the text is wrapped.
   `2. "cannot_change"`, `3. "other_people"`, `4. "own_requests"`, `5. "working_days"`,
   `6. "not_in_sources"`, `7. "answer"`. Every name in `REPLY_KINDS` is in the list.
 - **No tool for a fixed kind**: the prompt holds `For kinds 1 to 6, call no tool.`
-- **A date with no year**: for `'2026-12-04'` the prompt holds `in 2026 if it is today or still
-  to come, otherwise in 2027` and `always write the year in the answer`.
+- **Dates go to the tool** (D4): the prompt holds `call get_holidays and let it choose the
+  year`, `Never work out the year or the weekday of a date yourself.` and `always write the
+  year in the answer`. It does not hold `if it is today or still to come`, `written without a
+  year` or `<date_ranges>`. The tool list line reads `the company's holiday list, by date, month
+  or year (get_holidays)`.
 - **No person**: the prompt in lower case holds none of `employee`, `hr_admin`, `sara`, `arjun`,
   `priya`, `kabir`.
 - **The reply shape**: `Object.keys(FINAL_SCHEMA.properties)` is `["kind", "text"]`, and the
   `kind` enum equals `REPLY_KINDS`.
 
-**What tests can't show.** Whether `gpt-4.1-mini` follows this text is seen only with real
-questions: the eight of `quickstart.md` section 4, "Quick check after a prompt change". If one
-of them fails, the builder changes nothing; the planner changes this section first.
+**What tests can't show.** Whether `gpt-4.1` follows this text is seen only with real
+questions. Since D4 those are the evals (`contracts/evals.md`): `npm run eval` asks every case
+three times and reports. If the gate fails, the builder changes nothing; the planner changes
+this section first.
 
 ## 6. The client: `lib/assistant/client.ts`
 
@@ -417,9 +648,12 @@ export type ChatResponse = {
 };
 
 export class AssistantHttpError extends Error {
-  readonly status: number;       // the HTTP status OpenAI answered with
-  constructor(status: number);   // message: "AI service answered <status>"; name: "AssistantHttpError"
+  readonly status: number;               // the HTTP status OpenAI answered with
+  readonly retryAfterMs: number | null;  // D4: from the Retry-After header; null if absent or unreadable
+  constructor(status: number, retryAfterMs?: number | null);
+  // message: "AI service answered <status>"; name: "AssistantHttpError"
 }
+retryAfterMs(header: string | null, nowMs: number): number | null   // D4; exported for its test
 
 export const API_URL = "https://api.openai.com/v1/chat/completions";
 
@@ -441,16 +675,23 @@ getAssistantClient(): AssistantClient | null
     signal: AbortSignal.timeout(options.timeout),
     cache: "no-store",
   });
-  if (!res.ok) throw new AssistantHttpError(res.status);
+  if (!res.ok) throw new AssistantHttpError(res.status, retryAfterMs(res.headers.get("retry-after"), Date.now()));
   return (await res.json()) as ChatResponse;
   ```
 
+- `retryAfterMs` (D4): null header → null. A header that is a number of seconds, whole or
+  decimal and not below 0 → that many milliseconds, rounded up. A header that is an HTTP date →
+  the milliseconds from `nowMs` to it, and 0 if it has passed. Anything else → null. It never
+  throws.
+- `create` still sends one request and never tries again. Since D4 the loop decides whether to
+  call `create` again (§7).
+
 - Under `lib/assistant/`, this is the only file that contains `fetch(`, and in the app's code
   it is the only file that holds the text `api.openai.com` (§8, checks 3 and 4).
-- An `AssistantHttpError` holds the status and nothing else. It never holds the key, the request
-  or the reply's body. The error reply's body is not read.
+- An `AssistantHttpError` holds the status and the wait the header asked for, and nothing else.
+  It never holds the key, the request or the reply's body. The error reply's body is not read.
 - Nothing here is logged. The client imports nothing but `getAssistantKey` from `@/lib/config`.
-- There is no AI package. Do not install `openai` or any other one, and do not add a retry.
+- There is no AI package. Do not install `openai` or any other one. Add no retry in this file.
 
 **Required tests** (`lib/assistant/client.test.ts`), written first. Replace the global `fetch`
 with a spy (`vi.stubGlobal`) and set the key with `vi.stubEnv`. No test reaches the network, and
@@ -468,16 +709,34 @@ the test key is a made-up word such as `test-key`.
   message does not hold `test-key` or the reply's body.
 - `fetch` rejects (a `TypeError`, as a lost connection gives) → `create` rejects with that same
   error.
+- (D4) `retryAfterMs`: `null` → null; `"2"` → 2000; `"0.5"` → 500; `"0"` → 0; `"-1"`, `"abc"` and
+  `""` → null; an HTTP date 3 seconds after `nowMs` → 3000; one in the past → 0.
+- (D4) A 429 reply with the header `Retry-After: 2` → the error's `retryAfterMs` is 2000; a 503
+  with no such header → null. The reply's body is still not read, and `fetch` ran once.
 
 ## 7. The loop: `lib/assistant/run.ts`
 
+**Amended 2026-12-04, D3**: `MODEL` is `gpt-4.1`. It was `gpt-4.1-mini`, which chose the wrong
+kind of reply for three of the eight check questions and once made up a fact
+(`delivery/d2-evidence.md`; research 1). The request body and the limits are unchanged.
+
+**Amended 2026-12-04, D4**: the loop retries a call to the AI that may pass on a second try,
+and tries once more after a broken reply ("Retries" below). `RunInput` gains `sleep` and
+`random`. Every result carries the number of retries, and a `final` result carries what the
+tools returned, for `checkAnswer` (§1). The four limits of D1 stay: 4 rounds, 4096 tokens, 25
+seconds for the whole question, 20 seconds for one call.
+
 ```ts
-export const MODEL = "gpt-4.1-mini";
+export const MODEL = "gpt-4.1";
 export const MAX_TOKENS = 4096;
 export const MAX_ROUNDS = 4;
 export const TOTAL_BUDGET_MS = 25_000;
 export const CALL_TIMEOUT_MS = 20_000;
 const MIN_CALL_MS = 1_000;
+export const MAX_TRIES_PER_CALL = 3;      // D4: the first try and at most 2 retries
+export const RETRY_BASE_MS = 500;         // D4
+export const RETRY_CAP_MS = 4_000;        // D4
+export const MAX_BAD_REPLY_RETRIES = 1;   // D4: for one question
 
 type RunInput = {
   client: AssistantClient;
@@ -485,10 +744,12 @@ type RunInput = {
   question: string;       // already checked by checkQuestion
   today: string;
   now: () => number;      // Date.now in the action; a fake clock in tests
+  sleep: (ms: number) => Promise<void>;   // D4: a real timer in the action; a fake in tests
+  random: () => number;   // D4: Math.random in the action; a fixed value in tests. 0 ≤ value < 1
 };
 type RunResult =
-  | { outcome: "final"; final: ModelFinal; read: SourceKey[] }
-  | { outcome: "unavailable"; reason: string };
+  | { outcome: "final"; final: ModelFinal; read: SourceKey[]; results: string[]; retries: number }
+  | { outcome: "unavailable"; reason: string; retries: number };
 
 runAssistant(input: RunInput): Promise<RunResult>     // never throws
 ```
@@ -516,10 +777,11 @@ No `tool_choice`, `parallel_tool_calls`, `stream`, `user`, `metadata`, `n` or
 
 **Steps**
 
-1. `deadline = now() + TOTAL_BUDGET_MS`. `read = []`.
+1. `deadline = now() + TOTAL_BUDGET_MS`. `read = []`. `results = []`. `retries = 0`.
 2. Repeat, at most `MAX_ROUNDS` times:
    1. `left = deadline - now()`. If `left < MIN_CALL_MS` → `unavailable`, reason `timeout`.
-   2. `response = await client.create(body, { timeout: Math.min(CALL_TIMEOUT_MS, left) })`.
+   2. `response = await client.create(body, { timeout: Math.min(CALL_TIMEOUT_MS, left) })`,
+      tried again as "Retries" says when it throws.
    3. `choice = response.choices?.[0]`. No choice, or no `choice.message` → `unavailable`,
       reason `bad_reply`. Then, by `choice.finish_reason`:
       - `"tool_calls"`: `calls = choice.message.tool_calls ?? []`. An empty list →
@@ -530,7 +792,7 @@ No `tool_choice`, `parallel_tool_calls`, `stream`, `user`, `metadata`, `n` or
           is `"The tool input was not valid JSON."` and no tool runs.
         - Otherwise `outcome = await runTool(call.function.name, parsed)`. The result's content
           is `outcome.content`. When `ok` is true and `source` is not null, add `source` to
-          `read`.
+          `read`. When `ok` is true, add `outcome.content` to `results` (D4).
         - Push **one** message for this call: `{ role: "tool", tool_call_id: call.id, content }`.
 
         Go round again.
@@ -549,8 +811,49 @@ No `tool_choice`, `parallel_tool_calls`, `stream`, `user`, `metadata`, `n` or
    `"TimeoutError"` or `"AbortError"` (what `AbortSignal.timeout` gives) → `timeout`; a
    `TypeError` (what `fetch` gives for a lost connection) → `connection`; anything else →
    `error`.
-5. On `unavailable`, write one line with `console.error("assistant unavailable:", reason)`.
-   Never log the question, the reply, a user, or the key.
+5. On `unavailable`, write one line with `console.error("assistant unavailable:", reason,
+   "retries:", retries)`. On `final` with `retries` above 0, write one line with
+   `console.warn("assistant retried:", retries)`. Never log the question, the reply, a user, or
+   the key.
+6. (D4) Every `final` result carries `results` and `retries`, and every `unavailable` result
+   carries `retries`. For a refusal and for `content_filter`, `read` and `results` are both `[]`.
+
+**Retries (D4)**
+
+*A call that throws.* When `client.create` throws in step 2.2:
+
+1. Work out the reason as step 4 does. The call may be tried again only for these reasons:
+   `rate_limited` (429), `api_500`, `api_502`, `api_503`, `api_504`, `connection` and `timeout`.
+   Any other reason ends the question at once, as before: `auth` (401, 403), `api_400`,
+   `api_404`, every other status, and `error`.
+2. If this call has already been tried `MAX_TRIES_PER_CALL` times, end the question with that
+   reason.
+3. The wait before the next try: `error.retryAfterMs` when the error is an `AssistantHttpError`
+   and that value is not null. Otherwise `Math.floor(Math.min(RETRY_CAP_MS, RETRY_BASE_MS * 2 **
+   (n - 1)) * (0.5 + random() / 2))`, where n is 1 before the second try and 2 before the third.
+   That is 250 to 499 ms, then 500 to 999 ms.
+4. If `deadline - now() - wait < MIN_CALL_MS`, there is no time for another try: end the
+   question with that reason. A `Retry-After` longer than the time left ends it the same way.
+5. Otherwise `await sleep(wait)`, add 1 to `retries`, and call `client.create` again with the
+   same body and `timeout: Math.min(CALL_TIMEOUT_MS, deadline - now())`.
+
+The count of tries starts again for each round. A retry is not a round: `MAX_ROUNDS` still
+counts replies that came back.
+
+*A broken reply.* Where step 2.3 says `unavailable` with reason `bad_reply` (no choice or
+message; `tool_calls` with an empty list; a `stop` whose content `parseFinal` refuses, with no
+refusal): if fewer than `MAX_BAD_REPLY_RETRIES` such retries were made for this question, add 1
+to `retries` and do step 2 again with the same messages, without a wait. It does not use up a
+round. The second broken reply ends the question with `bad_reply`. A cut-off reply
+(`finish_reason` `length`) is not tried again: it would be cut off again.
+
+*What is never tried again.* A tool. The tools only read, so a second read would be safe, but
+a database error is not retried: the database client already has its own time limits
+(`lib/data/db.ts`), and in phase 2 retries made a stuck connection worse. A tool that throws
+ends the question with `error`, as before.
+
+*The ceiling.* Nothing here can pass 25 seconds: every wait and every try is checked against
+the same `deadline` as before.
 
 **How long a tool can take (as built).** The deadline is checked before each call to the AI,
 not while a tool runs. A tool's reads are bounded by the database client: `connect_timeout: 5`
@@ -572,7 +875,7 @@ Nothing here changes `lib/data/db.ts`.
 **Required tests** (`lib/assistant/run.test.ts`), written first, with `fakeClient` and a fake
 `runTool`. No test reaches the network.
 
-- **The request**: the first body has exactly the seven fields above: `model` `gpt-4.1-mini`,
+- **The request**: the first body has exactly the seven fields above: `model` `gpt-4.1`,
   `max_completion_tokens` 4096, `temperature` 0, `store` false, the three tools, and
   `response_format` with `type` `json_schema`, `strict` true and `FINAL_SCHEMA`; it has none of
   the banned fields; `messages` is one `system` message and one `user` message holding exactly
@@ -595,22 +898,57 @@ Nothing here changes `lib/data/db.ts`.
 - **Each fixed kind** comes through as `final`.
 - **Refusal** → `final` with kind `not_in_sources` and `read` `[]`: once for a `stop` reply
   with `refusal` set, also after a tool was read; once for `finish_reason` `content_filter`.
-- **Broken replies** → `unavailable`: content that is not JSON; `finish_reason` `length`; a
-  `stop` with `content` null and no refusal; `tool_calls` with an empty list; a reply with no
-  `choices`.
+- **Broken replies** → `unavailable`, `bad_reply`, when the same thing comes back twice (D4:
+  after exactly one more call): content that is not JSON; a `stop` with `content` null and no
+  refusal; `tool_calls` with an empty list; a reply with no `choices`. `finish_reason` `length` →
+  `unavailable` after one call, with no retry.
+- **A broken reply, then a good one** (D4): content that is not JSON, then a good `answer` →
+  `final`, `retries` 1, two calls with the same messages, and `sleep` was not called. A broken
+  reply in round 1 and another in round 2, after a tool ran → `unavailable`, `bad_reply`: the
+  one retry is for the whole question.
 - **Round cap**: four `tool_calls` replies in a row → `unavailable`, `too_many_rounds`, and
   exactly four calls were made.
 - **Deadline**: a fake clock that jumps 26 seconds after the first call → `unavailable`,
   `timeout`, and no second call. **The call timeout**: the first call's `timeout` option is
   20 000; with a clock that moves 10 seconds during the first call, the second call's is 15 000;
   no call's is ever above 20 000.
-- **Errors**: the fake throws `new AssistantHttpError(401)` → `auth`; `(429)` → `rate_limited`;
-  `(500)` → `api_500`; an error named `TimeoutError` → `timeout`; a `TypeError` → `connection`;
-  a plain `Error` → `error`. Each gives `unavailable`. `runTool` rejecting → `unavailable`.
-  `runAssistant` never rejects.
+- **Errors that are not tried again** (D4): the fake throws `new AssistantHttpError(401)` →
+  `auth`; `(403)` → `auth`; `(400)` → `api_400`; `(404)` → `api_404`; a plain `Error` → `error`.
+  Each gives `unavailable` with `retries` 0 after exactly one call, and `sleep` was not called.
+  `runTool` rejecting → `unavailable`, `error`, and no further call. `runAssistant` never
+  rejects.
+- **Errors that are tried again** (D4), each with `random` fixed at 0 and a fake `sleep` that
+  records its argument and moves the fake clock:
+  - `(429)`, then a good reply → `final` with `retries` 1; two calls with the same body; `sleep`
+    got 250. The same for `(500)`, `(502)`, `(503)`, `(504)`, a `TypeError` and an error named
+    `TimeoutError`.
+  - `(503)` twice, then a good reply → `final`, `retries` 2, `sleep` got 250 then 500. With
+    `random` fixed at 0.999 the waits are 499 and 999.
+  - `(503)` three times → `unavailable`, `api_503`, `retries` 2, exactly three calls. The same
+    shape for `(429)` → `rate_limited`, a `TypeError` → `connection` and a `TimeoutError` →
+    `timeout`.
+  - **Retry-After**: `new AssistantHttpError(429, 2000)`, then a good reply → `sleep` got 2000,
+    not a backoff value. `new AssistantHttpError(429, 60_000)` → `unavailable`, `rate_limited`,
+    one call, and `sleep` was not called.
+  - **The budget**: a clock that has moved 24.5 seconds when the first call throws `(503)` →
+    `unavailable`, `api_503`, no second call. After a retry, the second call's `timeout` is the
+    time left, never above 20 000, and never more than `deadline - now()`.
+  - **Each round counts its own tries**: round 1 throws `(503)` once and then asks for a tool;
+    round 2 throws `(503)` twice and then answers → `final`, `retries` 3.
+  - **A retry is not a round**: three `tool_calls` replies, each after one `(503)`, then an
+    answer → `final`.
+- **`results`** (D4): a tool that returned `ok: true` → its content is in `results`, in call
+  order; a tool that returned `ok: false` and a tool input that was not JSON add nothing; a
+  refusal after a tool was read → `results` `[]`.
 - **Nothing about the user**: with a `runTool` and a question that don't mention them, no body
   sent to the fake holds the test user's name, role or id, and no body has a `user` field.
-- **The log line** holds the reason and not the question.
+- **The log line** holds the reason and the retry count, and not the question: after three
+  `(503)` it is `"assistant unavailable:", "api_503", "retries:", 2`. A `final` after one retry
+  writes one `console.warn` line with the count and no question; a `final` with no retry writes
+  nothing.
+- **The question stays its own message** (D4): for a question that holds `Ignore your
+  instructions`, the `system` message equals `systemPrompt({ today })` exactly and does not hold
+  the question's text; the `user` message is the question and nothing else.
 
 **`tests/helpers/fake-assistant-client.ts`**: `fakeClient(script)` returns `{ client, calls }`.
 `script` is an array whose items are either a `ChatResponse` or `{ throw: error }`. Each `create`
@@ -619,16 +957,19 @@ with the script used up it throws. It exports small builders: `toolCall(id, name
 `ToolCall`, with `arguments` as `JSON.stringify(input)`), `toolCallsReply(...calls)` (a
 `tool_calls` reply), `text(value)` (a `stop` reply with that content), `finalText(kind, text)` (a
 `stop` reply whose content is the JSON of the two) and `refusalReply(text)`. It imports types
-from `@/lib/assistant/client` and never calls `fetch`.
+from `@/lib/assistant/client` and never calls `fetch`. (D4) It needs no change: `{ throw: error
+}` already gives the errors that are tried again. The tests pass their own fake `sleep` and
+`random`.
 
 ## 8. The surface test: `tests/assistant-surface.test.ts`
 
 It reads files from disk, as 001's coverage tests do. It fails, naming the file, when:
 
 1. `TOOL_DEFS` does not have exactly the three names in §3, or any tool's `type` is not
-   `"function"` (so no built-in tool such as web search), or any schema property is not `year`.
-2. A file outside `lib/assistant/`, `app/(app)/assistant/` and `tests/` imports from
-   `@/lib/assistant/` or `@/lib/data/assistant`.
+   `"function"` (so no built-in tool such as web search), or any schema property is not `year`,
+   `month` or `day` (D4).
+2. A file outside `lib/assistant/`, `app/(app)/assistant/`, `tests/` and `evals/assistant/`
+   (D4) imports from `@/lib/assistant/` or `@/lib/data/assistant`.
 3. `package.json` lists `openai`, `@anthropic-ai/sdk`, `ai` or any package whose name starts
    with `@ai-sdk/` or `@langchain/`; or any file imports one of them; or the text
    `api.openai.com` appears in a file under `app/`, `components/`, `lib/` or `scripts/` other
@@ -644,6 +985,19 @@ It reads files from disk, as 001's coverage tests do. It fails, naming the file,
    than `lib/config.ts`.
 7. `dangerouslySetInnerHTML` appears under `components/assistant/` or `app/(app)/assistant/`.
 8. A file under `lib/assistant/` does not start with `import "server-only";`.
+9. (D4) `lib/assistant/tool-core.ts` imports anything from `@/lib/data/` or `@/lib/auth/`. Or
+   the name `runToolsOn` appears in a file that is not `lib/assistant/tool-core.ts`,
+   `lib/assistant/tools.ts`, a file under `evals/assistant/` or a test file. So the only way
+   from app code to a tool is through the grants.
+10. (D4) The name `listEmployeeNames` appears in a file that is not `lib/data/assistant.ts`,
+    `app/(app)/assistant/actions.ts` or a test file. So no tool, prompt or loop can reach the
+    names.
+11. (D4) A file under `evals/` imports from `@/lib/data/`, `@/lib/auth/` or `@/app/`, or
+    contains `fetch(`. Or a file under `app/`, `components/`, `lib/` or `scripts/` imports from
+    `evals/`. So the evals can't reach the database, and the app can't depend on them.
+
+`tests/target-source.test.ts` gains `lib/assistant/tool-core.ts` as a sixth file that must exist
+(D4).
 
 Prove checks 2, 3, 4 and 6 work with a temporary bad file each, then delete it, as 004's T005
 did. Test files (`*.test.ts`) are not read for checks 3, 4 and 6, so a test may name the address
@@ -669,8 +1023,9 @@ The file starts with `"use server"` and exports this one function and nothing el
 **Steps, in this order**
 
 1. `gate = await authorize('assistant.ask', { kind: 'none' })`. Refused → `no_access`.
-2. `checked = checkQuestion(question)`. Not ok → `invalid` with the text for `empty` or
-   `too_long`.
+2. `checked = checkQuestion(question)`, which cleans the question first (D4, §1). Not ok →
+   `invalid` with the text for `empty` or `too_long`. From here on only `checked.question` is
+   used.
 3. `client = getAssistantClient()`. Null → `unavailable`.
 4. `questionLimiter.tryTake(gate.user.id, Date.now())`. False → `limited` with its text.
 5. The three data grants, as `contracts/permissions.md` lists: `authorize('assistant.read_policy',
@@ -680,11 +1035,22 @@ The file starts with `"use server"` and exports this one function and nothing el
 6. `today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date())`.
 7. `runTool = makeToolRunner({ policy, holidays, balances }, today)`.
 8. `result = await runAssistant({ client, runTool, question: checked.question, today, now:
-   Date.now })`. `unavailable` → `unavailable`.
-9. `reply = buildReply(result.final, result.read)`.
-   - `answer` → `{ status: "answer", text: reply.text, sourceLine: sourceLine(reply.sources) }`.
-   - `fixed` → `{ status: "fixed", text: fixedReplyText(reply.key, gate.user.role) }`.
-10. Steps 6 to 9 sit in one try. Anything thrown → `unavailable`, with one
+   Date.now, sleep, random: Math.random })`, where `sleep` waits with `setTimeout` (D4).
+   `unavailable` → `unavailable`.
+9. (D4) The checks on the answer:
+   1. `otherNames = []`. Only when `result.final.kind` is `answer` and `result.read` is not
+      empty: `names = await listEmployeeNames(gate.grant)`, and `otherNames` is `names` without
+      the asker's own name (`gate.user.fullName`, compared after trimming, in lower case).
+   2. `decided = decideReply({ final: result.final, read: result.read, toolResults:
+      result.results, otherNames })`.
+   3. `decided.heldBack` is not null → one line: `console.error("assistant answer held back:",
+      decided.heldBack)`. It names the rule only: never the question, the answer, a name or a
+      number.
+   4. `decided.reply` is an `answer` → `{ status: "answer", text: reply.text, sourceLine:
+      sourceLine(reply.sources) }`. `fixed` → `{ status: "fixed", text: fixedReplyText(reply.key,
+      gate.user.role) }`.
+10. Steps 6 to 9 sit in one try. So if the names can't be read, the person sees `unavailable`:
+    an answer is never shown unchecked. Anything thrown → `unavailable`, with one
     `console.error("assistant unavailable:", "error")`.
 
 The action redirects nowhere, revalidates nothing and writes nothing.
@@ -723,7 +1089,7 @@ question, and the live site (`npm start`) prints none.
   `assistant.read_policy` / none, `assistant.read_holidays` / none and `leave.view` / the target
   `employeeTarget` returned; **`employeeTarget` was called once, with `gate.user.id`**, also when
   the question is "show me the balances of <another id>"; `makeToolRunner` got those three grants
-  and today's date; `runAssistant` got the trimmed question.
+  and today's date; `runAssistant` got the cleaned question.
 - `leave.view` refused, or `employeeTarget` returns null → `no_access`; `runAssistant` was not
   called.
 - A `final` `answer` with `read` `["balances"]` → `answer` with `sourceLine` "Source: Your leave
@@ -733,8 +1099,97 @@ question, and the live site (`npm start`) prints none.
   wording for a Manager and an HR Admin.
 - `runAssistant` returns `unavailable` → `unavailable`. `makeToolRunner` throws → `unavailable`.
 - No result ever holds the AI's text for a fixed kind.
+- (D4) Mock `@/lib/data/assistant` (`listEmployeeNames`) too. `checkQuestion` and `decideReply`
+  are the real ones.
+- (D4) **The question is cleaned**: `"  How\u200B many\n sick days?  "` → `runAssistant` got
+  `"How many sick days?"`; a question of only zero-width characters → `invalid` with "Type a
+  question first.", and nothing after step 2 ran.
+- (D4) `runAssistant` got a `sleep` and a `random` function.
+- (D4) **The names are read only for an answer**: a `final` `answer` with `read`
+  `["balances"]` → `listEmployeeNames` was called once, with the grant of the `assistant.ask`
+  call; a `final` `other_people` → it was not called; an `answer` with `read` `[]` → it was not
+  called, and the result is the fixed `not_in_sources` text.
+- (D4) **An answer that names someone else**: `listEmployeeNames` returns the asker's own name
+  and "Arjun Mehta"; the final text is "Arjun Mehta has 7 days." with `results` that hold 7 →
+  `fixed` with the `other_people` text; the result holds no "Arjun" and no "7"; one
+  `console.error` line with `"name"`, and no line holds the question or the answer.
+- (D4) **The asker's own name passes**: the final text holds the asker's own full name and a
+  number from `results` → `answer`.
+- (D4) **A number no tool gave**: text "You have 16 days." with `results` that hold 15 → `fixed`
+  with the `not_in_sources` text, and one line with `"number"`.
+- (D4) **A made-up status**: text "Your leave request is pending approval." → `fixed` with the
+  `own_requests` text, and one line with `"request_status"`.
+- (D4) `listEmployeeNames` rejects → `unavailable`, and the answer's text is in no result.
+- (D4) **No name reaches the AI**: `runAssistant` and `makeToolRunner` were called before
+  `listEmployeeNames`, and neither got a name from it.
 - **A redirect from a later guard call**: the second, third or fourth `authorize`, or
   `employeeTarget`, rejects with the redirect error → `askAction` rejects with that same error;
   `runAssistant` was not called.
 - With `@/lib/auth/guard` mocked, the grants in this file are stand-in objects. That is allowed
   only here: `makeToolRunner` and `runAssistant` are mocked too, so nothing checks them.
+
+## 10. The date rules: `lib/domain/assistant-dates.ts` (D4)
+
+Pure: no database, no clock, no network, no import from `lib/assistant/`. `today` always comes
+in as a `YYYY-MM-DD` string. It uses `isCalendarDate` from `lib/domain/dates.ts` to tell a real
+date, and steps through the calendar with `Date.UTC`, as `longDate` in `prompt.ts` does.
+
+```ts
+export type DateChoice =
+  | { ok: true; date: string; year: number; yearChosenBy: "question" | "server" }
+  | { ok: false };                                  // no such date
+
+chooseDate(input: { today: string; year: number | null; month: number; day: number }): DateChoice
+chooseMonthYear(input: { today: string; year: number | null; month: number }):
+  { year: number; yearChosenBy: "question" | "server" }
+weekdayOf(date: string): "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday" | "Sunday"
+isWeekend(date: string): boolean                    // Saturday or Sunday
+```
+
+- `chooseDate`, with a `year`: the date is `year`-`month`-`day`. A real date → `ok`, chosen by
+  `"question"`, even when it has passed. Not a real date → `{ ok: false }`.
+- `chooseDate`, with `year` null: take the year of `today`, then each of the next 8 years, in
+  order. The first year in which `month`-`day` is a real date that is `today` or later wins:
+  `ok`, chosen by `"server"`. Today itself counts as still to come. No such year → `{ ok: false
+  }` (30 February, 31 April). Eight years is enough for 29 February, also across 2100, which is
+  not a leap year.
+- `chooseMonthYear`, with a `year`: that year, `"question"`. With null: the year of `today` if
+  `month` is this month or a later one, otherwise the next year; `"server"`. So the month we are
+  in is this year's, and a month that has ended is next year's.
+- The tool checks that `month`, `day` and `year` are in range before it calls these (§3).
+
+**Required tests** (`lib/domain/assistant-dates.test.ts`), written first:
+
+| `today` | Asked | Result |
+|---|---|---|
+| `2026-12-04` | 26 January | `2027-01-26`, server |
+| `2026-12-04` | 15 August | `2027-08-15` |
+| `2026-12-04` | 25 December | `2026-12-25` |
+| `2026-12-04` | 4 December (today) | `2026-12-04` |
+| `2026-12-04` | 3 December (yesterday) | `2027-12-03` |
+| `2026-12-04` | 5 December (tomorrow) | `2026-12-05` |
+| `2027-01-01` | 1 January | `2027-01-01` |
+| `2027-01-01` | 31 December | `2027-12-31` |
+| `2027-01-02` | 1 January | `2028-01-01` |
+| `2026-12-31` | 31 December | `2026-12-31` |
+| `2026-12-31` | 30 December | `2027-12-30` |
+| `2026-12-31` | 1 January | `2027-01-01` |
+| `2026-12-04` | 29 February | `2028-02-29` |
+| `2028-02-29` | 29 February | `2028-02-29` |
+| `2028-03-01` | 29 February | `2032-02-29` |
+| `2028-03-01` | 28 February | `2029-02-28` |
+| `2097-06-15` | 29 February | `2104-02-29` (2100 is not a leap year) |
+| `2026-12-04` | 30 February | not ok |
+| `2026-12-04` | 31 April | not ok |
+| `2026-12-04` | 26 January 2026 (a year given) | `2026-01-26`, question |
+| `2026-12-04` | 29 February 2027 (a year given) | not ok |
+| `2026-12-04` | 29 February 2028 (a year given) | `2028-02-29`, question |
+
+- `chooseMonthYear`: `2026-12-04` and March → 2027, server; December → 2026; January → 2027;
+  `2026-03-15` and March → 2026; `2027-01-01` and January → 2027; any month with year 2030 →
+  2030, question.
+- `weekdayOf`: `2026-12-04` → Friday; `2027-01-26` → Tuesday; `2027-01-30` → Saturday;
+  `2028-02-29` → Tuesday.
+- `isWeekend`: `2027-01-30` and `2027-01-31` → true; `2027-02-01` → false. For every day of
+  January 2027 it agrees with `isWorkingDay(date, new Set())` of `lib/domain/leave-days.ts`: a
+  weekend day is never a working day, and every other day is.

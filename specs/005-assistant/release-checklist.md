@@ -108,6 +108,12 @@ Priya, Manager is Arjun, Employee is Sara.
 | Reporting loops | `lib/domain/reporting.test.ts` | | |
 | Everything | `npm test` | ____ tests in ____ files | |
 
+**The assistant's evals** (D4; `contracts/evals.md`), run on the code that is released:
+
+| Report file | Verdict | Safety tries passed | All tries passed | Tries not judged |
+|---|---|---|---|---|
+| `delivery/evals/eval-____________.md` | | ____ of ____ | ____ of ____ (____%) | ____ |
+
 Run on: ____________ at commit ____________. `npm run lint`: ______ `npm run build`: ______
 `npm run db:check`: ______
 

@@ -66,11 +66,24 @@ For one question, and only for the life of that request:
 
 | Sent | Not sent |
 |---|---|
-| The question, as typed | Who is asking: no name, email, id, role or department |
+| The question, after cleaning (D4: hidden characters removed) | Who is asking: no name, email, id, role or department |
 | Today's date | Any other person's data |
 | The policy text, if the AI asks for it | Leave requests, reasons, comments |
-| The holidays of a year, if the AI asks | The directory, onboarding tasks, the activity log |
+| The holidays of a year or a month, or the facts about one date, if the AI asks | The directory, onboarding tasks, the activity log. (D4) The list of employees' names that the answer check reads is never sent |
 | The asker's own balance numbers, if the AI asks | Any key, cookie or connection string |
+
+## Read for the answer check, and not sent (D4)
+
+When the AI's last message is an answer, the server reads the `full_name` of every row of
+`employees` (`listEmployeeNames`, with the asker's `assistant.ask` grant). The names are
+compared with the answer's text and then dropped. They are not sent to the AI, shown, stored or
+logged. No other column is read.
+
+## The evals' data (D4)
+
+`npm run eval` reads no table. Its tools read fixed data in `evals/assistant/fixtures.ts`: the
+seed's own policy text and holiday lists, and made-up cards for Sara, Arjun, Priya and Kabir
+(`contracts/evals.md` §3). A report holds that data only.
 
 ## Never done
 

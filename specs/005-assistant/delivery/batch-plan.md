@@ -69,6 +69,46 @@ is added between 06 and 07:
 
 44 tasks now, 18 of them `[Rule]`.
 
+## Amendments D3 and D4 (2026-12-04)
+
+After T017a the browser check was still five right of eight on the smaller model. D3 changes the
+model. D4 is scope the owner added: checks in code, retries, question cleaning and evals
+(`d4-brief.md`). The by-hand quick check of 06a is replaced by the evals. Six steps are added
+between 06a and 07:
+
+| Batch | Tasks | Count | Kind | Notes |
+|---|---|---|---|---|
+| 06b | T044, T045, T046 | 3 | `[Rule]` | The model constant; cleaning the question; the pure date rules. Three files that don't touch each other. Test-first, on Opus |
+| 06c | T047, T048 | 2 | `[Rule]` | The tool core and the date tool, with the surface test's new checks; then the prompt that tells the AI to use it. A reviewer reads "what a tool can reach" again here |
+| 06d | T049, T050 | 2 | `[Rule]` | The wait the service asks for; retries in the loop, and what the tools returned |
+| 06e | T051, T052, T053 | 3 | `[Rule]` | The names read; the checks on an answer; the action that runs them. The one place where another person's name is read: the reviewer checks it goes to the check and nowhere else |
+| 06f | T054, T055, T056, T057 | 4 | eval files | The judge and the report (pure, with tests); the fixed data; the 77 cases; the runner and two README lines. T054 and T055 side by side. On Sonnet |
+| gate | T058 | 1 | coordinator | `npm run eval`, in full. Batch 07 starts on `PASS`. `FAIL` comes back to the planner |
+
+Then, as before, with these changes:
+
+- **07** (T031 to T033): the permission review has 25 lines, not 24. If a route A fix touches a
+  file that `contracts/evals.md` §7 lists, the coordinator runs the evals again before batch 08.
+- **08** (T023 to T027, with T036): the walkthrough is the page, fifteen live questions and the
+  AI switched off. The 44 questions by hand are gone: they are eval cases.
+- **release**: T059, the eval gate on the release code, comes first, before T037. T040 asks the
+  fifteen live questions on the live URL, not four sets.
+
+60 tasks now, 28 of them `[Rule]`. The ten new `[Rule]` tasks are in four batches of 3, 2, 2 and
+3. If the coordinator wants one review cycle fewer, 06c and 06d can run as one batch of four:
+they share only `run.ts`'s import line.
+
+**New risks to watch**
+
+| Risk | Where | What to do |
+|---|---|---|
+| The strict tool schema is refused by OpenAI (three fields that may be null) | gate, first run | A 400 on every case shows at once as `INCOMPLETE` with `api_400`. The builder changes nothing; the planner changes `contracts/assistant.md` §3 |
+| The number check holds back good answers | gate | The report counts answers held back, by rule. Send it to the planner; no builder loosens the check |
+| A builder runs the full evals | 06f | T057 allows one partial run of one case. Only the coordinator runs T058 |
+| An eval report with real data | 06f, gate | The evals read fixtures only; the surface test fails if a file under `evals/` imports `lib/data` |
+| `tools.ts` split breaks the grant checks | 06c | T047 keeps the grant checks and their tests unchanged; the reviewer diffs `makeToolRunner` |
+| A name from the names read in a log or a request | 06e | T053's tests; review line 25 |
+
 ## Why this order
 
 - **All rule work lands before the screen.** Batches 01 to 05 are the whole of the permission,

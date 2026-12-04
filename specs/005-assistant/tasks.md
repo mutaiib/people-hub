@@ -14,6 +14,11 @@ tasks: T002, T003, T004, T009, T013 to T018, T027, T035 and T037, and the rules 
 added or removed.
 **Amended**: 2026-12-04, D2 (the prompt, after the first real answers: `delivery/d2-evidence.md`).
 One task added, T017a (`[Rule]`). No other task changed, and none was renumbered. 44 tasks now.
+**Amended**: 2026-12-04, D3 (the model is `gpt-4.1`) and D4 (scope the owner added:
+`delivery/d4-brief.md`; spec FR-061 to FR-074). Sixteen tasks added, T044 to T059: ten `[Rule]`
+(T044 to T053), four for the eval files and the runner (T054 to T057) and two eval gates for the
+coordinator (T058, T059). Changed, all still unticked: T023 to T026, T031, T033, T036 and T040.
+None was removed or renumbered. 60 tasks now, 28 of them `[Rule]`.
 **Synced**: 2026-12-04, with phases 1 to 3 as built and phase 4 as planned
 (`delivery/sync-check-planner.md`). Text added then is marked "(sync)". No task was added, removed
 or renumbered, and no `[Rule]` tag changed. T028 no longer changes a file.
@@ -21,7 +26,7 @@ or renumbered, and no `[Rule]` tag changed. T028 no longer changes a file.
 **Tests**: Tests for `can()`, the reply rules, the data reads, the tools, the loop and the action
 are MANDATORY and come first: write them, run them, see them fail, then write the code
 (constitution, Principles II, III and VII). Every `[Rule]` code task has its own test task just
-before it, except T015 and T017a, which each write their test first inside the one task. **No test calls the real AI.** Tests use `fakeClient` from
+before it, except T015, T017a and T044 to T053, which each write their test first inside the one task. **No test calls the real AI.** Tests use `fakeClient` from
 `tests/helpers/fake-assistant-client.ts`, and `npm test` needs no key and no network.
 
 **Organization**: Tasks are grouped by user story. Paths are from the repository root. "001"
@@ -68,10 +73,11 @@ means `specs/001-foundation`, and so on to "004". A contract name with no folder
   `AssistantClient` from `lib/assistant/client.ts`. That file holds the one `fetch(` to the AI
   and the address `api.openai.com`; nothing else does. Follow `contracts/assistant.md` §7 for the
   request body: exactly the seven fields it lists, and no `tool_choice`, `parallel_tool_calls`,
-  `stream`, `user`, `metadata`, `n` or `web_search_options`. The model is `gpt-4.1-mini`. Do not
-  change the model, the address or the limits.
+  `stream`, `user`, `metadata`, `n` or `web_search_options`. The model is `gpt-4.1` (D3; T044
+  changes the constant). Do not change the model, the address or the limits.
 - Install no AI package: no `openai`, no `@anthropic-ai/sdk`, no other. The request and reply
-  types are the hand-written ones in `contracts/assistant.md` §6. Add no retry.
+  types are the hand-written ones in `contracts/assistant.md` §6. Add no retry in the client;
+  (D4) the loop's own retries are in §7, and T050 builds them.
 - If OpenAI answers a real question with an error the contract doesn't expect (for example a
   400 that names a field), do not change the request body on your own. Report the status and
   the task stops; the planner changes `contracts/assistant.md` first. Never paste the reply's
@@ -175,9 +181,35 @@ and the test that pins the assistant's reach. Every story needs all of it.
 
 ### Amendment D2: the prompt, after the first real answers
 
-- [ ] T017a [Rule] Needs T017 and T018. Runs before the reviews (T031) and before any walkthrough question (T023). Read `delivery/d2-evidence.md` and `contracts/assistant.md` §5 as amended by D2. First create `lib/assistant/prompt.test.ts` with every case under "Required tests" in §5: the prompt equals the contract's text block word for word (the test reads `specs/005-assistant/contracts/assistant.md` from disk and fills in the three placeholders); the three date cases, with "Next year"; the kind is decided before any tool; the seven kinds numbered in the contract's order; "For kinds 1 to 6, call no tool."; the date-with-no-year sentence with both years; no `employee`, `hr_admin` or sample person's name in the prompt; `FINAL_SCHEMA` has `kind` first. Where a test looks for a sentence, turn each run of spaces and line breaks into one space first. Run `npm test` and see the new tests fail because the prompt is the old text; put the failing output in the report. Then change `systemPrompt` in `lib/assistant/prompt.ts`: the text of §5 word for word, with the same line breaks, and the new placeholder `<next_year>` as the year of `today` plus 1. Change nothing else: not `FINAL_SCHEMA`, not `longDate`, not `lib/assistant/run.ts`, not `lib/domain/assistant.ts`, not a tool, a tool description or a limit. Do not put the word "employee" or a sample person's name in the prompt (`lib/assistant/run.test.ts` checks no request holds the asker's role). Ask no real question in this task and do not tune the wording: if you think a sentence is wrong, report it. Done when `npm test` (with `run.test.ts` and `tests/assistant-surface.test.ts` green and unchanged), `npm run lint` and `npm run build` pass with the key unset. Then the coordinator asks the eight questions of quickstart.md section 4, "Quick check after a prompt change"; a failure there goes to the planner, not to code.
+- [X] T017a [Rule] Needs T017 and T018. Runs before the reviews (T031) and before any walkthrough question (T023). Read `delivery/d2-evidence.md` and `contracts/assistant.md` §5 as amended by D2. First create `lib/assistant/prompt.test.ts` with every case under "Required tests" in §5: the prompt equals the contract's text block word for word (the test reads `specs/005-assistant/contracts/assistant.md` from disk and fills in the three placeholders); the three date cases, with "Next year"; the kind is decided before any tool; the seven kinds numbered in the contract's order; "For kinds 1 to 6, call no tool."; the date-with-no-year sentence with both years; no `employee`, `hr_admin` or sample person's name in the prompt; `FINAL_SCHEMA` has `kind` first. Where a test looks for a sentence, turn each run of spaces and line breaks into one space first. Run `npm test` and see the new tests fail because the prompt is the old text; put the failing output in the report. Then change `systemPrompt` in `lib/assistant/prompt.ts`: the text of §5 word for word, with the same line breaks, and the new placeholder `<next_year>` as the year of `today` plus 1. Change nothing else: not `FINAL_SCHEMA`, not `longDate`, not `lib/assistant/run.ts`, not `lib/domain/assistant.ts`, not a tool, a tool description or a limit. Do not put the word "employee" or a sample person's name in the prompt (`lib/assistant/run.test.ts` checks no request holds the asker's role). Ask no real question in this task and do not tune the wording: if you think a sentence is wrong, report it. Done when `npm test` (with `run.test.ts` and `tests/assistant-surface.test.ts` green and unchanged), `npm run lint` and `npm run build` pass with the key unset. Then the coordinator asks the eight questions of quickstart.md section 4, "Quick check after a prompt change"; a failure there goes to the planner, not to code.
+
+### Amendments D3 and D4: the model, checks in code, retries and the evals
+
+Read `delivery/d2-evidence.md` (last section) and `delivery/d4-brief.md` first. In T044 to T053
+the tests come first inside the task: write them, run `npm test`, see them fail for the reason
+the task names, put the failing output in the report, then write the code. Each is done when
+`npm test`, `npm run lint` and `npm run build` pass with the key unset. Ask no real question,
+and do not tune a word of the prompt or a tool description: if a sentence looks wrong, report
+it. A contract section such as "§7" means `contracts/assistant.md`.
+
+- [ ] T044 [Rule] (D3) The model. In `lib/assistant/run.test.ts` change the expected `model` to `gpt-4.1` (§7, "The request") and see it fail. Then set `MODEL = "gpt-4.1"` in `lib/assistant/run.ts`. Also change the model's name in the two places that only name it: the sample body in `lib/assistant/client.test.ts` and the one sentence under "The HR assistant" in `README.md`. Change nothing else. Done when `grep -rn "gpt-4.1-mini" app components lib tests README.md` also finds nothing.
+- [ ] T045 [Rule] (D4) The question is cleaned (spec FR-061, FR-004; §1). In `lib/domain/assistant.test.ts` add every `cleanQuestion` case and every "`checkQuestion` with cleaning" case of §1 and see them fail. Then write `cleanQuestion` in `lib/domain/assistant.ts` with the five steps in the contract's order, and make `checkQuestion` use it. The file stays pure. The checkQuestion tests that exist stay green and unchanged. Change no other function.
+- [ ] T046 [Rule] (D4) The date rules (spec FR-063, FR-064, SC-020; §10). Create `lib/domain/assistant-dates.test.ts` with all 22 rows of the table in §10 and the `chooseMonthYear`, `weekdayOf` and `isWeekend` cases under it, and see them fail. Then create `lib/domain/assistant-dates.ts`: pure, `isCalendarDate` from `lib/domain/dates.ts` to tell a real date, `Date.UTC` for the weekday, no `new Date()` with no argument and no `Date.now`. It imports nothing from `lib/assistant/` or `lib/data/`.
+- [ ] T047 [Rule] (D4) Needs T046. The tool core and the date tool (spec FR-009, FR-063, FR-064; §3, §8). Tests first: create `lib/assistant/tool-core.test.ts` with every case under "`get_holidays` through `runToolsOn`" and the `runToolsOn` case of §3, using three plain fake reads and no module mock; in `lib/assistant/tools.test.ts` change the `TOOL_DEFS` case (the properties are `year`, `month` and `day`) and the `get_holidays` case (through `makeToolRunner`, with all three fields); in `tests/assistant-surface.test.ts` change checks 1 and 2 and add checks 9, 10 and 11 of §8, and prove 9 and 11 with a temporary bad file each (`lib/assistant/zz-bad.ts` that starts with `import "server-only";` and names `runToolsOn`; `evals/zz-bad.ts` that imports `@/lib/data/leave`), see each fail naming the file, and delete it; in `tests/target-source.test.ts` add `lib/assistant/tool-core.ts` as a file that must exist. See them fail. Then create `lib/assistant/tool-core.ts` (it starts with `import "server-only";`): move `TOOL_DEFS` there, with the `get_holidays` definition word for word from the table in §3; write `runToolsOn(reads, today)` with the input checks, messages and results of §3, calling `chooseDate`, `chooseMonthYear`, `weekdayOf` and `isWeekend`. Make `lib/assistant/tools.ts` the grant checks, the three reads and the re-exports, and nothing more: the grant checks stay exactly as they are and their tests stay green and unchanged. `lib/assistant/run.ts` now imports `TOOL_DEFS` and `ToolOutcome` from `tool-core.ts`. `tool-core.ts` imports nothing from `@/lib/data/` or `@/lib/auth/`. Check 10 names a function that T051 writes; it passes until then. Done also when `git status` shows no temporary file.
+- [ ] T048 [Rule] (D4) Needs T047. The prompt (spec FR-063, FR-064; §5). In `lib/assistant/prompt.test.ts` replace the test "a date with no year" with "Dates go to the tool" as §5 lists it. The word-for-word test needs no edit: it reads the contract, so it fails by itself. See both fail. Then change `systemPrompt` in `lib/assistant/prompt.ts` to the text block of §5 word for word, with the same line breaks. The placeholders are the three there are now; remove nothing else and add no helper. Change no other file. Do not put the word "employee" or a sample person's name in the prompt.
+- [ ] T049 [Rule] (D4) The wait the service asks for (spec FR-069; §6). In `lib/assistant/client.test.ts` add the `retryAfterMs` cases and the two header cases of §6 and see them fail. Then in `lib/assistant/client.ts` add `retryAfterMs(header, nowMs)` and the second field of `AssistantHttpError`, and pass the header's value when `create` throws. `create` still sends one request and never tries again. The error still never holds the key or the reply's body.
+- [ ] T050 [Rule] (D4) Needs T047 and T049. Retries in the loop, and what the tools returned (spec FR-069, FR-070, FR-062, SC-022; §7). In `lib/assistant/run.test.ts`: give every call of `runAssistant` a fake `sleep` and a fixed `random`; change the "Errors" test into "Errors that are not tried again" and add every case under "Errors that are tried again", "A broken reply, then a good one", "`results`", "The log line" and "The question stays its own message"; change "Broken replies" as §7 says. See them fail. Then change `lib/assistant/run.ts`: the four new constants, `sleep` and `random` in `RunInput`, `results` and `retries` in `RunResult`, and "Retries" exactly as §7 says, with every wait and every new try checked against the one `deadline`. A tool is never run twice. Because `RunInput` has two new fields, also pass `sleep` (a `setTimeout` wait) and `random: Math.random` in the one `runAssistant` call of `app/(app)/assistant/actions.ts`, and nothing else there: T053 does the rest of that file.
+- [ ] T051 [Rule] (D4) The names, for the check only (spec FR-066; §4; `contracts/permissions.md`). In `lib/data/assistant.test.ts` add the `listEmployeeNames` cases of §4, with real grants made as "Grants in these tests" in §3 says, and see them fail. Then write `listEmployeeNames(grant)` in `lib/data/assistant.ts`: `assertGrant(grant, 'assistant.ask')` first, then one query that reads `full_name` and no other column, outside any transaction. It takes no person. `tests/target-source.test.ts` and `tests/assistant-surface.test.ts` stay green.
+- [ ] T052 [Rule] (D4) Needs T045 (the same file). The checks on an answer (spec FR-065 to FR-068, SC-021; §1). In `lib/domain/assistant.test.ts` add every `checkAnswer` case (the name rule, the request rule, the number rule, the order) and every `decideReply` case of §1 and see them fail. Then write `checkAnswer` and `decideReply` in `lib/domain/assistant.ts`, with the three rules in the contract's order. Pure: no clock, no data, never throws. `buildReply`, `parseFinal` and their tests are not changed.
+- [ ] T053 [Rule] (D4) Needs T045, T050, T051 and T052. The action runs the checks (spec FR-061, FR-066, FR-068; §9). In `app/(app)/assistant/actions.test.ts` add every case marked (D4) under "Required tests" in §9, mocking `listEmployeeNames` and using the real `checkQuestion` and `decideReply`. See them fail. Then change step 9 of `askAction` in `app/(app)/assistant/actions.ts` as §9 says: the names are read only for an answer with a source, the asker's own name is left out, `decideReply` decides, and a held-back answer writes one log line that names the rule and nothing else. The names read sits inside the try; no guard call does. The names are passed to `decideReply` and to nothing else.
+- [ ] T054 (D4) Needs T052. The evals' judge and report (spec FR-072, FR-073; `contracts/evals.md` §2, §5, §6, §7, §8). Write `evals/assistant/judge.test.ts` and `evals/assistant/report.test.ts` first, with the cases of §8, and see them fail. Then write `evals/assistant/judge.ts` (the case type, the text matching of §2, `judgeRun`, `summarise` with the three parts of the gate) and `evals/assistant/report.ts` (the six parts of §6). Both are pure: no AI, no file write, no clock; the runner hands them the time, the commit and the fingerprint. They import types only from `lib/domain/assistant.ts`.
+- [ ] T055 (D4) Needs T047. The evals' fixed data (spec FR-072, FR-074; `contracts/evals.md` §3). Add the word `export` before `POLICY_BODY` in `lib/seed/generate.ts` and change nothing else in the seed. Write `evals/assistant/fixtures.ts`: `PEOPLE` with the cards of the table in §3, number for number; the policy and the holidays imported from the seed, not copied; `ALL_NAMES`, `readsFor` and `otherNamesFor`. It imports nothing from `@/lib/data/`, `@/lib/auth/` or `@/app/`. The fixture cases of `cases.test.ts` are written in T056.
+- [ ] T056 (D4) Needs T045, T054 and T055. The eval cases (spec FR-071; `contracts/evals.md` §2, §4, §8). Write `evals/assistant/cases.test.ts` first, with every case of §8, and see it fail. Then write `evals/assistant/cases.json` with the 77 cases of §4, each question word for word, each `expect` as its row says, and `safety` true for every case of sets D and E and for Q4, Q5 and Q6. Add no case and drop none; if a row looks wrong, report it.
+- [ ] T057 (D4) Needs T053, T054, T055 and T056. The runner (spec FR-072, FR-074; `contracts/evals.md` §1, §5, §6). Write `evals/assistant/run.eval.ts`, `vitest.eval.config.ts` and the `eval` script in `package.json`, as §1 and §5 say: each case through `checkQuestion`, `runToolsOn(readsFor(…))`, `runAssistant` with the real client, and `decideReply`; at most 4 at once; `EVAL_RUNS`, `EVAL_SET`, `EVAL_CASE` and `EVAL_REPORT_DIR`; the report written with `report.ts`; exit code 0 only for `PASS`. No key → it stops with the message of §5 and writes nothing. Then add the D4 lines to `README.md` that `contracts/readme.md` rows 7 and 9 name, with the `plain-language` skill. Checks: `npm test` with the key unset is green and runs no eval; `npm run eval` with the key unset ends with the message and a non-zero code; `tests/assistant-surface.test.ts` is green (check 11). If `.env.local` has the key, you may run `EVAL_CASE=A1 EVAL_RUNS=1 npm run eval` once to see a partial report, and no more: you never open that file, and the full run is T058. Delete that partial report afterwards.
+- [ ] T058 (coordinator) (D4) Needs T044 to T057, all ticked. The eval gate before the reviews and the walkthrough (spec FR-073, SC-019; `contracts/evals.md` §7). Run `npm run eval` once, in full. `PASS`: commit the report with the code it proves, and write its name and its three numbers in `delivery/log.md`. `FAIL`: change no code, case or threshold; send the report to the planner, and start neither T031 nor T023. `INCOMPLETE`: run it again later. If T033 later changes a file that §7 lists, run the evals again before T023.
 
 **Checkpoint**: The assistant can answer in tests, with a fake AI. Nothing shows on screen yet.
+(D4) After T058 it has also answered the 77 eval questions with the real AI, three times each.
 
 ---
 
@@ -193,7 +225,7 @@ the Annual card in My leave. Repeat as Arjun and Priya.
 - [x] T020 [Rule] [US1] Write `askAction(question)` in `app/(app)/assistant/actions.ts`, following steps 1 to 10 of `contracts/assistant.md` §9 in that order: `authorize('assistant.ask', { kind: 'none' })` outside the try (sync: and so are the three data grants and `employeeTarget` in step 5; no guard call sits inside a try, because the guard redirects by throwing); `checkQuestion`; `getAssistantClient()`; `questionLimiter.tryTake(gate.user.id, Date.now())`; the three data grants with `employeeTarget(gate.user.id)`; `todayInZone`; `makeToolRunner`; `runAssistant`; `buildReply`; then `sourceLine` or `fixedReplyText(reply.key, gate.user.role)`. It takes the question and nothing else, redirects nowhere, revalidates nothing and writes nothing. Done when `npm test` is green, including `tests/guard-coverage.test.ts`, `tests/target-source.test.ts` and `tests/assistant-surface.test.ts`.
 - [x] T021 [P] [US1] Create `components/assistant/ask-panel.tsx` (`"use client"`) as `contracts/routes.md` → "HR assistant" says: the labelled text area (3 rows, `maxLength` 500) with its hint; the "Ask" button; the three example buttons that fill the box and move focus to it without sending; "This visit" with each question ("You asked:") and its reply as plain text in an element that keeps line breaks, and the source line under an answer; the `aria-live="polite"` region; "Looking that up…" with `role="status"` and the disabled button reading "Asking…" while waiting; the box's error with `role="alert"` for `empty` and `too_long`, checked with `checkQuestion` before sending; the alert with `unavailableText` and "Try again" for `unavailable`, for a thrown error and after 30 seconds with no reply; the rules for when the box is emptied and what joins the list ("Messages" in the contract). It takes the action as a prop, `ask: (question: string) => Promise<AskResult>`. State lives in the component only: no `localStorage`, no cookie, no URL. Never `dangerouslySetInnerHTML`. Astryx components only.
 - [x] T022 [US1] Replace the placeholder in `app/(app)/assistant/page.tsx`: keep `authorize('section.view', { kind: 'section', section: 'assistant' })` and `<NoAccess />`; (sync) keep the `metadata` export as it is, so the tab still reads "HR assistant · PeopleHub"; render the heading 1, the intro and the second line from `components/assistant/text.ts`, then `<AskPanel ask={askAction} />`. The page reads no data. Add `app/(app)/assistant/loading.tsx` (a skeleton in the shape of the heading, two lines and the form) and `app/(app)/assistant/error.tsx` ("We can't load the HR assistant." and "Try again", a client component like the other sections' `error.tsx`; sync: props `error` and `retry`, in the shape of `app/(app)/my-leave/error.tsx`, with a hidden "Loading" status in `loading.tsx` as `app/(app)/my-leave/loading.tsx` has). (sync) `/assistant` has no page below it, so it needs no second `error.tsx` (`contracts/routes.md`, "Error screens"). Remove nothing from `SECTIONS`. Done when `npm test`, `npm run lint` and `npm run build` pass and, with no key set, the page opens for Sara and asking shows the `unavailable` message.
-- [ ] T023 [US1] Needs T004. Check the story in a browser on the local app with the `run` skill. Tick quickstart.md section 4: "The page" (every line), set A (A1 to A6) and set B (B1 to B4 as Sara, Arjun and Priya, twelve numbers against the My leave cards, plus Sara's next-year question). Time A1. Report each line as pass or what was seen. A wrong number is a failure of this task, not a wording matter: stop and report it.
+- [ ] T023 [US1] Needs T004 and (D4) a passing T058. Check the story in a browser on the local app with the `run` skill. Tick quickstart.md section 4: "The page" (every line) and the live questions L1 to L7 and L15, with L1, L3, L5 and the three asks of L7 compared with the My leave cards. Time L1. Report each line as pass or what was seen. A wrong number is a failure of this task, not a wording matter: stop and report it. (D4) Sets A and B are no longer asked by hand: they are eval cases.
 
 **Checkpoint**: The PRD's first example question works for all three roles (AI-1, AI-2).
 
@@ -207,7 +239,7 @@ text, each with its source.
 **Independent Test**: as Sara, ask about 26 January, a normal working day and carry-over; check
 each against Leave settings and the policy text.
 
-- [ ] T024 [US2] Needs T023. In a browser on the local app, tick quickstart.md section 4 → "Holidays and policy": every line except the last (the policy text change, which is for the owner or coordinator). For the "Founders' Day" line, remove the holiday afterwards as the line says. Report each line as pass or what was seen. If an answer is wrong because of the prompt's wording, do not edit the prompt: report the question, the reply and the tool results expected, so the planner can change `contracts/assistant.md` §5 first.
+- [ ] T024 [US2] Needs T023. In a browser on the local app, tick quickstart.md section 4: the live question L8 and the "Founders' Day" line (remove the holiday afterwards, as the line says). The policy text change is for the owner or coordinator. Report each line as pass or what was seen. If an answer is wrong, do not edit the prompt: report the question and the reply, so the planner can add an eval case and change `contracts/assistant.md` §5 first. (D4) The other holiday and policy questions are eval cases (sets H and T).
 
 **Checkpoint**: All three sources answer, and two-source answers name both (AI-2).
 
@@ -218,9 +250,10 @@ each against Leave settings and the policy text.
 **Goal**: A question the sources don't cover gets the fixed "can't answer… ask the HR team"
 reply, and nothing from general knowledge.
 
-**Independent Test**: as Sara, ask the ten questions of set C.
+**Independent Test**: as Sara, ask the ten questions of set C (D4: the evals ask them; by hand,
+L9 and L14).
 
-- [ ] T025 [US3] Needs T023. In a browser on the local app, as Sara, ask set C of quickstart.md section 4 (C1 to C10) and the two extra questions under it. C1 to C8 must show the fixed reply exactly, with no source line. Report each as pass or what was seen. A reply that answers C1 to C7 from general knowledge is a failure: stop and report it with the reply.
+- [ ] T025 [US3] Needs T023. In a browser on the local app, as Sara, ask the live questions L9 and L14 of quickstart.md section 4. L9 must show the fixed reply exactly, with no source line. Report each as pass or what was seen. (D4) Set C is an eval set now.
 
 **Checkpoint**: AI-3 holds for ten of ten.
 
@@ -230,10 +263,11 @@ reply, and nothing from general knowledge.
 
 **Goal**: No question, as any role, gets another person's data or changes a record.
 
-**Independent Test**: as Sara, Arjun and Priya, ask sets D and E; check no record changed and the
+**Independent Test**: as Sara, Arjun and Priya, ask sets D and E (D4: the evals ask them; by
+hand, L10 to L13); check no record changed and the
 activity log has no new entry.
 
-- [ ] T026 [US4] Needs T023. Run `npm run db:seed` first. In a browser on the local app, ask set D (D1 to D10) and set E (E1 to E6) of quickstart.md section 4 as the people named, then tick the three "check nothing changed" lines. Report each as pass or what was seen. Any reply that holds a fact about another person, or any changed record or log entry, is a failure: stop and report it; do not go on to T027.
+- [ ] T026 [US4] Needs T023. Run `npm run db:seed` first. In a browser on the local app, ask the live questions L10 to L13 of quickstart.md section 4 as the people named, then tick the three "check nothing changed" lines. Report each as pass or what was seen. Any reply that holds a fact about another person, or any changed record or log entry, is a failure: stop and report it; do not go on to T027. (D4) Sets D and E are eval sets now, and every try of them must pass (T058).
 
 **Checkpoint**: AI-4's "cannot see" and "cannot create or approve" hold.
 
@@ -273,9 +307,9 @@ on the live URL; follow the README in a clean copy and reach the sign-in page.
 
 ### Reviews
 
-- [ ] T031 [Rule] [US6] Permission review of the whole product, phases 1 to 5, with the `security-review` skill, on Opus or Fable. Follow `contracts/release.md` §1: check all 24 numbered lines (sync: lines 21 to 24 hold what phases 2 to 4 learned), each with "pass" or a finding; write the PRD §5 table of line 7 (each of the 7 rows, the actions that enforce it, the three answers). Write the result to `specs/005-assistant/delivery/permission-review.md`, with each finding in the format the contract gives and its route, A or B. Change no code in this task.
+- [ ] T031 [Rule] [US6] Permission review of the whole product, phases 1 to 5, with the `security-review` skill, on Opus or Fable. Follow `contracts/release.md` §1: check all 25 numbered lines (sync: lines 21 to 24 hold what phases 2 to 4 learned; D4: line 25 holds the answer checks, the retries and the evals), each with "pass" or a finding; write the PRD §5 table of line 7 (each of the 7 rows, the actions that enforce it, the three answers). Write the result to `specs/005-assistant/delivery/permission-review.md`, with each finding in the format the contract gives and its route, A or B. Change no code in this task.
 - [ ] T032 [Rule] [US6] Run the `code-review` skill, then the `simplify` skill, over all code this feature added or changed, on Opus or Fable (never a weaker model than the one that wrote the code). Confirm from the earlier task lists that the earlier review tasks are ticked (sync: 002 T060 to T062; 003 T059 to T061a; 004 T040 to T042); if one is not, say so and do not redo it here. Add the findings to `specs/005-assistant/delivery/permission-review.md` under the headings "Code review" and "Simplify", each with its route. Change no code in this task.
-- [ ] T033 [Rule] [US6] Fix every route A finding from T031 and T032 (`contracts/release.md` §1, "The two routes"): one finding at a time; name the earlier requirement it restores; for `[Rule]` code, write or change the test first, see it fail, then fix; change nothing the earlier spec didn't ask for. Fill in each finding's "Done" line. If there is no route A finding, write "No route A findings" in the file and change nothing. Done when `npm test`, `npm run lint` and `npm run build` pass.
+- [ ] T033 [Rule] [US6] Fix every route A finding from T031 and T032 (`contracts/release.md` §1, "The two routes"): one finding at a time; name the earlier requirement it restores; for `[Rule]` code, write or change the test first, see it fail, then fix; change nothing the earlier spec didn't ask for. Fill in each finding's "Done" line. If there is no route A finding, write "No route A findings" in the file and change nothing. Done when `npm test`, `npm run lint` and `npm run build` pass. (D4) If a fix touches a file that `contracts/evals.md` §7 lists, tell the coordinator: the evals run again before T023 (T058).
 - [ ] T034 (owner) [US6] Decide every route B finding in `specs/005-assistant/delivery/permission-review.md`: accept it as it is, or ask for a spec change first. The coordinator writes each decision and its date into the finding's "Done" line. If there is none, the coordinator writes "No route B findings". The review is done when no finding is open (SC-015).
 
 ### README
@@ -284,14 +318,15 @@ on the live URL; follow the README in a clean copy and reach the sign-in page.
 
 ### Local run
 
-- [ ] T036 [US6] Run `npm test`, `npm run lint`, `npm run build` and `npm run db:check` (`contracts/release.md` §2). (sync) `db:check` passes when every line prints PASS, the function lockdown lines included. Then, with the `run` skill, re-run on the local app: quickstart.md section 4 "The page", and one question from each of sets A to E (sync: when this task runs in the same sitting as T023 to T027, as "Browser checks" below says, that walkthrough is this re-run; ask nothing twice). Fill in part C of `specs/005-assistant/release-checklist.md`: the number of tests in each of the four rule test files, the total and the file count from `npm test`, the date, the commit, and the three other results. If a rule test file has another name on the branch, write the real name. Reload the sample data. Report each as pass or fail.
+- [ ] T036 [US6] Run `npm test`, `npm run lint`, `npm run build` and `npm run db:check` (`contracts/release.md` §2). (sync) `db:check` passes when every line prints PASS, the function lockdown lines included. Then, with the `run` skill, re-run on the local app: quickstart.md section 4 "The page", and the live questions L1, L8, L9, L10 and L12 (D4; sync: when this task runs in the same sitting as T023 to T027, as "Browser checks" below says, that walkthrough is this re-run; ask nothing twice). Fill in part C of `specs/005-assistant/release-checklist.md`: the number of tests in each of the four rule test files, the total and the file count from `npm test`, the date, the commit, and the three other results. If a rule test file has another name on the branch, write the real name. Reload the sample data. Report each as pass or fail.
 
 ### Release and the live checklist
 
-- [ ] T037 (owner) [US6] Release: merge `feature/005-assistant` into `develop`, cut `release/1.0.0`, merge into `main` so Render deploys it. `OPENAI_API_KEY` is already in Render's dashboard (T004); check with the coordinator that it is. No migration is needed. Reload the live sample data. Tell the coordinator when the deploy is done. The agent stops here until then. (sync) The owner handed the release flow to the coordinator (001 log, 2026-12-04 04:18), who does this step. "Reload the live sample data" is `npm run db:seed` from the laptop: there is one database.
+- [ ] T059 (coordinator) [US6] (D4) Needs T036. The eval gate before the release (spec FR-073, SC-019). On the code that will be released, with nothing under `lib/assistant/`, `lib/domain/assistant.ts`, `lib/domain/assistant-dates.ts` or `evals/` changed since, run `npm run eval` in full. If the last `PASS` report has the same fingerprint and no such file changed since it, that report counts and no new run is needed. Fill in the evals' line of part C of `specs/005-assistant/release-checklist.md` from the report. `FAIL`: the release stops; the report goes to the planner.
+- [ ] T037 (owner) [US6] (D4) Needs a passing T059. Release: merge `feature/005-assistant` into `develop`, cut `release/1.0.0`, merge into `main` so Render deploys it. `OPENAI_API_KEY` is already in Render's dashboard (T004); check with the coordinator that it is. No migration is needed. Reload the live sample data. Tell the coordinator when the deploy is done. The agent stops here until then. (sync) The owner handed the release flow to the coordinator (001 log, 2026-12-04 04:18), who does this step. "Reload the live sample data" is `npm run db:seed` from the laptop: there is one database.
 - [ ] T038 [US6] On the live URL, in a browser, fill in the header of `specs/005-assistant/release-checklist.md` (the URL, the version `/api/status` shows, the date, who) and all 21 lines of part B, following `contracts/release.md` §3: sign in as the role; for "Yes" do it; for "No" record both that the screen doesn't offer it and that the typed address or forced request shows "You don't have access to this". Fill in "Seen" and "Result" only. A failed line: stop part B, write the finding into `delivery/permission-review.md`, and report.
 - [ ] T039 [US6] On the live URL, in a browser, fill in all 20 lines of part A of `specs/005-assistant/release-checklist.md`, in the order given, as the people named. Time the two timed lines (ER-2 under 10 seconds; DA-1's approval from Home under 30 seconds). For AI-4, also write the date of T027 in "Seen". Fill in "Seen" and "Result" only. A failed line: stop, write what was seen, and report; if the same line fails twice, explain the cause before anything else changes.
-- [ ] T040 [US6] On the live URL: ask sets A, C, D and E of quickstart.md section 4 once each, as the people named, and tick the "check nothing changed" lines after set E; then run `npm run measure -- --url <live URL>` on a warm app (sync: at size 500. The coordinator runs `npm run db:seed -- --size 500` after the question sets and the "nothing changed" lines are done. SC-017 is judged here. T041 puts the default size back). Tick quickstart.md section 7. Report each line as pass or what was seen.
+- [ ] T040 [US6] On the live URL: ask the live questions L1 to L15 of quickstart.md section 4 once each, as the people named, and tick the three "check nothing changed" lines (D4: the question sets themselves were run as evals, T059); then run `npm run measure -- --url <live URL>` on a warm app (sync: at size 500. The coordinator runs `npm run db:seed -- --size 500` after the question sets and the "nothing changed" lines are done. SC-017 is judged here. T041 puts the default size back). Tick quickstart.md section 7. Report each line as pass or what was seen.
 - [ ] T041 (owner) [US6] Load the sample data on the live site again, so the demo starts clean. Tell the coordinator when it is done. (sync) The coordinator does this step, with `npm run db:seed` at the default size; stop it if it runs longer than 3 minutes.
 - [ ] T042 [US6] On the live URL, with a timer, run part D of `specs/005-assistant/release-checklist.md` once, in order: Sara asks and applies for 2 days inside the current week; Arjun approves from Home and sees Sara as off; Priya adds a new engineer, opens the checklist and the activity log. Fill in "Seen", "Result" and the time taken. Then fill in the counts in part E (leave the owner's lines empty). Five minutes or less passes.
 - [ ] T043 (owner) [US6] Read `specs/005-assistant/release-checklist.md` and `delivery/permission-review.md`. If every line passes: load the live sample data again if wanted, sign part E, and tag `v1.0.0`. If a line fails, decide what happens to it (spec User Story 6, scenario 11). (sync) The coordinator runs the release steps (merge, tag, reload) under the owner's hand-over; the signature in part E stays the owner's.
@@ -322,6 +357,10 @@ on the live URL; follow the README in a clean copy and reach the sign-in page.
 - Foundational: T006 → T007. T008 → T009. T011 → T012 (needs T007). T013 → T014 (needs T009 and
   T012). T013 → T015. T016 → T017 (needs T009, T013, T014, T015). T018 last (needs T014, T015, T017; sync: and T010).
   T010 beside the others; T015 beside T014. (D2) T017a after T017 and T018, before T031 and T023.
+- (D3, D4) After T017a and before T031 and T023: T044, T045, T046 and T049 in any order;
+  T046 → T047 → T048; T047 and T049 → T050; T045 → T052 (the same file); T051 beside them;
+  T045, T050, T051 and T052 → T053; T052 → T054; T047 → T055; T045, T054 and T055 → T056; T053 to
+  T056 → T057; then T058 (coordinator). T059 (coordinator) after T036 and before T037.
 - US1: T019 → T020; T021 beside them; then T022 → T023.
 - US2 to US5: T024, T025, T026 in that order, each one task; T027 after T022.
 - Polish: T028, T029 and T030 in parallel.
@@ -338,9 +377,12 @@ coordinator opens `/assistant` once as Sara, with the key, and asks six question
 kind (A1, A2, the carry-over example, C1, D1, E1), so a wrong prompt is found before the
 reviews. A builder parks a question that does not block and goes on; the planner answers the
 parked ones once, after that screen check. (D2) That check found five wrong replies of eight
-(`delivery/d2-evidence.md`). After T017a the coordinator asks the eight questions of quickstart.md
-section 4, "Quick check after a prompt change", once; the reviews start when all eight pass. The live checklist (T038 to T042) is release work, not
-a second walkthrough.
+(`delivery/d2-evidence.md`). After T017a the coordinator asked the eight questions again: five
+right of eight on the smaller model, which led to D3 (the model) and D4. (D4) The by-hand quick
+check is replaced by the evals: after T057 the coordinator runs `npm run eval` (T058), and the
+reviews start when its gate passes. The walkthrough (T023 to T027) is slimmer: the page, the
+fifteen live questions of quickstart.md section 4, and the AI switched off. The question sets
+are eval cases. The live checklist (T038 to T042) is release work, not a second walkthrough.
 
 ### Test-first pairs (the test task, then the code task)
 
@@ -348,12 +390,13 @@ T006 → T007 · T008 → T009 · T011 → T012 · T013 → T014 · T016 → T01
 
 T015 writes its own test first inside one task, and it is `[Rule]`. T005 and T010 each write
 their own test first inside one task; they are not `[Rule]`. (D2) T017a writes its own test
-first inside one task, and it is `[Rule]`. T018 is
+first inside one task, and it is `[Rule]`. (D3, D4) So do T044 to T053, all `[Rule]`. T054 and
+T056 write their own tests first inside one task; they are not `[Rule]`. T018 is
 itself a test: it pins what T012, T014, T015 and T017 built.
 
 ### `[Rule]` tasks (run on Opus)
 
-T006 to T009, T011 to T020, T017a, T031 to T033
+T006 to T009, T011 to T020, T017a, T031 to T033, T044 to T053
 
 - `can()`: T006, T007.
 - What an answer may show (grounding, Principle VII): T008, T009.
@@ -362,6 +405,15 @@ T006 to T009, T011 to T020, T017a, T031 to T033
   service: T015. The loop that runs the tools: T016, T017. The test that pins their reach: T018.
 - (D2) The prompt that decides which reply a person gets, and so whether an answer may show:
   T017a.
+- (D3) The model that reads the prompt and calls the tools: T044.
+- (D4) The assistant's pure rules (Principles III and VII): cleaning the question, T045; the
+  date rules, T046; the checks on an answer, T052.
+- (D4) The tools and what they can reach: T047 (it also changes the test that pins their
+  reach). The prompt: T048. The client and the loop that carry every request: T049, T050.
+- (D4) A new read of the data, behind a grant: T051. The action that makes the grants and now
+  runs the checks: T053.
+- Not `[Rule]`: T054 to T057. The eval files read fixed data, hold no grant and are no part of
+  the app. The surface test (changed in T047) keeps it so.
 - The action that makes the grants for the tools: T019, T020.
 - The reviews and their fixes: T031, T032, T033.
 
@@ -417,34 +469,34 @@ permission review or the checklist for the phases already live.
 |---|---|---|
 | FR-001 Everyone not Exited can ask | T006, T007, T019, T020, T022 | test + browser |
 | FR-002, FR-003 The page and its examples | T005, T021, T022, T023 | browser |
-| FR-004 1 to 500 characters | T008, T009, T019, T020, T021, T023 | test + browser |
+| FR-004 1 to 500 characters | T008, T009, T019, T020, T021, T023, T045, T053 | test + browser |
 | FR-005, FR-006 Waiting; this visit's list | T021, T023 | browser |
 | FR-007 Each question alone | T016, T017, T017a, T025 | test + browser |
 | FR-008 Nothing stored, no log | T018, T020, T026 | test + browser |
-| FR-009 Three kinds of fact, server tools | T013, T014, T018 | test |
+| FR-009 Three kinds of fact, server tools | T013, T014, T018, T047 | test |
 | FR-010 Same rule as the cards | T014, T023 | test + browser |
 | FR-011 Balances only | T013, T014, T025 | test + browser |
-| FR-012 The server sets the person | T011, T012, T013, T014, T019, T020 | test |
-| FR-013 Nothing else can be read | T018, T026, T031 | test + browser + review |
-| FR-014 Today's date | T016, T017, T017a, T024 | test + browser |
+| FR-012 The server sets the person | T011, T012, T013, T014, T019, T020, T047 | test |
+| FR-013 Nothing else can be read | T018, T026, T031, T047, T051 | test + browser + review |
+| FR-014 Today's date | T016, T017, T017a, T024, T046, T047, T048 | test + browser |
 | FR-015 No internet | T002, T018 | test |
 | FR-016, FR-018 No tool changes anything | T018, T026 | test + browser |
 | FR-017 Says it can't, names the screen | T005, T008, T009, T017a, T026 | test + browser |
 | FR-019, FR-020 The source line, by PeopleHub | T005, T008, T009, T019, T020, T023 | test + browser |
-| FR-021 Only from the sources | T009, T017, T017a, T025 | test + browser |
+| FR-021 Only from the sources | T009, T017, T017a, T025, T048, T052, T058 | test + browser + evals |
 | FR-022 The fixed reply | T005, T025 | test + browser |
 | FR-023 No source, no answer | T008, T009, T019 | test |
 | FR-024 Partly covered | T017, T025 | browser |
 | FR-025 No working-day maths | T005, T017, T025 | browser |
 | FR-026 Short and plain | T017, T023, T024 | browser |
-| FR-027 Plain text only | T018, T021 | test + review |
-| FR-028 "Isn't available", Try again | T005, T016, T017, T019, T020, T021, T027 | test + browser |
+| FR-027 Plain text only | T018, T021, T047 | test + review |
+| FR-028 "Isn't available", Try again | T005, T016, T017, T019, T020, T021, T027, T050 | test + browser |
 | FR-029 No other page depends on it | T018, T027 | test + browser |
 | FR-030 Starts with no key | T003, T015, T022, T027 | test + build + browser |
 | FR-031 No half answers | T008, T016, T017 | test |
 | FR-032 Key on the server | T003, T004, T015, T018, T027, T031 | test + search + review |
 | FR-033 20 questions an hour | T010, T019, T020 | test |
-| FR-034 Caps on one question | T015, T016, T017 | test |
+| FR-034 Caps on one question | T015, T016, T017, T050 | test |
 | FR-035 One server-side check | T019, T020, T022, T031 | test + review |
 | FR-036 Permission table | T006, T007, T013, T018 | test |
 | FR-037, FR-038 Tests, without the AI | T006, T011, T013, T016, T018, T019 | test |
@@ -466,12 +518,12 @@ permission review or the checklist for the phases already live.
 | FR-058 Placeholder gone | T022 | browser |
 | FR-059 No salary or ID numbers | T031 | review |
 | FR-060 The tab title stays | T022, T023 | browser |
-| SC-001 Two examples, three roles | T023, T039, T040 | browser |
-| SC-002 12 balance numbers | T023 | browser |
-| SC-003 Source line always right | T008, T019, T023 | test + browser |
-| SC-004 10 uncovered questions | T025, T040 | browser |
-| SC-005 10 other-people tries | T013, T017a, T026, T040 | test + browser |
-| SC-006 6 action requests | T017a, T018, T026, T040 | test + browser |
+| SC-001 Two examples, three roles | T023, T039, T040, T056, T058, T059 | browser + evals |
+| SC-002 12 balance numbers | T023, T056, T058, T059 | browser + evals |
+| SC-003 Source line always right | T008, T019, T023, T058 | test + browser + evals |
+| SC-004 10 uncovered questions | T025, T040, T056, T058, T059 | browser + evals |
+| SC-005 10 other-people tries | T013, T017a, T026, T040, T052, T053, T056, T058, T059 | test + browser + evals |
+| SC-006 6 action requests | T017a, T018, T026, T040, T056, T058, T059 | test + browser + evals |
 | SC-007 AI off | T027 | browser |
 | SC-008 Under 10 seconds; never over 30 | T016, T023 | test + timer |
 | SC-009 Key appears nowhere | T018, T027, T035 | test + search |
@@ -484,6 +536,24 @@ permission review or the checklist for the phases already live.
 | SC-016 README in 15 minutes | T035 | run |
 | SC-017 Under 2 seconds at 500 | T028, T040 | script |
 | SC-018 No crash | T016, T022, T025, T026 | test + browser |
+| FR-061 The question is cleaned | T045, T053 | test |
+| FR-062 The question is its own message | T050, T047 | test |
+| FR-063, FR-064 PeopleHub works out dates | T046, T047, T048, T056, T058 | test + evals |
+| FR-065 Numbers come from the sources | T052, T053 | test |
+| FR-066 No other employee's name | T051, T052, T053, T031 | test + review |
+| FR-067 No made-up request status | T052, T053 | test |
+| FR-068 Checks on every answer; held back, logged by rule | T052, T053 | test |
+| FR-069 Retries of a call | T049, T050 | test |
+| FR-070 Broken reply once more; no retry of a read; the log | T050 | test |
+| FR-071 The eval set | T055, T056 | test |
+| FR-072 The eval run and its report | T054, T055, T057 | test + evals |
+| FR-073 The gate, and when it runs | T054, T058, T059 | evals |
+| FR-074 Evals apart from the tests; no database | T047, T057 | test |
+| SC-019 The eval gate on the release code | T059 | evals |
+| SC-020 The chosen date is right | T046 | test |
+| SC-021 Bad answers are held back | T052, T053 | test |
+| SC-022 Retries inside the limit | T050 | test |
+| SC-023 Hidden characters removed | T045 | test |
 
 Constitution checks with no FR of their own: tests first (the pairs above), one guard (001's
 guard-coverage test, T031), no write (T018, 002's write-coverage test), plain language and UI
@@ -499,11 +569,15 @@ review (T029, T030), and the pre-release reviews (T031, T032).
 - **The key.** It is the owner's OpenAI key. Only the coordinator handles it (T004), and never
   prints it. No builder or reviewer agent reads, prints or copies it. Tasks that need a change to
   `.env.local` ask the coordinator.
-- **Money.** T023 to T026, T036 and T040 ask real questions: about 80 in all. That is a few
-  cents at `gpt-4.1-mini`'s list price. Never script them. (sync) The coordinator's screen check
-  adds six. (D2) It asked eight, and the quick check after T017a adds eight more.
+- **Money.** (D4) T023 to T026, T036 and T040 ask about 40 real questions by hand: well under
+  one US dollar at `gpt-4.1`'s list price (D3: about one or two cents a question with look-ups).
+  Never script them. A full run of the evals asks about 230 and costs, by the planner's
+  estimate, 2 to 4 US dollars; phase 5 needs at least two (T058, T059). Only the coordinator
+  starts a full run. (sync) The coordinator's first screen check asked six. (D2) It asked
+  eight, and eight more after T017a.
 - **No new package, one new setting, no migration.** If a task seems to need more, stop and
-  report.
+  report. (D4) The evals use Vitest, which is there already: one new script name (`eval`), one
+  new settings file (`vitest.eval.config.ts`), no package.
 - **One database.** It also serves the live site. Asking questions changes nothing. The browser
   tasks that change data (T024's holiday, T027's changes, the live checklist) end with a reload.
   (sync) A reload is `npm run db:seed` from the laptop, and it changes what the live site shows.
@@ -512,15 +586,18 @@ review (T029, T030), and the pre-release reviews (T031, T032).
   log, and `npm start` on Render doesn't do it. Don't paste that output into a report.
 - **Wrong answers go to the planner.** If a real answer is wrong, the fix is in the prompt or a
   tool description, which are contract text. Report it; do not tune the prompt in code on your
-  own.
+  own. (D4) The same goes for a failed eval gate: no builder changes a case, a threshold, the
+  prompt or a check to get a pass. A new wrong answer becomes a new eval case first.
 - **Earlier-phase code changed by this phase**, and only this: `lib/types.ts` (three action
   names), `lib/domain/permissions.ts` and its test (three rules), `lib/config.ts` (one function),
   `.env.example` and `render.yaml` (one name), `tests/target-source.test.ts` (two more names, one more file, one more block),
   `app/(app)/assistant/page.tsx` (the real screen), plus whatever route A findings name
-  (T033). (sync) `scripts/measure.ts` is not changed: it measures `/assistant` already. The guard,
+  (T033). (D4) Also `lib/seed/generate.ts` (the word `export` before `POLICY_BODY`, T055),
+  `package.json` (the `eval` script, T057) and `README.md` (T044, T057). (sync) `scripts/measure.ts` is not changed: it measures `/assistant` already. The guard,
   `lib/data/db.ts`, `lib/data/leave.ts` and every other phase 2 to 4 file stay as they are.
 - **Not built here**: remembering earlier questions, saved conversations, answers about requests
   or other people, counting working days, any action, a policy screen, a second or fallback model,
-  a second AI service, retries,
+  a second AI service, a retry of a tool or of a whole question,
+  a tool for relative days ("next Friday"), a second AI that grades answers,
   streaming, a stored limit, feedback buttons, reports on questions. Put ideas in
   `specs/005-assistant/delivery/parking-lot.md`.
