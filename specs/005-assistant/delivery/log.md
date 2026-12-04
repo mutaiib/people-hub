@@ -23,3 +23,7 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-05 09:3x | coordinator | ruling batch 03 Q1 | internal refusal messages of makeToolRunner kept as built (never shown to users)
 2026-12-05 09:5x | reviewer/auditor | verdict batch 03 | PASS / IN SCOPE
 2026-12-05 09:5x | coordinator | close batch 03 | CLOSE: PASS
+2026-12-05 10:0x | coordinator | batch 04 start | builder2: T001 seed, then T016-T020 (loop, prompt, surface test, action)
+2026-12-05 10:4x | coordinator | rulings batch 04+05 | Q1/Q2 the surface checks leave out test files (tests import what they test); note for the planner's final doc pass. Q3 add the 403 and AbortError tests in batch 07 (T032 code review)
+2026-12-05 11:0x | reviewer/auditor | verdict batch 04+05 | PASS / IN SCOPE
+2026-12-05 11:0x | coordinator | close batch 04+05 | CLOSE: PASS

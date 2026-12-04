@@ -48,6 +48,17 @@ const ID_PARAMETERS = new Set(["employeeId", "managerId", "requestId", "taskId",
 /** 005: every non-test .ts file under this folder is checked, if the folder exists. */
 const ASSISTANT_DIR = "lib/assistant";
 /**
+ * The assistant's files, from T018 on. Each must exist, so a deleted or renamed one fails instead
+ * of dropping out of the folder check below (contracts/permissions.md).
+ */
+const ASSISTANT_FILES = [
+  "lib/assistant/client.ts",
+  "lib/assistant/limit.ts",
+  "lib/assistant/prompt.ts",
+  "lib/assistant/run.ts",
+  "lib/assistant/tools.ts",
+];
+/**
  * The one exception, by name: tryTake(userId, nowMs) in lib/assistant/limit.ts counts questions and
  * reads no data (contracts/permissions.md).
  */
@@ -315,6 +326,12 @@ describe("a data function about one person takes no id", () => {
 });
 
 describe("no function under lib/assistant/ takes a person (005)", () => {
+  for (const file of ASSISTANT_FILES) {
+    it(`${file} exists`, () => {
+      expect(existsSync(join(ROOT, file)), `${file} is missing`).toBe(true);
+    });
+  }
+
   it("no exported function has a parameter named employeeId, managerId, taskId, requestId, userId or email", () => {
     const dir = join(ROOT, ASSISTANT_DIR);
     const files = existsSync(dir)
