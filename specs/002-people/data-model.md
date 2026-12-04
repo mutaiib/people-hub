@@ -126,7 +126,8 @@ One row per saved change. `actor_id` is the signed-in person. `entity_type` is `
 
 | Screen | Columns |
 |---|---|
-| Directory row | `id`, `full_name`, `job_title`, `status`, department `name`, manager `id` and `full_name`. At most the first 100 rows by `full_name`, then `work_email`; and with them `total`, the number of people who match (amendment B11). Neither is stored |
+| Directory, opening view (no search, no filter; amendment B12) | For each department: `id`, `name` and a count of its employees whose `status` is `onboarding` or `active`. One grouped read. The page adds the counts up for "<n> people work here". It reads no person's fields. Nothing is stored |
+| Directory row (results view: a search or filter is set) | `id`, `full_name`, `job_title`, `status`, department `name`, manager `id` and `full_name`. At most the first 50 rows by `full_name`, then `work_email`; and with them `total`, the number of people who match (amendments B11 and B12). Neither is stored |
 | Profile | `id`, `full_name`, `work_email`, `job_title`, `role`, `status`, `join_date`, `exit_date`, department `name`, manager `id` and `full_name`; direct reports: `id`, `full_name`, `job_title`, `status` |
 | Contact (self or HR) | `phone`, `emergency_contact` |
 | On leave today | ids of direct reports with an `approved` request where `start_date <= today <= end_date` |

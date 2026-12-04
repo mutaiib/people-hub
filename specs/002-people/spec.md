@@ -38,34 +38,41 @@ placeholder with real screens.
 
 ### User Story 1 - Find anyone in the directory (Priority: P1)
 
-Anyone who is signed in opens People and sees the company directory. They type part of a name or
-a work email and the list narrows. They can also narrow it by department and by status
+Anyone who is signed in opens People. The page does two jobs: find a person, and see who is in a
+team. So it opens with the search box, the number of people who work here, and the departments
+with the number of people in each. They type part of a name or a work email and see the people
+who match. They choose a department and see that team. They can also narrow the list by status
 (Onboarding, Active, Exited). Each row shows the person's name, job title, department, manager and
-status.
+status. The page does not list everyone at once (amendment B12).
 
 **Why this priority**: "one trusted directory" is the first goal in the PRD (§2). Profiles, edits
 and exits all start from this list.
 
-**Independent Test**: sign in as Sara, open People, and find Arjun by name, then by email. Narrow
-the list to one department, then to Exited.
+**Independent Test**: sign in as Sara, open People, and find Arjun by name, then by email. Choose
+one department and see its people, then choose Exited.
 
 **Acceptance Scenarios**:
 
-1. **Given** I am signed in as anyone, **When** I open People, **Then** I see a list of people
-   with name, job title, department, manager and status. If more than 100 people match, I see
-   the first 100 by name and a line that says how many match (FR-001).
-2. **Given** the directory, **When** I type "arj", **Then** I see only people whose name or work
-   email contains "arj", whatever the letter case.
-3. **Given** the directory, **When** I choose the department "Finance", **Then** I see only people
-   in Finance.
+1. **Given** I am signed in as anyone, **When** I open People with no search and no filter,
+   **Then** I see the search form, the line "<n> people work here", and "Browse by department":
+   each department with its number of people. I see no table of people (FR-001, amendment B12).
+2. **Given** the directory, **When** I search for "arj", **Then** I see a table of only the people
+   whose name or work email contains "arj", whatever the letter case. Each row has name, job
+   title, department, manager and status.
+3. **Given** the directory, **When** I choose the department "Finance", from the list on the page
+   or in the form, **Then** I see only people in Finance.
 4. **Given** the directory, **When** I choose the status "Exited", **Then** I see only Exited
    people.
 5. **Given** a search and two filters together, **When** I look at the list, **Then** every row
    matches all three.
 6. **Given** a search that matches nobody, **When** I look at the list, **Then** I see "No people
    match your search" and a way to clear the search.
-7. **Given** I have not chosen a status, **When** I open People, **Then** I see Onboarding and
-   Active people, and no Exited people.
+7. **Given** I have not chosen a status, **When** I search or choose a department, **Then** I see
+   Onboarding and Active people, and no Exited people. The numbers on the opening view count
+   Onboarding and Active people only.
+8. **Given** a search or filter that more than 50 people match, **When** I look at the list,
+   **Then** I see the first 50 by name and a line such as "Showing the first 50 of 63 people. Add
+   more to your search to narrow it down." (FR-001, amendment B12).
 
 ---
 
@@ -256,13 +263,17 @@ can't change her job title or anyone else's phone.
 - **Exiting a new hire:** their checklist tasks stay as they are. Exit changes no other record.
 - **Template edited later:** tasks already copied for a person don't change (constitution,
   Principle IV).
-- **Search text:** leading and trailing spaces are ignored. An empty search shows everyone the
-  filters allow.
+- **Search text:** leading and trailing spaces are ignored. An empty search with a filter shows
+  everyone the filters allow. An empty search with no filter shows the opening view.
 - **Large directory:** with 500 people, the directory still loads in under 2 seconds and stays
-  easy to scan. It lists the first 100 people by name and says, for example, "Showing the first
-  100 of 497 people. Search to find others." A search or filter that matches more than 100
-  people is cut the same way, with its own number. With 100 or fewer matches the list is whole
-  and nothing is cut (amendment B11).
+  easy to scan. The opening view holds no table: it shows "497 people work here" and one line
+  for each department. A search or filter that more than 50 people match shows the first 50 by
+  name and says, for example, "Showing the first 50 of 63 people. Add more to your search to
+  narrow it down." With 50 or fewer matches the list is whole and nothing is cut (amendment B12,
+  which replaces B11's 100 rows).
+- **A department with nobody in it:** it is still listed on the opening view, with "0 people".
+- **Nobody in the company:** the opening view shows the search form and "There are no people
+  yet.", with no count and no departments.
 - **"Today":** the Working or On leave status uses today's date in the company time zone.
 - **Half day today:** a person with an approved half day today shows "On leave".
 - **Data can't be loaded:** each screen shows "Something went wrong" and "Try again", as in
@@ -275,11 +286,15 @@ can't change her job title or anyone else's phone.
 **Directory**
 
 - **FR-001**: The People section MUST show a directory of employees to any signed-in person
-  [ER-2, "Anyone can search the directory"]. The directory shows at most the first 100 people
-  who match, in name order. When more than 100 match, it MUST say how many match and tell the
-  person to search for the others. Search and the filters MUST still look at everyone, so any
-  person can be found. There are no pages and no "Show more" (amendment B11; owner's decision,
-  2026-12-04).
+  [ER-2, "Anyone can search the directory"]. With no search and no filter, it MUST show the
+  search form first, then how many people work here, then every department with its number of
+  people, each a link to that department's people. This view has no table of people, and its
+  numbers count Onboarding and Active people. With a search or any filter, it MUST show the
+  people who match, in name order, at most the first 50. When more than 50 match, it MUST say
+  how many match and tell the person to add to their search. Search and the filters MUST still
+  look at everyone, so any person can be found. It is the same for every role. There are no
+  pages and no "Show more" (amendment B12; owner's direction and coordinator's decision,
+  2026-12-04. It replaces B11's 100 rows).
 - **FR-002**: Each row MUST show name, job title, department, manager and status, and MUST link to
   that person's profile [ER-2, ER-3].
 - **FR-003**: A search box MUST narrow the list to people whose name or work email contains the

@@ -18,17 +18,9 @@ type Row = {
   managerName: string | null;
 };
 
-export function DirectoryTable({
-  rows,
-  total,
-  isFiltered,
-}: {
-  rows: Row[];
-  total: number;
-  isFiltered: boolean;
-}) {
+export function DirectoryTable({ rows, total }: { rows: Row[]; total: number }) {
   if (rows.length === 0) {
-    return isFiltered ? (
+    return (
       <EmptyState
         title={DIRECTORY_TEXT.noResults}
         headingLevel={2}
@@ -38,8 +30,6 @@ export function DirectoryTable({
           </Link>
         }
       />
-    ) : (
-      <EmptyState title={DIRECTORY_TEXT.empty} headingLevel={2} />
     );
   }
 

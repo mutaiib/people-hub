@@ -8,8 +8,8 @@ import { generateCompany } from "@/lib/seed/generate";
 
 const LOADS = 5;
 const LIMIT_MS = 2000;
-// Wide enough for a profile address, "/people/" and a 36-character id.
-const ADDRESS_WIDTH = 48;
+// Wide enough for a department address, "/people?department=" and a 36-character id.
+const ADDRESS_WIDTH = 56;
 // A request that never answers must not hang the run.
 const GIVE_UP_MS = 30_000;
 
@@ -66,7 +66,13 @@ async function main() {
   const { employees } = generateCompany({ size: 150, today: "2026-01-01" });
   const meera = employees.find((employee) => employee.full_name === "Meera Iyer");
   if (!meera) throw new Error("The sample company has no Meera Iyer.");
-  const addresses = [...ADDRESSES, `/people/${meera.id}`];
+  // The department with the most people who have not exited.
+  const inDepartment = new Map<string, number>();
+  for (const { department_id, status } of employees) {
+    if (status !== "exited") inDepartment.set(department_id, (inDepartment.get(department_id) ?? 0) + 1);
+  }
+  const [largestDepartment] = [...inDepartment].sort(([, a], [, b]) => b - a)[0];
+  const addresses = [...ADDRESSES, `/people?department=${largestDepartment}`, `/people/${meera.id}`];
   const users = employees
     .filter((employee) => employee.demo_login_order !== null)
     .sort((a, b) => a.demo_login_order! - b.demo_login_order!);
