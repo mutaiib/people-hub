@@ -72,7 +72,7 @@ Run `npm run dev` and open http://localhost:3000. Tick each line.
 ### Priya, HR Admin
 
 - [ ] Sign in as Priya. Time this: open People, search "sara", open her profile, read her
-      manager's name. Under 10 seconds. (SC-001)
+      manager's name. (The 10-second timing for SC-001 is taken on the live URL, section 4.)
 - [ ] Any profile shows "Contact details", and direct reports show "Working" or "On leave".
       (FR-009, FR-010)
 - [ ] Choose "Add employee". Save the empty form. Each field shows its message, for example "Enter
@@ -118,13 +118,17 @@ Run `npm run dev` and open http://localhost:3000. Tick each line.
       link. She is sent to the sign-in list and is not on it. (US5-4)
 - [ ] Reload the sample data: `npm run db:seed`.
 
-## 4. Speed
+## 4. Speed and the 10-second search (on the live URL, after the deploy)
+
+These two are measured on the live URL only, as part of section 5 (amendment B9). The live
+server sits beside the database. The laptop's link to it is too slow to be a fair measure.
 
 1. `npm run db:seed -- --size 500`. The live site shows 500 people until step 5.
-2. `npm run build && npm start`
-3. Open `/sign-in` in the browser once, so the app is warm (as in 001 quickstart section 8).
-4. `npm run measure` in a second terminal. It passes when every address, the new People addresses
+2. Open `/sign-in` on the live URL once, so the app is warm (as in 001 quickstart section 8).
+3. `npm run measure -- --url <live URL>`. It passes when every address, the new People addresses
    included, is under 2 seconds. (SC-008)
+4. In a browser on the live URL, as Priya, starting from Home: time "Priya" line 1 of section 3
+   (find Sara and read her manager's name). Under 10 seconds. (SC-001)
 5. `npm run db:seed` to go back to 150.
 
 ## 5. On the live URL, after the release deploy
@@ -132,8 +136,8 @@ Run `npm run dev` and open http://localhost:3000. Tick each line.
 - [ ] `/api/status` shows the shipped version.
 - [ ] As Priya: search, add, edit and exit each work. (SC-002)
 - [ ] As Arjun and as Sara: no HR-only button shows, and the typed addresses are refused. (SC-007)
-- [ ] Open `/sign-in` on the live URL once, so the app is warm. Then
-      `npm run measure -- --url <live URL>` passes. (SC-008)
+- [ ] Section 4, all five steps: the speed run at 500 people (SC-008) and the timed search
+      (SC-001).
 - [ ] `npm run db:seed` at the end. The live site has no database of its own: the checks above
       changed the one database, and this puts the 150 sample people back.
 

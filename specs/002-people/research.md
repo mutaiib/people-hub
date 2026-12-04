@@ -293,6 +293,25 @@ fix is routed to phase 3's first migration. If phase 2 added a function, the fix
 come first, in phase 2's own first migration. Phase 2 adds none: it only calls
 `pg_advisory_xact_lock`, which is built into Postgres. So the fix stays with phase 3.
 
+**A time limit on every app query** (amendment B9; coordinator's decision, 002 log 2026-12-04):
+the app's database client gives up on any query after 10 seconds (`query_timeout: 10` in
+`lib/data/db.ts`, task T069). The page then shows its error screen and "Try again", and the
+connection is replaced.
+
+- Why: four times a read stayed open for minutes and the app stopped answering, once on a
+  production build on the app's own connection path (`delivery/batch-07-builder.md` 6,
+  `delivery/batch-08-builder.md` 4). The cause is not verified. Without a limit the person sees
+  a page that never finishes; with it they see the error state Principle VIII asks for.
+- Why 10 seconds: no app query should take more than a fraction of a second, and SC-008 allows a
+  whole page 2 seconds. The slowest page seen on a poor connection took 5.
+- A query that runs out of time inside `saveChange` rejects, so the transaction rolls back as a
+  whole (Principles IV and V hold). If the limit hits the `commit` itself, the person sees the
+  error and can't know whether it was saved; they look at the record before trying again.
+- It uses a setting the installed `postgres` 4.2.0 package already has. No new package.
+- What it does not do: it frees the app, but it may not end the query inside the database when
+  the network is dead. So the 3-minute rule for `npm run db:seed` stays (quickstart section 1).
+- The seed, `db:check` and `measure` make their own connections and have no such limit.
+
 ## 11. Speed
 
 **Decision**: add the new addresses to 001's `scripts/measure.ts`: `/people`,

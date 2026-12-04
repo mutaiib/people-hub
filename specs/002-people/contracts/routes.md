@@ -30,6 +30,14 @@ Words in `<angle brackets>` are filled in. `<first name>` is the first word of t
   "Something went wrong" and "Try again". Each of the four has its own `error.tsx` for this, so
   it never shows the directory's or the profile's "We can't load …" text (amendment B5). Only
   `/people` and `/people/[id]` show those two texts.
+- The database can't be reached when someone opens or reloads an address (not a move inside the
+  app) → the phase 1 app-wide screen, "Something went wrong" and "Try again", with no menu. That
+  holds for `/people` and `/people/[id]` too: the read of the signed-in person, which every
+  signed-in page starts with, fails before the page's own error screen can show
+  (`specs/001-foundation/research.md`: "The app can't reach its data | The same error screen";
+  amendment B9).
+- A query that runs out of its 10 seconds (`research.md` 10) is "something unexpected": it shows
+  the error screens above, not a page that never finishes.
 - The guard refuses → "You don't have access to this" (`<NoAccess />`), as in phase 1.
 - Not signed in → `/sign-in`, as in phase 1.
 - The People entry in the menu does not change. Its phase text in `SECTIONS` stays but is no

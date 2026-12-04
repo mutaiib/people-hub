@@ -71,6 +71,14 @@ Phase 2 uses its guard in `lib/auth/guard.ts` (`authorize`, `requireUser`, `getC
 - `TABLES` in `lib/seed/generate.ts` lists the nine tables. The seed and `db:check` use it. Phase 2
   adds no table, so it does not change.
 
+One thing phase 2 adds to 001's database client:
+
+- The app's database client gives up on any query after 10 seconds (`query_timeout: 10` in
+  `lib/data/db.ts`; amendment B9, task T069). The page then shows its error screen and "Try
+  again", and the connection is replaced. No app query should take more than a fraction of a
+  second, and SC-008 allows a whole page 2 seconds. The seed and the other scripts make their
+  own connections and have no such limit.
+
 No item is marked NEEDS CLARIFICATION. The spec's Clarifications session settled all five
 questions.
 

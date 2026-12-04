@@ -13,6 +13,8 @@ This decision comes first because the others build on it.
 Supabase's connection pooler. We do not use `supabase-js` or the Supabase Data API.
 
 - The app uses `DATABASE_URL`: the pooler in transaction mode, with prepared statements off.
+  Since phase 2 the app's client also gives up on any query after 10 seconds
+  (`query_timeout: 10`; `specs/002-people/research.md` 10, amendment B9, 002 task T069).
 - Every connection the app and the scripts open is encrypted, and checks the server before it
   sends the password. It checks the server's certificate against Supabase's public root
   certificate, kept in git at `supabase/prod-ca-2021.crt` ("Supabase Root 2021 CA", valid to

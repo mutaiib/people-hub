@@ -251,7 +251,7 @@ can't change her job title or anyone else's phone.
   either. There is never a change without its entry, or an entry without its change.
 - **HR exits herself or changes her own role:** allowed. The PRD names no rule against it. Her
   next click sends her to the sign-in list, as for any Exited person.
-- **Join date:** any calendar date, past or future.
+- **Join date:** any calendar date, past or future, with a year from 1900 to 2100.
 - **Exiting a new hire:** their checklist tasks stay as they are. Exit changes no other record.
 - **Template edited later:** tasks already copied for a person don't change (constitution,
   Principle IV).
