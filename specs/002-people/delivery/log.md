@@ -57,3 +57,8 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 06:07 | reviewer/auditor | verdict batch 05 | PASS / IN SCOPE
 2026-12-04 06:07 | coordinator | close batch 05 | CLOSE: PASS
 2026-12-04 06:07 | planner | B6 | answers to batch 05 questions; see batch-05-planner.md
+2026-12-04 06:07 | coordinator | batch 06 start | B6 catch-up, then T046-T056 (US5 exit, US6 own contact)
+2026-12-04 06:34 | builder | batch 06 end | B6 catch-up + T046-T056 ticked; 27 files green; reseeded
+2026-12-04 06:34 | coordinator | routing | Q1-Q4 → planner B7 (Q2 race on exit vs own contact save is a rule question)
+2026-12-04 06:36 | reviewer/auditor | verdict batch 06 | PASS / IN SCOPE
+2026-12-04 06:36 | coordinator | close batch 06 | CLOSE: PASS

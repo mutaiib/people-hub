@@ -157,7 +157,10 @@ Nothing else changes: leave requests, allocations and checklist tasks stay (FR-0
 
 1. Lock. Load the row for `grantedEmployeeId(grant, 'employee.edit_own_contact')`. `can()` allows
    that action only on yourself, so this is always the signed-in person. The id never comes from
-   the form.
+   the form. If the row is Exited → `formError: 'exited_read_only'` (amendment B7). The guard
+   turned an Exited person away before the lock, but HR may have exited them in between; the
+   row read under the lock is the one that counts (research 4), and an Exited record is
+   read-only (FR-018). `decideOwnContact` makes this check, as `decideEdit` does.
 2. Check `phone` and `emergency_contact`. Refuse with field errors if either is too long.
 3. `diffFields`. Nothing changed → `no_change`.
 4. Update the two columns and `updated_at`. Return `saved` with `employee.edit_own_contact`.
@@ -234,13 +237,14 @@ decideOwnContact(current: EmployeeRow, raw)
   the stored name (B6); role to Employee when
   the only reports are Exited → ok, and with 2 Active and 1 Exited → count 2 (B3); status in `raw` is
   ignored.
-- `decideExit`: `current` null → `not_found`; already Exited → `already_exited` with the first
-  name in `names.already_exited.first`; 1 and 12 reports
+- `decideExit`: `current` null → `not_found`; already Exited → `already_exited` with the full
+  name in `names.already_exited.first` (B6; `messageText` cuts the first name); 1 and 12 reports
   → `exit_has_reports` with the count; 0 reports → `set` holds `status`, `exit_date` = `today`
   and the two cleared `demo_login` fields; the log holds `demo_login_order` only when it was set.
 - `decideOwnContact`: a new phone → `set` and log hold only `phone`; nothing changed →
   `changed: false`; a phone of 31 characters → `phone_too_long`; any other key in `raw` (job
-  title, role, manager, an id) is ignored.
+  title, role, manager, an id) is ignored; `current` is Exited → `exited_read_only` with the
+  full name in `names.exited_read_only.first`, whatever `raw` holds, and no `set` (B7).
 
 Test grants in the data tests are real grants from `authorize()` (section 5, "Grants in tests").
 A cast object is refused by `assertGrant` and `grantedEmployeeId`.
@@ -250,7 +254,8 @@ A cast object is refused by `assertGrant` and `grantedEmployeeId`.
 `write.test.ts` uses): a grant for another action throws before any query; for `editEmployee`, `exitEmployee`
 and `editOwnContact`, the row loaded and updated is the grant's target and a grant whose target
 is not an employee throws; the lock is the first query; a refusal runs no `insert` or `update` and writes no log row; a save runs its writes and
-exactly one `activity_log` insert through the same handle; error `23505` on the email index
+exactly one `activity_log` insert through the same handle; `editOwnContact` when the row loaded
+under the lock is Exited → `exited_read_only`, no `update` and no log row (B7); error `23505` on the email index
 (`constraint_name` `employees_work_email_lower_key`) becomes `email_taken`; `exitEmployee` when
 the only report row loaded is Exited → the exit is saved, and when one Active and one Exited row
 are loaded → `exit_has_reports` with count 1 (B3).

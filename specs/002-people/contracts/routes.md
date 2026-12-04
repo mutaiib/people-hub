@@ -200,6 +200,9 @@ Rows: everyone the filters allow, by name. With no status chosen, Onboarding and
   <first name>'s profile".
 - When the person is already Exited: no button. Show the `already_exited` message and the same
   link.
+- If the exit action itself refuses (someone gained a report, or was exited, after the page
+  opened): show its message and the link back, and no confirmation text or button, the same as
+  the page shows for those two cases (amendment B7).
 - After the exit: go to `/people/<id>?notice=exited`. If HR exited herself, the guard then sends
   her to `/sign-in`.
 
