@@ -207,6 +207,19 @@ data was loaded today.
       person who was signed in. (US2-11, US3-15, US4-6, US6-9, FR-052)
 - [ ] Reload the sample data: `npm run db:seed`.
 
+### An Exited requester (amendment C3)
+
+Do this last: Sara can't sign in after it, until the sample data is reloaded.
+
+- [ ] As Sara, apply for one day. As Arjun, open Approvals and choose "Reject" beside it. Keep
+      that address (`/approvals/<id>/reject`). Leave Approvals open in a second tab. As Priya,
+      exit Sara. As Arjun, reload the reject address. You see "You don't have access to this"
+      and nothing about the request. In the second tab, choose "Approve" beside her row. You see
+      "You don't have access to this" and the request stays Pending.
+- [ ] As Priya, open the same reject address. The page opens. Send a comment. You see "Sara has
+      exited. This request can't be decided." (spec edge case "Requester has exited")
+- [ ] Reload the sample data again: `npm run db:seed`.
+
 ## 5. Speed
 
 SC-011 is judged on the live URL (section 6), as 002 did (002 amendment B9): the laptop's link to

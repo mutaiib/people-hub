@@ -32,6 +32,8 @@ Other tests are included only where the plan asks for them.
   from batches 04 and 06 (`delivery/c1-planner.md`)
 - **(C2)** in a task: text added by amendment C2, the answers to the parked questions from
   batches 03, 05 and 07 and the coordinator's note on date fields (`delivery/c2-planner.md`)
+- **(C3)** in a task: text added by amendment C3, the coordinator's ruling on question Q1 of
+  batch 09 (`delivery/c3-planner.md`)
 
 ## Rules for every task
 
@@ -251,7 +253,8 @@ counts one day fewer.
 - [x] T059 [Rule] Permission review with the `security-review` skill, on Opus or Fable: every new page and action calls the guard before any data function; each action re-checks with the guard; `user.id` for My leave and apply comes from `requireUser()`; no page or action passes an employee id or request id to a data function; only `lib/auth/guard.ts` imports `lib/data/leave-facts.ts`; (sync) every `generateMetadata` makes the page's own guard calls before it reads a name; a Manager is refused an Exited former report's leave; `listPendingForApprover` filters with `filterDecidable`; no read returns phone, emergency contact or email; no client component imports `lib/data/` or `lib/auth/`; nothing stores a balance or a day count. Fix real problems test-first. Report one line per finding.
 - [x] T060 [Rule] (C2) First do catch-up 1 of `delivery/c2-planner.md`, test-first on Opus: in `lib/domain/leave-decisions.test.ts`, change the null-requester cases of `decideApprove` and `decideReject` to expect `formError: 'not_found'` with no `details`, see them fail, then change the shared check in `lib/domain/leave-decisions.ts` (`contracts/changes.md` §1, `decideApprove` step 3). Change nothing else there. Then run the `code-review` skill, then the `simplify` skill, over all code in this feature, on Opus or Fable (never a weaker model than the one that wrote the code). Fix real problems; changes to `[Rule]` code stay test-first. Report one line per finding.
 - [x] T061 [Rule] Confirm Principles IV and V hold: `tests/write-coverage.test.ts` and `tests/target-source.test.ts` are green; search `app/` and `lib/` for `.begin(`, `insert into`, `update ` and `delete from` and confirm every hit is in `lib/data/write.ts` or uses the `tx` handle inside a `saveChange` call; confirm every function in `lib/data/leave-changes.ts` and `lib/data/leave-settings-changes.ts` takes the lock 7003 as its first query; (sync) read both files and confirm every `tx` query is awaited before the next one starts: no `Promise.all`, `Promise.allSettled`, `.map(` over queries, or query without `await` on `tx`; run `npm run db:check` (nine tables, no balance column); then do quickstart.md section 4, "The log", and report the counts (SC-008).
-- [ ] T062 Run `npm test`, `npm run lint`, `npm run build`, `npm run db:check` and `npm run test:race`, then every line of quickstart.md section 4 on the local app, as Sara, Arjun and Priya, with the `run` skill. (sync) This is the phase's one browser walkthrough: the lines of T018, T025, T034, T038, T041, T049 and T055 are ticked here, in one sitting (process decision, 002 log 2026-12-04 11:2x; `delivery/batch-plan.md`). Section 5 is T056's. Reload the sample data at the end. Report each box as pass or fail.
+- [ ] T061a [Rule] (C3) Catch-up 2 of `delivery/c3-planner.md`, test-first on Opus, before T062: a Manager can't open or act on the request of an Exited former report (`contracts/permissions.md`, "Exited people"; research.md 2). First the tests. In `lib/auth/guard.test.ts` add `describe("leaveRequestTarget (Exited people)")` after "employeeTarget (Exited people)", with the five named tests under "`leaveRequestTarget` (Exited people, amendment C3)" in `contracts/permissions.md`: "returns managerId null for a request of an Exited person who still has a manager"; "returns the manager's id for a request of a person who is %s, as before" (`active`, `onboarding`); "refuses Arjun %s of his Exited former report's request", "allows Arjun %s of the same request while she is Active, so the status decided it" and "allows Priya %s of the Exited person's request (the rule refuses it later, not the guard)" (each for `leave.approve` and `leave.reject`, with the real `can()`). Give the `getLeaveRequestFacts` mock's type an optional `requesterStatus`; change no existing test. Run `npm test`: the first test and the two "refuses Arjun" cases must fail because `managerId` is still Arjun's id; the others pass already and pin what must not change. Put the failing output in the report. Then the code, and only this: in `lib/data/leave-facts.ts` add `e.status as "requesterStatus"` to the one query and `requesterStatus: EmployeeStatus` to the facts type, and update the two comments that say "three facts"; in `leaveRequestTarget` in `lib/auth/guard.ts` add the one line `const managerId = facts.requesterStatus === "exited" ? null : facts.managerId;` with a comment naming the contract, as `employeeTarget` has, and return that `managerId`. The target gains no field. Do not change `can()`, `filterDecidable`, `lib/domain/`, any page, any action or any other test. `npm test`, `npm run lint` and `npm run build` must pass. The browser proof is the (C3) box in quickstart.md section 4, done in T062.
+- [ ] T062 Run `npm test`, `npm run lint`, `npm run build`, `npm run db:check` and `npm run test:race`, then every line of quickstart.md section 4 on the local app, as Sara, Arjun and Priya, with the `run` skill. (sync) This is the phase's one browser walkthrough: the lines of T018, T025, T034, T038, T041, T049 and T055 are ticked here, in one sitting (process decision, 002 log 2026-12-04 11:2x; `delivery/batch-plan.md`). Section 5 is T056's. (C3) Needs T061a. The two boxes under "An Exited requester" are ticked here too, last, because Sara can't sign in after them. Reload the sample data at the end. Report each box as pass or fail.
 - [ ] T063 (owner) Release: merge `feature/003-leave` into `develop`, cut `release/0.3.0`, merge into `main` so Render deploys it, tag `v0.3.0`, and reload the live sample data if wanted. No migration step is needed at release: the one migration (T002b) is already applied, because there is one database. The agent stops here until the owner says the deploy is done. (sync) The owner handed the release flow to the coordinator (001 log, 04:18), who does this step.
 - [ ] T064 After the deploy, do quickstart.md section 6 on the live URL: the version, the full flow as Sara and Arjun (SC-001), the three settings changes as Priya (SC-009), the refusals as Arjun and Sara (SC-010), and `npm run measure -- --url <live URL>` on a warm app at size 500 (SC-011). End with `npm run db:seed`; stop it if it runs longer than 3 minutes. Report each box as pass or fail.
 
@@ -284,7 +287,7 @@ counts one day fewer.
 - US5: T039 → T040 → T041.
 - US6: T042 → T043 → T044 → T045; T046 and T047 beside them; then T048 → T049.
 - US7: T050 → T051; T052 and T053 beside them; then T054 → T055.
-- Polish: T056, T057 and T058 in parallel → T059 → T060 → T061 → T062 → T063 (owner) → T064.
+- Polish: T056, T057 and T058 in parallel → T059 → T060 → T061 → T061a (C3) → T062 → T063 (owner) → T064.
 
 ### Browser checks (sync; process decision, 002 log 2026-12-04 11:2x)
 
@@ -375,7 +378,7 @@ in part (constitution, Principle IX).
 | FR-022 Balance check with the approval | T026, T027, T028, T029, T030, T049 | test + race test + browser |
 | FR-023 Only Pending | T026, T027, T034 | test + browser |
 | FR-024 Who, when, comment | T027, T029, T034 | test + browser |
-| FR-025 Exited requester | T026, T027, T031 | test |
+| FR-025 Exited requester | T026, T027, T031, T061a (C3) | test |
 | FR-026, FR-027 Cancel rules | T035, T036, T038 | test + browser |
 | FR-028 Confirm; own only | T003, T037, T038 | test + browser |
 | FR-029 Numbers change at once | T024, T033, T037, T034, T038 | browser |
@@ -436,7 +439,7 @@ language and UI review (T057, T058), and the pre-release reviews (T059, T060).
   changes what the live site shows until `npm run db:seed` is run again.
 - **Phase 1 and 2 code changed by this phase**, and only this: `lib/types.ts` (one action name,
   one field), `lib/domain/permissions.ts` and its test (one rule; `requestId` in test targets),
-  `lib/auth/guard.ts` and its test (three functions, and the Exited line in `employeeTarget`), `tests/target-source.test.ts` (two more
+  `lib/auth/guard.ts` and its test (three functions, and the Exited line in `employeeTarget` and, by C3, in `leaveRequestTarget`), `tests/target-source.test.ts` (two more
   checks), `app/(app)/my-leave/page.tsx`, `app/(app)/approvals/page.tsx` and
   `app/(app)/leave-settings/page.tsx` (the real screens), `app/(app)/people/[id]/page.tsx` (one
   link), `lib/data/employees.ts` and `employeeTarget` (an Exited person has no manager for

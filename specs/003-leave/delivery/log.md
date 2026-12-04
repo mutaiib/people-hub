@@ -52,3 +52,5 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 22:0x | coordinator | rulings batch 09 | Q1 fix: leaveRequestTarget clears managerId for an Exited requester, as employeeTarget does (spec 335, least privilege) → planner C3 docs, then [Rule] test-first in batch 10; Q2 (re-check decider under lock), Q3 (end_before_start live text), Q4 (reject page exited message) → parking lot: small race window or cosmetic, refusals already safe
 2026-12-04 22:2x | reviewer/auditor | verdict batch 09 | PASS / IN SCOPE
 2026-12-04 22:2x | coordinator | close batch 09 | CLOSE: PASS
+2026-12-04 22:4x | planner | C3 | leaveRequestTarget clears managerId for an Exited requester (getLeaveRequestFacts returns status); new T061a [Rule] first in batch 10; 2 walkthrough boxes; Q2-Q4 parked
+2026-12-04 22:4x | coordinator | decision | accept C3 (status column in facts so the guard test can fail first)

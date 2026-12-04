@@ -208,7 +208,10 @@ Steps 3 to 5 stop at the first refusal.
 3. `requester` null → `formError: 'not_found'`, with no `details` (amendment C2: there is no
    name for the "has exited" message; every request points at an employee row and no employee
    is ever deleted, so this is a guard). `requester.status` is `exited` →
-   `formError: 'requester_exited'`, with `details.firstName`.
+   `formError: 'requester_exited'`, with `details.firstName`. (C3) After amendment C3 only an
+   HR Admin reaches this refusal, or a Manager whose report exits between the guard and the
+   save; the guard refuses a Manager before that (`contracts/permissions.md`, "Exited people").
+   The step and its tests do not change.
 4. `request.employeeId === ctx.deciderId` → `formError: 'no_access'` (the guard and the database
    refuse this too; the rule is the third check).
 5. `allocatedDays` for the request's type and year. If not null: `balance` for that type and
@@ -550,8 +553,9 @@ about one person or one request takes **no id**: it reads it from the grant.
   "available" there opens nothing new.
 - None of these returns phone, emergency contact or email.
 - And one grant-free read in `lib/data/leave-facts.ts`, used only by the guard:
-  `getLeaveRequestFacts(id)` → `{ requestId, employeeId, managerId }` or null
-  (`contracts/permissions.md`).
+  `getLeaveRequestFacts(id)` → `{ requestId, employeeId, managerId, requesterStatus }` or null
+  (`contracts/permissions.md`). `requesterStatus` is the requester's `employees.status`
+  (amendment C3): one more column in the same query, no new query.
 
 No tests are required for the read functions beyond `tests/target-source.test.ts`. Their maths is
 in the tested pure functions, and the browser tasks check what they return.

@@ -27,11 +27,29 @@ history stays readable by HR").
 - Effect: a Manager gets "no" for `leave.view` on an Exited former report. An HR Admin still gets
   "yes" for anyone. The person themselves can't sign in. No phase 2 answer changes: `leave.view`
   is the only rule that reads `managerId` on an employee target.
-- `leaveRequestTarget()` does **not** do this. A request of an Exited person is refused by the
-  rule (`requester_exited`, `contracts/changes.md` §1), and it is not in the Approvals list.
+- `leaveRequestTarget()` does the same (amendment C3; coordinator ruling on batch 09, Q1).
+  `getLeaveRequestFacts(id)` also returns the requester's status, as `requesterStatus`.
+  `leaveRequestTarget()` returns `managerId: null` when that status is `exited`. Nothing else in
+  it changes: the target keeps its four fields and holds no status. `can()` does not change.
+- Effect: a Manager gets "no" for `leave.approve` and `leave.reject` on an Exited former
+  report's request. So the reject page (`/approvals/<id>/reject`) shows "You don't have access
+  to this" and shows nothing about the request, and the approve and reject actions return the
+  `no_access` form error. Nothing is saved and no log row is written
+  (`contracts/routes.md`, "The guard refuses").
+- An HR Admin is not affected: the HR rule is "All, never self" and does not read `managerId`.
+  For an HR Admin the request is still refused by the rule (`requester_exited`,
+  `contracts/changes.md` §1). `leave.cancel` is not affected: it is "Self only" and reads
+  `employeeId`. `filterDecidable` is not affected: the Approvals list already leaves out
+  requests of Exited people before it filters (research 3).
+- Why: spec edge case "Requester has exited" ("A Manager no longer sees an Exited former
+  report's leave"), and least privilege. Before C3 this contract said `leaveRequestTarget()`
+  did **not** clear the manager, because the rule refuses the decision anyway. That left the
+  reject page open: a former Manager who knew a request's id could read the first name, leave
+  type, dates and reason (batch 09, findings F1 and CR1).
 
 This changes phase 2 code (`lib/data/employees.ts`, `employeeTarget` in `lib/auth/guard.ts`), in
-`[Rule]` tasks, test first (T005, T006).
+`[Rule]` tasks, test first (T005, T006). The C3 change to `lib/data/leave-facts.ts` and
+`leaveRequestTarget` is phase 3 code, in one `[Rule]` task, test first (T061a, batch 10).
 
 ## The six leave actions (unchanged from 001)
 
@@ -75,11 +93,14 @@ after `leave.view`.
 2. Returns null if `requestId` is not a UUID. It tests with `UUID_PATTERN` from
    `lib/domain/sign-in.ts`, as `employeeTarget` does; no second pattern.
 3. Calls `getLeaveRequestFacts(requestId)` (`lib/data/leave-facts.ts`, no grant, guard only). It
-   returns `{ requestId, employeeId, managerId }` or null. Returns null if there is no such
+   returns `{ requestId, employeeId, managerId, requesterStatus }` or null (amendment C3 added
+   `requesterStatus`, the status of the person who asked). Returns null if there is no such
    request.
 4. Otherwise returns `{ kind: 'leave_request', requestId, employeeId, managerId }`, all three
-   taken from the facts. The `requestId` is the id as stored, never the text that was typed, so
-   letter case can't matter (002 amendment B1).
+   ids taken from the facts. The `requestId` is the id as stored, never the text that was typed,
+   so letter case can't matter (002 amendment B1). (C3) `managerId` is null when
+   `requesterStatus` is `exited` ("Exited people" above). The status itself is not put in the
+   target.
 
 It never calls `can()`. The caller passes the target to `authorize()`.
 
@@ -167,6 +188,24 @@ Write them first and see them fail (Principle III).
   facts with status `active` or `onboarding` → the manager's id, as before; facts with no status
   (the existing tests) → as before. With the real `can()`: Arjun and `leave.view` on a target
   made for his Exited former report → `authorize` refuses; Priya → allowed.
+- `leaveRequestTarget` (Exited people, amendment C3; T061a). A new block,
+  `describe("leaveRequestTarget (Exited people)")`, placed after "employeeTarget (Exited
+  people)". The facts are Sara's request with `managerId` Arjun and `requesterStatus: 'exited'`.
+  The tests, by name:
+  - "returns managerId null for a request of an Exited person who still has a manager": the
+    target equals `{ kind, requestId, employeeId, managerId: null }` exactly, so it also proves
+    no status field is added.
+  - "returns the manager's id for a request of a person who is %s, as before", for `active` and
+    `onboarding`.
+  - "refuses Arjun %s of his Exited former report's request", for `leave.approve` and
+    `leave.reject`, with the real `can()`: `authorize` gives `ok: false`.
+  - "allows Arjun %s of the same request while she is Active, so the status decided it", for the
+    same two actions.
+  - "allows Priya %s of the Exited person's request (the rule refuses it later, not the
+    guard)", for the same two actions.
+  Facts with no `requesterStatus` (every existing test, and the mocks in
+  `lib/data/leave-changes.test.ts` and `lib/data/leave-settings-changes.test.ts`) → as before,
+  so no existing test changes. The mock's type gains an optional `requesterStatus`.
 - A grant from `authorize('leave.approve', target)` holds a frozen target with the same
   `requestId`.
 - `filterDecidable`: as Arjun (Manager), from rows for a direct report, his own request, a

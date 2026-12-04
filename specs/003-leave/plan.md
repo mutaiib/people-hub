@@ -297,10 +297,10 @@ lib/
 │   ├── leave-decisions.ts            + decideApply, decideApprove, decideReject, decideCancel (+ test)
 │   └── leave-settings.ts             + Settings input checks, makeCode, the six decide functions (+ test)
 ├── auth/
-│   └── guard.ts                      ~ leaveRequestTarget, grantedLeaveRequestId, filterDecidable; employeeTarget gives an Exited person no manager (+ its test file)
+│   └── guard.ts                      ~ leaveRequestTarget, grantedLeaveRequestId, filterDecidable; employeeTarget and (C3) leaveRequestTarget give an Exited person no manager (+ its test file)
 └── data/
     ├── employees.ts                  ~ getEmployeeFacts() also returns the status; its comment counts five grant-free reads
-    ├── leave-facts.ts                + getLeaveRequestFacts() (grant-free, guard only)
+    ├── leave-facts.ts                + getLeaveRequestFacts() (grant-free, guard only; C3: also returns the requester's status)
     ├── leave.ts                      + The read functions
     ├── leave-changes.ts              + applyForLeave, approveLeave, rejectLeave, cancelLeave (+ test)
     ├── leave-settings-changes.ts     + The six settings changes (+ test)
@@ -328,7 +328,7 @@ No constitution violation. Five points are recorded so nobody is surprised:
 
 | Point | Why it is needed | Simpler choice turned down |
 |---|---|---|
-| A fifth grant-free read, `getLeaveRequestFacts()` | `can()` needs who asked and who their manager is before any grant exists. It returns three ids, and only the guard calls it. Same reason as 002's fourth | Passing the requester's id from the page: the page would be trusted with the facts `can()` depends on |
+| A fifth grant-free read, `getLeaveRequestFacts()` | `can()` needs who asked and who their manager is before any grant exists. It returns three ids and the requester's status (C3), and only the guard calls it. Same reason as 002's fourth | Passing the requester's id from the page: the page would be trusted with the facts `can()` depends on |
 | Phase 1 code changes: `requestId` on the `leave_request` target, one action name | A grant must name the one request it was given for (002 research 2a). `can()` ignores the new field; no answer changes | A request id argument on approve, reject and cancel: one wrong argument would decide someone else's request |
 | A test that writes to the shared database (`npm run test:race`) | SC-007 and PRD §6 are about two approvals at the same moment. Only a real database can show that. It runs on request, deletes nothing (it never deletes an activity log row), ends by reloading the sample data, and `npm test` skips it. It lives in `lib/data/` because lint lets only that folder import the database client | Unit tests only: they prove the rule, not the lock |
 | A migration in a phase that changes no table (`<timestamp>_function_lockdown.sql`) | 001's code review found that a function added later could be run through the Data API, because every role gets that right through PUBLIC (CR9), and that `service_role` keeps rights on later objects (CR9b). Routed to this phase by the coordinator. It only removes rights | Leaving it for the first phase that adds a function: the gap would open the moment that function is created, and `db:check` passes today only because there is nothing to check |

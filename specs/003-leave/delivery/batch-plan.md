@@ -2,7 +2,7 @@
 
 **Who**: planner (Fable) | **When**: 2026-12-04 | **Proposal for the coordinator. Not committed.**
 
-66 tasks. 34 are `[Rule]` (Opus, test-first, small batches). 32 are not (Sonnet, up to about 12 a
+67 tasks (66, and T061a added by amendment C3). 35 are `[Rule]` (Opus, test-first, small batches). 32 are not (Sonnet, up to about 12 a
 batch). This follows the process decision in the 002 log (2026-12-04 11:2x).
 
 ## Rules for every batch
@@ -33,11 +33,12 @@ batch). This follows the process decision in the 002 log (2026-12-04 11:2x).
 | 07 | T023, T024, T031, T032, T033, T037, T046, T047, T048, T052, T053, T054 | 12 | screens | Every remaining read, component, page and action for US2, US3, US4, US6 and US7, with their tab titles and nine `error.tsx` files. Order inside: T023, T024; T031 to T033; T037; T046 to T048; T052 to T054. Coordinator screen check after; then the planner's one round of answers |
 | 08 | T056, T057, T058 | 3 | polish | Measure addresses (times reported, judged on live), plain-language pass, UI review. Can run side by side |
 | 09 | T059, T060, T061 | 3 | `[Rule]` | Permission review, code review and simplify, Principles IV and V. On Opus or Fable |
-| 10 | T062 with T018, T025, T034, T038, T041, T049, T055 | 8 | walkthrough | The four commands, `npm run test:race`, then quickstart section 4 once, as Sara, Arjun and Priya. Fixes found here go back through reviewer and auditor; a fix to `[Rule]` code is test-first on Opus |
+| 10 | T061a, then T062 with T018, T025, T034, T038, T041, T049, T055 | 9 | `[Rule]` catch-up, then walkthrough | (C3) First T061a on Opus, test-first: the guard tests, their failing output, then the facts column and the one guard line (`delivery/c3-planner.md`). Then the four commands, `npm run test:race`, then quickstart section 4 once, as Sara, Arjun and Priya. Fixes found here go back through reviewer and auditor; a fix to `[Rule]` code is test-first on Opus |
 | release | T063, T064 | 2 | coordinator | `release/0.3.0` → `main` → live checks, speed at size 500 on the live URL (SC-011), `v0.3.0` → `develop` |
 
 10 batches and the release: 34 `[Rule]` tasks in 6 batches (3 to 8 each; batch 01 also holds the
-check T001), and 29 other tasks in 4 batches (3 to 12 each) plus the 2 release tasks.
+check T001), and 29 other tasks in 4 batches (3 to 12 each) plus the 2 release tasks. Amendment
+C3 adds one more `[Rule]` task, T061a, at the start of batch 10.
 
 ## Why this order
 

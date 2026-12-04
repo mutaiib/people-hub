@@ -45,7 +45,8 @@ functions. It calls `assertGrant` first, so only a grant `authorize()` made gets
 Approve, reject and cancel take **no request id**: they act on the request in the grant.
 
 It reads through one new grant-free function, `getLeaveRequestFacts(id)` in
-`lib/data/leave-facts.ts`, which returns three ids and nothing else.
+`lib/data/leave-facts.ts`, which returns three ids and the requester's status (amendment C3),
+and nothing else.
 
 **Why**: this is 002's rule ("a grant carries its target", 002 research 2a) applied to requests.
 A grant to approve Sara's request can't approve anyone else's, because there is no id argument to
@@ -64,6 +65,28 @@ exists. Only `lib/auth/guard.ts` may call it, and only after `requireUser()`.
 amendment B3). `employeeTarget()` now gives an Exited person `managerId: null`, so a Manager
 can't open an Exited former report's leave. `getEmployeeFacts` returns the status for that. This
 is phase 2 code too (`contracts/permissions.md`, "Exited people").
+
+**Exited people and request targets (amendment C3)**: `leaveRequestTarget()` does the same. It
+gives the request of an Exited requester `managerId: null`, as `employeeTarget()` does for the
+person. `getLeaveRequestFacts` returns the requester's status for that. So a Manager can't open
+the reject page of an Exited former report's request, and can't approve or reject it: the guard
+says no before any data is read. An HR Admin is not affected, and still gets the rule's
+`requester_exited` refusal.
+
+*Why*: the first version of this section left the request target alone, because the rule
+refuses the decision anyway and the Approvals list leaves such requests out. Batch 09's reviews
+found what that missed (F1, CR1): the reject page reads the request before any rule runs, so a
+former Manager who knew the id could still see the first name, leave type, dates and reason.
+The spec's edge case says a Manager no longer sees an Exited former report's leave. One
+meaning of "direct report" for both target kinds is also simpler to reason about.
+
+*What changes for a Manager*: with Approvals open while the person exits, "Approve" now answers
+"You don't have access to this" instead of "<first name> has exited. This request can't be
+decided." Both refuse and save nothing.
+
+*Turned down*: a check in the reject page (a rule outside `can()`); clearing the manager in the
+query of `getLeaveRequestFacts` (the rule would sit in SQL, where no guard test could see it
+fail first); leaving it (Q1's finding stands).
 
 *Turned down*: a check in the page (a rule outside `can()`); a status field on the target (every
 `can()` rule and test would change); leaving it (the profile would offer "View leave" to a
