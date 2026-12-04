@@ -37,9 +37,10 @@ if it is not so.
 | 05 | T022, T023, T024, T025, T026, T027, T031, T032, T033, T034, T035 | 11 | screens | US3 Home and US4 Activity log. Two chains that can run side by side: Home (T022, T023; then T024, T025, T026; then T027) and the log (T031; T032; T033, T034; then T035). The Home parts go in `app/(app)/_home/`. Coordinator screen check after; then the planner's one round of answers |
 | 06 | T037, T038, T039 | 3 | polish | The measure address (times reported, judged on live), plain-language pass, UI and dataviz review. Can run side by side |
 | 07 | T040, T041, T042 | 3 | `[Rule]` | Permission review, code review and simplify, Principles IV and V. On Opus or Fable. T040 also adds the last two file names to the target-source test |
-| 08 | T043 with T013, T019, T028, T036 | 5 | walkthrough | The four commands, then quickstart sections 3 and 4 once, as Kabir, Sara, Arjun, Priya and Meera. Fixes found here go back through reviewer and auditor; a fix to `[Rule]` code is test-first on Opus |
+| 08 | (E2) T042a first; then T043 with T013, T019, T028, T036 | 6 | `[Rule]`, then walkthrough | (E2) T042a on Opus, test-first, reviewed before the walkthrough: an Exited new hire's task target has no manager. Then the four commands, then quickstart sections 3 and 4 once, as Kabir, Sara, Arjun, Priya and Meera. Fixes found here go back through reviewer and auditor; a fix to `[Rule]` code is test-first on Opus |
 | release | T044, T045 | 2 | coordinator | `release/0.4.0` → `main` → live checks, speed at size 500 on the live URL (SC-012), `v0.4.0` → `develop` |
 
+(E2) T042a adds one `[Rule]` task, in batch 08: 46 tasks, 18 of them `[Rule]`. Before E2:
 8 batches and the release: 17 `[Rule]` tasks in 4 batches (2 to 8 each; batch 01 also holds the
 check T001), and 25 other tasks in 4 batches (3 to 11 each) plus the 2 release tasks.
 

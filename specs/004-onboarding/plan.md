@@ -95,6 +95,8 @@ Found by the sync check against the code as built (`delivery/sync-check-planner.
 - **An Exited person is no longer anyone's direct report** (002 amendment B3). 003 put this in
   the guard: `employeeTarget()` gives an Exited person `managerId: null`. So a Manager gets no
   `onboarding.view` for an Exited former report (`contracts/permissions.md`, "Exited people").
+  (E2) `onboardingTaskTarget()` does the same, as 003's `leaveRequestTarget()` does as built, so
+  the former Manager gets no `onboarding.complete_task` either.
 - **A change decides on rows read under its lock** (002 amendment B7). `completeTask` reads the
   task, the new hire's status and the other tasks after it takes the people lock.
 - **The database client gives up on any query after 10 seconds** (`query_timeout: 10` in
@@ -344,7 +346,7 @@ No constitution violation. Five points are recorded so nobody is surprised:
 | Point | Why it is needed | Simpler choice turned down |
 |---|---|---|
 | Principle VI read as "stored as data", with no template screen | The owner's answer to Q1. PRD §4.3 and §5 name no template editor, and `can()` must match §5 | A template screen: a permission with no §5 row, so a PRD change first |
-| A sixth grant-free read, `getOnboardingTaskFacts()` | `can()` needs the task's owner, the new hire and their manager before any grant exists. It returns four values, and only the guard calls it. Same reason as the fourth and fifth | Passing the owner from the page: the page would be trusted with the facts `can()` depends on |
+| A sixth grant-free read, `getOnboardingTaskFacts()` | `can()` needs the task's owner, the new hire and their manager before any grant exists. It returns four values, and (E2) the new hire's status as a fifth, and only the guard calls it. Same reason as the fourth and fifth | Passing the owner from the page: the page would be trusted with the facts `can()` depends on |
 | Phase 1 code changes: one case added to `onboarding.complete_task`, `taskId` on the target, six action names | Q2 (a new hire with no manager must be able to finish), and a grant must name the one task it was given for (002 research 2a) | A task id argument on `completeTask`: one wrong argument would complete someone else's task |
 | Six new actions for one phase | Each read needs a grant for its own action (002 research 1). Each is a row of spec FR-031 | Opening Home's data with the `home` section grant: a section grant would then open leave and onboarding data |
 | No real-database race test for the last two tasks | 003 proved the lock pattern on the shared database. A second race test would write to the live site's data again. Unit tests cover the rule and the lock order; quickstart 3 checks the data | A race test: more writes to the one database for a rule with no money attached |

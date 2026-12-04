@@ -28,6 +28,9 @@ const APPLY_FOR_LEAVE = "/my-leave/apply";
 // Sara's leave, loaded only as the two sign-in users who may open it. One row with a short name.
 const SARAS_LEAVE = "/people/<Sara's id>/leave";
 const SARAS_LEAVE_READERS = ["Priya Nair", "Arjun Mehta"];
+// Kabir's checklist (004 research.md section 12), loaded only as the three who may open it.
+const KABIRS_CHECKLIST = "/onboarding/<Kabir's id>";
+const KABIRS_CHECKLIST_READERS = ["Priya Nair", "Arjun Mehta", "Kabir Das"];
 
 /** Loads one address and returns the time until the whole answer has arrived. */
 async function load(base: URL, path: string, cookie: string): Promise<number> {
@@ -76,6 +79,8 @@ async function main() {
   if (!meera) throw new Error("The sample company has no Meera Iyer.");
   const sara = employees.find((employee) => employee.full_name === "Sara Khan");
   if (!sara) throw new Error("The sample company has no Sara Khan.");
+  const kabir = employees.find((employee) => employee.full_name === "Kabir Das");
+  if (!kabir) throw new Error("The sample company has no Kabir Das.");
   const today = todayInZone(process.env.COMPANY_TIME_ZONE || "Asia/Kolkata", new Date());
   const nextYearLeave = `/my-leave?year=${parseYear(undefined, today).nextYear}`;
   // The department with the most people who have not exited.
@@ -95,8 +100,8 @@ async function main() {
     .filter((employee) => employee.demo_login_order !== null)
     .sort((a, b) => a.demo_login_order! - b.demo_login_order!);
 
-  console.log(`Measuring ${base.origin}: ${addresses.length + 2} addresses, ${users.length} users, ${LOADS} loads each.`);
-  const times = new Map<string, number[]>([...addresses, OWN_PROFILE, SARAS_LEAVE].map((path) => [path, []]));
+  console.log(`Measuring ${base.origin}: ${addresses.length + 3} addresses, ${users.length} users, ${LOADS} loads each.`);
+  const times = new Map<string, number[]>([...addresses, OWN_PROFILE, SARAS_LEAVE, KABIRS_CHECKLIST].map((path) => [path, []]));
   for (const user of users) {
     const cookie = `ph_session=${signSession(user.id, secret)}`;
     for (const path of addresses) {
@@ -105,6 +110,9 @@ async function main() {
     for (let i = 0; i < LOADS; i++) times.get(OWN_PROFILE)!.push(await load(base, `/people/${user.id}`, cookie));
     if (SARAS_LEAVE_READERS.includes(user.full_name)) {
       for (let i = 0; i < LOADS; i++) times.get(SARAS_LEAVE)!.push(await load(base, `/people/${sara.id}/leave`, cookie));
+    }
+    if (KABIRS_CHECKLIST_READERS.includes(user.full_name)) {
+      for (let i = 0; i < LOADS; i++) times.get(KABIRS_CHECKLIST)!.push(await load(base, `/onboarding/${kabir.id}`, cookie));
     }
   }
 

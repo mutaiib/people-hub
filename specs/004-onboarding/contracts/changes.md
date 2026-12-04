@@ -290,7 +290,8 @@ it reads it from the grant.
 
 ### `lib/data/onboarding-facts.ts`
 
-`getOnboardingTaskFacts(id)` → `{ taskId, owner, employeeId, managerId }` or null. One query:
+`getOnboardingTaskFacts(id)` → `{ taskId, owner, employeeId, managerId, hireStatus }` or null
+((E2) `hireStatus` is the new hire's `employees.status`, from the same join). One query:
 `onboarding_tasks` joined to `employees` on the new hire, `where employee_id is not null`. No
 grant. Only the guard calls it (`contracts/permissions.md`).
 

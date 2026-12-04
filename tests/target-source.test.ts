@@ -33,6 +33,8 @@ const PER_PERSON_FILES = [
   "lib/data/leave-changes.ts",
   "lib/data/onboarding.ts",
   "lib/data/onboarding-changes.ts",
+  "lib/data/home.ts",
+  "lib/data/activity.ts",
 ];
 /**
  * 003 adds requestId: a data function about one request gets its id from grantedLeaveRequestId().

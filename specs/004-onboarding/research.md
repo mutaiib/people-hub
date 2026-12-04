@@ -47,20 +47,21 @@ field `taskId`. A new helper, `grantedTaskId(grant, …actions)`, hands the id t
 function. `completeTask` takes **no task id**.
 
 As built in 003 (sync check): `leaveRequestTarget` tests the id with `UUID_PATTERN`, returns the
-ids as stored (002 amendment B1), and keeps the requester's `manager_id` as stored whatever
-their status. `grantedLeaveRequestId` calls `assertGrant` first, so a forged or copied grant
+ids as stored (002 amendment B1), and (E2: as built since 003 amendment C3) gives the request
+of an Exited requester no manager. `grantedLeaveRequestId` calls `assertGrant` first, so a forged or copied grant
 hands out no id. `onboardingTaskTarget` and `grantedTaskId` do the same.
 
 **Exited people.** 003 changed `employeeTarget()`: an Exited person has no manager in their
 target (002 amendment B3). Phase 4 inherits this for `onboarding.view`: a Manager can't open the
-checklist of an Exited former report; an HR Admin can. `onboardingTaskTarget()` keeps the manager
-as stored, as `leaveRequestTarget()` does, so a click on an Exited new hire's task is answered by
-the rule with "<first name> has left the company…", not by "You don't have access to this".
+checklist of an Exited former report; an HR Admin can. (E2) `onboardingTaskTarget()` gives an
+Exited new hire no manager either, as `leaveRequestTarget()` does as built. So a former Manager
+who posts "Mark as done" gets "You don't have access to this". An HR Admin passes the guard and
+is answered by the rule with "<first name> has left the company…".
 `can()` does not change (`contracts/permissions.md`, "Exited people").
 
 It reads through one new grant-free function, `getOnboardingTaskFacts(id)` in
-`lib/data/onboarding-facts.ts`. It returns the task id, its owner, the new hire's id and their
-manager's id, and nothing else.
+`lib/data/onboarding-facts.ts`. It returns the task id, its owner, the new hire's id, their
+manager's id and (E2) the new hire's status, and nothing else.
 
 **Why**: 002's rule "a grant carries its target" (002 research 2a), applied to tasks. Reading the
 manager at the moment of the click gives the spec's edge case "the person's manager at the moment

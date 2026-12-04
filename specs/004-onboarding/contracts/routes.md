@@ -44,7 +44,8 @@ screens of the form and confirm pages").
   Its props are `error` and `retry`. "Try again" is `COMMON_TEXT.tryAgain`.
 - Phase 4 has no form page and no confirm page, so it needs no file like
   `app/(app)/people/new/error.tsx`.
-- A part of Home that fails is caught by the part's own boundary, not by an `error.tsx`.
+- A part of Home that fails is caught by the part's own boundary, not by an `error.tsx`. (E2) So
+  is an unexpected error from "Approve" in part 1 ("Actions" below).
 
 ## Browser tab titles
 
@@ -445,16 +446,21 @@ Server actions. Each one checks with the guard again, whatever the page did.
 |---|---|---|---|---|
 | `approveFromHomeAction(requestId, prevState, formData)` | `/` | `leaveRequestTarget(requestId)`, `authorize('leave.approve', target)` | 003's `approveLeave(grant, now)` | `/?notice=approved` |
 
-- The guard refuses → the action returns the `no_access` form error. Nothing is saved.
+- The guard refuses → the action returns the `no_access` form error. Nothing is saved. (E2) That
+  is also the answer to a former Manager who posts "Mark as done" for a task of an Exited former
+  report (`contracts/permissions.md`, "Exited people").
 - `onboardingTaskTarget` returns null → `task_not_found`. `leaveRequestTarget` returns null →
   003's `not_found`.
 - The change function returns a refusal → the action returns its key and `details`.
 - No action passes an employee id, a task id or a request id to a change function.
 - Each action calls `revalidatePath('/', 'layout')` before it redirects, so Home, Onboarding, the
   menu and the profile all show the change.
-- Something unexpected → the error screen of the page the button is on ("Error screens" above).
-  On Home that is the phase 1 screen, "Something went wrong" and "Try again". 003's Approvals
-  works the same way.
+- Something unexpected from "Mark as done" → the error screen of the page the button is on
+  ("Error screens" above).
+- (E2) Something unexpected from "Approve" on Home → it shows inside "Waiting for your approval",
+  not on the phase 1 screen: "Something went wrong" and a button "Try again", the same words a
+  part shows when it can't load. The part's own boundary catches it, so the other parts stay on
+  screen. (On 003's Approvals page the same error still shows the phase 1 screen.)
 - `approveFromHomeAction` returns 003's `DecisionState` (`app/(app)/approvals/actions.ts`), so
   003's `<ApproveButton>` can show its message. `completeTaskAction` exports its own state type
   in the same shape: `{ formError?: OnboardingMessageKey; details?: { fullName?: string } }`.

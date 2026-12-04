@@ -12,3 +12,19 @@
 - 2026-12-04 | builder (batch 03, Opus subagent) | `lockPeople` (key 7002) is written in both `people-changes.ts` and `onboarding-changes.ts` | One shared helper would keep the key in one place
 - 2026-12-04 | builder (batch 05) | "Set days for everyone" in the log reads "had 1 days" when the old value was 1 | The contract writes "had <value> days"; a "1 day" form needs a contract change first
 - 2026-12-04 | builder (batch 05) | A log page past the end with no filter shows "No activity yet" although older pages exist (only by typing the address) | A contract change could give it its own line
+- 2026-12-04 | builder (batch 06, T039) | "Mark as done" is read out as "Mark <title> as done", so the spoken name does not hold the visible words in one piece (WCAG 2.5.3, label in name) | "Mark as done: <title>" would. The words are in the contract, so a contract change first
+- 2026-12-04 | builder (T041, Opus subagent) | `/onboarding/[id]` reads the checklist in `generateMetadata` and again in the page | One `cache()` keyed on the address id (each guard call makes a new grant) would halve the queries; SC-012 is judged on live (T045)
+- 2026-12-04 | builder (T041, Opus subagent) | A valid actor id that never acted leaves "Who did it" empty while the filter is on | Drop it, or add an option for it. A contract line first
+- 2026-12-04 | builder (T041, Opus subagent) | `PERSON_KEYS` is written in both `lib/data/activity.ts` and `components/activity/describe.ts`, and both split the "typeId:year" id by hand | Export both from `lib/domain/activity.ts`, so a new person key can't show as "Unknown person"
+- 2026-12-04 | builder (T041, Opus subagent) | `LOG_KINDS` is `string[]`, so `KIND_LABELS` and `LogEntry.action` have no compile-time check | Write it `as const` with a `LogKind` type
+- 2026-12-04 | builder (T041, Opus subagent) | `activity_log` has no `actor_id` index; `listLogActors` and the "Who did it" filter scan the log | Small now, grows with use. A migration, so a plan change first
+- 2026-12-04 | builder (T041, Opus subagent) | `approveFromHomeAction` copies 003's `approveLeaveAction` except for the redirect | One shared step would keep a guard fix in one place. Changes a 003 file
+- 2026-12-04 | builder (T041, Opus subagent) | Home's approvals table copies 003's `ApprovalsTable` markup | A column prop on `ApprovalsTable` could serve both. Changes a 003 component
+- 2026-12-04 | builder (T041, Opus subagent) | When "Mark as done" shows is worked out in two pages and in the `listMyTasks` SQL | The reads could return a `canComplete` flag per task
+- 2026-12-04 | builder (T041, Opus subagent) | The three new guard filters copy `filterDecidable`, and `onboarding.view` repeats `leave.view` in `can()` | Merge when a [Rule] task next changes those files
+- 2026-12-04 | builder (T041, Opus subagent) | `employeeStatusLabel` in `components/onboarding/text.ts` has no caller | T002 names it, so a tasks change first
+- 2026-12-04 | builder (T041, Opus subagent) | Each Home part works out today's date itself | Work it out once in `HomePage`, so two parts can't disagree at midnight
+- 2026-12-04 | builder (T041, Opus subagent) | The "Off this week" row key is employee and start date, not the request id | Read the request id and use it
+- 2026-12-04 | builder (T041, Opus subagent) | `loadNames` makes three round trips and reads all departments and leave types | Join the names into the two queries and filter by id
+- 2026-12-04 | builder (T041, Opus subagent) | `listMyTasks` reads every open task in the company, then filters in code | Narrow the SQL by role, with `can()` still the last filter
+- 2026-12-04 | builder (T041, Opus subagent) | `completeTask` makes three round trips under lock 7002 | Load the task and the new hire in one query ([Rule] work)

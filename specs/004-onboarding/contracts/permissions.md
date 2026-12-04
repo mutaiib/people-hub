@@ -91,10 +91,23 @@ Found by the sync check against 003 as built. `can()` does not change.
 - An Exited person is never in the three lists: `listNewHires` and `listMyTasks` read people
   whose status is `onboarding`, and `listOffThisWeek` leaves Exited people out. So the filters
   never see one.
-- `onboardingTaskTarget()` does **not** take the manager out. It returns `manager_id` as stored,
-  whatever the new hire's status, as 003's `leaveRequestTarget()` does for a requester. A click
-  on a task of an Exited new hire then passes the guard and is refused by the rule, with the
-  plain message `hire_exited` (`decideCompleteTask` step 3), read under the people lock.
+- (E2) `onboardingTaskTarget()` does the same, exactly as 003's `leaveRequestTarget()` does as
+  built (003 amendment C3). `getOnboardingTaskFacts(id)` also returns the new hire's status, as
+  `hireStatus`. `onboardingTaskTarget()` returns `managerId: null` when that status is `exited`.
+  Nothing else in it changes: the target keeps its five fields and holds no status. `can()` does
+  not change.
+- Effect: a former Manager is refused both the page and the action, like anyone without the
+  right. "Mark as done" on an Exited former report's task returns the `no_access` form error. It
+  shows no name. Nothing is saved and no log row is written.
+- An HR Admin still passes the guard for an Exited new hire's `hr` and `it` tasks, and now for
+  their `manager` tasks too, because the target has no manager. The rule then refuses each one
+  with the plain message `hire_exited` (`decideCompleteTask` step 3), read under the people lock.
+  An HR Admin may open that checklist anyway, so the name in the message tells them nothing new.
+- Why: least privilege, and one way for all three targets. Before E2 this contract said the
+  manager was kept "as `leaveRequestTarget()` does". That was true only before C3. As built, a
+  former Manager who posted the action by hand got `hire_exited`, which holds the first name
+  (batch 01 and 02 finding F1; batch 06 question 2).
+- The change is one `[Rule]` task, test first, on Opus: T042a, at the start of batch 08.
 - The permission (who the manager is) is read by the guard at the moment of the click, before
   the lock. The rule (still open, still Onboarding) is read under the lock. This is the same
   split as 003's approve, and it is what the spec's edge case "Manager changed during
@@ -108,11 +121,13 @@ Found by the sync check against 003 as built. `can()` does not change.
 2. Returns null if `taskId` is not a UUID (`UUID_PATTERN` in `lib/domain/sign-in.ts`, the one
    pattern the other two targets use).
 3. Calls `getOnboardingTaskFacts(taskId)` (`lib/data/onboarding-facts.ts`, no grant, guard only).
-   It returns `{ taskId, owner, employeeId, managerId }`, or null when there is no such task or
-   the row is a template row (no `employee_id`).
+   It returns `{ taskId, owner, employeeId, managerId, hireStatus }`, or null when there is no
+   such task or the row is a template row (no `employee_id`). (E2 added `hireStatus`, the new
+   hire's status.)
 4. Otherwise returns `{ kind: 'onboarding_task', taskId, owner, employeeId, managerId }`, with
    every id **as stored**, taken from the facts and never from the text that was typed (002
-   amendment B1).
+   amendment B1). (E2) `managerId` is null when `hireStatus` is `exited` ("Exited people"
+   above). The status itself is not put in the target.
 
 It never calls `can()`. The caller passes the target to `authorize()`.
 
@@ -229,6 +244,25 @@ Write them first and see them fail (Principle III).
 - `employeeTarget` (already built and tested by 003; add one case for this phase's use): an
   Exited person's target has `managerId` null, so `authorize('onboarding.view', target)` refuses
   their former Manager and allows an HR Admin.
+- `onboardingTaskTarget` (Exited people, amendment E2; T042a). A new block,
+  `describe("onboardingTaskTarget (Exited people)")`, placed after "employeeTarget (Exited
+  people, onboarding.view)". The facts are a task of Kabir's checklist in the file
+  (`kabirsGoalsTask`, owner `manager`, unless a test names another owner), with `managerId` Arjun
+  and `hireStatus: 'exited'`. The mock's type gains an
+  optional `hireStatus`. No existing test changes. The tests, by name, with the real `can()`:
+  - "returns managerId null for a task of an Exited new hire who still has a manager": the target
+    equals `{ kind, taskId, owner, employeeId, managerId: null }` exactly, so it also proves no
+    status field is added.
+  - "returns the manager's id for a task of a new hire who is %s, as before", for `onboarding`
+    and `active`.
+  - "refuses Arjun onboarding.complete_task of his Exited former report's task".
+  - "allows Arjun the same task while the new hire is Onboarding, so the status decided it".
+  - "allows Priya onboarding.complete_task of the Exited new hire's %s task (the rule refuses it
+    later, not the guard)", for `hr`, `it` and `manager`.
+  - "refuses Priya the Exited new hire's new_hire task, as before".
+
+  Before the code, the first test, the "refuses Arjun" test and Priya's `manager` case must fail,
+  because `managerId` is still Arjun's id. The others pass already and pin what must not change.
 - `filterNewHires`: an HR Admin keeps every row; a Manager keeps direct reports and their own
   row, and drops the rest; an Employee keeps only their own row; the order is kept; an empty list
   gives an empty list.

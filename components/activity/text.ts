@@ -2,7 +2,7 @@
 // "Activity log". "Try again" is COMMON_TEXT in components/people/text.ts. Words phases 2 and 3
 // already hold are imported from them.
 
-import { LABELS } from "@/components/leave/text";
+import { APPROVALS_TEXT, LABELS } from "@/components/leave/text";
 import { COMMON_TEXT, formatDate, peopleCount } from "@/components/people/text";
 import { todayInZone } from "@/lib/domain/dates";
 
@@ -42,8 +42,8 @@ const FIELD_LABELS: Record<string, string> = {
   phone: "Phone",
   emergency_contact: "Emergency contact",
   checklist_tasks: "Checklist tasks",
-  employee_id: "Employee",
-  leave_type_id: "Leave type",
+  employee_id: APPROVALS_TEXT.columns.employee,
+  leave_type_id: APPROVALS_TEXT.columns.leaveType,
   start_date: "Start date",
   end_date: "End date",
   half_day: "Half day",
@@ -56,7 +56,7 @@ const FIELD_LABELS: Record<string, string> = {
   is_paid: "Paid or unpaid",
   is_active: "Active or off",
   year: "Year",
-  days: "Days",
+  days: APPROVALS_TEXT.columns.days,
   people_changed: "People changed",
   previous: "Before",
   holiday_date: "Date",
