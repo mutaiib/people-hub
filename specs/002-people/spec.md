@@ -52,7 +52,8 @@ the list to one department, then to Exited.
 **Acceptance Scenarios**:
 
 1. **Given** I am signed in as anyone, **When** I open People, **Then** I see a list of people
-   with name, job title, department, manager and status.
+   with name, job title, department, manager and status. If more than 100 people match, I see
+   the first 100 by name and a line that says how many match (FR-001).
 2. **Given** the directory, **When** I type "arj", **Then** I see only people whose name or work
    email contains "arj", whatever the letter case.
 3. **Given** the directory, **When** I choose the department "Finance", **Then** I see only people
@@ -258,7 +259,10 @@ can't change her job title or anyone else's phone.
 - **Search text:** leading and trailing spaces are ignored. An empty search shows everyone the
   filters allow.
 - **Large directory:** with 500 people, the directory still loads in under 2 seconds and stays
-  easy to scan.
+  easy to scan. It lists the first 100 people by name and says, for example, "Showing the first
+  100 of 497 people. Search to find others." A search or filter that matches more than 100
+  people is cut the same way, with its own number. With 100 or fewer matches the list is whole
+  and nothing is cut (amendment B11).
 - **"Today":** the Working or On leave status uses today's date in the company time zone.
 - **Half day today:** a person with an approved half day today shows "On leave".
 - **Data can't be loaded:** each screen shows "Something went wrong" and "Try again", as in
@@ -271,7 +275,11 @@ can't change her job title or anyone else's phone.
 **Directory**
 
 - **FR-001**: The People section MUST show a directory of employees to any signed-in person
-  [ER-2, "Anyone can search the directory"].
+  [ER-2, "Anyone can search the directory"]. The directory shows at most the first 100 people
+  who match, in name order. When more than 100 match, it MUST say how many match and tell the
+  person to search for the others. Search and the filters MUST still look at everyone, so any
+  person can be found. There are no pages and no "Show more" (amendment B11; owner's decision,
+  2026-12-04).
 - **FR-002**: Each row MUST show name, job title, department, manager and status, and MUST link to
   that person's profile [ER-2, ER-3].
 - **FR-003**: A search box MUST narrow the list to people whose name or work email contains the

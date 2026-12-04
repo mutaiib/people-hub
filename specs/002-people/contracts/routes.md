@@ -91,8 +91,11 @@ the first part.
     "Onboarding", "Active", "Exited". Parameter `status` (`onboarding`, `active`, `exited`).
   - Button: "Search"
   - Shown only when a search or filter is set, a link to `/people`: "Clear search"
-- Count, above the table: "1 person" or "<n> people". With no rows there is no count; the empty
-  or no-results text below stands alone.
+- Count, above the table: "1 person" or "<n> people", where `<n>` is how many people match. With
+  no rows there is no count; the empty or no-results text below stands alone.
+- When more than 100 people match (amendment B11), the count line is instead: "Showing the first
+  100 of <n> people. Search to find others." It is in the same place and the same style as the
+  count. The table then has exactly 100 rows.
 - Table columns: "Name", "Job title", "Department", "Manager", "Status"
   - Name links to `/people/<id>`.
   - Manager links to the manager's profile, or shows "No manager".
@@ -106,8 +109,10 @@ the first part.
 | Empty (no search or filter) | "There are no people yet." |
 | Error | "We can't load the directory." and a button "Try again" |
 
-Rows: everyone the filters allow, by name. With no status chosen, Onboarding and Active only
-(FR-005).
+Rows: the people the filters allow, by name (then by work email), **at most the first 100**
+(FR-001, amendment B11). The search and the filters look at everyone before the cut, so a person
+outside the first 100 is found by searching. With no status chosen, Onboarding and Active only
+(FR-005). There are no pages, no "Show more" and no address parameter for the cut.
 
 ## Profile: `/people/[id]`
 
