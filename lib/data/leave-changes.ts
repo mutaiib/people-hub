@@ -1,8 +1,14 @@
 import "server-only";
-import { grantedEmployeeId, type Grant } from "@/lib/auth/guard";
+import { grantedEmployeeId, grantedLeaveRequestId, type Grant } from "@/lib/auth/guard";
 import type { Allocation, LeaveType } from "@/lib/domain/leave-balance";
 import { yearOf } from "@/lib/domain/leave-days";
-import { decideApply, type LeaveRefusal, type LeaveSnapshot, type RequestRow } from "@/lib/domain/leave-decisions";
+import {
+  decideApply,
+  decideCancel,
+  type LeaveRefusal,
+  type LeaveSnapshot,
+  type RequestRow,
+} from "@/lib/domain/leave-decisions";
 import { saveChange, type WriteTx } from "./write";
 
 // The leave changes (003 contracts/changes.md §2; research.md 6; data-model.md "leave_requests:
@@ -126,5 +132,67 @@ export async function applyForLeave(
 
     // 6. Saved: saveChange writes the log row with the same handle.
     return { outcome: "saved", result: { ok: true, requestId: row.id }, log };
+  });
+}
+
+/**
+ * One request by its id, or null when there is none. Dates are read as YYYY-MM-DD text, so the
+ * rules can compare them with `today`. Not exported: callers pass the id they took from the grant.
+ */
+async function loadRequest(tx: WriteTx, requestId: string): Promise<RequestRow | null> {
+  const rows = await tx<RequestRow[]>`
+    select
+      id,
+      employee_id as "employeeId",
+      leave_type_id as "leaveTypeId",
+      start_date::text as "startDate",
+      end_date::text as "endDate",
+      half_day as "halfDay",
+      reason,
+      status,
+      decided_by as "decidedBy",
+      decided_at::text as "decidedAt",
+      decision_comment as "decisionComment"
+    from leave_requests
+    where id = ${requestId}
+  `;
+  return rows[0] ?? null;
+}
+
+/**
+ * The signed-in person cancels their own request (contracts/changes.md §2; FR-026 to FR-028). The
+ * request is the grant's target: there is no id parameter. `today` is the company's date, from the
+ * caller (todayInZone with COMPANY_TIME_ZONE). One `update leave_requests` of `status` only, on
+ * the condition that the status is still the one read, and one `leave.cancel` log row, together
+ * or not at all. A refusal writes nothing.
+ */
+export async function cancelLeave(grant: Grant, today: string): Promise<LeaveChangeResult> {
+  // 1. The request, from the grant. This throws for a wrong grant, before any query.
+  const requestId = grantedLeaveRequestId(grant, "leave.cancel");
+
+  return saveChange<LeaveChangeResult>(grant, async (tx) => {
+    // 2. Lock, then 3. load the request.
+    await lockLeave(tx);
+    const request = await loadRequest(tx, requestId);
+
+    // 4. The rules decide: a refusal, or the new status and its log entry.
+    const decision = decideCancel(request, today);
+    if (!decision.ok) return { outcome: "refused", result: decision };
+    // decideCancel refuses a missing request and always sets the status, so this never throws; it
+    // tells the type checker.
+    const newStatus = decision.set.status;
+    if (request === null || newStatus === undefined) {
+      throw new Error("decideCancel accepted a request that is not there, or set no status.");
+    }
+
+    // 5. The status only, and only if it is still the one the rules looked at.
+    await tx`
+      update leave_requests
+      set status = ${newStatus}
+      where id = ${request.id} and status = ${request.status}
+    `;
+
+    // 6. Saved: saveChange writes the log row with the same handle.
+    return { outcome: "saved", result: { ok: true, requestId: request.id }, log: decision.log };
   });
 }

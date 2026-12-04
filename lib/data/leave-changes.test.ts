@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { assertGrant, authorize, employeeTarget, type Grant } from "@/lib/auth/guard";
-import { applyForLeave } from "@/lib/data/leave-changes";
+import { assertGrant, authorize, employeeTarget, leaveRequestTarget, type Grant } from "@/lib/auth/guard";
+import { applyForLeave, cancelLeave } from "@/lib/data/leave-changes";
 import { can } from "@/lib/domain/permissions";
 import type { FakeHandle } from "@/tests/helpers/fake-tx";
 import type { Action, CurrentUser, EmployeeStatus } from "@/lib/types";
@@ -12,6 +12,10 @@ import type { Action, CurrentUser, EmployeeStatus } from "@/lib/types";
 // tests/helpers/fake-tx.ts, so no test reaches a database. Every grant is a real one from
 // authorize(), with the session and the lookups mocked as lib/data/people-changes.test.ts does
 // (contracts/changes.md §2, "Grants in tests").
+//
+// cancelLeave(grant, today): a person cancels their own request. The leave lock, the request read
+// by the grant's id, one update of its status and one log row, all in one transaction (tasks T035
+// and T036). Its grants come from leaveRequestTarget() and authorize().
 
 const { fake } = await vi.hoisted(async () => {
   const { createFakeSql } = await import("@/tests/helpers/fake-tx");
@@ -453,6 +457,318 @@ describe("applyForLeave: what it reads, writes and logs", () => {
 
       expect(result).toEqual(expected);
       expect(writes()).toEqual([]);
+      expect(fake.queriesWith(LOG_INSERT)).toHaveLength(0);
+      expect(fake.transactions).toHaveLength(1);
+      expect(fake.transactions[0].state).toBe("rolled_back");
+    },
+  );
+});
+
+// ---------------------------------------------------------------------------------------------
+// cancelLeave(grant, today) (contracts/changes.md §2; data-model.md "leave_requests: what each
+// change sets" and "activity_log"; FR-026 to FR-028; tasks T035 and T036).
+
+/** Sara's request, as stored. The guard gives this id, whatever letter case was typed. */
+const SARAS_REQUEST_ID = "7b1d3f5a-9c2e-4d6f-8a0b-1c3e5a7b9d01";
+
+const arjun: CurrentUser = {
+  id: ARJUN_ID,
+  fullName: "Arjun Mehta",
+  role: "manager",
+  status: "active",
+  managerId: PRIYA_ID,
+};
+
+const REQUEST_UPDATE = "update leave_requests";
+
+/**
+ * A grant for an action on Sara's request, signed in as `user`, through leaveRequestTarget() and
+ * authorize(). `typedId` is the id as it came in; the facts give the stored one.
+ */
+async function requestGrant(user: CurrentUser, action: Action, typedId: string = SARAS_REQUEST_ID) {
+  mocks.readSessionEmployeeId.mockResolvedValue(user.id);
+  mocks.getSessionUser.mockResolvedValue(user);
+  mocks.getLeaveRequestFacts.mockResolvedValue({
+    requestId: SARAS_REQUEST_ID,
+    employeeId: SARA_ID,
+    managerId: ARJUN_ID,
+  });
+  const target = await leaveRequestTarget(typedId);
+  if (!target) throw new Error("Sara's request should be found");
+  const result = await authorize(action, target);
+  if (!result.ok) throw new Error(`${user.fullName} should be allowed ${action} on Sara's request`);
+  return { grant: result.grant, target };
+}
+
+/** The row the request read gets back: Sara's request, Annual, as the read names its columns. */
+function queueSarasRequest(startDate: string, endDate: string, status: string) {
+  fake.queueRows(REQUESTS_READ, [storedRequest(SARAS_REQUEST_ID, startDate, endDate, status)]);
+}
+
+describe("cancelLeave: the grant", () => {
+  it.each([
+    [
+      "Arjun's real leave.reject grant for the same request",
+      async () => (await requestGrant(arjun, "leave.reject")).grant,
+      'A grant for "leave.reject" was used where only [leave.cancel] is allowed.',
+    ],
+    [
+      "Sara's real leave.apply grant",
+      async () => (await sarasGrant("leave.apply")).grant,
+      'A grant for "leave.apply" was used where only [leave.cancel] is allowed.',
+    ],
+  ])("a grant for another action (%s) throws before any query", async (_name, makeGrant, message) => {
+    const grant = await makeGrant();
+    queueSarasRequest("2026-12-07", "2026-12-09", "pending");
+
+    await expect(cancelLeave(grant, TODAY)).rejects.toThrow(message);
+
+    expect(fake.queries).toHaveLength(0);
+    expect(fake.transactions).toHaveLength(0);
+  });
+
+  it("a grant whose target is not a leave request throws before any query", async () => {
+    // The real can() refuses leave.cancel on an employee target. Here it says yes once, so
+    // authorize() makes a real leave.cancel grant whose only fault is its target.
+    vi.mocked(can).mockReturnValueOnce(true);
+    const { grant } = await sarasGrant("leave.cancel");
+    expect(() => assertGrant(grant, "leave.cancel")).not.toThrow();
+    queueSarasRequest("2026-12-07", "2026-12-09", "pending");
+
+    await expect(cancelLeave(grant, TODAY)).rejects.toThrow(
+      'A grant for a "employee" target was used where a leave request is needed.',
+    );
+
+    expect(fake.queries).toHaveLength(0);
+    expect(fake.transactions).toHaveLength(0);
+  });
+
+  it.each([
+    [
+      "a grant forged with a cast",
+      async () => {
+        const { target } = await requestGrant(sara, "leave.cancel");
+        return { [Symbol("grant")]: true, user: sara, action: "leave.cancel", target } as unknown as Grant;
+      },
+    ],
+    ["a copy of a real grant", async () => ({ ...(await requestGrant(sara, "leave.cancel")).grant })],
+  ])("%s: throws before any query, and begin is never called", async (_name, makeGrant) => {
+    const grant = await makeGrant();
+    queueSarasRequest("2026-12-07", "2026-12-09", "pending");
+
+    await expect(cancelLeave(grant, TODAY)).rejects.toThrow("This grant was not made by authorize().");
+
+    expect(fake.transactions).toHaveLength(0);
+    expect(fake.queries).toHaveLength(0);
+  });
+});
+
+describe("cancelLeave: one transaction, one query at a time", () => {
+  it.each([
+    ["a pending request (saved)", () => queueSarasRequest("2026-12-07", "2026-12-09", "pending")],
+    ["an approved request that has started (refused)", () => queueSarasRequest(TODAY, "2026-12-08", "approved")],
+    ["a request that is no longer there (refused)", () => {}],
+  ])("%s: the lock is the first query, and every query ran through the transaction's handle", async (_name, queue) => {
+    const { grant } = await requestGrant(sara, "leave.cancel");
+    queue();
+
+    await cancelLeave(grant, TODAY);
+
+    expect(fake.transactions).toHaveLength(1);
+    const handle = fake.transactions[0].handle;
+    const [first] = fake.queries;
+    expect(first.text).toBe("select pg_advisory_xact_lock(7003)");
+    expect(first.handle).toBe(handle);
+    expect(fake.queriesWith(LOCK)).toHaveLength(1);
+    // None through the shared client.
+    expect(fake.queries.every((q) => q.handle === handle)).toBe(true);
+  });
+
+  it("after the lock it reads the request, then updates it, then logs: four queries", async () => {
+    const { grant } = await requestGrant(sara, "leave.cancel");
+    queueSarasRequest("2026-12-07", "2026-12-09", "pending");
+
+    await cancelLeave(grant, TODAY);
+
+    const order = fake.queries.map((q) => q.text);
+    expect(order).toHaveLength(4);
+    expect(order[0]).toContain(LOCK);
+    expect(order[1]).toContain(REQUESTS_READ);
+    expect(order[2]).toContain(REQUEST_UPDATE);
+    expect(order[3]).toContain(LOG_INSERT);
+  });
+
+  it("each query on the transaction's handle is answered before the next one starts", async () => {
+    const { grant } = await requestGrant(sara, "leave.cancel");
+    queueSarasRequest("2026-12-07", "2026-12-09", "pending");
+
+    // As in the applyForLeave test above: each answer comes a timer tick later, so queries started
+    // together (Promise.all, or one left un-awaited) make the count above 1 (research.md 6).
+    let waiting = 0;
+    let mostWaiting = 0;
+    const realBegin = fake.sql.begin;
+    const begin = vi.spyOn(fake.sql, "begin").mockImplementation((fn) =>
+      realBegin((tx) => {
+        const counted = ((first: unknown, ...rest: unknown[]) => {
+          const answer = (tx as (first: unknown, ...rest: unknown[]) => unknown)(first, ...rest);
+          if (!(answer instanceof Promise)) return answer;
+          waiting += 1;
+          mostWaiting = Math.max(mostWaiting, waiting);
+          return answer
+            .then((rows) => new Promise((resolve) => setTimeout(() => resolve(rows), 0)))
+            .finally(() => {
+              waiting -= 1;
+            });
+        }) as FakeHandle;
+        counted.json = tx.json;
+        return fn(counted);
+      }),
+    );
+
+    try {
+      const result = await cancelLeave(grant, TODAY);
+      expect(result).toEqual({ ok: true, requestId: SARAS_REQUEST_ID });
+    } finally {
+      begin.mockRestore();
+    }
+
+    // The lock, the request, the update and the log row.
+    expect(fake.queries).toHaveLength(4);
+    expect(mostWaiting).toBe(1);
+  });
+});
+
+describe("cancelLeave: what it reads, writes and logs", () => {
+  it("a pending request: one update of its status only, where its status is still pending, and one log row", async () => {
+    const { grant } = await requestGrant(sara, "leave.cancel");
+    queueSarasRequest("2026-12-07", "2026-12-09", "pending");
+
+    const result = await cancelLeave(grant, TODAY);
+
+    expect(result).toEqual({ ok: true, requestId: SARAS_REQUEST_ID });
+
+    const updates = fake.queriesWith(REQUEST_UPDATE);
+    expect(updates).toHaveLength(1);
+    expect(updates[0].text).toBe("update leave_requests set status = $1 where id = $2 and status = $3");
+    expect(updates[0].values).toEqual(["cancelled", SARAS_REQUEST_ID, "pending"]);
+
+    // Exactly one log row: Sara is the actor, and it holds the status only.
+    const logInserts = fake.queriesWith(LOG_INSERT);
+    expect(logInserts).toHaveLength(1);
+    expect(logInserts[0].values).toEqual([
+      SARA_ID,
+      "leave.cancel",
+      "leave_request",
+      SARAS_REQUEST_ID,
+      { json: { status: "pending" } },
+      { json: { status: "cancelled" } },
+    ]);
+
+    expect(writes()).toHaveLength(2);
+    const handle = fake.transactions[0].handle;
+    expect(updates[0].handle).toBe(handle);
+    expect(logInserts[0].handle).toBe(handle);
+    expect(fake.transactions[0].state).toBe("committed");
+  });
+
+  it("an approved request that starts tomorrow: the update's condition is the status read, approved", async () => {
+    const { grant } = await requestGrant(sara, "leave.cancel");
+    queueSarasRequest("2026-12-05", "2026-12-08", "approved");
+
+    const result = await cancelLeave(grant, TODAY);
+
+    expect(result).toEqual({ ok: true, requestId: SARAS_REQUEST_ID });
+    const [update] = fake.queriesWith(REQUEST_UPDATE);
+    expect(update.text).toBe("update leave_requests set status = $1 where id = $2 and status = $3");
+    expect(update.values).toEqual(["cancelled", SARAS_REQUEST_ID, "approved"]);
+    const [logInsert] = fake.queriesWith(LOG_INSERT);
+    expect(logInsert.values.slice(1)).toEqual([
+      "leave.cancel",
+      "leave_request",
+      SARAS_REQUEST_ID,
+      { json: { status: "approved" } },
+      { json: { status: "cancelled" } },
+    ]);
+    expect(fake.transactions[0].state).toBe("committed");
+  });
+
+  it("decided_by, decided_at and decision_comment keep their values: the update names none of them", async () => {
+    const { grant } = await requestGrant(sara, "leave.cancel");
+    queueSarasRequest("2026-12-05", "2026-12-08", "approved");
+
+    await cancelLeave(grant, TODAY);
+
+    const [update] = fake.queriesWith(REQUEST_UPDATE);
+    expect(update.text).not.toMatch(/decided_by|decided_at|decision_comment/);
+    expect(update.values).not.toContain(ARJUN_ID);
+    // The one who acted is in the log row as its actor: the grant's user.
+    const [logInsert] = fake.queriesWith(LOG_INSERT);
+    expect(logInsert.values[0]).toBe(grant.user.id);
+  });
+
+  it("the row read and updated is the grant's request, as stored, whatever letter case was typed", async () => {
+    const { grant } = await requestGrant(sara, "leave.cancel", SARAS_REQUEST_ID.toUpperCase());
+    queueSarasRequest("2026-12-07", "2026-12-09", "pending");
+
+    const result = await cancelLeave(grant, TODAY);
+
+    expect(result).toEqual({ ok: true, requestId: SARAS_REQUEST_ID });
+    const reads = fake.queriesWith(REQUESTS_READ);
+    expect(reads).toHaveLength(1);
+    expect(reads[0].values).toEqual([SARAS_REQUEST_ID]);
+    const [update] = fake.queriesWith(REQUEST_UPDATE);
+    expect(update.values[1]).toBe(SARAS_REQUEST_ID);
+    const [logInsert] = fake.queriesWith(LOG_INSERT);
+    expect(logInsert.values[3]).toBe(SARAS_REQUEST_ID);
+  });
+
+  it("reads the request's dates as YYYY-MM-DD text, so the rule compares them with today", async () => {
+    const { grant } = await requestGrant(sara, "leave.cancel");
+    queueSarasRequest("2026-12-07", "2026-12-09", "pending");
+
+    await cancelLeave(grant, TODAY);
+
+    const [read] = fake.queriesWith(REQUESTS_READ);
+    expect(read.text).toContain("start_date::text");
+    expect(read.text).toContain("end_date::text");
+  });
+
+  it("uses the caller's today: an approved request that starts on the 7th is saved on the 4th, refused on the 7th", async () => {
+    const { grant } = await requestGrant(sara, "leave.cancel");
+    queueSarasRequest("2026-12-07", "2026-12-09", "approved");
+    expect(await cancelLeave(grant, "2026-12-04")).toEqual({ ok: true, requestId: SARAS_REQUEST_ID });
+
+    fake.reset();
+    queueSarasRequest("2026-12-07", "2026-12-09", "approved");
+    expect(await cancelLeave(grant, "2026-12-07")).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "leave_started",
+    });
+    expect(writes()).toEqual([]);
+  });
+
+  it.each([
+    ["an approved request that starts today", () => queueSarasRequest(TODAY, "2026-12-08", "approved"), "leave_started"],
+    [
+      "an approved request that started yesterday",
+      () => queueSarasRequest("2026-12-03", "2026-12-08", "approved"),
+      "leave_started",
+    ],
+    ["a rejected request", () => queueSarasRequest("2026-12-07", "2026-12-09", "rejected"), "not_cancellable"],
+    ["a cancelled request", () => queueSarasRequest("2026-12-07", "2026-12-09", "cancelled"), "not_cancellable"],
+    ["a request that is no longer there", () => {}, "not_found"],
+  ])(
+    "a refusal (%s) runs no update, writes no log row, rolls back, and returns the refusal",
+    async (_name, queue, formError) => {
+      const { grant } = await requestGrant(sara, "leave.cancel");
+      queue();
+
+      const result = await cancelLeave(grant, TODAY);
+
+      expect(result).toEqual({ ok: false, fieldErrors: {}, formError });
+      expect(writes()).toEqual([]);
+      expect(fake.queriesWith(REQUEST_UPDATE)).toHaveLength(0);
       expect(fake.queriesWith(LOG_INSERT)).toHaveLength(0);
       expect(fake.transactions).toHaveLength(1);
       expect(fake.transactions[0].state).toBe("rolled_back");

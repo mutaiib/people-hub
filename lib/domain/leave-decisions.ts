@@ -1,7 +1,7 @@
 // One pure decision per leave change: it puts the smaller leave rules together and returns either
 // a refusal or exactly what to write and log (contracts/changes.md §1 "leave-decisions.ts";
 // data-model.md "leave_requests: what each change sets", "Leave rules" and "activity_log";
-// FR-007 to FR-014; LV-2 to LV-4).
+// FR-007 to FR-014; LV-2 to LV-4; cancel: FR-026, FR-027, LV-6).
 // Pure: no database, clock or network. It never reads the clock or makes ids: `today`, `newId` and
 // `employeeId` come from the caller. The change functions in lib/data/leave-changes.ts load the
 // snapshot under the leave lock, call these and write the answer.
@@ -149,6 +149,42 @@ export function decideApply(
         reason: row.reason,
         status: row.status,
       },
+    },
+  };
+}
+
+/**
+ * Cancel a request, in the steps of contracts/changes.md §1 "decideCancel" (FR-026, FR-027): a
+ * Pending request at any time; an Approved one only while `today` is before its start date (dates
+ * compared as YYYY-MM-DD text); never a Rejected or Cancelled one. `today` is the company's date,
+ * from the caller. Only the status changes: `decidedBy`, `decidedAt` and `decisionComment` keep
+ * their values. The `leave.cancel` log holds `status` only, before and after.
+ */
+export function decideCancel(
+  request: RequestRow | null,
+  today: string,
+): LeaveRefusal | { ok: true; set: Partial<RequestRow>; log: LogEntry } {
+  // 1. No such request.
+  if (request === null) return { ok: false, fieldErrors: {}, formError: "not_found" };
+
+  // 2 to 4. Pending: yes. Approved: only before it starts. Rejected or cancelled: no.
+  if (request.status === "approved" && !(today < request.startDate)) {
+    return { ok: false, fieldErrors: {}, formError: "leave_started" };
+  }
+  if (request.status !== "pending" && request.status !== "approved") {
+    return { ok: false, fieldErrors: {}, formError: "not_cancellable" };
+  }
+
+  // 5. Ok: the status only.
+  return {
+    ok: true,
+    set: { status: "cancelled" },
+    log: {
+      action: "leave.cancel",
+      entityType: "leave_request",
+      entityId: request.id,
+      before: { status: request.status },
+      after: { status: "cancelled" },
     },
   };
 }

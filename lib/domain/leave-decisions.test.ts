@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   decideApply,
+  decideCancel,
   type LeaveRefusal,
   type LeaveSnapshot,
   type RequestRow,
@@ -9,7 +10,8 @@ import type { Allocation, LeaveType } from "@/lib/domain/leave-balance";
 
 // One pure decision per leave change: a refusal, or exactly what to write and log
 // (contracts/changes.md §1 "leave-decisions.ts"; data-model.md "leave_requests: what each change
-// sets", "Leave rules" and "activity_log"; FR-007 to FR-014; LV-2 to LV-4).
+// sets", "Leave rules" and "activity_log"; FR-007 to FR-014; LV-2 to LV-4). Cancel: FR-026 and
+// FR-027, LV-6 (tasks T035 and T036).
 
 // A small snapshot, built by hand. Sara asks; today is Friday 4 December 2026.
 //
@@ -513,5 +515,140 @@ describe("decideApply: step 5, the balance", () => {
       fieldErrors: { leaveTypeId: "over_balance" },
       details: { available: -1, needed: 0.5, typeName: "Annual", ...YEARS },
     });
+  });
+});
+
+// decideCancel(request, today): Sara cancels one of her own requests (contracts/changes.md §1,
+// "decideCancel"; data-model.md "leave_requests: what each change sets" and "activity_log").
+// Today is Friday 4 December 2026: yesterday is the 3rd and tomorrow the 5th.
+describe("decideCancel", () => {
+  const YESTERDAY = "2026-12-03";
+  const TOMORROW = "2026-12-05";
+
+  function cancelRefusal(result: ReturnType<typeof decideCancel>): LeaveRefusal {
+    if (result.ok) {
+      throw new Error(`expected a refusal, got ok: ${JSON.stringify(result)}`);
+    }
+    return result;
+  }
+
+  function cancelAccepted(result: ReturnType<typeof decideCancel>) {
+    if (!result.ok) {
+      throw new Error(`expected ok, got a refusal: ${JSON.stringify(result)}`);
+    }
+    return result;
+  }
+
+  it("refuses a request that is not there with not_found", () => {
+    expect(cancelRefusal(decideCancel(null, TODAY))).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "not_found",
+    });
+  });
+
+  it("accepts a pending request whose start date is in the past", () => {
+    const request = earlier("r1", "annual", "2026-06-08", "2026-06-10", "pending");
+    expect(cancelAccepted(decideCancel(request, TODAY)).set).toEqual({ status: "cancelled" });
+  });
+
+  it("accepts a pending request that starts today, and one that starts later", () => {
+    expect(decideCancel(earlier("r1", "annual", TODAY, TODAY, "pending"), TODAY).ok).toBe(true);
+    expect(decideCancel(earlier("r1", "annual", "2027-01-04", "2027-01-08", "pending"), TODAY).ok).toBe(true);
+  });
+
+  it("accepts an approved request that starts tomorrow", () => {
+    const request = earlier("r1", "annual", TOMORROW, "2026-12-08", "approved");
+    expect(cancelAccepted(decideCancel(request, TODAY)).set).toEqual({ status: "cancelled" });
+  });
+
+  it("accepts an approved request that starts next year", () => {
+    expect(decideCancel(earlier("r1", "annual", "2027-01-04", "2027-01-04", "approved"), TODAY).ok).toBe(true);
+  });
+
+  it("refuses an approved request that starts today with leave_started", () => {
+    const request = earlier("r1", "annual", TODAY, "2026-12-08", "approved");
+    expect(cancelRefusal(decideCancel(request, TODAY))).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "leave_started",
+    });
+  });
+
+  it("refuses an approved half day that is today with leave_started", () => {
+    const request = earlier("r1", "annual", TODAY, TODAY, "approved", true);
+    expect(cancelRefusal(decideCancel(request, TODAY)).formError).toBe("leave_started");
+  });
+
+  it("refuses an approved request that started yesterday with leave_started, also when it ends later", () => {
+    expect(cancelRefusal(decideCancel(earlier("r1", "annual", YESTERDAY, YESTERDAY, "approved"), TODAY))).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "leave_started",
+    });
+    expect(
+      cancelRefusal(decideCancel(earlier("r1", "annual", YESTERDAY, "2026-12-08", "approved"), TODAY)).formError,
+    ).toBe("leave_started");
+  });
+
+  it("refuses an approved request that is over, with leave_started", () => {
+    const request = earlier("r1", "annual", "2026-06-08", "2026-06-10", "approved");
+    expect(cancelRefusal(decideCancel(request, TODAY)).formError).toBe("leave_started");
+  });
+
+  it("refuses a rejected request with not_cancellable, even one that starts later", () => {
+    const request = earlier("r1", "annual", TOMORROW, TOMORROW, "rejected");
+    expect(cancelRefusal(decideCancel(request, TODAY))).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "not_cancellable",
+    });
+  });
+
+  it("refuses a cancelled request with not_cancellable, even one that starts later", () => {
+    const request = earlier("r1", "annual", TOMORROW, TOMORROW, "cancelled");
+    expect(cancelRefusal(decideCancel(request, TODAY))).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "not_cancellable",
+    });
+  });
+
+  it("keeps decidedBy, decidedAt and decisionComment out of set: only the status changes", () => {
+    const request = { ...earlier("r1", "annual", TOMORROW, TOMORROW, "approved"), decisionComment: "Enjoy" };
+    const { set } = cancelAccepted(decideCancel(request, TODAY));
+    expect(set).toEqual({ status: "cancelled" });
+    expect(set).not.toHaveProperty("decidedBy");
+    expect(set).not.toHaveProperty("decidedAt");
+    expect(set).not.toHaveProperty("decisionComment");
+  });
+
+  it("gives a leave.cancel log entry that holds the status only, before and after (from pending)", () => {
+    const request = earlier("req-7", "annual", "2026-06-08", "2026-06-10", "pending");
+    expect(cancelAccepted(decideCancel(request, TODAY)).log).toEqual({
+      action: "leave.cancel",
+      entityType: "leave_request",
+      entityId: "req-7",
+      before: { status: "pending" },
+      after: { status: "cancelled" },
+    });
+  });
+
+  it("gives a leave.cancel log entry that holds the status only, before and after (from approved)", () => {
+    const request = earlier("req-8", "annual", TOMORROW, "2026-12-08", "approved");
+    expect(cancelAccepted(decideCancel(request, TODAY)).log).toEqual({
+      action: "leave.cancel",
+      entityType: "leave_request",
+      entityId: "req-8",
+      before: { status: "approved" },
+      after: { status: "cancelled" },
+    });
+  });
+
+  it("does not change the request it was given", () => {
+    const request = earlier("r1", "annual", TOMORROW, TOMORROW, "approved");
+    const copy = JSON.stringify(request);
+    decideCancel(request, TODAY);
+    expect(JSON.stringify(request)).toBe(copy);
   });
 });
