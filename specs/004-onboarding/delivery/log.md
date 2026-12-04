@@ -15,3 +15,7 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-05 01:3x | reviewer/auditor | verdict batch 01 | PASS / IN SCOPE
 2026-12-05 01:3x | coordinator | T001 seed | safe now (phase 3 live checks done, reseeded); builder2 runs it at the start of batch 02
 2026-12-05 01:3x | coordinator | close batch 01 | CLOSE: PASS
+2026-12-05 01:4x | coordinator | batch 02 start | builder2: T001 seed + batches 02+03 merged (T007, T008, T014, T015, T020, T021, T029, T030, T016, T017)
+2026-12-05 02:3x | reviewer/auditor | verdict batch 02+03 | PASS / IN SCOPE
+2026-12-05 02:3x | coordinator | ruling Q1 | T017's PER_PERSON_FILES entry for lib/data/onboarding.ts is added in batch 04 right after T009 makes the file, by an Opus subagent; T017 ticked then (order detail, no doc change)
+2026-12-05 02:3x | coordinator | close batch 02+03 | CLOSE: PASS
