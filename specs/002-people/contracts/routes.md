@@ -66,7 +66,7 @@ the first part.
 |---|---|
 | Roles | "HR Admin", "Manager", "Employee" |
 | Statuses | "Onboarding", "Active", "Exited" |
-| A date | day, month name, year: "3 December 2026". This is for dates the app shows. The "Join date" field on a form is the browser's own date field, so the browser chooses how it looks while typing |
+| A date | day, month name, year: "3 December 2026". This is for dates the app shows. The "Join date" field on a form is the Astryx date field: empty, it shows the browser's own hint; filled, it shows the date in Astryx's format. If the component can be set to day, month, year, set it so (task T059, B6); if it can't, its own format stays |
 | No manager | "No manager" |
 | An empty phone or emergency contact | "Not added" |
 | Today's status | "Working", "On leave" |
@@ -184,8 +184,9 @@ Rows: everyone the filters allow, by name. With no status chosen, Onboarding and
 - Buttons: "Save changes" (submit) and a link "Cancel" → `/people/<id>`
 - After a save: go to `/people/<id>?notice=saved`. After a save that changed nothing: go to
   `/people/<id>` with no notice.
-- If the person is Exited, the page shows no form. It shows: "<full name> has exited. Their record
-  can't be changed." and the link "Back to <first name>'s profile".
+- If the person is Exited, the page shows no form. It keeps the link back and the heading 1
+  "Edit <full name>", and shows: "<full name> has exited. Their record can't be changed." and the
+  link "Back to <first name>'s profile".
 
 ## Confirm exit: `/people/[id]/exit`
 

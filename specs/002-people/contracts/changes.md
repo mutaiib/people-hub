@@ -98,7 +98,7 @@ All four return the same shape:
 type ChangeResult =
   | { ok: true; employeeId: string; changed: boolean }
   | { ok: false; fieldErrors: Partial<Record<FieldName, MessageKey>>; formError?: MessageKey;
-      names?: { first?: string; last?: string; count?: number } };   // what a message needs
+      names?: Partial<Record<MessageKey, { first?: string; last?: string; count?: number }>> };   // what each message needs (B6)
 ```
 
 `MessageKey` values and their words are in `contracts/routes.md` ("Messages"). The `MessageKey`
@@ -128,14 +128,16 @@ The employee, the tasks and the log row are saved together or not at all (FR-014
 2. Check the input. Load the same lists as for add.
 3. Refuse with field errors if: a field fails its rule; the email is taken by **another** person;
    the department does not exist; `checkManager` refuses (only when the manager changed);
-   `checkRoleChange` refuses. The count it gets is `countDirectReports` (section 3): Exited
+   `checkRoleChange` refuses (only when the role changed, B6: the rule is about a role *changing*
+   to Employee, FR-025). The count it gets is `countDirectReports` (section 3): Exited
    reports are not counted (B3).
 4. `diffFields(current, new)`. If nothing changed → `no_change`.
 5. Update only the changed columns and `updated_at`. Return `saved` with `employee.edit` and the
    diff.
 
 The manager is checked only when it changed. So HR can still edit the job title of someone whose
-manager no longer qualifies.
+manager no longer qualifies. The role is checked only when it changed, for the same reason: if
+old data holds an Employee with reports, HR can still edit that person's other fields.
 
 ### `exitEmployee(grant, today)` · grant `employee.exit`
 
@@ -178,7 +180,7 @@ type Snapshot = {
 };
 
 type Refusal = { ok: false; fieldErrors: Partial<Record<FieldName, MessageKey>>; formError?: MessageKey;
-                 names?: { first?: string; last?: string; count?: number } };
+                 names?: Partial<Record<MessageKey, { first?: string; last?: string; count?: number }>> };
 
 decideAdd(raw, snapshot, newId: string)
   → Refusal | { ok: true; employee: NewEmployeeRow; tasks: ChecklistTask[]; log: LogEntry }
@@ -193,17 +195,21 @@ decideOwnContact(current: EmployeeRow, raw)
   → Refusal | { ok: true; changed: false } | { ok: true; changed: true; set: Partial<EmployeeRow>; log: LogEntry }
 ```
 
-- `names` carries what a message needs (amendment B2 names every case):
+- `names` carries what a message needs. It is keyed by message key (amendment B6), so two
+  messages in one refusal each get their own values and neither can show the other's name:
 
-  | Key | `names.first` | `names.last` | `names.count` |
+  | Key | `names[key].first` | `names[key].last` | `names[key].count` |
   |---|---|---|---|
   | `manager_loop` | the chosen manager's full name | the employee's full name | – |
-  | `role_has_reports`, `exit_has_reports` | the person's first name | – | how many report to them |
-  | `already_exited` | the person's first name | – | – |
+  | `role_has_reports`, `exit_has_reports` | the person's full name | – | how many report to them |
+  | `already_exited` | the person's full name | – | – |
   | `exited_read_only` | the person's full name | – | – |
 
-  `first` is the text for the first blank in the message in `contracts/routes.md`, which is why
-  it is sometimes a first name and sometimes a full name. Every other key needs no `names`.
+  Every name here is a **full name, as stored** (not a name typed in the same save: a refused
+  save changes nothing, so the stored name is the person's name). Where a message wants a first
+  name, `messageText` in `components/people/text.ts` takes it with `firstName()`. That is the one
+  place the "first word" rule is written; no file in `lib/domain/` cuts a name. Every other key
+  has no entry in `names`.
 - A refusal lists every field error it finds, not only the first.
 - They never read the clock or make ids: `today` and `newId` are passed in.
 
@@ -216,15 +222,20 @@ decideOwnContact(current: EmployeeRow, raw)
   role is Employee → `manager_not_allowed`; "No manager" → ok; an empty template → ok with no
   tasks and `checklist_tasks` 0.
 - `decideEdit`: `current` null → `not_found`; Exited → `exited_read_only` with the full name in
-  `names.first`; nothing changed →
+  `names.exited_read_only.first`; nothing changed →
   `changed: false`; one field changed → `set` and the log hold only that field; own email kept →
   ok; email of another person → `email_taken`; own manager → `manager_self`; a loop →
   `manager_loop` with both names; manager unchanged but no longer allowed, job title changed →
-  ok; role to Employee with reports → `role_has_reports` with the count; role to Employee when
+  ok; role to Employee with reports → `role_has_reports` with the count; a loop **and** a role
+  change to Employee with reports in one save (Vikram: manager Arjun, role Employee) → both field
+  errors, `names.manager_loop` holds Arjun's and Vikram's full names and `names.role_has_reports`
+  holds Vikram's full name and his count (B6); an Employee who already has reports, job title
+  changed, role unchanged → ok (B6); a new name typed in a save that is refused → `names` holds
+  the stored name (B6); role to Employee when
   the only reports are Exited → ok, and with 2 Active and 1 Exited → count 2 (B3); status in `raw` is
   ignored.
 - `decideExit`: `current` null → `not_found`; already Exited → `already_exited` with the first
-  name in `names.first`; 1 and 12 reports
+  name in `names.already_exited.first`; 1 and 12 reports
   → `exit_has_reports` with the count; 0 reports → `set` holds `status`, `exit_date` = `today`
   and the two cleared `demo_login` fields; the log holds `demo_login_order` only when it was set.
 - `decideOwnContact`: a new phone → `set` and log hold only `phone`; nothing changed →
@@ -378,7 +389,7 @@ calls `grantedEmployeeId(grant, …allowed actions)` and reads that person only.
 | `getContact(grant)` | `employee.view_contact`, `employee.edit` or `employee.edit_own_contact` | `phone`, `emergencyContact` |
 | `listReportsOnLeave(grant, today)` | `employee.view_team_today` | The ids of the granted person's direct reports (not Exited ones, B3) who are on leave today |
 | `listManagerChoices(grant)` | `employee.create` or `employee.edit` | `id`, `fullName`, `jobTitle`, by name |
-| `getEmployeeForEdit(grant)` | `employee.edit` | The granted person's editable fields, plus `status` |
+| `getEmployeeForEdit(grant)` | `employee.edit` | The granted person's editable fields, plus `status`, plus their current manager's `fullName` and `jobTitle` (null with no manager; B6). The edit page uses these to keep a manager who is no longer a valid choice in the list, with no second read |
 
 And one grant-free read in `lib/data/employees.ts`, used only by the guard (research 2):
 `getEmployeeFacts(id)` → `{ id, managerId }` or null.

@@ -51,3 +51,9 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 05:41 | planner | B5 | answers 1-7, T068 (four error boundaries), LogEntry moves to lib/domain/change-log.ts, scanner counts property names; analyze 0 critical/high/medium
 2026-12-04 05:45 | reviewer/auditor | verdict batch 04 round 1 | PASS / IN SCOPE
 2026-12-04 05:45 | coordinator | close batch 04 | CLOSE: PASS
+2026-12-04 05:46 | coordinator | batch 05 start | T039-T045 (US4 edit)
+2026-12-04 06:06 | builder | batch 05 end | T039-T045 ticked; 27 files green; 5 questions (Q1 wrong name in a message when two errors fire)
+2026-12-04 06:06 | coordinator | routing | Q1-Q5 → planner B6 (Q1 is a visible bug: fix in batch 06 catch-up)
+2026-12-04 06:07 | reviewer/auditor | verdict batch 05 | PASS / IN SCOPE
+2026-12-04 06:07 | coordinator | close batch 05 | CLOSE: PASS
+2026-12-04 06:07 | planner | B6 | answers to batch 05 questions; see batch-05-planner.md
