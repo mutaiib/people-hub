@@ -27,6 +27,7 @@ describe("ExitConfirm after a refusal (B8)", () => {
       expect(html).toContain(formError === "already_exited" ? "Meera has already exited." : "2 people report to Meera.");
       expect(html).not.toContain("<a ");
       expect(html).not.toContain("<button");
+      expect(html).not.toContain("will no longer be able to sign in");
     },
   );
 
