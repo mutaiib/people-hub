@@ -4,6 +4,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
 import { PROFILE_LINK_TEXT } from "@/components/leave/text";
 import { NoAccess } from "@/components/no-access";
+import { ONBOARDING_LINK_TEXT } from "@/components/onboarding/text";
 import { Profile } from "@/components/people/profile";
 import { COMMON_TEXT, NOTICES, PROFILE_TEXT, type Notice } from "@/components/people/text";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
@@ -71,6 +72,7 @@ export default async function ProfilePage({
   const exitGate = await authorize("employee.exit", target);
   const ownContactGate = await authorize("employee.edit_own_contact", target);
   const leaveGate = await authorize("leave.view", target);
+  const onboardingGate = await authorize("onboarding.view", target);
   const profileHref = `/people/${target.employeeId}`;
   const leaveHref = leaveGate.user.id === target.employeeId ? "/my-leave" : `${profileHref}/leave`;
   const buttons = [
@@ -78,6 +80,9 @@ export default async function ProfilePage({
     exitGate.ok && !isExited ? { label: PROFILE_TEXT.exitButton, href: `${profileHref}/exit` } : null,
     ownContactGate.ok ? { label: PROFILE_TEXT.editContactButton, href: `${profileHref}/contact` } : null,
     leaveGate.ok ? { label: PROFILE_LINK_TEXT.viewLeave, href: leaveHref } : null,
+    onboardingGate.ok && person.status === "onboarding"
+      ? { label: ONBOARDING_LINK_TEXT.viewChecklist, href: `/onboarding/${target.employeeId}` }
+      : null,
   ].filter((button) => button !== null);
   const actions =
     buttons.length > 0 ? (

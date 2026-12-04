@@ -1,0 +1,213 @@
+import { describe, expect, it } from "vitest";
+import type { LogNames, LogRow } from "@/lib/domain/activity";
+import { describeEntry } from "./describe";
+
+const PRIYA = "00000000-0000-4000-8000-000000000001";
+const SARA = "00000000-0000-4000-8000-000000000002";
+const ARJUN = "00000000-0000-4000-8000-000000000003";
+const SALES = "00000000-0000-4000-8000-000000000004";
+const ANNUAL = "00000000-0000-4000-8000-000000000005";
+const REQUEST = "00000000-0000-4000-8000-000000000006";
+const TASK = "00000000-0000-4000-8000-000000000007";
+const GONE = "00000000-0000-4000-8000-000000000099";
+
+const NAMES: LogNames = {
+  employees: { [PRIYA]: "Priya Nair", [SARA]: "Sara Khan", [ARJUN]: "Arjun Mehta" },
+  departments: { [SALES]: "Sales" },
+  leaveTypes: { [ANNUAL]: "Annual" },
+  requests: { [REQUEST]: { employeeId: SARA, startDate: "2026-12-08", endDate: "2026-12-09", halfDay: false } },
+  tasks: { [TASK]: { title: "Read the leave policy", employeeId: SARA } },
+};
+
+function entry(over: Partial<LogRow>): LogRow {
+  return {
+    id: "row-1",
+    actorId: PRIYA,
+    action: "employee.edit",
+    entityType: "employee",
+    entityId: SARA,
+    before: null,
+    after: null,
+    createdAt: "2026-12-04T08:35:00.000Z",
+    ...over,
+  };
+}
+
+const describeRow = (over: Partial<LogRow>) => describeEntry(entry(over), NAMES, "UTC");
+
+describe("describeEntry", () => {
+  it("shows an edit with both values", () => {
+    const result = describeRow({ before: { job_title: "Engineer" }, after: { job_title: "Senior Engineer" } });
+    expect(result).toEqual({
+      id: "row-1",
+      when: "4 December 2026, 08:35",
+      who: "Priya Nair",
+      what: "Edited an employee",
+      about: "Sara Khan",
+      changes: [{ label: "Job title", before: "Engineer", after: "Senior Engineer" }],
+    });
+  });
+
+  it("shows an add with only the new values, in words", () => {
+    const result = describeRow({
+      action: "employee.create",
+      after: {
+        id: SARA,
+        full_name: "Sara Khan",
+        department_id: SALES,
+        manager_id: ARJUN,
+        role: "employee",
+        status: "onboarding",
+        join_date: "2026-12-09",
+        checklist_tasks: 8,
+      },
+    });
+    expect(result.changes.every((change) => change.before === null)).toBe(true);
+    expect(result.changes.map(({ label, after }) => [label, after])).toEqual([
+      ["Full name", "Sara Khan"],
+      ["Department", "Sales"],
+      ["Manager", "Arjun Mehta"],
+      ["Role", "Employee"],
+      ["Status", "Onboarding"],
+      ["Join date", "9 December 2026"],
+      ["Checklist tasks", "8"],
+    ]);
+  });
+
+  it('shows a manager changed to nobody as "No manager"', () => {
+    const result = describeRow({ before: { manager_id: ARJUN }, after: { manager_id: null } });
+    expect(result.changes).toEqual([{ label: "Manager", before: "Arjun Mehta", after: "No manager" }]);
+  });
+
+  it("shows an approval", () => {
+    const result = describeRow({
+      actorId: ARJUN,
+      action: "leave.approve",
+      entityType: "leave_request",
+      entityId: REQUEST,
+      before: { status: "pending", decided_by: null, decided_at: null },
+      after: { status: "approved", decided_by: ARJUN, decided_at: "2026-12-04T08:35:00.000Z" },
+    });
+    expect(result.what).toBe("Approved leave");
+    expect(result.about).toBe("Sara Khan's leave, 8 December 2026 to 9 December 2026");
+    expect(result.changes).toEqual([
+      { label: "Status", before: "Pending", after: "Approved" },
+      { label: "Decided by", before: "Empty", after: "Arjun Mehta" },
+      { label: "Decided at", before: "Empty", after: "4 December 2026, 08:35" },
+    ]);
+  });
+
+  it('shows "Set days for everyone" as 003 writes it', () => {
+    const result = describeRow({
+      action: "leave_allocation.set",
+      entityType: "leave_allocation",
+      entityId: `${ANNUAL}:2027`,
+      before: { leave_type_id: ANNUAL, year: 2027, previous: { "18": 140, none: 7 } },
+      after: { leave_type_id: ANNUAL, year: 2027, days: 20, people_changed: 147 },
+    });
+    expect(result.about).toBe("Annual, 2027");
+    expect(result.changes).toEqual([
+      { label: "Leave type", before: null, after: "Annual" },
+      { label: "Year", before: null, after: "2027" },
+      { label: "Days", before: null, after: "20" },
+      { label: "People changed", before: null, after: "147" },
+      { label: "Before", before: "140 people had 18 days; 7 people had no days set", after: null },
+    ]);
+  });
+
+  it("names a removed holiday from its old values", () => {
+    const result = describeRow({
+      action: "holiday.delete",
+      entityType: "holiday",
+      entityId: GONE,
+      before: { name: "Founders Day", holiday_date: "2027-01-26" },
+    });
+    expect(result.about).toBe("Founders Day");
+    expect(result.changes).toEqual([
+      { label: "Name", before: "Founders Day", after: null },
+      { label: "Date", before: "26 January 2027", after: null },
+    ]);
+  });
+
+  it("shows a completed task that was not the last", () => {
+    const result = describeRow({
+      action: "onboarding.complete_task",
+      entityType: "onboarding_task",
+      entityId: TASK,
+      before: { done_by: null, done_at: null },
+      after: { done_by: SARA, done_at: "2026-12-04T08:35:00.000Z" },
+    });
+    expect(result.about).toBe("Read the leave policy, for Sara Khan");
+    expect(result.changes.map((change) => change.label)).toEqual(["Done by", "Done at"]);
+    expect(result.changes[0].after).toBe("Sara Khan");
+  });
+
+  it("shows the new status with the last task", () => {
+    const result = describeRow({
+      action: "onboarding.complete_task",
+      entityType: "onboarding_task",
+      entityId: TASK,
+      before: { done_by: null, done_at: null, employee_status: "onboarding" },
+      after: { done_by: SARA, done_at: "2026-12-04T08:35:00.000Z", employee_status: "active" },
+    });
+    expect(result.changes[2]).toEqual({ label: "Status", before: "Onboarding", after: "Active" });
+  });
+
+  it("shows a leave type switched off with no limit", () => {
+    const result = describeRow({
+      action: "leave_type.edit",
+      entityType: "leave_type",
+      entityId: ANNUAL,
+      before: { is_active: true, days_per_year: 18, is_paid: true },
+      after: { is_active: false, days_per_year: null, is_paid: false },
+    });
+    expect(result.about).toBe("Annual");
+    expect(result.changes).toEqual([
+      { label: "Active or off", before: "Active", after: "Off" },
+      { label: "Days per year", before: "18", after: "No limit" },
+      { label: "Paid or unpaid", before: "Paid", after: "Unpaid" },
+    ]);
+  });
+
+  it("falls back for records it can't find, and shows no id", () => {
+    const result = describeRow({
+      actorId: GONE,
+      action: "leave.apply",
+      entityType: "leave_request",
+      entityId: GONE,
+      after: { employee_id: GONE, manager_id: GONE, department_id: GONE, leave_type_id: GONE, half_day: false },
+    });
+    expect(result.who).toBe("Unknown person");
+    expect(result.about).toBe("A leave request");
+    expect(result.changes.map((change) => change.after)).toEqual([
+      "Unknown person",
+      "Unknown person",
+      "Unknown department",
+      "Unknown leave type",
+      "No",
+    ]);
+    expect(JSON.stringify({ ...result, id: "" })).not.toContain(GONE);
+  });
+
+  it.each([
+    ["employee", "Unknown person"],
+    ["leave_type", "A leave type"],
+    ["leave_allocation", "Days for everyone"],
+    ["holiday", "A holiday"],
+    ["onboarding_task", "An onboarding task"],
+    ["something_new", "Another record"],
+  ])("names a missing %s record", (entityType, about) => {
+    expect(describeRow({ entityType, entityId: GONE }).about).toBe(about);
+  });
+
+  it("copes with an unknown action and key", () => {
+    const result = describeRow({ action: "x.y", after: { some_new_key: "blue" } });
+    expect(result.what).toBe("Other change");
+    expect(result.changes).toEqual([{ label: "Some new key", before: null, after: "blue" }]);
+  });
+
+  it("writes the time in the zone passed in", () => {
+    const result = describeEntry(entry({ createdAt: "2026-12-04T20:00:00.000Z" }), NAMES, "Asia/Kolkata");
+    expect(result.when).toBe("5 December 2026, 01:30");
+  });
+});

@@ -1,8 +1,20 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Heading } from "@astryxdesign/core/Heading";
+import { VStack } from "@astryxdesign/core/VStack";
+import { completeTaskAction } from "@/app/(app)/onboarding/actions";
 import { NoAccess } from "@/components/no-access";
-import { Placeholder } from "@/components/placeholder";
-import { authorize } from "@/lib/auth/guard";
+import { Checklist } from "@/components/onboarding/checklist";
+import { CompleteButton } from "@/components/onboarding/complete-button";
+import { NewHiresTable } from "@/components/onboarding/new-hires-table";
+import { CHECKLIST_TEXT, ONBOARDING_TEXT, TAB_TITLES } from "@/components/onboarding/text";
+import { authorize, employeeTarget, filterCompletable } from "@/lib/auth/guard";
+import { getConfig } from "@/lib/config";
+import { getChecklist, listNewHires } from "@/lib/data/onboarding";
+import { todayInZone } from "@/lib/domain/dates";
 import { SECTIONS } from "@/lib/domain/sections";
+
+// Onboarding: /onboarding (contracts/routes.md, "Onboarding").
 
 const section = SECTIONS.find(({ id }) => id === "onboarding")!;
 
@@ -12,5 +24,67 @@ export default async function OnboardingPage() {
   const gate = await authorize("section.view", { kind: "section", section: "onboarding" });
   if (!gate.ok) return <NoAccess />;
 
-  return <Placeholder title={section.label} text={section.phaseText} />;
+  const user = gate.user;
+  const timeZone = getConfig().COMPANY_TIME_ZONE;
+  const today = todayInZone(timeZone, new Date());
+
+  // A person who is onboarding sees their own checklist first.
+  let own: NonNullable<Awaited<ReturnType<typeof getChecklist>>> | undefined;
+  // The tasks of that checklist with a "Mark as done" button. The action asks the guard again.
+  let completable = new Set<string>();
+  if (user.status === "onboarding") {
+    const target = await employeeTarget(user.id);
+    if (!target) notFound();
+    const viewGate = await authorize("onboarding.view", target);
+    if (!viewGate.ok) return <NoAccess />;
+    own = (await getChecklist(viewGate.grant, today)) ?? undefined;
+    if (!own) notFound();
+    if (own.person.status === "onboarding") {
+      completable = new Set(filterCompletable(viewGate.user, own.tasks).map((task) => task.taskId));
+    }
+  }
+
+  const listGate = await authorize("onboarding.list", { kind: "none" });
+  let newHires: Awaited<ReturnType<typeof listNewHires>> | undefined;
+  if (listGate.ok) {
+    const rows = await listNewHires(listGate.grant, today);
+    // Their own checklist is already on the page.
+    newHires = own ? rows.filter((row) => row.employeeId !== user.id) : rows;
+  }
+
+  return (
+    <VStack gap={6} padding={6}>
+      <Heading level={1}>{ONBOARDING_TEXT.title}</Heading>
+      {own ? (
+        <VStack gap={3}>
+          <Heading level={2}>{ONBOARDING_TEXT.myChecklistHeading}</Heading>
+          <Checklist
+            tasks={own.tasks}
+            progress={own.progress}
+            caption={TAB_TITLES.myChecklist}
+            emptyText={CHECKLIST_TEXT.noTasksOnboarding}
+            timeZone={timeZone}
+            renderAction={
+              own.person.status === "onboarding"
+                ? (task) =>
+                    task.doneBy === null && completable.has(task.taskId) ? (
+                      <CompleteButton action={completeTaskAction.bind(null, task.taskId)} title={task.title} />
+                    ) : null
+                : undefined
+            }
+          />
+        </VStack>
+      ) : null}
+      {newHires ? (
+        <VStack gap={3}>
+          {own ? <Heading level={2}>{ONBOARDING_TEXT.newHiresHeading}</Heading> : null}
+          <NewHiresTable
+            rows={newHires}
+            showManager={user.role === "hr_admin"}
+            emptyText={user.role === "hr_admin" ? ONBOARDING_TEXT.emptyHr : ONBOARDING_TEXT.emptyManager}
+          />
+        </VStack>
+      ) : null}
+    </VStack>
+  );
 }

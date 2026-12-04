@@ -44,6 +44,12 @@ export const ACTIONS = [
   "leave.list_pending",
   "leave.configure",
   "onboarding.complete_task",
+  "onboarding.list",
+  "onboarding.view",
+  "onboarding.list_my_tasks",
+  "leave.list_off_week",
+  "leave.view_off_week",
+  "home.view_company",
   "activity_log.view",
   "section.view",
 ] as const;
@@ -58,4 +64,6 @@ export type Target =
   /** `employeeId` is who asked; `managerId` is their manager. */
   | { kind: "leave_request"; requestId: string; employeeId: string; managerId: string | null }
   /** `employeeId` is the new hire; `managerId` is their manager. */
-  | { kind: "onboarding_task"; owner: OnboardingOwner; employeeId: string; managerId: string | null };
+  | { kind: "onboarding_task"; taskId: string; owner: OnboardingOwner; employeeId: string; managerId: string | null };
+
+export type OnboardingTaskTarget = Extract<Target, { kind: "onboarding_task" }>;
