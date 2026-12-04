@@ -40,10 +40,15 @@ export function peopleCount(n: number): string {
   return n === 1 ? "1 person" : `${n} people`;
 }
 
-/** The directory's count line: `shown` rows in the table, `total` people who match (B11). */
+/** The line on the directory's opening view: `n` people are Onboarding or Active (B12). */
+export function worksHere(n: number): string {
+  return n === 1 ? "1 person works here" : `${n} people work here`;
+}
+
+/** The directory's count line: `shown` rows in the table, `total` people who match (B12). */
 export function directoryCount(shown: number, total: number): string {
   if (total <= shown) return peopleCount(shown);
-  return `Showing the first ${shown} of ${total} people. Search to find others.`;
+  return `Showing the first ${shown} of ${total} people. Add more to your search to narrow it down.`;
 }
 
 export const COMMON_TEXT = {
@@ -70,6 +75,7 @@ export const DIRECTORY_TEXT = {
   defaultStatus: "Onboarding and Active",
   searchButton: "Search",
   clearSearch: "Clear search",
+  browseHeading: "Browse by department",
   caption: "People",
   columns: {
     name: "Name",

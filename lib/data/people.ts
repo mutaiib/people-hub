@@ -33,8 +33,8 @@ type DirectoryRow = {
   managerName: string | null;
 };
 
-/** The most people the directory shows at once (amendment B11). */
-export const DIRECTORY_LIMIT = 100;
+/** The most people the directory shows at once (amendment B12). */
+export const DIRECTORY_LIMIT = 50;
 
 /**
  * The directory rows that pass the filters, by name, at most DIRECTORY_LIMIT of them, and how many
@@ -78,6 +78,22 @@ export async function listDirectory(
     return row;
   });
   return { rows, total };
+}
+
+type DepartmentCount = Department & { count: number };
+
+/** Every department, by name, with how many Onboarding and Active people are in it (B12). */
+export async function listDepartmentCounts(grant: Grant): Promise<DepartmentCount[]> {
+  assertGrant(grant, "employee.list");
+  // The statuses sit in the join, so a department with nobody stays. The database gives counts as text.
+  const found = await sql<(Department & { count: string })[]>`
+    select d.id, d.name, count(e.id) as count
+    from departments d
+    left join employees e on e.department_id = d.id and e.status in ('onboarding', 'active')
+    group by d.id, d.name
+    order by d.name
+  `;
+  return found.map((department) => ({ ...department, count: Number(department.count) }));
 }
 
 type DirectReport = { id: string; fullName: string; jobTitle: string; status: EmployeeStatus };

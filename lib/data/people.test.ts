@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authorize } from "@/lib/auth/guard";
-import { listDirectory } from "@/lib/data/people";
+import { listDepartmentCounts, listDirectory } from "@/lib/data/people";
 import type { Action, CurrentUser } from "@/lib/types";
 
-// listDirectory(grant, filter): at most the first 100 people who match, and how many match in all,
-// from one query (002 contracts/changes.md section 4, amendment B11; task T071). The database client
+// listDirectory(grant, filter): at most the first 50 people who match, and how many match in all,
+// from one query. listDepartmentCounts(grant): every department with its number of people
+// (002 contracts/changes.md section 4, amendments B11 and B12; tasks T071, T073). The database client
 // is the fake in tests/helpers/fake-tx.ts. The grant is a real one from authorize(), with the session
 // and the employee lookup mocked as in lib/data/people-changes.test.ts.
 
@@ -89,13 +90,13 @@ describe("listDirectory (amendment B11)", () => {
     expect(fake.queries).toHaveLength(1);
   });
 
-  it("counts everyone who matches and cuts at 100 in that query", async () => {
+  it("counts everyone who matches and cuts at 50 in that query", async () => {
     await listDirectory(await grantFor("employee.list"), NO_FILTER);
 
     const [query] = fake.queries;
     expect(query.text).toContain("count(*) over");
     expect(query.text).toContain("limit");
-    expect(query.values).toContain(100);
+    expect(query.values).toContain(50);
   });
 
   it("gives back the rows and the total, with no total on a row", async () => {
@@ -127,6 +128,56 @@ describe("listDirectory (amendment B11)", () => {
     const grant = await grantFor("employee.create");
 
     await expect(listDirectory(grant, NO_FILTER)).rejects.toThrow();
+    expect(fake.queries).toHaveLength(0);
+  });
+});
+
+describe("listDepartmentCounts (amendment B12)", () => {
+  it("runs one query", async () => {
+    await listDepartmentCounts(await grantFor("employee.list"));
+
+    expect(fake.queries).toHaveLength(1);
+  });
+
+  it("groups by department and counts Onboarding and Active people only", async () => {
+    await listDepartmentCounts(await grantFor("employee.list"));
+
+    const [query] = fake.queries;
+    expect(query.text).toContain("group by");
+    expect(query.text).toContain("'onboarding'");
+    expect(query.text).toContain("'active'");
+  });
+
+  it("gives counts as numbers, in the order given", async () => {
+    fake.queueRows("from departments", [
+      { id: "d1", name: "Engineering", count: "39" },
+      { id: "d2", name: "Finance", count: "19" },
+    ]);
+
+    const result = await listDepartmentCounts(await grantFor("employee.list"));
+
+    expect(result).toEqual([
+      { id: "d1", name: "Engineering", count: 39 },
+      { id: "d2", name: "Finance", count: 19 },
+    ]);
+  });
+
+  it("keeps a department with nobody", async () => {
+    fake.queueRows("from departments", [{ id: "d1", name: "Legal", count: "0" }]);
+
+    const result = await listDepartmentCounts(await grantFor("employee.list"));
+
+    expect(result).toEqual([{ id: "d1", name: "Legal", count: 0 }]);
+  });
+
+  it("gives an empty list for no rows", async () => {
+    expect(await listDepartmentCounts(await grantFor("employee.list"))).toEqual([]);
+  });
+
+  it("throws before any query on a grant for another action", async () => {
+    const grant = await grantFor("employee.create");
+
+    await expect(listDepartmentCounts(grant)).rejects.toThrow();
     expect(fake.queries).toHaveLength(0);
   });
 });

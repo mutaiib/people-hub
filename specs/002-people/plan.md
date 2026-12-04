@@ -42,7 +42,8 @@ for speed; a browser walkthrough per role ([quickstart.md](./quickstart.md))
 **Target Platform**: the Render web service from phase 1
 **Project Type**: web application: one Next.js app
 **Performance Goals**: directory and profile under 2 seconds with 500 employees (SC-008). The
-directory draws at most 100 rows (amendment B11, research 6)
+directory's opening view draws no table, and a search or filter draws at most 50 rows (amendment
+B12, research 6)
 **Constraints**: every read and write passes `can()` through the guard; every write goes through
 `saveChange()`; no secret reaches the browser; nine tables
 **Scale/Scope**: 5 new addresses and 1 changed, 4 server actions, 5 new permission actions (17 in
@@ -205,6 +206,7 @@ components/people/
 ├── text.ts                   + Labels, messages and notices from contracts/routes.md
 ├── directory-filters.tsx     + The search form (plain GET form; client component, B3)
 ├── directory-table.tsx       + The table and its empty states
+├── department-list.tsx       + The opening view: "<n> people work here" and "Browse by department" (amendment B12)
 ├── status-badge.tsx          + Status label as a badge
 ├── profile.tsx               + Job details, contact details, direct reports
 ├── employee-form.tsx         + Add and edit form (client component)
@@ -228,7 +230,7 @@ lib/
 └── data/
     ├── employees.ts          ~ getEmployeeFacts() (grant-free, guard only)
     ├── write.ts              + saveChange(), WriteTx (+ test)
-    ├── people.ts             + The read functions (+ test, amendment B11: the directory's cap of 100 and its total)
+    ├── people.ts             + The read functions (+ test: the directory's cap, now 50, and its total; amendment B12: listDepartmentCounts)
     └── people-changes.ts     + addEmployee, editEmployee, exitEmployee, editOwnContact (+ test)
 
 tests/
@@ -293,4 +295,13 @@ No constitution violation. Three points are recorded so nobody is surprised:
     the number that match; search and filters still reach everyone; no paging and no "Show
     more". With the 150 sample people the default list holds 147, so the demo shows the line
     "Showing the first 100 of 147 people. Search to find others." T071 builds it; T072 measures
-    it on the live URL.
+    it on the live URL. *Replaced by point 11.*
+11. **The directory is search-first** (amendment B12; owner's direction and coordinator's
+    decision, 2026-12-04). The owner saw the 100 rows and said nobody wants them. The page has
+    two jobs: find a person, and see who is in a team. With no search and no filter it shows
+    the search form, "<n> people work here" and "Browse by department", with no table. With a
+    search or filter it shows at most 50 rows and, when more match, a line that says to add to
+    the search. Same for every role; no new data, no new permission, no migration; the numbers
+    come from one grouped query (research 6, "A search-first directory"). New files:
+    `components/people/department-list.tsx` only. T073 builds it on
+    `hotfix/directory-search-first`; T074 checks it on the live URL.

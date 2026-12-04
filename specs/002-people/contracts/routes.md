@@ -91,28 +91,57 @@ the first part.
     "Onboarding", "Active", "Exited". Parameter `status` (`onboarding`, `active`, `exited`).
   - Button: "Search"
   - Shown only when a search or filter is set, a link to `/people`: "Clear search"
+
+Under the form the page shows one of two views (amendment B12, which replaces B11). Which one
+depends only on the address: "a search or filter is set" means `q`, `department` or `status`
+holds a valid value (`isFiltered` from `parseDirectoryQuery`, unchanged). Both views are the same
+for every role.
+
+### The opening view: no search and no filter
+
+The page is for two jobs: find a person, and see who is in a team. This view offers both and
+lists nobody.
+
+- A line: "1 person works here" or "<n> people work here". `<n>` is everyone who is Onboarding or
+  Active. It is the sum of the department numbers below.
+- Heading 2: "Browse by department"
+- A list with one item for each department, by name. Each item holds:
+  - the department's name, as a link to `/people?department=<id>`;
+  - beside it, its number of Onboarding and Active people: "1 person" or "<n> people". A
+    department with nobody shows "0 people" and is still a link.
+- There is no table of people on this view.
+
+### The results view: a search or filter is set
+
 - Count, above the table: "1 person" or "<n> people", where `<n>` is how many people match. With
-  no rows there is no count; the empty or no-results text below stands alone.
-- When more than 100 people match (amendment B11), the count line is instead: "Showing the first
-  100 of <n> people. Search to find others." It is in the same place and the same style as the
-  count. The table then has exactly 100 rows.
+  no rows there is no count; the no-results text below stands alone.
+- When more than 50 people match, the count line is instead: "Showing the first 50 of <n> people.
+  Add more to your search to narrow it down." It is in the same place and the same style as the
+  count. The table then has exactly 50 rows.
 - Table columns: "Name", "Job title", "Department", "Manager", "Status"
   - Name links to `/people/<id>`.
   - Manager links to the manager's profile, or shows "No manager".
   - Status is a badge with the status label.
 - The table has the caption "People" for screen readers.
 
-| State | Text |
-|---|---|
-| Loading | A skeleton in the shape of the form and table |
-| No results (a search or filter is set) | "No people match your search" and the link "Clear search" |
-| Empty (no search or filter) | "There are no people yet." |
-| Error | "We can't load the directory." and a button "Try again" |
+Rows: the people the filters allow, by name (then by work email), **at most the first 50**
+(FR-001, amendment B12). The search and the filters look at everyone before the cut, so a person
+outside the first 50 is found by adding to the search. With no status chosen, Onboarding and
+Active only (FR-005). There are no pages, no "Show more" and no address parameter for the cut.
 
-Rows: the people the filters allow, by name (then by work email), **at most the first 100**
-(FR-001, amendment B11). The search and the filters look at everyone before the cut, so a person
-outside the first 100 is found by searching. With no status chosen, Onboarding and Active only
-(FR-005). There are no pages, no "Show more" and no address parameter for the cut.
+### States
+
+| State | View | Text |
+|---|---|---|
+| Loading | both | A skeleton in the shape of the form and some lines under it. One skeleton serves both views, because the loading screen can't read the address. `loading.tsx` does not change |
+| Empty company (nobody is Onboarding or Active) | opening | The form, then "There are no people yet." No "people work here" line, no "Browse by department" and no department list |
+| No results | results | "No people match your search" and the link "Clear search", which opens the opening view |
+| 1 to 50 match | results | The count and the table, whole |
+| More than 50 match | results | The "Showing the first 50 of <n> people…" line and 50 rows |
+| Error | both | "We can't load the directory." and a button "Try again" |
+
+"Clear search" always leads to the opening view. The only way to see Exited people is still the
+status "Exited"; the opening view never counts them.
 
 ## Profile: `/people/[id]`
 
