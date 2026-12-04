@@ -298,10 +298,11 @@ the app's database client gives up on any query after 10 seconds (`query_timeout
 `lib/data/db.ts`, task T069). The page then shows its error screen and "Try again", and the
 connection is replaced.
 
-- Why: four times a read stayed open for minutes and the app stopped answering, once on a
+- Why: five times a read stayed open for minutes and the app stopped answering, once on a
   production build on the app's own connection path (`delivery/batch-07-builder.md` 6,
-  `delivery/batch-08-builder.md` 4). The cause is not verified. Without a limit the person sees
-  a page that never finishes; with it they see the error state Principle VIII asks for.
+  `delivery/batch-08-builder.md` 4, `delivery/batch-09-builder.md` 3). Without a limit the
+  person sees a page that never finishes; with it they see the error state Principle VIII asks
+  for. The cause was found afterwards (next decision); the limit stays as the backstop.
 - Why 10 seconds: no app query should take more than a fraction of a second, and SC-008 allows a
   whole page 2 seconds. The slowest page seen on a poor connection took 5.
 - A query that runs out of time inside `saveChange` rejects, so the transaction rolls back as a
@@ -311,6 +312,35 @@ connection is replaced.
 - What it does not do: it frees the app, but it may not end the query inside the database when
   the network is dead. So the 3-minute rule for `npm run db:seed` stays (quickstart section 1).
 - The seed, `db:check` and `measure` make their own connections and have no such limit.
+
+**One query at a time on each connection** (amendment B10; coordinator's decision, 002 log
+2026-12-04 09:4x): the app's client sets `max_pipeline: 1` in `lib/data/db.ts` (task T070).
+
+- The cause of the hung pages: by default the `postgres` package sends up to 100 queries on one
+  connection before their answers come back ("pipelining"). Supabase's pooler on port 6543, in
+  transaction mode, hangs on that: the queries are sent and the answers never arrive.
+- Evidence, in three parts:
+  1. The package's own README (`node_modules/postgres/README.md`, on Supavisor): the pooler
+     "before 2.10 … hangs on pipelined queries in transaction mode … Use `max_pipeline: 1` there
+     until you are on 2.10 or later."
+  2. What was seen all five times: reads shown in the database as active and waiting on the
+     client, with no blocker, on pages that make several reads at once (a profile, an exit page).
+  3. The coordinator's experiment on the database, read-only (002 log, 2026-12-04 09:4x): four
+     reads by id at the same time on one connection. With the default setting it hung at once
+     and stayed hung for more than 5 minutes. With `max_pipeline: 1` all 25 rounds ran
+     clean, in 55.7 seconds.
+- Not checked: the pooler's version. The experiment is enough to act on.
+- Cost: queries on one connection now wait for each other. A page's parallel reads spread over
+  the 5 connections (`max: 5`) and otherwise queue. At this app's size that is a few
+  milliseconds; T065 measures SC-008 on the live URL with the setting in place.
+- `query_timeout: 10` stays. In the experiment the time limit did not fire on the hung
+  connection; in the app (batch 09) it did, twice. So the limit can't be relied on alone, and
+  `max_pipeline: 1` is the fix; the limit covers any other way a query can go silent.
+- The 3-minute rule for `npm run db:seed` stays until a full release cycle passes with no hang.
+- When Supabase's pooler is on 2.10 or later the setting can go. That is a later phase's call,
+  docs first.
+- The seed and `db:check` use `DATABASE_ADMIN_URL` (the pooler in session mode), not this
+  pooler mode, so they are not changed.
 
 ## 11. Speed
 

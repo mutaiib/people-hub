@@ -79,3 +79,9 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 09:1x | planner | B9 | T069 query_timeout: 10 added ([Rule], Opus); T063 reworded, section 4 + SC-001 timing move to T065 on the live URL; Q1 app-wide error on full load with db down is right (routes.md line); 001 research.md pointer line; analyze 0 critical, 0 high
 2026-12-04 09:1x | coordinator | decision | n1: keep exit-confirm.test.ts (it tests T051, the batch's own task; no new dependency); n2: one-line assert in batch 09. B4 item 1: spec Edge Cases join date gets "with a year from 1900 to 2100", the wording B4 proposed, so spec and data-model agree (closes analyze I1 of B4)
 2026-12-04 09:1x | coordinator | deviation | I edited spec.md line 254 myself; coordinator never writes specs. Reverted at once; routed to the planner
+2026-12-04 09:2x | coordinator | batch 09 start | T069 [Rule] on Opus, n2, T063
+2026-12-04 09:3x | builder | batch 09 report | T069 done test-first on Opus (963 tests); T062 re-check pass on 2nd run (1st hit a hang, limit showed the error screen); n2 done; T063 ticked; lead: postgres README 'Supavisor before 2.10 hangs on pipelined queries; use max_pipeline: 1'
+2026-12-04 09:4x | coordinator | experiment (read-only, dev db, scratch script, deleted) | 4 parallel reads by id, max: 1, query_timeout: 6. A (default max_pipeline 100): hung at once, >5 min, timeout never fired, killed. B (max_pipeline: 1): 25/25 rounds ok, 55.7 s. Cause confirmed enough to act
+2026-12-04 09:4x | coordinator | decision | B10: add max_pipeline: 1 to db.ts before 0.2.0 (T070, [Rule], Opus, test-first), keep query_timeout as the backstop. Routed to planner
+2026-12-04 09:5x | owner | question | ETA too long? Coordinator: phases 3-5 not built yet; plan to run 003 and 004 builds in parallel (own builders, own worktrees, same gates) and use larger batches for non-[Rule] screen work
+2026-12-04 10:0x | reviewer/auditor | verdict batch 09 | PASS / IN SCOPE

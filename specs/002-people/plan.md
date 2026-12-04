@@ -78,6 +78,10 @@ One thing phase 2 adds to 001's database client:
   again", and the connection is replaced. No app query should take more than a fraction of a
   second, and SC-008 allows a whole page 2 seconds. The seed and the other scripts make their
   own connections and have no such limit.
+- The app's database client sends one query at a time on each connection (`max_pipeline: 1` in
+  `lib/data/db.ts`; amendment B10, task T070). Supabase's pooler on port 6543 hangs when several
+  queries are sent on one connection before their answers come back; that was the cause of the
+  hung pages (`research.md` 10). The 10-second limit stays as the backstop.
 
 No item is marked NEEDS CLARIFICATION. The spec's Clarifications session settled all five
 questions.
