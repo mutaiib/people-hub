@@ -20,3 +20,38 @@ export function todayInZone(zone: string, now: Date): string {
 
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
+
+const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** True only for a real date written YYYY-MM-DD (002 contracts/changes.md section 3). */
+export function isCalendarDate(text: string): boolean {
+  const match = CALENDAR_DATE.exec(text);
+  if (!match) {
+    return false;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
+}
+
+/**
+ * `date` (YYYY-MM-DD) moved by `n` calendar days, as YYYY-MM-DD. Done in UTC, so no time zone shifts it.
+ * Throws if `date` is not a real calendar date (amendment B2), and if the result is not one,
+ * for example past year 9999 (amendment B4). It never returns a wrong date.
+ */
+export function addDays(date: string, n: number): string {
+  const match = CALENDAR_DATE.exec(date);
+  if (!match || !isCalendarDate(date)) {
+    throw new Error(`Not a real date written YYYY-MM-DD: ${date}`);
+  }
+  const moved = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + n));
+  const result = Number.isNaN(moved.getTime()) ? "" : moved.toISOString().slice(0, 10);
+  if (!isCalendarDate(result)) {
+    throw new Error(`Moving ${date} by ${n} days does not give a real date written YYYY-MM-DD.`);
+  }
+  return result;
+}

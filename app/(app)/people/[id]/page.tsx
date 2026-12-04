@@ -1,0 +1,90 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/HStack";
+import { NoAccess } from "@/components/no-access";
+import { Profile } from "@/components/people/profile";
+import { COMMON_TEXT, NOTICES, PROFILE_TEXT, type Notice } from "@/components/people/text";
+import { authorize, employeeTarget } from "@/lib/auth/guard";
+import { getConfig } from "@/lib/config";
+import { getContact, getProfile, listReportsOnLeave } from "@/lib/data/people";
+import { todayInZone } from "@/lib/domain/dates";
+
+type Params = Promise<{ id: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+// Profile: /people/[id] (contracts/routes.md, "Profile"). Every target comes from employeeTarget(),
+// and each data function gets only the grant for its own action, never the id from the address.
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { id } = await params;
+  const target = await employeeTarget(id);
+  if (!target) return { title: COMMON_TEXT.pageNotFound };
+  const viewGate = await authorize("employee.view", target);
+  // Refused: no title, so the tab shows "PeopleHub".
+  if (!viewGate.ok) return {};
+  const person = await getProfile(viewGate.grant);
+  if (!person) return { title: COMMON_TEXT.pageNotFound };
+  return { title: person.fullName };
+}
+
+/** The notice to show: one of the four known values, or nothing. */
+function readNotice(value: string | string[] | undefined): Notice | undefined {
+  return NOTICES.find((notice) => notice === value);
+}
+
+export default async function ProfilePage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: SearchParams;
+}) {
+  const { id } = await params;
+  const target = await employeeTarget(id);
+  if (!target) notFound();
+
+  const viewGate = await authorize("employee.view", target);
+  if (!viewGate.ok) return <NoAccess />;
+  const person = await getProfile(viewGate.grant);
+  if (!person) notFound();
+
+  const contactGate = await authorize("employee.view_contact", target);
+  const contact = contactGate.ok ? ((await getContact(contactGate.grant)) ?? undefined) : undefined;
+
+  let onLeaveIds: string[] | undefined;
+  if (person.directReports.length > 0) {
+    // The same target: the profile person, whose direct reports are listed.
+    const teamGate = await authorize("employee.view_team_today", target);
+    if (teamGate.ok) {
+      const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
+      onLeaveIds = await listReportsOnLeave(teamGate.grant, today);
+    }
+  }
+
+  const notice = readNotice((await searchParams).notice);
+
+  // These only decide whether each button shows: each page and its action ask the guard again.
+  const isExited = person.status === "exited";
+  const editGate = await authorize("employee.edit", target);
+  const exitGate = await authorize("employee.exit", target);
+  const ownContactGate = await authorize("employee.edit_own_contact", target);
+  const profileHref = `/people/${target.employeeId}`;
+  const buttons = [
+    editGate.ok && !isExited ? { label: PROFILE_TEXT.editButton, href: `${profileHref}/edit` } : null,
+    exitGate.ok && !isExited ? { label: PROFILE_TEXT.exitButton, href: `${profileHref}/exit` } : null,
+    ownContactGate.ok ? { label: PROFILE_TEXT.editContactButton, href: `${profileHref}/contact` } : null,
+  ].filter((button) => button !== null);
+  const actions =
+    buttons.length > 0 ? (
+      <HStack gap={3} wrap="wrap">
+        {buttons.map((button) => (
+          <Button key={button.href} label={button.label} href={button.href} />
+        ))}
+      </HStack>
+    ) : undefined;
+
+  return (
+    <Profile person={person} notice={notice} actions={actions} contact={contact} onLeaveIds={onLeaveIds} />
+  );
+}

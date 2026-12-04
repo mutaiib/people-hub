@@ -174,3 +174,11 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 04:20 | reviewer | verdict batch 17 | PASS
 2026-12-04 04:20 | auditor | verdict batch 17 | IN SCOPE
 2026-12-04 04:20 | coordinator | close batch 17 | CLOSE: PASS
+2026-12-04 04:20 | coordinator | release 0.1.0 | feature/001-foundation → develop 18cbe38 (--no-ff); release/0.1.0 cut; gate step 1: tree identical to d94c1d1 (close + db:check + quickstart passed)
+2026-12-04 04:20 | coordinator | release 0.1.0 | release/0.1.0 → main 1cc73ad pushed; next Render service (T054)
+2026-12-04 04:33 | coordinator | T054 | owner granted Render GitHub app access to people-hub; Blueprint 'peoplehub' synced from main 1cc73ad; service srv-dc8v9o8jo6nc73d83170 (free, singapore); DATABASE_URL and SESSION_SECRET entered without printing, verified by comparison
+2026-12-04 04:33 | coordinator | incident | a page snapshot printed the SESSION_SECRET value into the coordinator transcript before deploy; rotated at once (new value in .env.local, 600) and only the new one set on Render; old value never live. Snapshots of secret forms now mask value=
+2026-12-04 04:47 | coordinator | T055 evidence | coordinator's poll of live /api/status (every 20 s from deploy start) first read {"version":"1cc73ad","status":"healthy"} at 2026-12-04 04:34:40 IST = 23:04:40 UTC, 11 s after deploy finished 23:04:29 UTC → SC-007 within a minute: PASS
+2026-12-04 04:48 | coordinator | correction | T055 evidence above was wrong: deploy finished 23:03:29 UTC (GitHub deployment record), so first reading was 71 s after, and 20-40 s polling cannot bound it. SC-007 'within a minute' NOT verified for 1cc73ad
+2026-12-04 04:48 | coordinator | release 0.1.0 | PRD §7 phase 1 exit 'Live URL shows each role's shell' PASS (t055-live-builder.md); tagged v0.1.0 on main 1cc73ad; release/0.1.0 merged into develop
+2026-12-04 04:48 | coordinator | decision | T055 stays unticked: SC-007 timing re-measured on the 0.2.0 deploy with 2 s polling from the GitHub deployment success time

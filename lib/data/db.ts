@@ -14,6 +14,10 @@ function createClient(): postgres.Sql {
     prepare: false,
     max: 5,
     connect_timeout: 5,
+    // Give up on any query after 10 seconds, so a hung read shows the error screen (research.md 10).
+    query_timeout: 10,
+    // Supabase's transaction pooler (port 6543) hangs on pipelined queries (research.md 10).
+    max_pipeline: 1,
   });
 }
 
