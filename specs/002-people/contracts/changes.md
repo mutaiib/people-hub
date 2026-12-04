@@ -8,6 +8,10 @@ FR-012 to FR-028 and FR-033 to FR-038. Table details are in `data-model.md`.
 **Lives in**: `lib/data/write.ts` (imports `server-only`). The **only** code that opens a
 transaction. Phases 3 and 4 reuse it.
 
+`LogEntry` is written in `lib/domain/change-log.ts` (amendment B5). `write.ts` and
+`people-decisions.ts` both import it from there, so no file in `lib/domain/` imports from
+`lib/data/`, not even a type. `WorkResult` and `WriteTx` stay in `write.ts`.
+
 ```ts
 type LogEntry = {
   action: string;                               // for example 'employee.edit'
@@ -109,7 +113,9 @@ imports them from there, `components/people/text.ts` included (amendment B2).
    not exist; `checkManager` refuses the manager.
 3. Insert the employee with `status = 'onboarding'`.
 4. Load the template tasks. Build the copies with `buildChecklist(template, joinDate)`. Insert
-   them, each with a new id from `crypto.randomUUID()` (the `id` column has no default).
+   them, each with a new id from `crypto.randomUUID()` (the `id` column has no default). When
+   the template has no rows, run no checklist insert at all; the employee is still saved, with
+   `checklist_tasks` 0 in the log (amendment B5).
 5. Return `saved` with a log entry: `employee.create`, `before` null, `after` = the fields set
    plus `checklist_tasks`.
 
@@ -346,7 +352,9 @@ such field (Add) or the field is empty. Column names (`full_name`, …) appear o
 and in the log's `before` and `after` (`data-model.md`).
 
 Trims every value, turns empty optional text into null, lower-cases nothing, and applies the
-field rules in `data-model.md`. The manager value `none` becomes null; an empty manager value is
+field rules in `data-model.md`. The file exports the one reading of the manager value (the text
+`none`, and what it becomes); `people-decisions.ts` imports it and does not repeat it (amendment
+B5). The manager value `none` becomes null; an empty manager value is
 `manager_required`. It does not check uniqueness or existence; the change function does.
 
 **Required tests**: each required field empty → its key; a name of 120 (ok) and 121 characters; an
@@ -447,7 +455,10 @@ files. It fails, naming the file, if a file contains
 `kind: "employee"` or `kind: 'employee'` (a hand-made employee target). It also reads
 `lib/data/people.ts` and `lib/data/people-changes.ts` and fails if any exported function has a
 parameter named `employeeId` or `managerId`. A name bound by destructuring in the parameter list
-counts too: `({ employeeId })` and `({ id: employeeId })` both fail. While one of the two files
+counts too: `({ employeeId })` and `({ id: employeeId })` both fail. So does the property name on
+the left: `({ employeeId: id })` fails as well, because the caller still passes an employee id
+(amendment B5). What the scan can't see is a plain object parameter read later as
+`input.employeeId`; the permission review (T060) checks that by reading. While one of the two files
 does not exist yet, its check is skipped; once the file exists the check must run, and a missing
 file must fail: T028 makes it so for `people.ts`, T033 for `people-changes.ts` (amendment B2).
 

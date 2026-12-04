@@ -230,7 +230,9 @@ form post.
 - The page (server) calls the guard, loads the lists, and passes the action to the form as a prop.
   No file under `components/` imports from `lib/data/` or `lib/auth/`, not even a type, and
   neither does any `"use client"` file (001's `tests/no-public-env.test.ts` checks this). A
-  component declares the shape of its own props.
+  component declares the shape of its own props. It may import types from `lib/domain/`, and
+  a form may import the `FormState` type from `app/(app)/people/actions.ts` (task T036); neither
+  is `lib/data` or `lib/auth` (amendment B5).
 - The four server actions live in `app/(app)/people/actions.ts`. 001's guard-coverage test allows
   `"use server"` only in `app/**/actions.ts`.
 - Every action calls `employeeTarget()` and `authorize()` again. The page's check is not trusted.

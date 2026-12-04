@@ -25,6 +25,11 @@ Words in `<angle brackets>` are filled in. `<first name>` is the first word of t
   data functions about one person take the id from the grant, not from the page
   (`contracts/changes.md` §5).
 - `employeeTarget(id)` returns null → "Page not found" (call `notFound()`).
+- Something unexpected on `/people/new`, `/people/[id]/edit`, `/people/[id]/exit` or
+  `/people/[id]/contact`, while the page loads or in its action → the phase 1 error screen,
+  "Something went wrong" and "Try again". Each of the four has its own `error.tsx` for this, so
+  it never shows the directory's or the profile's "We can't load …" text (amendment B5). Only
+  `/people` and `/people/[id]` show those two texts.
 - The guard refuses → "You don't have access to this" (`<NoAccess />`), as in phase 1.
 - Not signed in → `/sign-in`, as in phase 1.
 - The People entry in the menu does not change. Its phase text in `SECTIONS` stays but is no
@@ -61,7 +66,7 @@ the first part.
 |---|---|
 | Roles | "HR Admin", "Manager", "Employee" |
 | Statuses | "Onboarding", "Active", "Exited" |
-| A date | day, month name, year: "3 December 2026" |
+| A date | day, month name, year: "3 December 2026". This is for dates the app shows. The "Join date" field on a form is the browser's own date field, so the browser chooses how it looks while typing |
 | No manager | "No manager" |
 | An empty phone or emergency contact | "Not added" |
 | Today's status | "Working", "On leave" |

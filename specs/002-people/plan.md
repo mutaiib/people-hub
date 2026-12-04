@@ -171,14 +171,22 @@ app/(app)/people/
 ├── loading.tsx               + Directory skeleton
 ├── error.tsx                 + "We can't load the directory."
 ├── actions.ts                + The four server actions
-├── new/page.tsx              + Add employee
+├── new/
+│   ├── page.tsx              + Add employee
+│   └── error.tsx             + "Something went wrong" (the phase 1 error screen; B5)
 └── [id]/
     ├── page.tsx              + Profile
     ├── loading.tsx           + Profile skeleton
     ├── error.tsx             + "We can't load this profile."
-    ├── edit/page.tsx         + Edit employee
-    ├── exit/page.tsx         + Confirm exit
-    └── contact/page.tsx      + Edit my contact details
+    ├── edit/
+    │   ├── page.tsx          + Edit employee
+    │   └── error.tsx         + "Something went wrong" (B5)
+    ├── exit/
+    │   ├── page.tsx          + Confirm exit
+    │   └── error.tsx         + "Something went wrong" (B5)
+    └── contact/
+        ├── page.tsx          + Edit my contact details
+        └── error.tsx         + "Something went wrong" (B5)
 
 components/people/
 ├── text.ts                   + Labels, messages and notices from contracts/routes.md
