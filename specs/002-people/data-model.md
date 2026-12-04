@@ -2,8 +2,14 @@
 
 **Feature**: `specs/002-people` | **Date**: 2026-12-03
 
-Phase 2 adds **no table, no column and no migration**. It uses five of the nine tables from
-`specs/001-foundation/data-model.md`. This file says how phase 2 reads and writes them.
+Phase 2 adds **no table, no column, no migration and no database function**. It uses five of the
+nine tables from `specs/001-foundation/data-model.md`. This file says how phase 2 reads and writes
+them.
+
+There is **one database**. The laptop and the live site both use it (001 amendment A5). Phase 2
+changes only rows, so the code already live is not affected (research 10). The list of tables,
+`TABLES` in `lib/seed/generate.ts`, does not change, so `npm run db:seed` and `npm run db:check`
+work as they do in phase 1.
 
 ## Tables used
 
@@ -33,12 +39,12 @@ No row is ever deleted.
 | Field | Rule | Message key |
 |---|---|---|
 | `full_name` | trimmed; 1 to 120 characters | `name_required`, `name_too_long` |
-| `work_email` | trimmed; at most 254 characters; one `@`, no spaces, a dot in the part after `@`; unique ignoring case, Exited people included | `email_required`, `email_invalid`, `email_taken` |
+| `work_email` | trimmed; at most 254 characters; one `@`, no spaces, a dot in the part after `@`; unique ignoring case, Exited people included (the database's index is `employees_work_email_lower_key`) | `email_required`, `email_invalid`, `email_taken` |
 | `job_title` | trimmed; 1 to 120 characters | `job_title_required`, `job_title_too_long` |
 | `department_id` | an existing department | `department_required` |
 | `manager_id` | answered: a person, or the value `none`. A person must pass `checkManager` | `manager_required`, and the rule messages below |
 | `role` | `hr_admin`, `manager` or `employee`. Must pass `checkRoleChange` on edit | `role_required`, `role_has_reports` |
-| `join_date` | a real calendar date as `YYYY-MM-DD`, past or future | `join_date_required`, `join_date_invalid` |
+| `join_date` | a real calendar date as `YYYY-MM-DD`, past or future, with a year from 1900 to 2100 (amendment B4: a mistyped year such as 9999 gets a field message, and due dates can't run past what a date can hold) | `join_date_required`, `join_date_invalid` |
 | `phone` | optional; trimmed; at most 30 characters; empty is stored as null | `phone_too_long` |
 | `emergency_contact` | optional; trimmed; at most 200 characters; empty is stored as null | `emergency_contact_too_long` |
 
@@ -53,12 +59,23 @@ The words shown for each key are in `contracts/routes.md`.
 | Manager exists | the chosen manager is not an employee | `manager_required` |
 | Manager not Exited | the chosen manager's status is `exited` | `manager_not_allowed` |
 | Manager's role | the chosen manager's role is `employee` | `manager_not_allowed` |
-| Role change | the new role is `employee` and at least one person reports to them | `role_has_reports` |
-| Exit | at least one person reports to them | `exit_has_reports` |
+| Role change | the new role is `employee` and at least one direct report (see below) | `role_has_reports` |
+| Exit | at least one direct report (see below) | `exit_has_reports` |
 | Exit twice | the person is already Exited | `already_exited` |
 
-The database still refuses `manager_id = id` by itself (001). Loops are refused only by the rule,
-which runs under the people lock (research 4).
+**Who counts as a direct report** (amendment B3): a person whose `manager_id` is this person
+**and whose status is not `exited`**. This one meaning holds everywhere: the "Direct reports" list
+on a profile, "Working or On leave", the exit rule, the role-change rule and every count in a
+message. An exit keeps the Exited person's `manager_id` (FR-022), and their own profile still
+names that manager. But they are no longer counted or listed under the manager. Without this, a
+manager with an Exited report could never be exited or made an Employee, because an Exited record
+can't be edited to move it (FR-018, ER-4).
+
+The database still refuses `manager_id = id` by itself (001, the check
+`employees_not_own_manager`). Loops are refused only by the rule, which runs under the people lock
+(research 4). The exit sets `status`, `exit_date` and the cleared `demo_login_order` in one
+update, because the database checks them together (`employees_exit_date_matches_status`,
+`employees_exited_not_on_sign_in_list`).
 
 ### Status changes in this phase
 
@@ -75,7 +92,7 @@ For each template row (a row with no `employee_id`), in `sort_order`, insert one
 
 | Column | Value |
 |---|---|
-| `id` | new uuid |
+| `id` | new uuid, made by `crypto.randomUUID()` in `lib/data/people-changes.ts` (the column has no default) |
 | `employee_id` | the new employee |
 | `title`, `owner`, `sort_order` | copied from the template row |
 | `due_offset_days` | empty |
@@ -109,16 +126,21 @@ One row per saved change. `actor_id` is the signed-in person. `entity_type` is `
 
 | Screen | Columns |
 |---|---|
-| Directory row | `id`, `full_name`, `job_title`, `status`, department `name`, manager `id` and `full_name` |
+| Directory, opening view (no search, no filter; amendment B12) | For each department: `id`, `name` and a count of its employees whose `status` is `onboarding` or `active`. One grouped read. The page adds the counts up for "<n> people work here". It reads no person's fields. Nothing is stored |
+| Directory row (results view: a search or filter is set) | `id`, `full_name`, `job_title`, `status`, department `name`, manager `id` and `full_name`. At most the first 50 rows by `full_name`, then `work_email`; and with them `total`, the number of people who match (amendments B11 and B12). Neither is stored |
 | Profile | `id`, `full_name`, `work_email`, `job_title`, `role`, `status`, `join_date`, `exit_date`, department `name`, manager `id` and `full_name`; direct reports: `id`, `full_name`, `job_title`, `status` |
 | Contact (self or HR) | `phone`, `emergency_contact` |
 | On leave today | ids of direct reports with an `approved` request where `start_date <= today <= end_date` |
 | Manager list | `id`, `full_name`, `job_title` of people who are not Exited and whose role is `manager` or `hr_admin`, by name |
 
-Direct reports on a profile exclude nobody: an Exited person has none, because of the exit rule.
+Direct reports on a profile leave out Exited people (see "Who counts as a direct report"). An
+Exited person's own profile lists none, because of the exit rule.
 
 ## Sample data
 
 No change. The 001 seed is enough: Meera (12 direct reports) tests the exit rule, Vikram tests "No
 manager", the three Exited people test the Exited filter, and the 20 leave requests give "On
 leave" cases when the seed's `--today` falls inside an approved one.
+
+`npm run db:seed` replaces every row in all nine tables, the activity log included. Because there
+is one database, it also resets what the live site shows.
