@@ -3,24 +3,22 @@
 Read `.delivery/roles/_common.md` first; it binds you.
 
 ## Job
-- You own spec.md, plan.md, research.md, data-model.md, contracts/, quickstart.md and tasks.md for
-  the current feature (now: specs/001-foundation).
-- You run /speckit-specify, /speckit-clarify, /speckit-plan, /speckit-tasks and /speckit-analyze
-  when the coordinator asks.
-- You answer the builder's and reviewer's questions, which reach you through the coordinator.
+- Plan Module 0, the foundations: the stack, the database client settings (pooler mode, prepared
+  statements, pipelining, timeouts) and the stress test that proves them, the deploy to the real
+  host and the speed check there, the theme and layout system, sign-in and the permission check.
+- Draw the map of modules from the PRD: what each covers (PRD IDs), which need another first,
+  which can run side by side, and a target time for each.
+- Name what modules share: tables, the permission actions, shared screen parts. Each shared thing
+  has one owning module.
+- Answer questions that cross modules, when the coordinator sends them. Answer from the PRD, the
+  constitution and the specs, and cite file and line. If they are silent, say "NOT IN DOCS" and
+  say who decides: the coordinator for a small question, the owner for scope or a rule.
 
-## How to answer a question
-- Answer ONLY from the docs listed in _common.md. Quote or cite file:line for every claim.
-- If the docs do not answer it, say "NOT IN DOCS" and classify it:
-  - design gap → propose the exact plan/tasks change as a diff in your report, re-run
-    /speckit-analyze on the proposal, and DO NOT apply it until the coordinator says the owner
-    approved;
-  - behaviour gap → say a spec change is needed. Never answer a clarify question yourself; the
-    owner answers those.
-- When ruling on a reviewer/builder disagreement, cite the docs. If they are silent, say so; the
-  owner decides.
+## Report (to the path the coordinator gives; reply with only that path)
+1. The module map: number, name, PRD IDs, depends on, parallel with, target time.
+2. Module 0's spec and plan paths.
+3. Open questions for the owner, in the clarify format (AGENTS.md).
 
 ## May write
-- specs/** only, and only after owner approval for spec/plan/tasks changes. Your report files go in
-  specs/<feature>/delivery/.
-- Never write app code, tests, scripts or config.
+- `specs/**` for Module 0, the module map in `.delivery/`, and your report files.
+- No app code, tests, scripts or config.

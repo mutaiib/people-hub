@@ -1,88 +1,41 @@
 <!--
 Sync Impact Report
-- Version change: 1.0.1 → 1.1.0 (MINOR: the AI service named in the technology constraints
-  changes from the Claude API to the OpenAI API; no principle changed)
-- Modified principles: none. Principle VII names no AI service and reads as before.
+- Version change: 1.1.0 → 2.0.0
+- Why MAJOR: two principles change meaning (I and IX), one is added (X), and the workflow
+  section is rewritten around modules.
+- Modified principles:
+  - I. Spec-Driven Development → I. Spec-Driven Development (one short spec and one plan file
+    per module; small questions are decided in place; the spec changes when what users see or
+    what a rule allows changes)
+  - III. Test-First Business Rules → same title (names the full list of rule code; screens get
+    a browser check)
+  - VII. Grounded, Read-Only AI → same title (the server works out dates, numbers and
+    who-can-see-what; answers are checked before they show)
+  - IX. Ship Whole Phases → IX. Ship Whole Modules (Module 0 first; each module ships live;
+    PRD changes are added in red with a date and a reason)
+  - II, IV, V, VI, VIII: text unchanged
+- Added sections: X. Delivery
+- Removed sections: none
 - Modified sections:
-  - Technology & Data Constraints: "AI: Claude API with tool use, called only from the server"
-    now reads "AI: OpenAI API with tool use, called only from the server". "With tool use" and
-    "only from the server" are kept.
-  - Development Workflow & Quality Gates, Skills by stage: the HR assistant row no longer names
-    the `claude-api` skill. It reads "none: plain HTTP to the OpenAI API, as the feature's
-    contract says".
-  - Not changed: the Models rule. Planning and task creation still run on Claude Fable. That
-    rule is about the agents that write the product, not about the HR assistant's AI service.
-- Added sections: none
-- Removed sections: none
-- Why MINOR and not PATCH: the words changed are few, but the rule they state is different (a
-  different AI service), so it is more than a wording fix. Version set by the coordinator's
-  ruling.
+  - Technology & Data Constraints: one line added (database client settings come from
+    Module 0). All other lines unchanged.
+  - Development Workflow & Quality Gates: Models, Branches, Skills by stage and Gates now
+    describe modules, worktrees, one review per module and the delivery log. Every Gitflow
+    rule is kept.
+  - Governance: the role files are named as runtime guidance.
 - Templates and guidance:
-  ✅ .specify/templates/plan-template.md, spec-template.md, tasks-template.md (no change: none
-     names an AI service)
-  ✅ AGENTS.md ("Skills to use": the HR assistant line already says OpenAI over plain HTTP, no
-     skill, no AI package)
-  ✅ CLAUDE.md (no change: it imports AGENTS.md)
-  ✅ specs/005-assistant/plan.md (Constitution Check, Complexity Tracking and Open Points 2
-     updated: the breach recorded under 1.0.1 is closed)
-  ✅ specs/005-assistant/research.md (section 1), delivery/prd-change.md
-  ⚠ ../PeopleHub-PRD.md §6, AI row: still read "Claude API" when this report was written. The
-     coordinator changes it to "OpenAI API" (specs/005-assistant/delivery/log.md, ruling 3; the
-     exact line is in specs/005-assistant/delivery/prd-change.md). The Word copy,
-     PeopleHub-PRD.docx, is left for the owner.
-- Deferred TODOs: none
-- Approval: the owner decided the AI service on 2026-12-04 (specs/005-assistant/delivery/log.md,
-  owner line of 2026-12-04 23:1x). This amendment was ruled by the coordinator under the owner's
-  delegated authority (same log, line dated 2026-12-05 01:0x). Not committed yet.
-
-Earlier report (1.0.1)
-- Version change: 1.0.0 → 1.0.1 (PATCH: wording of the release gate; no principle changed)
-- Modified principles: none
-- Modified sections: Development Workflow & Quality Gates
-  - Gates: "A release merges into `main` when the phase's exit criteria pass on the live URL" could
-    not be met, because Render deploys only `main`. It is now an order of four steps: checks on the
-    release branch, merge into `main`, exit criteria on the live URL, then the tag. A failure is
-    fixed with `hotfix/*` before tagging.
-  - Branches: "every merge into it gets a tag" now reads "every release on it gets a tag once its
-    checks pass", to agree with the gate.
-- Added sections: none
-- Removed sections: none
-- Templates and guidance:
-  ✅ .specify/templates/plan-template.md, spec-template.md, tasks-template.md (no change: none
-     of them states the release gate)
-  ✅ AGENTS.md (no change: "ships as release/X.Y.0, merged into main and develop, tagged vX.Y.0"
-     still agrees)
-  ✅ specs/001-foundation/plan.md (Open Points 1 marked resolved by this version)
-  ✅ specs/001-foundation/tasks.md ("Owner decisions": release gate marked resolved)
-- Deferred TODOs: none
-- Approval: decided by the coordinator under the owner's delegated authority
-  (specs/001-foundation/delivery/log.md, 2026-12-04 01:30). Not committed yet; the owner sees it
-  in the phase summary.
-
-Earlier report (1.0.0)
-- Version change: template (unversioned) → 1.0.0 (first ratification)
-- Principles (template slots 1–5 filled, 6–9 added):
-  I. Spec-Driven Development (NON-NEGOTIABLE)
-  II. Server-Enforced Permissions (NON-NEGOTIABLE)
-  III. Test-First Business Rules (NON-NEGOTIABLE)
-  IV. Data Integrity by Design
-  V. Every Change Is Audited
-  VI. Rules as Data
-  VII. Grounded, Read-Only AI
-  VIII. Plain Language, Usable Screens
-  IX. Ship Whole Phases
-- Added sections: Technology & Data Constraints; Development Workflow & Quality Gates
-- Removed sections: none
-- Templates and guidance:
-  ✅ .specify/templates/tasks-template.md (rule and permission tests mandatory; review tasks added)
-  ✅ .specify/templates/plan-template.md (no change: its gates come from this file)
-  ✅ .specify/templates/spec-template.md (no change: already fits)
+  ✅ .specify/templates/spec-template.md (short spec: PRD IDs, stories, acceptance checks)
+  ✅ .specify/templates/plan-template.md (plan and tasks in one file; Constitution Check I to X)
+  ✅ .specify/templates/tasks-template.md (the shape of the plan's Tasks section)
+  ✅ .claude/skills/speckit-specify/SKILL.md, speckit-plan/SKILL.md, speckit-tasks/SKILL.md,
+     speckit-implement/SKILL.md, speckit-analyze/SKILL.md
+  ✅ AGENTS.md, CLAUDE.md, README.md ("How this was built")
+  ✅ .delivery/roles/_common.md, planner.md, builder.md, reviewer.md
   ✅ .specify/templates/commands/*.md (not present in this install; nothing to check)
-  ✅ AGENTS.md (runtime rules for every agent; reviewed against this file)
-  ✅ CLAUDE.md (imports AGENTS.md)
-  ✅ .claude/skills/speckit-plan/SKILL.md, .claude/skills/speckit-tasks/SKILL.md (model: fable)
 - Deferred TODOs: none
-- Source: PeopleHub PRD v1.0 (3 Dec 2026). "§" below means a PRD section.
+- Approval: requested by the owner on 2026-12-05 (.delivery/briefs/mvp-process-brief.md). Not
+  committed; the owner reviews it first.
+- Reports for versions 1.0.0 to 1.1.0 are in this file's git history.
 -->
 
 # PeopleHub Constitution
@@ -95,14 +48,24 @@ every agent that works on it.
 
 ### I. Spec-Driven Development (NON-NEGOTIABLE)
 
-- Every change MUST follow these steps in order: `/speckit-specify` → `/speckit-clarify` (when the
-  spec has gaps) → `/speckit-plan` → `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement`.
-- Nobody writes app code without an approved spec, plan and task list in `specs/NNN-*`.
-- Every spec MUST name the PRD requirement IDs it covers (ER-, LV-, OB-, DA-, AI-).
-- To change behaviour, update the spec first. Then update the plan, the tasks and the code.
-- This applies to every agent and subagent. Small changes get no exception.
+- A module is one part of the PRD that ships on its own. Each module has one folder,
+  `specs/NNN-name`, with one short spec and one plan file.
+- The spec holds user stories with acceptance checks and the PRD requirement IDs it covers (ER-,
+  LV-, OB-, DA-, AI-). Keep it to about two pages.
+- The plan file, `plan.md`, holds the plan and the task list. Add a `contracts/` file only for
+  rule code and for AI tools.
+- Work in this order: `/speckit-specify` → `/speckit-clarify` (only for a question the owner must
+  answer) → `/speckit-plan` → `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement`.
+- Write app code only for a task in an approved spec and plan. The coordinator approves them for
+  the owner.
+- Change the spec first when a change alters what users see or what a rule allows. Then change
+  the plan, the tasks and the code.
+- Decide every smaller question in place. The builder or the coordinator decides, writes one line
+  in the commit message and one in the module's delivery log, and goes on.
+- This applies to every agent and subagent.
 
-*Why:* the PRD is our contract with the client. Specs tie every line of code back to it.
+*Why:* the PRD is our contract with the client. A short spec ties every line of code back to it
+and takes minutes to read.
 
 ### II. Server-Enforced Permissions (NON-NEGOTIABLE)
 
@@ -118,11 +81,15 @@ every agent that works on it.
 
 - These rules MUST be pure functions in one domain module: working-day counts, half days, overlaps,
   balances, reporting loops, exit rules, onboarding completion and `can()`.
-- Write each rule's unit tests first. Run them and see them fail. Then write the code.
+- Rule code is: permissions and sign-in, the domain module, writes that must happen in one
+  transaction, and the HR assistant's tools and answer checks.
+- Write the tests for rule code first. Run them and see them fail. Then write the code.
 - Tests MUST cover both sides of every boundary: weekends, holidays, half days, zero working days,
   an exact balance, self-approval, and an employee with no manager.
+- Check every screen in a browser, as each role that uses it, and save screenshots.
 
-*Why:* leave maths is where bugs cost money and reach payroll (§6, §9).
+*Why:* leave maths is where bugs cost money and reach payroll (§6, §9). Tests go where a mistake
+costs most; a browser check shows a screen works.
 
 ### IV. Data Integrity by Design
 
@@ -159,13 +126,18 @@ every agent that works on it.
 
 - The HR assistant MUST answer only through server-side tools. These read the leave policy, the
   holiday list and the asker's own balances.
+- The AI sees only what its tools return for the person asking. It MUST NOT see other employees'
+  data. It MUST NOT create, approve or cancel anything.
+- Rules live in code and tools, never in the prompt. The server works out dates, numbers and who
+  can see what.
+- The server MUST check every answer before it shows.
 - Every answer MUST name its source. If the sources lack the answer, the assistant says so and
   points to HR.
-- The assistant MUST NOT see other employees' data. It MUST NOT create, approve or cancel anything.
 - The AI key stays on the server. If the AI is slow or down, the rest of the app MUST still work.
+- Every AI feature ships with evals (Principle X).
 
-*Why:* a wrong answer about leave hurts trust. Grounded answers and no actions keep the risk small
-(AI-1 to AI-4).
+*Why:* a wrong answer about leave hurts trust. Grounded answers, checks in code and no actions
+keep the risk small (AI-1 to AI-4).
 
 ### VIII. Plain Language, Usable Screens
 
@@ -179,15 +151,48 @@ every agent that works on it.
 *Why:* three kinds of users, with no training, must finish fast. A manager approves in under
 30 seconds; HR finds anyone in under 10 (§2).
 
-### IX. Ship Whole Phases
+### IX. Ship Whole Modules
 
-- Run the five phases in PRD §7 in order. Each one ends in a release on the live URL.
-- If time runs short, drop a later phase whole. Never ship a phase half-built.
-- Scope is the MVP in PRD §3 and §4. Anything marked out of scope needs a PRD or constitution change
-  first.
+- Scope comes from the PRD only: the MVP in §3 and §4. Anything marked out of scope needs a PRD or
+  constitution change first.
+- Add a PRD change in red, with its date and its reason. Leave the original text as it is.
+- Build Module 0, the foundations, first (Principle X). Build the other modules in the order of
+  the phases in PRD §7 where one needs another, and side by side where they are independent.
+- Each module ends in a release on the live URL.
+- If time runs short, drop a later module whole. Ship every module complete.
 - Never store salary or government ID numbers.
 
-*Why:* there is always a working product to show, and phases 1 to 3 alone are usable (§7).
+*Why:* there is always a working product to show, and the first three phases alone are usable (§7).
+
+### X. Delivery
+
+- **Foundations first.** Module 0 settles the ground that later modules build on:
+  - the stack;
+  - the database client settings (pooler mode, prepared statements, pipelining, timeouts),
+    proven by a stress test;
+  - a deploy to the real host, with page speed measured there;
+  - the theme and layout system;
+  - sign-in and the permission check.
+- **Parallel by default.** Give independent modules and screens to separate agents, each in its
+  own git worktree. The coordinator merges their work.
+- **Few hand-offs.** One agent carries a module from spec to tested code.
+- **One review per module.** One reviewer checks code and security together, on a strong model.
+  Rule code is also reviewed as it is written.
+- **Evals for AI.** Run the small set before any change to a prompt, a model or a tool: about 12
+  cases, one run, covering every kind of question and every safety category. Run the full set
+  before a release whose model, prompt or tools changed.
+- **Ship each module live.** Cut a release branch, deploy, run one scripted live check per role,
+  then tag. Save screenshots and a short video for each module.
+- **Time-box and report.** Each module has a target time. The coordinator reports progress and a
+  revised time every hour.
+- **Delivery log.** Each module keeps `specs/NNN-name/delivery/log.md`: decisions, hourly reports
+  and check results.
+- **Secrets.** Never print a secret or copy one into a transcript. Pass values through shell
+  variables. Mask page snapshots. Keep keys in `.env.local` (file mode 600) and in the host's
+  settings.
+
+*Why:* an MVP earns trust by being live early and staying correct. Settled foundations, parallel
+work and short loops save time; the checks stay where a mistake costs most.
 
 ## Technology & Data Constraints
 
@@ -197,6 +202,8 @@ every agent that works on it.
 - **Data:** Supabase Postgres, reached only from server code. Nine tables: departments, employees,
   leave_types, leave_allocations, leave_requests, holidays, onboarding_tasks, activity_log,
   policy_documents. A plan MAY add a table only with a reason in its Complexity Tracking table.
+- **Database client:** the pooler mode, prepared statements, pipelining and timeouts that Module 0
+  proved. Change them only with a new stress test.
 - **Schema changes:** versioned Supabase CLI migrations from day one, plus a seed with the demo users
   and sample data. Never change the live schema by hand.
 - **Hosting:** Render deploys the `main` branch.
@@ -206,20 +213,32 @@ every agent that works on it.
 
 ## Development Workflow & Quality Gates
 
-**Models.** Planning (`/speckit-plan`) and task creation (`/speckit-tasks`) MUST run on Claude Fable
-(`claude-fable-5-2`). An agent on another model runs them in a Fable subagent.
+**Models.**
+
+- A strong model (Claude Fable or Opus) plans and writes rule code. Planning (`/speckit-plan`) and
+  task creation (`/speckit-tasks`) MUST run on Claude Fable (`claude-fable-5-2`). An agent on
+  another model runs them in a Fable subagent.
+- A fast model (Claude Sonnet) builds screens and other ordinary tasks.
+- Tasks tagged `[Rule]` MUST run on Opus or Fable.
+- Reviews run on Opus or Fable.
 
 **Branches (Gitflow).**
 
 - `main` is production. Render deploys it, and every release on it gets a `vX.Y.Z` tag once its
   checks pass (see Gates).
-- `develop` collects finished features.
-- Each spec gets a branch `feature/NNN-short-name`, cut from `develop`. It merges back into `develop`
-  with `--no-ff` once its gates pass.
-- Each PRD phase ships as `release/X.Y.0`. It merges into `main` and `develop` and gets a tag:
-  phases 1 to 4 are v0.1.0 to v0.4.0, and phase 5 is v1.0.0.
+- `develop` collects finished modules.
+- Each module gets a branch `feature/NNN-short-name`, cut from `develop`, in its own worktree. It
+  merges back into `develop` with `--no-ff` once its gates pass.
+- When several agents share a module, each takes a branch `feature/NNN-short-name-part`, cut from
+  the module's branch, in its own worktree. The coordinator merges it back with `--no-ff`.
+- Each module ships as `release/X.Y.0`. It merges into `main` and `develop` and gets a tag. PRD
+  phases 1 to 4 are v0.1.0 to v0.4.0, and phase 5 is v1.0.0. A later module takes the next minor
+  version.
 - Urgent fixes use `hotfix/short-name`, cut from `main` and merged into `main` and `develop`.
 - Nobody commits directly to `main` or `develop`.
+- The coordinator commits on feature branches and merges builders' branches into them. Builders
+  and reviewers leave git history alone.
+- Merge into `develop` or `main`, tag or push only when the owner asks.
 
 **Skills by stage.**
 
@@ -229,23 +248,24 @@ every agent that works on it.
 | Screens | `better-interface` (accessibility, layout, type, colour, UI polish, wording) |
 | HR dashboard numbers | `dataviz` |
 | HR assistant | none: plain HTTP to the OpenAI API, as the feature's contract says |
-| Before a release | `code-review`, `security-review` (permissions), `simplify`, `run` + a browser walkthrough per role |
+| Once per module, before its release | `code-review` and `security-review` together (permissions), `simplify`, `run` + a browser check per role |
 
 **Gates.**
 
-- Every plan's Constitution Check MUST cover principles I to IX. Record any breach in the plan's
+- Every plan's Constitution Check MUST cover principles I to X. Record any breach in the plan's
   Complexity Tracking table, with a reason.
-- A feature merges into `develop` when its tests and build pass, its UI review is done, and it meets
-  its acceptance criteria.
+- A module merges into `develop` when its tests and build pass, its screens pass their browser
+  check and UI review, its one review passes, and it meets its acceptance checks.
 - Render deploys only `main`, so a release reaches the live URL in this order:
   1. The release branch's production build and checks pass, against the project's one database.
   2. The release merges into `main`, and Render deploys it.
-  3. The phase's exit criteria in PRD §7 are checked on the live URL.
+  3. One scripted check per role runs on the live URL. For a PRD phase, it covers the phase's
+     exit criteria in PRD §7.
   4. The `vX.Y.0` tag goes on only when they pass. If one fails, fix it with a `hotfix/*` branch
      and check again before tagging.
 - v1.0.0 ships when PRD §9 passes: every acceptance criterion on the live URL, every role checked by
   signing in as it, and all rule tests green.
-- The owner reviews every change. Agents commit only when the owner asks.
+- The owner sees every module's summary before it merges into `develop`.
 
 ## Governance
 
@@ -254,8 +274,9 @@ every agent that works on it.
   version, and the owner approves it.
 - Versions follow semver. MAJOR: remove or redefine a principle. MINOR: add a principle or section,
   or expand one materially. PATCH: wording only.
-- Every plan review checks compliance through its Constitution Check.
-- `AGENTS.md` holds runtime guidance for agents, and `CLAUDE.md` imports it. Neither may contradict
-  this file.
+- Every plan checks compliance through its Constitution Check, and every module review checks it
+  again.
+- `AGENTS.md` holds runtime guidance for agents, and `CLAUDE.md` imports it. The role files in
+  `.delivery/roles/` guide each delivery agent. None of them may contradict this file.
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-04
+**Version**: 2.0.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-05

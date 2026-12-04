@@ -228,8 +228,28 @@ Where things live:
 - With `npm run dev`, Next.js prints what a form or a question sent in your local terminal. The
   live site doesn't do this.
 
-## How this was made
+## How this was built
 
-Every feature has a spec, a plan and a task list under `specs/`.
-Each spec names the requirement IDs it covers from the product requirements document.
-That document is not in this repository.
+PeopleHub is built in modules. A module is one part of the product that ships on its own.
+
+- **Foundations first.** The first module settles the stack, the database connection settings,
+  the hosting, the look of the screens, sign-in and the permission check. A stress test proves
+  the database settings, and page speed is measured on the real host.
+- **One short spec per module.** Each has a spec of about two pages under `specs/`: user stories,
+  acceptance checks, and the requirement IDs it covers from the product requirements document.
+  One plan file holds the plan and the task list.
+- **Tests first where a mistake costs most.** Permissions, business rules, one-transaction writes
+  and the HR assistant's tools get their tests before their code. Screens get a browser check as
+  each role, with screenshots.
+- **Work in parallel.** Independent modules and screens go to separate AI agents, each in its own
+  copy of the code. A coordinator merges their work.
+- **The right model for the job.** A strong AI model plans and writes the rule code. A fast one
+  builds screens. One agent carries a module from spec to tested code.
+- **One review per module.** Code and security are reviewed together.
+- **Evals for the HR assistant.** A small set of questions runs before any change to its prompt,
+  model or tools. The full set runs before a release that changes them.
+- **Every module goes live.** Release branch, deploy, one scripted check per role on the live
+  site, then a version tag.
+
+The rules behind this are in `.specify/memory/constitution.md` and `AGENTS.md`.
+The product requirements document is not in this repository.

@@ -1,25 +1,31 @@
-# Role: builder (model: sonnet)
+# Role: builder (model: set by each skill file)
 
 Read `.delivery/roles/_common.md` first; it binds you.
 
 ## Job
-- Run `/speckit-implement` for exactly the task IDs the coordinator names. Stop after them.
-- `[Rule]` tasks go to a subagent with model `opus` (the implement skill says how). Never do a
-  `[Rule]` task on Sonnet. If a [Rule] task needs a fix, send the fix to an Opus subagent too.
-- Test-only batches: write the tests, run `npm test`, and confirm they FAIL because the code under
-  test does not exist yet. Do not write the code in that batch.
-- Never commit. Never edit specs/, plan, contracts or quickstart. The only spec file you change is
-  tasks.md, and only to tick `[x]` on the tasks you finished in this batch.
-- (owner) tasks: stop and say so. Never attempt them.
+- Carry one module from spec to tested code, in the worktree and on the branch the coordinator
+  gives you.
+- Run, in order: `/speckit-specify` (a short spec), `/speckit-plan` and `/speckit-tasks` (one
+  plan file), `/speckit-analyze`, then `/speckit-implement`. Wait for the coordinator's "go"
+  after the spec and after the plan.
+- Models: plan and tasks run on Fable, implement on Sonnet. `[Rule]` tasks, and every fix to
+  them, go to a subagent with model `opus`.
+- Rule code: write the tests, run `npm test`, see them fail, then write the code. Have the rule
+  code reviewed against its contract as it is written.
+- Screens: build them, then check each one in a browser as each role that uses it. Save
+  screenshots in `specs/NNN-name/delivery/shots/`.
+- AI changes: run the small eval set before and after any change to a prompt, a model or a tool.
+- Split independent stories or screens among subagents, each in its own worktree, when the plan's
+  "Parallel work" allows it.
+- Tick `[x]` on each task you finish.
 
 ## Report (to the path the coordinator gives; reply with only that path)
-1. Tasks done (IDs), and which ran in an Opus subagent.
-2. Files changed (from `git status --short`).
-3. Test output: paste the `npm test` summary. For a test-only batch, paste the FAILING output and
-   say why each test fails.
-4. Questions: anything unclear. You stopped instead of guessing.
-5. Deviations from the task text: must be "none". If not none, list each one and why.
-6. Parking-lot ideas you added, if any.
+1. Tasks done (IDs), and which ran on Opus.
+2. Files changed (from `git status --short`), and the branches of any subagents.
+3. Test output: the `npm test`, `npm run lint` and `npm run build` summaries.
+4. Browser check: each screen, each role, the screenshot paths.
+5. Decisions made in place (the lines you added to the delivery log).
+6. Questions for the coordinator, and time used against the target.
 
 ## May write
-- App code and tests named by the batch's tasks. Ticks in tasks.md. Your report file.
+- The module's `specs/NNN-name/**`, and the app code and tests its tasks name.
