@@ -35,12 +35,23 @@ const PER_PERSON_FILES = [
   "lib/data/onboarding-changes.ts",
   "lib/data/home.ts",
   "lib/data/activity.ts",
+  "lib/data/assistant.ts",
 ];
 /**
  * 003 adds requestId: a data function about one request gets its id from grantedLeaveRequestId().
  * 004 adds taskId: a data function about one task gets its id from grantedTaskId().
+ * 005 adds userId and email: no function under lib/assistant/ or in lib/data/assistant.ts takes a
+ * person (contracts/permissions.md). No per-person file above has a parameter with either name.
  */
-const ID_PARAMETERS = new Set(["employeeId", "managerId", "requestId", "taskId"]);
+const ID_PARAMETERS = new Set(["employeeId", "managerId", "requestId", "taskId", "userId", "email"]);
+
+/** 005: every non-test .ts file under this folder is checked, if the folder exists. */
+const ASSISTANT_DIR = "lib/assistant";
+/**
+ * The one exception, by name: tryTake(userId, nowMs) in lib/assistant/limit.ts counts questions and
+ * reads no data (contracts/permissions.md).
+ */
+const ASSISTANT_EXCEPTION = { file: "lib/assistant/limit.ts", functionName: "tryTake" };
 
 /** Every code file under dir, as repo paths with forward slashes. */
 function codeFiles(dir: string): string[] {
@@ -255,6 +266,38 @@ describe("the id-parameter scanner", () => {
     ]);
   });
 
+  // 005: no function under lib/assistant/ or in lib/data/assistant.ts takes a person, so a user id
+  // or an email is an id parameter too (contracts/permissions.md).
+  it("catches a plain parameter named userId (005)", () => {
+    expect(scan("export function a(grant: Grant, userId: string) {}")).toEqual(["a(userId)"]);
+    expect(scan("export const b = async (grant: Grant, userId: string) => {};")).toEqual(["b(userId)"]);
+  });
+
+  it("catches ({ userId }), ({ id: userId }) and ({ userId: id }), destructured (005)", () => {
+    expect(scan("export function a(grant: Grant, { userId }: { userId: string }) {}")).toEqual(["a({ userId })"]);
+    expect(scan("export async function b(grant: Grant, { id: userId }: Input) {}")).toEqual([
+      "b({ id: userId })",
+    ]);
+    expect(scan("export const c = async (grant: Grant, { userId: id }: Input) => {};")).toEqual([
+      "c({ userId: id })",
+    ]);
+  });
+
+  it("catches a plain parameter named email (005)", () => {
+    expect(scan("export function a(grant: Grant, email: string) {}")).toEqual(["a(email)"]);
+    expect(scan("export const b = async (grant: Grant, email: string) => {};")).toEqual(["b(email)"]);
+  });
+
+  it("catches ({ email }), ({ address: email }) and ({ email: e }), destructured (005)", () => {
+    expect(scan("export function a(grant: Grant, { email }: { email: string }) {}")).toEqual(["a({ email })"]);
+    expect(scan("export async function b(grant: Grant, { address: email }: Input) {}")).toEqual([
+      "b({ address: email })",
+    ]);
+    expect(scan("export const c = async (grant: Grant, { email: e }: Input) => {};")).toEqual([
+      "c({ email: e })",
+    ]);
+  });
+
   it("lets through other names and functions that are not exported", () => {
     expect(scan("export function a(grant: Grant, { id }: Input, [first]: string[]) {}")).toEqual([]);
     expect(scan("function b({ employeeId }: Input) {}")).toEqual([]);
@@ -269,4 +312,22 @@ describe("a data function about one person takes no id", () => {
       expect(offenders, `${file} has id parameters: ${offenders.join(", ")}`).toEqual([]);
     });
   }
+});
+
+describe("no function under lib/assistant/ takes a person (005)", () => {
+  it("no exported function has a parameter named employeeId, managerId, taskId, requestId, userId or email", () => {
+    const dir = join(ROOT, ASSISTANT_DIR);
+    const files = existsSync(dir)
+      ? codeFiles(dir).filter((file) => file.endsWith(".ts") && !TEST_FILE.test(file))
+      : [];
+    const offenders = files.flatMap((file) =>
+      idParameters(file)
+        .filter(
+          (found) =>
+            !(file === ASSISTANT_EXCEPTION.file && found.startsWith(`${ASSISTANT_EXCEPTION.functionName}(`)),
+        )
+        .map((found) => `${file}: ${found}`),
+    );
+    expect(offenders, `These functions take a person: ${offenders.join(", ")}`).toEqual([]);
+  });
 });

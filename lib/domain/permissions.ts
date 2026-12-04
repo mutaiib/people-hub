@@ -113,6 +113,13 @@ export function can(user: PermissionUser, action: Action, target: Target): boole
     case "home.view_company":
       return target.kind === "none" && user.role === "hr_admin";
 
+    // HR assistant (005, contracts/permissions.md "New actions"): ask, and read the leave policy and
+    // the holiday list for the asker. Every role; none of the three opens anything about a person.
+    case "assistant.ask":
+    case "assistant.read_policy":
+    case "assistant.read_holidays":
+      return target.kind === "none";
+
     case "section.view":
       return target.kind === "section" && canViewSection(user, target.section);
 
