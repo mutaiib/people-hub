@@ -83,6 +83,21 @@ page sets only the first part.
   guard refuses, it sets no title, and the tab shows "PeopleHub".
 - A page that shows "You don't have access to this" keeps the title of its address, as in phase 1.
 
+## Form field names (amendment C1)
+
+The `name` of each form field. The action passes the posted values to its change function under
+these names, and a field error comes back under the same name (`contracts/changes.md` §1).
+
+| Form | Label → field name |
+|---|---|
+| Apply for leave | "Leave type" → `leaveTypeId`; "Start date" → `startDate`; "End date" → `endDate`; "Half day" → `halfDay` (value `on`); "Reason (optional)" → `reason` |
+| Reject a request | "Comment for <first name>" → `comment` |
+| Add and edit leave type | "Name" → `name`; "Days per year (optional)" → `daysPerYear`; "Paid or unpaid" → `isPaid` (values `paid`, `unpaid`); "Active" → `isActive` (value `on`; edit only) |
+| Set days for everyone | "Leave type" → `leaveTypeId`; "Year" → `year` (value: the year's number); "Days" → `days` |
+| Add and edit holiday | "Date" → `holidayDate`; "Name" → `name` |
+
+The two confirm forms (cancel a request, remove a holiday) have no fields.
+
 ## Labels used on every screen
 
 | Value | Shown as |
@@ -453,6 +468,19 @@ Server actions. Each one checks with the guard again, whatever the page did.
 - For `year_not_allowed`, `alloc_year_invalid` and `holiday_year_not_allowed`, the action adds this
   year and next year (from `parseYear(undefined, today)`) to what it returns, so the form can show
   them.
+- **The year in a redirect (amendment C1).** A change function returns no date, so the action
+  works the year out itself, with `yearOf`:
+
+  | Action | Year from |
+  |---|---|
+  | `applyLeaveAction` | the start date that was posted (it is a real date once the request is saved) |
+  | `cancelLeaveAction` | `getRequestSummary(gate.grant)`, read before `cancelLeave` is called: the request's start date |
+  | `addHolidayAction`, `editHolidayAction` | the date that was posted. For an edit this is the holiday's date after the save |
+  | `removeHolidayAction` | `getHoliday(gate.grant, holidayId)`, read before `removeHoliday` is called. Null → the `holiday_not_found` form error, and `removeHoliday` is not called |
+
+  The two My leave actions add `year=` only when that year is next year. The three holiday
+  actions always add `year=<the holiday's year>`; the settings page shows this year for any value
+  that is not next year (`parseYear`).
 - Each action calls `revalidatePath('/', 'layout')` before it redirects, so My leave, Approvals,
   Leave settings and the profile's "On leave" all show the change.
 - Something unexpected → the phase 1 error screen, "Something went wrong" and "Try again".

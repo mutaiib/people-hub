@@ -27,3 +27,8 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 15:2x | coordinator | order | batch 06 before 05: batch 04 Q1 (holiday years in approve) must be answered before T029, the planner is on 002 B12; batch 06 does not touch approval
 2026-12-04 15:4x | reviewer/auditor | verdict batch 04 | PASS (4 notes, none blocking; reviewer resent after an API error) / IN SCOPE
 2026-12-04 15:4x | coordinator | close batch 04 | CLOSE: PASS on the staged tree only (batch 06 running in the same folder)
+2026-12-04 16:0x | coordinator | routing | batch 04 + 06 parked questions → planner4 (Fable, idle; main planner on 002 B12 after an API error resend) as amendment C1; batch 06 review/audit started
+2026-12-04 16:3x | reviewer/auditor | verdict batch 06 | PASS / IN SCOPE
+2026-12-04 16:3x | planner4 | C1 | approve loads holidays of the request's own year; settings field names fixed as built; remove-holiday year read first; two gaps fixed (cancel redirect year T037, Approvals holiday years T031); no built [Rule] code reworked
+2026-12-04 16:3x | coordinator | decision | accept C1 as written (design details, nothing a user sees changes)
+2026-12-04 16:3x | coordinator | close batch 06 | CLOSE: PASS

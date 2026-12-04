@@ -141,7 +141,8 @@ inside `saveChange` and starts with one lock: `select pg_advisory_xact_lock(7003
 lock it reads what the rules need through the write handle, runs the pure rule, and writes.
 
 - For an approval: lock → load the request, the requester, their requests, allocations, the leave
-  type and the holidays → `decideApprove` checks "Approved days this year + this request ≤
+  type and the holidays of the request's own year (amendment C1; `contracts/changes.md` §2,
+  "Which holiday years") → `decideApprove` checks "Approved days this year + this request ≤
   allocated" → update the request → `saveChange` writes the log row → commit.
 - Two approvals at the same moment queue on the lock. The second one reads the first one's
   result, so it is refused if the days no longer fit (spec FR-022, SC-007).
