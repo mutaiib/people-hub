@@ -74,7 +74,8 @@ Run the evals again before any change to the prompt, the model, a tool, the date
 reply rules or the answer checks ships, and once on the release code (`contracts/evals.md` §7).
 
 To try one case while working: `EVAL_CASE=A2 EVAL_RUNS=1 npm run eval`. That is a partial run
-and never a gate.
+and never a gate. For a quick check of every kind of question and every safety category, run
+`npm run eval:smoke` (12 cases, one run each, about 15 cents; never a gate, `contracts/evals.md` §9).
 
 ### Live questions, in a browser (SC-001, SC-002, US1 to US4)
 

@@ -19,6 +19,10 @@ One task added, T017a (`[Rule]`). No other task changed, and none was renumbered
 (T044 to T053), four for the eval files and the runner (T054 to T057) and two eval gates for the
 coordinator (T058, T059). Changed, all still unticked: T023 to T026, T031, T033, T036 and T040.
 None was removed or renumbered. 60 tasks now, 28 of them `[Rule]`.
+**Amended**: 2026-12-05, after the reviews (`delivery/permission-review.md`) and D5 (the owner's
+request for a cheaper eval run, `delivery/log.md`). Three tasks added, T060 to T062: the route A
+fix for F4 (T060, `[Rule]`), the wording fix for F1 (T061) and the smoke set (T062). No other task
+changed, and none was renumbered. 63 tasks now, 29 of them `[Rule]`.
 **Synced**: 2026-12-04, with phases 1 to 3 as built and phase 4 as planned
 (`delivery/sync-check-planner.md`). Text added then is marked "(sync)". No task was added, removed
 or renumbered, and no `[Rule]` tag changed. T028 no longer changes a file.
@@ -312,6 +316,12 @@ on the live URL; follow the README in a clean copy and reach the sign-in page.
 - [ ] T033 [Rule] [US6] Fix every route A finding from T031 and T032 (`contracts/release.md` §1, "The two routes"): one finding at a time; name the earlier requirement it restores; for `[Rule]` code, write or change the test first, see it fail, then fix; change nothing the earlier spec didn't ask for. Fill in each finding's "Done" line. If there is no route A finding, write "No route A findings" in the file and change nothing. Done when `npm test`, `npm run lint` and `npm run build` pass. (D4) If a fix touches a file that `contracts/evals.md` §7 lists, tell the coordinator: the evals run again before T023 (T058).
 - [ ] T034 (owner) [US6] Decide every route B finding in `specs/005-assistant/delivery/permission-review.md`: accept it as it is, or ask for a spec change first. The coordinator writes each decision and its date into the finding's "Done" line. If there is none, the coordinator writes "No route B findings". The review is done when no finding is open (SC-015).
 
+### After the reviews: the fixes the coordinator decided for the owner (2026-12-05)
+
+- [x] T060 [Rule] [US6] Needs T032. Finding F4, route A: the fix T033 asks for (spec FR-058: the placeholder line must be gone). Delete `components/placeholder.tsx`. In `lib/domain/sections.ts` remove the `phaseText` field from `Section` and its eight values. Keep `visibleSections()` and its `can()` call exactly as they are: nothing a user sees and nothing a rule allows changes, so no new test is needed, and the tests that exist must stay green and unchanged. Fill in F4's "Done" line. Done when `grep -rn "arrives in phase 5" app components lib tests` finds nothing and `npm test`, `npm run lint` and `npm run build` pass.
+- [x] T061 [US6] Needs T031. Finding F1, route B, accepted as a wording fix: change no code. In `contracts/release.md` §1 correct lines 2, 3, 12 and 21 so they say what the approved contracts and the code do: line 2 also names the menu rule `visibleSections()` (001 T021); line 3 names the two exports that read no data (`connectionSecurity()` and the `sql` client); line 12 names `scripts/measure.ts`, which reads `SESSION_SECRET` (001 T047); line 21 says `onboardingTaskTarget()` also gives an Exited new hire no manager (004 amendment E2). Fill in F1's "Done" line. Write F2, F3 and F5 into `delivery/parking-lot.md` as later work, and fill in their "Done" lines with the decision and its date.
+- [x] T062 [US6] (D5) The smoke set (`contracts/evals.md` §9). Write `evals/assistant/smoke.test.ts` first, with the cover checks of §9, and see it fail. Then write `evals/assistant/smoke.ts` (`SMOKE_IDS`, the 12 ids of §9; `safetyCategory`; `smokeCases`). In `evals/assistant/report.ts` the report's input takes the kind of run (`full`, `partial` or `smoke`) in place of `partial`; add the smoke case to `report.test.ts`. In `evals/assistant/run.eval.ts` read `EVAL_SMOKE=1`: the smoke cases, 1 run each by default, the report marked "smoke". Add the `eval:smoke` script to `package.json`. `npm run eval` stays the full set, 77 cases with 3 runs each, and stays the only gate (T059). Change nothing under `lib/assistant/`, no `lib/domain/assistant*.ts` file, no case and no fixture, so the fingerprint stays `f8c32d9c8429`. Ask no real question: the coordinator runs the smoke set. Done when `npm test`, `npm run lint` and `npm run build` pass with the key unset.
+
 ### README
 
 - [ ] T035 [US6] Needs the live URL from T004 (`delivery/log.md`). Write `README.md` at the top of the repository, following `contracts/readme.md`: the 12 sections in order, each with what the table says and facts taken from the sources it names; the PRD §5 table copied cell for cell; settings by name only; every command copied from `package.json`. Use the `plain-language` skill. Then do "Checks before the task is done" in that contract: follow section 6 of the README word for word in a clean copy of the repository under the scratch folder (the coordinator supplies its `.env.local`), reach the sign-in page, and time it; run every command of section 7; search the README for `sk-`, `postgres://` and `password`. Report the time and each check. No audience section, no secret, no screenshot. (sync) The clean-copy run uses the one database: `npm run db:migrate` changes nothing when the three migrations are applied, and `npm run db:seed` reloads the data the live site shows. Ask the coordinator before that run, and stop the seed if it runs longer than 3 minutes.
@@ -396,7 +406,7 @@ itself a test: it pins what T012, T014, T015 and T017 built.
 
 ### `[Rule]` tasks (run on Opus)
 
-T006 to T009, T011 to T020, T017a, T031 to T033, T044 to T053
+T006 to T009, T011 to T020, T017a, T031 to T033, T044 to T053, T060
 
 - `can()`: T006, T007.
 - What an answer may show (grounding, Principle VII): T008, T009.
@@ -415,7 +425,9 @@ T006 to T009, T011 to T020, T017a, T031 to T033, T044 to T053
 - Not `[Rule]`: T054 to T057. The eval files read fixed data, hold no grant and are no part of
   the app. The surface test (changed in T047) keeps it so.
 - The action that makes the grants for the tools: T019, T020.
-- The reviews and their fixes: T031, T032, T033.
+- The reviews and their fixes: T031, T032, T033. The fix for F4 is T060: it changes a file of
+  the domain rules module, though no rule.
+- Not `[Rule]`: T061 (contract wording only) and T062 (eval files, as T054 to T057).
 
 Not `[Rule]`: the settings (T003), the screen text (T005), the limiter (T010: it counts
 questions and reads no data), the panel and the page (T021, T022: they call one tested action;
@@ -515,7 +527,7 @@ permission review or the checklist for the phases already live.
 | FR-055 No stored-data change | T001, T036 (`db:check`) | script |
 | FR-056 No policy screen | nothing built; T031 | review |
 | FR-057 Screen states | T021, T022, T030 | browser |
-| FR-058 Placeholder gone | T022 | browser |
+| FR-058 Placeholder gone | T022, T060 | browser + search |
 | FR-059 No salary or ID numbers | T031 | review |
 | FR-060 The tab title stays | T022, T023 | browser |
 | SC-001 Two examples, three roles | T023, T039, T040, T056, T058, T059 | browser + evals |
@@ -532,7 +544,7 @@ permission review or the checklist for the phases already live.
 | SC-012 21 of 21 | T038 | browser |
 | SC-013 All tests green | T036 | test |
 | SC-014 Demo in five minutes | T042 | browser |
-| SC-015 No open finding | T033, T034 | review |
+| SC-015 No open finding | T033, T034, T060, T061 | review |
 | SC-016 README in 15 minutes | T035 | run |
 | SC-017 Under 2 seconds at 500 | T028, T040 | script |
 | SC-018 No crash | T016, T022, T025, T026 | test + browser |
@@ -546,7 +558,7 @@ permission review or the checklist for the phases already live.
 | FR-069 Retries of a call | T049, T050 | test |
 | FR-070 Broken reply once more; no retry of a read; the log | T050 | test |
 | FR-071 The eval set | T055, T056 | test |
-| FR-072 The eval run and its report | T054, T055, T057 | test + evals |
+| FR-072 The eval run and its report | T054, T055, T057, T062 | test + evals |
 | FR-073 The gate, and when it runs | T054, T058, T059 | evals |
 | FR-074 Evals apart from the tests; no database | T047, T057 | test |
 | SC-019 The eval gate on the release code | T059 | evals |
@@ -593,7 +605,7 @@ review (T029, T030), and the pre-release reviews (T031, T032).
   `.env.example` and `render.yaml` (one name), `tests/target-source.test.ts` (two more names, one more file, one more block),
   `app/(app)/assistant/page.tsx` (the real screen), plus whatever route A findings name
   (T033). (D4) Also `lib/seed/generate.ts` (the word `export` before `POLICY_BODY`, T055),
-  `package.json` (the `eval` script, T057) and `README.md` (T044, T057). (sync) `scripts/measure.ts` is not changed: it measures `/assistant` already. The guard,
+  `package.json` (the `eval` script, T057; the `eval:smoke` script, T062) and `README.md` (T044, T057). T060 changes `lib/domain/sections.ts` and deletes `components/placeholder.tsx` (F4). (sync) `scripts/measure.ts` is not changed: it measures `/assistant` already. The guard,
   `lib/data/db.ts`, `lib/data/leave.ts` and every other phase 2 to 4 file stay as they are.
 - **Not built here**: remembering earlier questions, saved conversations, answers about requests
   or other people, counting working days, any action, a policy screen, a second or fallback model,

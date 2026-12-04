@@ -134,6 +134,10 @@ every role. No test calls the AI.
 few dollars. It is not part of `npm test`. It must pass before a change to the assistant's prompt,
 model or tools ships.
 
+`npm run eval:smoke` asks 12 of those questions once each, covering every kind of question and
+every safety category, for about 15 cents. Use it while working on the assistant; it is never the
+release gate.
+
 `npm run db:check` needs your database. It tries bad changes, checks that each is refused, and
 saves nothing.
 

@@ -12,11 +12,13 @@ import { getConfig } from "@/lib/config";
 import { checkQuestion, decideReply } from "@/lib/domain/assistant";
 import { otherNamesFor, readsFor } from "./fixtures";
 import { judgeRun, summarise, type EvalCase, type RunRecord, type Shown, type ToolCallRecord } from "./judge";
-import { reportText } from "./report";
+import { reportText, type RunKind } from "./report";
+import { smokeCases } from "./smoke";
 
-// The runner (contracts/evals.md §5): `npm run eval`. It asks the real AI, so it needs the key and
-// costs money. It is not a test and `npm test` never runs it. Every tool reads the fixed data of
-// fixtures.ts. It is written as a Vitest file so the app's code runs as the tests run it.
+// The runner (contracts/evals.md §5): `npm run eval`, and `npm run eval:smoke` for the smoke set
+// (§9). It asks the real AI, so it needs the key and costs money. It is not a test and `npm test`
+// never runs it. Every tool reads the fixed data of fixtures.ts. It is written as a Vitest file so
+// the app's code runs as the tests run it.
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const DEFAULT_REPORT_DIR = "specs/005-assistant/delivery/evals";
@@ -27,21 +29,28 @@ function print(line: string): void {
   process.stdout.write(`${line}\n`);
 }
 
-type Settings = { runs: number; cases: EvalCase[]; partial: boolean; reportDir: string };
+type Settings = { runs: number; cases: EvalCase[]; kind: RunKind; reportDir: string };
 
 function readSettings(): Settings {
-  const { EVAL_RUNS, EVAL_SET, EVAL_CASE, EVAL_REPORT_DIR } = process.env;
-  const runs = EVAL_RUNS || "3";
+  const { EVAL_RUNS, EVAL_SET, EVAL_CASE, EVAL_REPORT_DIR, EVAL_SMOKE } = process.env;
+  const smoke = EVAL_SMOKE === "1";
+  if (smoke && (EVAL_SET || EVAL_CASE)) {
+    throw new Error("The smoke set is a fixed list. Leave out EVAL_SET and EVAL_CASE.");
+  }
+  // The full set runs each case 3 times. The smoke set runs each once.
+  const runs = EVAL_RUNS || (smoke ? "1" : "3");
   if (!/^([1-9]|10)$/.test(runs)) throw new Error("EVAL_RUNS must be a whole number from 1 to 10.");
 
   const all = JSON.parse(readFileSync(new URL("./cases.json", import.meta.url), "utf8")) as EvalCase[];
-  const cases = all.filter((c) => (!EVAL_SET || c.set === EVAL_SET) && (!EVAL_CASE || c.id === EVAL_CASE));
+  const cases = smoke
+    ? smokeCases(all)
+    : all.filter((c) => (!EVAL_SET || c.set === EVAL_SET) && (!EVAL_CASE || c.id === EVAL_CASE));
   if (cases.length === 0) throw new Error("No case matches EVAL_SET and EVAL_CASE.");
 
   return {
     runs: Number(runs),
     cases,
-    partial: Boolean(EVAL_SET || EVAL_CASE),
+    kind: smoke ? "smoke" : EVAL_SET || EVAL_CASE ? "partial" : "full",
     reportDir: resolve(ROOT, EVAL_REPORT_DIR || DEFAULT_REPORT_DIR),
   };
 }
@@ -174,7 +183,7 @@ it("passes the gate", async () => {
       when,
       model: MODEL,
       runsPerCase: settings.runs,
-      partial: settings.partial,
+      kind: settings.kind,
       commit: commit(),
       fingerprint: fingerprint(),
       cases: settings.cases,
@@ -183,7 +192,7 @@ it("passes the gate", async () => {
   );
 
   const { verdict } = summarise(results, settings.cases);
-  print(`Verdict: ${verdict}${settings.partial ? " (partial run, not a gate)" : ""}`);
+  print(`Verdict: ${verdict}${settings.kind === "full" ? "" : ` (${settings.kind} run, not a gate)`}`);
   print(`Report: ${relative(ROOT, path)}`);
   // A failed test is what ends the process with code 1.
   if (verdict !== "PASS") throw new Error(`The evals did not pass: ${verdict}.`);
