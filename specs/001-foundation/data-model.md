@@ -7,7 +7,8 @@ change this data arrive in phases 2 to 5.
 
 Rules for every table:
 - `id` is a `uuid` primary key (the activity log uses a running number).
-- Row level security is on, with no policies. `anon` and `authenticated` have no grants.
+- Row level security is on, with no policies. `anon`, `authenticated` and `service_role` have no
+  grants.
 - Calendar dates are `date`. Moments in time are `timestamptz`.
 - No table has a balance, "used" or "remaining" column (FR-018).
 

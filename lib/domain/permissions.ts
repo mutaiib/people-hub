@@ -1,0 +1,136 @@
+// can(user, action, target): the one permission rule (contracts/permissions.md, PRD §5).
+// Pure: no database, no clock, no network. The caller fills in the target's ids.
+
+import { ACTIONS, type Action, type CurrentUser, type SectionId, type Target } from "@/lib/types";
+
+/** The facts about the signed-in person that the rule reads. */
+export type PermissionUser = Pick<CurrentUser, "id" | "role" | "status">;
+
+const KNOWN_ACTIONS: readonly string[] = ACTIONS;
+
+export function can(user: PermissionUser, action: Action, target: Target): boolean {
+  // 1. An Exited person has no rights at all (FR-012).
+  if (user.status === "exited") return false;
+
+  // 2. An action not in the list is refused.
+  if (!KNOWN_ACTIONS.includes(action)) return false;
+
+  // 3. The rule for that action decides. A target of the wrong kind is refused.
+  switch (action) {
+    case "employee.create":
+    case "leave.configure":
+    case "activity_log.view":
+      return target.kind === "none" && user.role === "hr_admin";
+
+    case "employee.edit":
+    case "employee.exit":
+      return target.kind === "employee" && user.role === "hr_admin";
+
+    // People (002). The directory and every profile are open to all roles (ER-2, ER-3).
+    case "employee.list":
+      return target.kind === "none";
+    case "employee.view":
+      return target.kind === "employee";
+
+    // Phone and emergency contact: HR Admin anyone; everyone else self only. A Manager does not
+    // see a direct report's.
+    case "employee.view_contact":
+      if (target.kind !== "employee") return false;
+      return user.role === "hr_admin" || isSelf(user, target);
+
+    // Working or On leave for the target's direct reports: HR Admin anyone's team; a Manager only
+    // their own team (the target is themselves); an Employee never.
+    case "employee.view_team_today":
+      if (target.kind !== "employee") return false;
+      if (user.role === "hr_admin") return true;
+      return user.role === "manager" && isSelf(user, target);
+
+    // Self only, for every role.
+    case "employee.edit_own_contact":
+    case "leave.apply":
+      return target.kind === "employee" && isSelf(user, target);
+    case "leave.cancel":
+      return target.kind === "leave_request" && isSelf(user, target);
+
+    case "leave.approve":
+    case "leave.reject":
+      if (target.kind !== "leave_request") return false;
+      // Self-approval is refused before the role is checked, so it holds for HR Admins too
+      // (FR-011, LV-5).
+      if (isSelf(user, target)) return false;
+      if (user.role === "hr_admin") return true;
+      return user.role === "manager" && isDirectReport(user, target);
+
+    case "leave.view":
+      if (target.kind !== "employee") return false;
+      if (user.role === "hr_admin") return true;
+      if (user.role === "manager") return isSelf(user, target) || isDirectReport(user, target);
+      return isSelf(user, target);
+
+    case "onboarding.complete_task":
+      return target.kind === "onboarding_task" && canCompleteTask(user, target);
+
+    case "section.view":
+      return target.kind === "section" && canViewSection(user, target.section);
+
+    default:
+      return false;
+  }
+}
+
+type PersonTarget = { employeeId: string; managerId: string | null };
+
+/** The target is the user's own record or request. */
+function isSelf(user: PermissionUser, target: PersonTarget): boolean {
+  return target.employeeId === user.id;
+}
+
+/** The target's manager is the user. Never looked up: the caller fills in managerId. */
+function isDirectReport(user: PermissionUser, target: PersonTarget): boolean {
+  return target.managerId === user.id;
+}
+
+/** onboarding.complete_task: first match wins. */
+function canCompleteTask(
+  user: PermissionUser,
+  task: Extract<Target, { kind: "onboarding_task" }>,
+): boolean {
+  // 1. The new hire's own tasks, for any role.
+  if (task.owner === "new_hire" && isSelf(user, task)) return true;
+  // 2. HR and IT tasks, for an HR Admin.
+  if ((task.owner === "hr" || task.owner === "it") && user.role === "hr_admin") return true;
+  // 3. Manager tasks of the user's own joiners, for a Manager or an HR Admin.
+  if (
+    task.owner === "manager" &&
+    isDirectReport(user, task) &&
+    (user.role === "manager" || user.role === "hr_admin")
+  ) {
+    return true;
+  }
+  // 4. Otherwise no.
+  return false;
+}
+
+/** The section.view table (FR-007). */
+function canViewSection(user: PermissionUser, section: SectionId): boolean {
+  switch (section) {
+    case "home":
+    case "people":
+    case "my_leave":
+    case "assistant":
+      return true;
+    case "approvals":
+      return user.role === "hr_admin" || user.role === "manager";
+    case "leave_settings":
+    case "activity_log":
+      return user.role === "hr_admin";
+    case "onboarding":
+      return (
+        user.role === "hr_admin" ||
+        user.role === "manager" ||
+        (user.role === "employee" && user.status === "onboarding")
+      );
+    default:
+      return false;
+  }
+}

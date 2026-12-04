@@ -1,0 +1,225 @@
+import "server-only";
+import { sql } from "./db";
+import { assertGrant, grantedEmployeeId, type Grant } from "@/lib/auth/guard";
+import type { EmployeeStatus, Role } from "@/lib/types";
+
+// The People reads (002 contracts/changes.md section 4). Each takes a grant first and checks it.
+
+type Department = { id: string; name: string };
+
+/** Every department, by name. */
+export async function listDepartments(grant: Grant): Promise<Department[]> {
+  assertGrant(grant, "employee.list", "employee.create", "employee.edit");
+  return sql<Department[]>`
+    select id, name
+    from departments
+    order by name
+  `;
+}
+
+type DirectoryFilter = {
+  q: string | null;
+  departmentId: string | null;
+  status: EmployeeStatus | null;
+};
+
+type DirectoryRow = {
+  id: string;
+  fullName: string;
+  jobTitle: string;
+  status: EmployeeStatus;
+  departmentName: string;
+  managerId: string | null;
+  managerName: string | null;
+};
+
+/**
+ * The directory rows that pass the filters, by name. With no status, Onboarding and Active only.
+ * No contact details: this list goes to everyone who is signed in.
+ */
+export async function listDirectory(
+  grant: Grant,
+  { q, departmentId, status }: DirectoryFilter,
+): Promise<DirectoryRow[]> {
+  assertGrant(grant, "employee.list");
+  // \, % and _ are escaped, so what was typed matches itself.
+  const pattern = q === null ? null : `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+  return sql<DirectoryRow[]>`
+    select
+      e.id,
+      e.full_name as "fullName",
+      e.job_title as "jobTitle",
+      e.status,
+      d.name as "departmentName",
+      m.id as "managerId",
+      m.full_name as "managerName"
+    from employees e
+    join departments d on d.id = e.department_id
+    left join employees m on m.id = e.manager_id
+    where (${pattern}::text is null or e.full_name ilike ${pattern} or e.work_email ilike ${pattern})
+      and (${departmentId}::uuid is null or e.department_id = ${departmentId}::uuid)
+      and case
+        when ${status}::text is null then e.status in ('onboarding', 'active')
+        else e.status::text = ${status}::text
+      end
+    order by e.full_name, e.work_email
+  `;
+}
+
+type DirectReport = { id: string; fullName: string; jobTitle: string; status: EmployeeStatus };
+
+type ProfileFields = {
+  id: string;
+  fullName: string;
+  workEmail: string;
+  jobTitle: string;
+  role: Role;
+  status: EmployeeStatus;
+  joinDate: string;
+  exitDate: string | null;
+  departmentName: string;
+  managerId: string | null;
+  managerName: string | null;
+};
+
+type Profile = ProfileFields & { directReports: DirectReport[] };
+
+/**
+ * The granted person's job details and direct reports, or null if there is no such person.
+ * Exited people are not direct reports (B3); an Exited person's own manager is still named.
+ * No phone or emergency contact: getContact reads those, with its own grant.
+ */
+export async function getProfile(grant: Grant): Promise<Profile | null> {
+  const id = grantedEmployeeId(grant, "employee.view");
+  const rows = await sql<ProfileFields[]>`
+    select
+      e.id,
+      e.full_name as "fullName",
+      e.work_email as "workEmail",
+      e.job_title as "jobTitle",
+      e.role,
+      e.status,
+      e.join_date::text as "joinDate",
+      e.exit_date::text as "exitDate",
+      d.name as "departmentName",
+      m.id as "managerId",
+      m.full_name as "managerName"
+    from employees e
+    join departments d on d.id = e.department_id
+    left join employees m on m.id = e.manager_id
+    where e.id = ${id}
+  `;
+  const person = rows[0];
+  if (!person) return null;
+  const directReports = await sql<DirectReport[]>`
+    select
+      id,
+      full_name as "fullName",
+      job_title as "jobTitle",
+      status
+    from employees
+    where manager_id = ${id}
+      and status <> 'exited'
+    order by full_name, work_email
+  `;
+  return { ...person, directReports };
+}
+
+type Contact = { phone: string | null; emergencyContact: string | null };
+
+/** The granted person's phone and emergency contact, or null if there is no such person. */
+export async function getContact(grant: Grant): Promise<Contact | null> {
+  const id = grantedEmployeeId(grant, "employee.view_contact", "employee.edit", "employee.edit_own_contact");
+  const rows = await sql<Contact[]>`
+    select
+      phone,
+      emergency_contact as "emergencyContact"
+    from employees
+    where id = ${id}
+  `;
+  return rows[0] ?? null;
+}
+
+/**
+ * The ids of the granted person's direct reports who have an approved leave request that covers
+ * today (research.md section 9). Exited people are not direct reports (B3). `today` is a calendar
+ * date written YYYY-MM-DD.
+ */
+export async function listReportsOnLeave(grant: Grant, today: string): Promise<string[]> {
+  const id = grantedEmployeeId(grant, "employee.view_team_today");
+  const rows = await sql<{ id: string }[]>`
+    select distinct e.id
+    from employees e
+    join leave_requests r on r.employee_id = e.id
+    where e.manager_id = ${id}
+      and e.status <> 'exited'
+      and r.status = 'approved'
+      and r.start_date <= ${today}::date
+      and r.end_date >= ${today}::date
+  `;
+  return rows.map((row) => row.id);
+}
+
+type EmployeeForEdit = {
+  fullName: string;
+  workEmail: string;
+  jobTitle: string;
+  departmentId: string;
+  managerId: string | null;
+  role: Role;
+  /** YYYY-MM-DD text, as the date field shows it. */
+  joinDate: string;
+  phone: string | null;
+  emergencyContact: string | null;
+  status: EmployeeStatus;
+  /** The current manager's full name; null with no manager (B6). */
+  managerName: string | null;
+  /** The current manager's job title; null with no manager (B6). */
+  managerJobTitle: string | null;
+};
+
+/**
+ * The granted person's editable fields, plus their status, or null if there is no such person.
+ * The edit page fills its form from these and shows no form for an Exited person. It also gets the
+ * current manager's name and job title, from the same query, so it can keep a manager who is no
+ * longer a valid choice in the list with no second read (B6).
+ */
+export async function getEmployeeForEdit(grant: Grant): Promise<EmployeeForEdit | null> {
+  const id = grantedEmployeeId(grant, "employee.edit");
+  const rows = await sql<EmployeeForEdit[]>`
+    select
+      e.full_name as "fullName",
+      e.work_email as "workEmail",
+      e.job_title as "jobTitle",
+      e.department_id as "departmentId",
+      e.manager_id as "managerId",
+      e.role,
+      e.join_date::text as "joinDate",
+      e.phone,
+      e.emergency_contact as "emergencyContact",
+      e.status,
+      m.full_name as "managerName",
+      m.job_title as "managerJobTitle"
+    from employees e
+    left join employees m on m.id = e.manager_id
+    where e.id = ${id}
+  `;
+  return rows[0] ?? null;
+}
+
+type ManagerChoice = { id: string; fullName: string; jobTitle: string };
+
+/** Who may be chosen as a manager: Managers and HR admins who have not exited, by name. */
+export async function listManagerChoices(grant: Grant): Promise<ManagerChoice[]> {
+  assertGrant(grant, "employee.create", "employee.edit");
+  return sql<ManagerChoice[]>`
+    select
+      id,
+      full_name as "fullName",
+      job_title as "jobTitle"
+    from employees
+    where status <> 'exited'
+      and role in ('manager', 'hr_admin')
+    order by full_name, work_email
+  `;
+}

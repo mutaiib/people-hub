@@ -251,7 +251,7 @@ can't change her job title or anyone else's phone.
   either. There is never a change without its entry, or an entry without its change.
 - **HR exits herself or changes her own role:** allowed. The PRD names no rule against it. Her
   next click sends her to the sign-in list, as for any Exited person.
-- **Join date:** any calendar date, past or future.
+- **Join date:** any calendar date, past or future, with a year from 1900 to 2100.
 - **Exiting a new hire:** their checklist tasks stay as they are. Exit changes no other record.
 - **Template edited later:** tasks already copied for a person don't change (constitution,
   Principle IV).
@@ -395,6 +395,9 @@ can't change her job title or anyone else's phone.
 - **FR-039**: A form with an error MUST keep what the person typed and show a plain message beside
   each field that needs fixing (constitution, Principle VIII).
 - **FR-040**: No screen or record in this phase may hold salary or government ID numbers [§3].
+- **FR-041**: Every page in this phase MUST have a browser tab title: the page's heading, then
+  " · PeopleHub". This is the phase 1 rule (`specs/001-foundation/contracts/routes.md`, "Browser
+  tab titles"), carried to the new pages (constitution, Principle VIII; WCAG 2.2 AA, 2.4.2).
 
 ### Key Entities *(include if feature involves data)*
 
@@ -440,6 +443,10 @@ Phase 2 adds no new kind of record. It uses five of the nine from phase 1.
   same leave view for everyone, so HR gets it too.
 - **Reports are moved one at a time.** To exit a manager, HR edits each direct report's manager.
   A screen that moves a whole team at once is not in the PRD.
+- **An Exited person is no longer anyone's direct report.** They keep their manager on their own
+  profile, but they are not listed or counted under that manager. So an Exited report never
+  blocks a manager's exit or role change (FR-021, FR-025; an Exited record can't be moved,
+  FR-018).
 - **Direct reports only.** A profile lists direct reports, not their reports. A manager's rights
   cover direct reports only, as in phase 1.
 - **Rules as in phase 1.** An Exited person can't sign in and has no rights. The sign-in list and
