@@ -3,7 +3,7 @@ import "./globals.css";
 import { Providers } from "./providers";
 
 export const metadata: Metadata = {
-  title: "PeopleHub",
+  title: { template: "%s · PeopleHub", default: "PeopleHub" },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

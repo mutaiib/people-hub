@@ -1,5 +1,29 @@
 <!--
 Sync Impact Report
+- Version change: 1.0.0 → 1.0.1 (PATCH: wording of the release gate; no principle changed)
+- Modified principles: none
+- Modified sections: Development Workflow & Quality Gates
+  - Gates: "A release merges into `main` when the phase's exit criteria pass on the live URL" could
+    not be met, because Render deploys only `main`. It is now an order of four steps: checks on the
+    release branch, merge into `main`, exit criteria on the live URL, then the tag. A failure is
+    fixed with `hotfix/*` before tagging.
+  - Branches: "every merge into it gets a tag" now reads "every release on it gets a tag once its
+    checks pass", to agree with the gate.
+- Added sections: none
+- Removed sections: none
+- Templates and guidance:
+  ✅ .specify/templates/plan-template.md, spec-template.md, tasks-template.md (no change: none
+     of them states the release gate)
+  ✅ AGENTS.md (no change: "ships as release/X.Y.0, merged into main and develop, tagged vX.Y.0"
+     still agrees)
+  ✅ specs/001-foundation/plan.md (Open Points 1 marked resolved by this version)
+  ✅ specs/001-foundation/tasks.md ("Owner decisions": release gate marked resolved)
+- Deferred TODOs: none
+- Approval: decided by the coordinator under the owner's delegated authority
+  (specs/001-foundation/delivery/log.md, 2026-12-04 01:30). Not committed yet; the owner sees it
+  in the phase summary.
+
+Earlier report (1.0.0)
 - Version change: template (unversioned) → 1.0.0 (first ratification)
 - Principles (template slots 1–5 filled, 6–9 added):
   I. Spec-Driven Development (NON-NEGOTIABLE)
@@ -151,7 +175,8 @@ every agent that works on it.
 
 **Branches (Gitflow).**
 
-- `main` is production. Render deploys it, and every merge into it gets a `vX.Y.Z` tag.
+- `main` is production. Render deploys it, and every release on it gets a `vX.Y.Z` tag once its
+  checks pass (see Gates).
 - `develop` collects finished features.
 - Each spec gets a branch `feature/NNN-short-name`, cut from `develop`. It merges back into `develop`
   with `--no-ff` once its gates pass.
@@ -176,7 +201,12 @@ every agent that works on it.
   Complexity Tracking table, with a reason.
 - A feature merges into `develop` when its tests and build pass, its UI review is done, and it meets
   its acceptance criteria.
-- A release merges into `main` when the phase's exit criteria in PRD §7 pass on the live URL.
+- Render deploys only `main`, so a release reaches the live URL in this order:
+  1. The release branch's production build and checks pass, against the project's one database.
+  2. The release merges into `main`, and Render deploys it.
+  3. The phase's exit criteria in PRD §7 are checked on the live URL.
+  4. The `vX.Y.0` tag goes on only when they pass. If one fails, fix it with a `hotfix/*` branch
+     and check again before tagging.
 - v1.0.0 ships when PRD §9 passes: every acceptance criterion on the live URL, every role checked by
   signing in as it, and all rule tests green.
 - The owner reviews every change. Agents commit only when the owner asks.
@@ -192,4 +222,4 @@ every agent that works on it.
 - `AGENTS.md` holds runtime guidance for agents, and `CLAUDE.md` imports it. Neither may contradict
   this file.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-03
+**Version**: 1.0.1 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-04

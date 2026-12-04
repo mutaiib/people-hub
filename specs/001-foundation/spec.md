@@ -170,7 +170,8 @@ version just shipped.
 **Role shells**
 
 - **FR-006**: Every signed-in page MUST show the app name, the signed-in person's name and their
-  role.
+  role. On a narrow window, these MAY sit behind one menu button, together with the menu and
+  "Switch user".
 - **FR-007**: The menu MUST show only the sections the permission rules allow for that role, as
   follows (from §4 and §5, confirmed in Clarifications):
 

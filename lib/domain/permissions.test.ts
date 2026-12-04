@@ -1,0 +1,803 @@
+import { describe, expect, it } from "vitest";
+import { can } from "@/lib/domain/permissions";
+import {
+  ACTIONS,
+  type Action,
+  type CurrentUser,
+  type EmployeeStatus,
+  type OnboardingOwner,
+  type Role,
+  type SectionId,
+  type Target,
+} from "@/lib/types";
+
+// can(user, action, target): contracts/permissions.md.
+
+const ROLES: Role[] = ["hr_admin", "manager", "employee"];
+
+// Contract order (contracts/permissions.md, section.view table).
+const SECTIONS: SectionId[] = [
+  "home",
+  "people",
+  "my_leave",
+  "approvals",
+  "leave_settings",
+  "onboarding",
+  "activity_log",
+  "assistant",
+];
+
+// The signed-in person in every test, and the people around them.
+const ME = "6f1c2a4e-3b7d-4c9a-8e21-5d0f9b3a7c11";
+const MY_MANAGER = "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d01";
+const DIRECT_REPORT = "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d02"; // reports to ME
+const INDIRECT_REPORT = "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d03"; // reports to DIRECT_REPORT
+const SOMEONE_ELSE = "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d04"; // reports to OTHER_MANAGER
+const OTHER_MANAGER = "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d05";
+
+function user(role: Role, status: EmployeeStatus, managerId: string | null = null): CurrentUser {
+  return {
+    id: ME,
+    fullName: "Test Person",
+    role,
+    status,
+    managerId,
+  };
+}
+
+// Every cell of the section.view table, for Active users.
+// The Employee "onboarding" cell is "Only while their status is onboarding", so it is "no" here;
+// the onboarding case has its own test below.
+const SECTION_VIEW_TABLE: [SectionId, Role, boolean][] = [
+  ["home", "hr_admin", true],
+  ["home", "manager", true],
+  ["home", "employee", true],
+  ["people", "hr_admin", true],
+  ["people", "manager", true],
+  ["people", "employee", true],
+  ["my_leave", "hr_admin", true],
+  ["my_leave", "manager", true],
+  ["my_leave", "employee", true],
+  ["approvals", "hr_admin", true],
+  ["approvals", "manager", true],
+  ["approvals", "employee", false],
+  ["leave_settings", "hr_admin", true],
+  ["leave_settings", "manager", false],
+  ["leave_settings", "employee", false],
+  ["onboarding", "hr_admin", true],
+  ["onboarding", "manager", true],
+  ["onboarding", "employee", false],
+  ["activity_log", "hr_admin", true],
+  ["activity_log", "manager", false],
+  ["activity_log", "employee", false],
+  ["assistant", "hr_admin", true],
+  ["assistant", "manager", true],
+  ["assistant", "employee", true],
+];
+
+describe("can: section.view", () => {
+  it.each(SECTION_VIEW_TABLE)("%s, active %s → %s", (section, role, expected) => {
+    expect(can(user(role, "active"), "section.view", { kind: "section", section })).toBe(expected);
+  });
+
+  it("lets an Employee who is onboarding view onboarding", () => {
+    expect(
+      can(user("employee", "onboarding"), "section.view", { kind: "section", section: "onboarding" }),
+    ).toBe(true);
+  });
+
+  it("does not let an active Employee view onboarding", () => {
+    expect(
+      can(user("employee", "active"), "section.view", { kind: "section", section: "onboarding" }),
+    ).toBe(false);
+  });
+
+  it.each(ROLES.flatMap((role) => SECTIONS.map((section) => [role, section] as const)))(
+    "refuses an Exited %s every section: %s",
+    (role, section) => {
+      expect(can(user(role, "exited"), "section.view", { kind: "section", section })).toBe(false);
+    },
+  );
+});
+
+describe("can: unknown action", () => {
+  it("refuses an action that is not in the list", () => {
+    const unknownAction = "employee.delete" as string as Action;
+    expect(can(user("hr_admin", "active"), unknownAction, { kind: "section", section: "home" })).toBe(
+      false,
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// The "Actions" table (contracts/permissions.md, PRD §5): every action except section.view.
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Who the target is, seen from the signed-in person (ME).
+ * - self: ME's own record or request.
+ * - direct report: someone whose manager is ME.
+ * - indirect report: someone whose manager reports to ME ("someone else" in the contract).
+ * - someone else: someone in another manager's team.
+ * - none: the action is on no one record.
+ */
+type Relation = "self" | "direct report" | "indirect report" | "someone else" | "none";
+
+type TableAction = Exclude<Action, "section.view">;
+
+/** The target kind for each action (contracts/permissions.md, "Target" column). */
+const TARGET_KIND: Record<TableAction, "none" | "employee" | "leave_request" | "onboarding_task"> =
+  {
+    "employee.create": "none",
+    "employee.edit": "employee",
+    "employee.exit": "employee",
+    "employee.list": "none",
+    "employee.view": "employee",
+    "employee.view_contact": "employee",
+    "employee.view_team_today": "employee",
+    "employee.edit_own_contact": "employee",
+    "leave.apply": "employee",
+    "leave.cancel": "leave_request",
+    "leave.approve": "leave_request",
+    "leave.reject": "leave_request",
+    "leave.view": "employee",
+    "leave.configure": "none",
+    "onboarding.complete_task": "onboarding_task",
+    "activity_log.view": "none",
+  };
+
+/** employeeId and managerId for each relation. */
+const PEOPLE: Record<Exclude<Relation, "none">, { employeeId: string; managerId: string | null }> =
+  {
+    self: { employeeId: ME, managerId: MY_MANAGER },
+    "direct report": { employeeId: DIRECT_REPORT, managerId: ME },
+    "indirect report": { employeeId: INDIRECT_REPORT, managerId: DIRECT_REPORT },
+    "someone else": { employeeId: SOMEONE_ELSE, managerId: OTHER_MANAGER },
+  };
+
+function target(action: TableAction, relation: Relation, owner?: OnboardingOwner): Target {
+  const kind = TARGET_KIND[action];
+  if (kind === "none") {
+    if (relation !== "none") throw new Error(`${action} takes no target, got ${relation}`);
+    return { kind: "none" };
+  }
+  if (relation === "none") throw new Error(`${action} needs a target`);
+  const ids = PEOPLE[relation];
+  if (kind === "onboarding_task") {
+    if (!owner) throw new Error(`${action} needs a task owner`);
+    return { kind, owner, ...ids };
+  }
+  return { kind, ...ids };
+}
+
+/** [action, role, relation, expected, task owner (onboarding.complete_task only)] */
+type Row = [TableAction, Role, Relation, boolean, OnboardingOwner?];
+
+const ACTIONS_TABLE: Row[] = [
+  // employee.create: HR Admin Yes, Manager No, Employee No.
+  ["employee.create", "hr_admin", "none", true],
+  ["employee.create", "manager", "none", false],
+  ["employee.create", "employee", "none", false],
+
+  // employee.edit: HR Admin Yes, Manager No, Employee No.
+  ["employee.edit", "hr_admin", "self", true],
+  ["employee.edit", "hr_admin", "direct report", true],
+  ["employee.edit", "hr_admin", "indirect report", true],
+  ["employee.edit", "hr_admin", "someone else", true],
+  ["employee.edit", "manager", "self", false],
+  ["employee.edit", "manager", "direct report", false],
+  ["employee.edit", "manager", "indirect report", false],
+  ["employee.edit", "manager", "someone else", false],
+  ["employee.edit", "employee", "self", false],
+  ["employee.edit", "employee", "direct report", false],
+  ["employee.edit", "employee", "indirect report", false],
+  ["employee.edit", "employee", "someone else", false],
+
+  // employee.exit: HR Admin Yes, Manager No, Employee No.
+  ["employee.exit", "hr_admin", "self", true],
+  ["employee.exit", "hr_admin", "direct report", true],
+  ["employee.exit", "hr_admin", "indirect report", true],
+  ["employee.exit", "hr_admin", "someone else", true],
+  ["employee.exit", "manager", "self", false],
+  ["employee.exit", "manager", "direct report", false],
+  ["employee.exit", "manager", "indirect report", false],
+  ["employee.exit", "manager", "someone else", false],
+  ["employee.exit", "employee", "self", false],
+  ["employee.exit", "employee", "direct report", false],
+  ["employee.exit", "employee", "indirect report", false],
+  ["employee.exit", "employee", "someone else", false],
+
+  // employee.list (002): HR Admin Yes, Manager Yes, Employee Yes.
+  ["employee.list", "hr_admin", "none", true],
+  ["employee.list", "manager", "none", true],
+  ["employee.list", "employee", "none", true],
+
+  // employee.view (002): Anyone, for every role.
+  ["employee.view", "hr_admin", "self", true],
+  ["employee.view", "hr_admin", "direct report", true],
+  ["employee.view", "hr_admin", "indirect report", true],
+  ["employee.view", "hr_admin", "someone else", true],
+  ["employee.view", "manager", "self", true],
+  ["employee.view", "manager", "direct report", true],
+  ["employee.view", "manager", "indirect report", true],
+  ["employee.view", "manager", "someone else", true],
+  ["employee.view", "employee", "self", true],
+  ["employee.view", "employee", "direct report", true],
+  ["employee.view", "employee", "indirect report", true],
+  ["employee.view", "employee", "someone else", true],
+
+  // employee.view_contact (002): HR Admin Anyone; Manager Self only; Employee Self only.
+  ["employee.view_contact", "hr_admin", "self", true],
+  ["employee.view_contact", "hr_admin", "direct report", true],
+  ["employee.view_contact", "hr_admin", "indirect report", true],
+  ["employee.view_contact", "hr_admin", "someone else", true],
+  ["employee.view_contact", "manager", "self", true],
+  ["employee.view_contact", "manager", "direct report", false],
+  ["employee.view_contact", "manager", "indirect report", false],
+  ["employee.view_contact", "manager", "someone else", false],
+  ["employee.view_contact", "employee", "self", true],
+  ["employee.view_contact", "employee", "direct report", false], // role decides, not the tree
+  ["employee.view_contact", "employee", "indirect report", false],
+  ["employee.view_contact", "employee", "someone else", false],
+
+  // employee.view_team_today (002): the target is the person whose team is shown.
+  // HR Admin Anyone's team; Manager Own team only; Employee No.
+  ["employee.view_team_today", "hr_admin", "self", true],
+  ["employee.view_team_today", "hr_admin", "direct report", true],
+  ["employee.view_team_today", "hr_admin", "indirect report", true],
+  ["employee.view_team_today", "hr_admin", "someone else", true],
+  ["employee.view_team_today", "manager", "self", true],
+  ["employee.view_team_today", "manager", "direct report", false],
+  ["employee.view_team_today", "manager", "indirect report", false],
+  ["employee.view_team_today", "manager", "someone else", false],
+  ["employee.view_team_today", "employee", "self", false],
+  ["employee.view_team_today", "employee", "direct report", false],
+  ["employee.view_team_today", "employee", "indirect report", false],
+  ["employee.view_team_today", "employee", "someone else", false],
+
+  // employee.edit_own_contact (002): Self only, for every role.
+  ["employee.edit_own_contact", "hr_admin", "self", true],
+  ["employee.edit_own_contact", "hr_admin", "direct report", false],
+  ["employee.edit_own_contact", "hr_admin", "indirect report", false],
+  ["employee.edit_own_contact", "hr_admin", "someone else", false],
+  ["employee.edit_own_contact", "manager", "self", true],
+  ["employee.edit_own_contact", "manager", "direct report", false],
+  ["employee.edit_own_contact", "manager", "indirect report", false],
+  ["employee.edit_own_contact", "manager", "someone else", false],
+  ["employee.edit_own_contact", "employee", "self", true],
+  ["employee.edit_own_contact", "employee", "direct report", false],
+  ["employee.edit_own_contact", "employee", "indirect report", false],
+  ["employee.edit_own_contact", "employee", "someone else", false],
+
+  // leave.apply: Self only, for every role.
+  ["leave.apply", "hr_admin", "self", true],
+  ["leave.apply", "hr_admin", "direct report", false],
+  ["leave.apply", "hr_admin", "indirect report", false],
+  ["leave.apply", "hr_admin", "someone else", false],
+  ["leave.apply", "manager", "self", true],
+  ["leave.apply", "manager", "direct report", false],
+  ["leave.apply", "manager", "indirect report", false],
+  ["leave.apply", "manager", "someone else", false],
+  ["leave.apply", "employee", "self", true],
+  ["leave.apply", "employee", "direct report", false],
+  ["leave.apply", "employee", "indirect report", false],
+  ["leave.apply", "employee", "someone else", false],
+
+  // leave.cancel: Self only, for every role.
+  ["leave.cancel", "hr_admin", "self", true],
+  ["leave.cancel", "hr_admin", "direct report", false],
+  ["leave.cancel", "hr_admin", "indirect report", false],
+  ["leave.cancel", "hr_admin", "someone else", false],
+  ["leave.cancel", "manager", "self", true],
+  ["leave.cancel", "manager", "direct report", false],
+  ["leave.cancel", "manager", "indirect report", false],
+  ["leave.cancel", "manager", "someone else", false],
+  ["leave.cancel", "employee", "self", true],
+  ["leave.cancel", "employee", "direct report", false],
+  ["leave.cancel", "employee", "indirect report", false],
+  ["leave.cancel", "employee", "someone else", false],
+
+  // leave.approve: HR Admin all, never self; Manager direct reports, never self; Employee No.
+  ["leave.approve", "hr_admin", "self", false],
+  ["leave.approve", "hr_admin", "direct report", true],
+  ["leave.approve", "hr_admin", "indirect report", true],
+  ["leave.approve", "hr_admin", "someone else", true],
+  ["leave.approve", "manager", "self", false],
+  ["leave.approve", "manager", "direct report", true],
+  ["leave.approve", "manager", "indirect report", false],
+  ["leave.approve", "manager", "someone else", false],
+  ["leave.approve", "employee", "self", false],
+  ["leave.approve", "employee", "direct report", false], // role decides, not the tree
+  ["leave.approve", "employee", "indirect report", false],
+  ["leave.approve", "employee", "someone else", false],
+
+  // leave.reject: same as leave.approve.
+  ["leave.reject", "hr_admin", "self", false],
+  ["leave.reject", "hr_admin", "direct report", true],
+  ["leave.reject", "hr_admin", "indirect report", true],
+  ["leave.reject", "hr_admin", "someone else", true],
+  ["leave.reject", "manager", "self", false],
+  ["leave.reject", "manager", "direct report", true],
+  ["leave.reject", "manager", "indirect report", false],
+  ["leave.reject", "manager", "someone else", false],
+  ["leave.reject", "employee", "self", false],
+  ["leave.reject", "employee", "direct report", false], // role decides, not the tree
+  ["leave.reject", "employee", "indirect report", false],
+  ["leave.reject", "employee", "someone else", false],
+
+  // leave.view: HR Admin all; Manager self and direct reports; Employee self.
+  ["leave.view", "hr_admin", "self", true],
+  ["leave.view", "hr_admin", "direct report", true],
+  ["leave.view", "hr_admin", "indirect report", true],
+  ["leave.view", "hr_admin", "someone else", true],
+  ["leave.view", "manager", "self", true],
+  ["leave.view", "manager", "direct report", true],
+  ["leave.view", "manager", "indirect report", false],
+  ["leave.view", "manager", "someone else", false],
+  ["leave.view", "employee", "self", true],
+  ["leave.view", "employee", "direct report", false], // role decides, not the tree
+  ["leave.view", "employee", "indirect report", false],
+  ["leave.view", "employee", "someone else", false],
+
+  // leave.configure: HR Admin Yes, Manager No, Employee No.
+  ["leave.configure", "hr_admin", "none", true],
+  ["leave.configure", "manager", "none", false],
+  ["leave.configure", "employee", "none", false],
+
+  // onboarding.complete_task, task owner new_hire: yes only when the new hire is the user (rule 1).
+  ["onboarding.complete_task", "hr_admin", "self", true, "new_hire"],
+  ["onboarding.complete_task", "hr_admin", "direct report", false, "new_hire"],
+  ["onboarding.complete_task", "hr_admin", "indirect report", false, "new_hire"],
+  ["onboarding.complete_task", "hr_admin", "someone else", false, "new_hire"],
+  ["onboarding.complete_task", "manager", "self", true, "new_hire"],
+  ["onboarding.complete_task", "manager", "direct report", false, "new_hire"],
+  ["onboarding.complete_task", "manager", "indirect report", false, "new_hire"],
+  ["onboarding.complete_task", "manager", "someone else", false, "new_hire"],
+  ["onboarding.complete_task", "employee", "self", true, "new_hire"],
+  ["onboarding.complete_task", "employee", "direct report", false, "new_hire"],
+  ["onboarding.complete_task", "employee", "indirect report", false, "new_hire"],
+  ["onboarding.complete_task", "employee", "someone else", false, "new_hire"],
+
+  // onboarding.complete_task, task owner hr: HR Admin only (rule 2).
+  ["onboarding.complete_task", "hr_admin", "self", true, "hr"],
+  ["onboarding.complete_task", "hr_admin", "direct report", true, "hr"],
+  ["onboarding.complete_task", "hr_admin", "indirect report", true, "hr"],
+  ["onboarding.complete_task", "hr_admin", "someone else", true, "hr"],
+  ["onboarding.complete_task", "manager", "self", false, "hr"],
+  ["onboarding.complete_task", "manager", "direct report", false, "hr"],
+  ["onboarding.complete_task", "manager", "indirect report", false, "hr"],
+  ["onboarding.complete_task", "manager", "someone else", false, "hr"],
+  ["onboarding.complete_task", "employee", "self", false, "hr"],
+  ["onboarding.complete_task", "employee", "direct report", false, "hr"],
+  ["onboarding.complete_task", "employee", "indirect report", false, "hr"],
+  ["onboarding.complete_task", "employee", "someone else", false, "hr"],
+
+  // onboarding.complete_task, task owner it: HR Admin only (rule 2).
+  ["onboarding.complete_task", "hr_admin", "self", true, "it"],
+  ["onboarding.complete_task", "hr_admin", "direct report", true, "it"],
+  ["onboarding.complete_task", "hr_admin", "indirect report", true, "it"],
+  ["onboarding.complete_task", "hr_admin", "someone else", true, "it"],
+  ["onboarding.complete_task", "manager", "self", false, "it"],
+  ["onboarding.complete_task", "manager", "direct report", false, "it"],
+  ["onboarding.complete_task", "manager", "indirect report", false, "it"],
+  ["onboarding.complete_task", "manager", "someone else", false, "it"],
+  ["onboarding.complete_task", "employee", "self", false, "it"],
+  ["onboarding.complete_task", "employee", "direct report", false, "it"],
+  ["onboarding.complete_task", "employee", "indirect report", false, "it"],
+  ["onboarding.complete_task", "employee", "someone else", false, "it"],
+
+  // onboarding.complete_task, task owner manager: the new hire's own manager, if a Manager or an
+  // HR Admin (rule 3).
+  ["onboarding.complete_task", "hr_admin", "self", false, "manager"],
+  ["onboarding.complete_task", "hr_admin", "direct report", true, "manager"],
+  ["onboarding.complete_task", "hr_admin", "indirect report", false, "manager"],
+  ["onboarding.complete_task", "hr_admin", "someone else", false, "manager"],
+  ["onboarding.complete_task", "manager", "self", false, "manager"],
+  ["onboarding.complete_task", "manager", "direct report", true, "manager"],
+  ["onboarding.complete_task", "manager", "indirect report", false, "manager"],
+  ["onboarding.complete_task", "manager", "someone else", false, "manager"],
+  ["onboarding.complete_task", "employee", "self", false, "manager"],
+  ["onboarding.complete_task", "employee", "direct report", false, "manager"],
+  ["onboarding.complete_task", "employee", "indirect report", false, "manager"],
+  ["onboarding.complete_task", "employee", "someone else", false, "manager"],
+
+  // activity_log.view: HR Admin Yes, Manager No, Employee No.
+  ["activity_log.view", "hr_admin", "none", true],
+  ["activity_log.view", "manager", "none", false],
+  ["activity_log.view", "employee", "none", false],
+];
+
+function rowName([action, role, relation, expected, owner]: Row): string {
+  const task = owner ? `, task owner ${owner}` : "";
+  return `${action}, active ${role}, ${relation}${task} → ${expected ? "yes" : "no"}`;
+}
+
+describe("can: the Actions table", () => {
+  it.each(ACTIONS_TABLE.map((row) => [rowName(row), row] as const))("%s", (_name, row) => {
+    const [action, role, relation, expected, owner] = row;
+    expect(can(user(role, "active", MY_MANAGER), action, target(action, relation, owner))).toBe(
+      expected,
+    );
+  });
+});
+
+describe("can: completeness", () => {
+  it.each(ROLES.flatMap((role) => ACTIONS.map((action) => [action, role] as const)))(
+    "has at least one test row for %s, %s",
+    (action, role) => {
+      const rows =
+        action === "section.view"
+          ? SECTION_VIEW_TABLE.filter(([, r]) => r === role)
+          : ACTIONS_TABLE.filter(([a, r]) => a === action && r === role);
+      expect(rows.length).toBeGreaterThan(0);
+    },
+  );
+});
+
+// ---------------------------------------------------------------------------------------------
+// Named cases (contracts/permissions.md, "Required tests").
+// ---------------------------------------------------------------------------------------------
+
+describe("can: a manager and someone who is not their report", () => {
+  const manager = user("manager", "active", MY_MANAGER);
+  const notTheirReport = PEOPLE["someone else"];
+
+  it("may not approve their leave", () => {
+    expect(can(manager, "leave.approve", { kind: "leave_request", ...notTheirReport })).toBe(false);
+  });
+
+  it("may not reject their leave", () => {
+    expect(can(manager, "leave.reject", { kind: "leave_request", ...notTheirReport })).toBe(false);
+  });
+
+  it("may not view their balances and leave history", () => {
+    expect(can(manager, "leave.view", { kind: "employee", ...notTheirReport })).toBe(false);
+  });
+});
+
+describe("can: a manager and an indirect report", () => {
+  const manager = user("manager", "active", MY_MANAGER);
+  const indirect = PEOPLE["indirect report"];
+
+  it("may not approve their leave", () => {
+    expect(can(manager, "leave.approve", { kind: "leave_request", ...indirect })).toBe(false);
+  });
+
+  it("may not reject their leave", () => {
+    expect(can(manager, "leave.reject", { kind: "leave_request", ...indirect })).toBe(false);
+  });
+
+  it("may not view their balances and leave history", () => {
+    expect(can(manager, "leave.view", { kind: "employee", ...indirect })).toBe(false);
+  });
+});
+
+describe("can: an employee and someone else's balances", () => {
+  it("may not view another employee's balances and leave history", () => {
+    expect(
+      can(user("employee", "active", MY_MANAGER), "leave.view", {
+        kind: "employee",
+        ...PEOPLE["someone else"],
+      }),
+    ).toBe(false);
+  });
+
+  it("may view their own", () => {
+    expect(
+      can(user("employee", "active", MY_MANAGER), "leave.view", {
+        kind: "employee",
+        ...PEOPLE.self,
+      }),
+    ).toBe(true);
+  });
+});
+
+describe("can: self-approval is refused for every role (FR-011, LV-5)", () => {
+  const cases = ROLES.flatMap((role) =>
+    (["leave.approve", "leave.reject"] as const).map((action) => [role, action] as const),
+  );
+
+  it.each(cases)("refuses an active %s: %s on their own request", (role, action) => {
+    expect(
+      can(user(role, "active", MY_MANAGER), action, {
+        kind: "leave_request",
+        employeeId: ME,
+        managerId: MY_MANAGER,
+      }),
+    ).toBe(false);
+  });
+
+  it.each(cases)(
+    "refuses an active %s with no manager: %s on their own request",
+    (role, action) => {
+      expect(
+        can(user(role, "active", null), action, {
+          kind: "leave_request",
+          employeeId: ME,
+          managerId: null,
+        }),
+      ).toBe(false);
+    },
+  );
+
+  // Self-approval is refused before the role is checked, so even a request that names the user as
+  // the manager is refused.
+  it.each(cases)(
+    "refuses an active %s: %s on their own request that names them as manager",
+    (role, action) => {
+      expect(
+        can(user(role, "active"), action, { kind: "leave_request", employeeId: ME, managerId: ME }),
+      ).toBe(false);
+    },
+  );
+});
+
+describe("can: an Exited user has no rights (FR-012)", () => {
+  /** Every target the tables use for this action and role, so each is tried while Exited. */
+  function targetsFor(action: Action, role: Role): Target[] {
+    if (action === "section.view") {
+      return SECTION_VIEW_TABLE.filter(([, r]) => r === role).map(([section]) => ({
+        kind: "section",
+        section,
+      }));
+    }
+    return ACTIONS_TABLE.filter(([a, r]) => a === action && r === role).map(
+      ([a, , relation, , owner]) => target(a, relation, owner),
+    );
+  }
+
+  it.each(ROLES.flatMap((role) => ACTIONS.map((action) => [role, action] as const)))(
+    "refuses an Exited %s: %s",
+    (role, action) => {
+      const targets = targetsFor(action, role);
+      expect(targets.length).toBeGreaterThan(0);
+      for (const t of targets) {
+        expect(can(user(role, "exited", MY_MANAGER), action, t)).toBe(false);
+      }
+    },
+  );
+});
+
+describe("can: a manager with no manager (LV-5)", () => {
+  // The manager has no manager, so their own request has no managerId.
+  const managerWithNoManager = user("manager", "active", null);
+  const theirOwnRequest: Target = { kind: "leave_request", employeeId: ME, managerId: null };
+
+  it("may approve a direct report's leave", () => {
+    expect(
+      can(managerWithNoManager, "leave.approve", {
+        kind: "leave_request",
+        employeeId: DIRECT_REPORT,
+        managerId: ME,
+      }),
+    ).toBe(true);
+  });
+
+  it("may not approve their own request", () => {
+    expect(can(managerWithNoManager, "leave.approve", theirOwnRequest)).toBe(false);
+  });
+
+  it("an HR Admin may approve their request", () => {
+    const hrAdmin: CurrentUser = { ...user("hr_admin", "active"), id: OTHER_MANAGER };
+    expect(can(hrAdmin, "leave.approve", theirOwnRequest)).toBe(true);
+  });
+
+  it("no other manager may approve their request", () => {
+    const otherManager: CurrentUser = { ...user("manager", "active"), id: OTHER_MANAGER };
+    expect(can(otherManager, "leave.approve", theirOwnRequest)).toBe(false);
+  });
+});
+
+describe("can: onboarding.complete_task, first match wins", () => {
+  function task(owner: OnboardingOwner, relation: Exclude<Relation, "none">): Target {
+    return { kind: "onboarding_task", owner, ...PEOPLE[relation] };
+  }
+
+  function canComplete(role: Role, status: EmployeeStatus, t: Target): boolean {
+    return can(user(role, status, MY_MANAGER), "onboarding.complete_task", t);
+  }
+
+  describe("rule 1: a new_hire task and the new hire is the user → yes, for any role", () => {
+    it.each(ROLES)("lets role %s, while onboarding, complete their own task", (role) => {
+      expect(canComplete(role, "onboarding", task("new_hire", "self"))).toBe(true);
+    });
+
+    it.each(ROLES)("lets role %s, while active, complete their own task", (role) => {
+      expect(canComplete(role, "active", task("new_hire", "self"))).toBe(true);
+    });
+  });
+
+  describe("rule 2: an hr or it task and the user is an HR Admin → yes", () => {
+    it.each(["hr", "it"] as const)("lets an HR Admin complete task owner %s for anyone", (o) => {
+      expect(canComplete("hr_admin", "active", task(o, "someone else"))).toBe(true);
+    });
+
+    it.each(["hr", "it"] as const)(
+      "refuses a Manager task owner %s, even for a direct report",
+      (owner) => {
+        expect(canComplete("manager", "active", task(owner, "direct report"))).toBe(false);
+      },
+    );
+
+    it.each(["hr", "it"] as const)("refuses an Employee task owner %s, even their own", (owner) => {
+      expect(canComplete("employee", "onboarding", task(owner, "self"))).toBe(false);
+    });
+  });
+
+  describe("rule 3: a manager task, a direct report, a Manager or HR Admin → yes", () => {
+    it.each(["manager", "hr_admin"] as const)(
+      "lets role %s complete the manager task of their direct report",
+      (role) => {
+        expect(canComplete(role, "active", task("manager", "direct report"))).toBe(true);
+      },
+    );
+
+    it("refuses an Employee recorded as the new hire's manager", () => {
+      expect(canComplete("employee", "active", task("manager", "direct report"))).toBe(false);
+    });
+
+    it("refuses an HR Admin the manager task of someone who is not their direct report", () => {
+      expect(canComplete("hr_admin", "active", task("manager", "someone else"))).toBe(false);
+    });
+  });
+
+  describe("rule 4: otherwise → no", () => {
+    it.each(ROLES)("refuses role %s the new_hire task of someone else", (role) => {
+      expect(canComplete(role, "active", task("new_hire", "someone else"))).toBe(false);
+    });
+
+    it.each(ROLES)("refuses role %s the new_hire task of their direct report", (role) => {
+      expect(canComplete(role, "active", task("new_hire", "direct report"))).toBe(false);
+    });
+
+    it("refuses a Manager the manager task of an indirect report", () => {
+      expect(canComplete("manager", "active", task("manager", "indirect report"))).toBe(false);
+    });
+
+    it("refuses a Manager the manager task of their own onboarding", () => {
+      expect(canComplete("manager", "onboarding", task("manager", "self"))).toBe(false);
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// People (002): named cases (specs/002-people/contracts/permissions.md, "Required tests").
+// ---------------------------------------------------------------------------------------------
+
+function employee(person: { employeeId: string; managerId: string | null }): Target {
+  return { kind: "employee", ...person };
+}
+
+/** ME's own manager, seen as a target. Who they report to does not matter here. */
+const MY_MANAGER_PERSON = { employeeId: MY_MANAGER, managerId: null };
+
+describe("can: employee.view_contact, phone and emergency contact", () => {
+  function viewContact(role: Role, person: { employeeId: string; managerId: string | null }) {
+    return can(user(role, "active", MY_MANAGER), "employee.view_contact", employee(person));
+  }
+
+  it("refuses an Employee another employee's phone", () => {
+    expect(viewContact("employee", PEOPLE["someone else"])).toBe(false);
+  });
+
+  it("refuses a Manager a direct report's phone", () => {
+    expect(viewContact("manager", PEOPLE["direct report"])).toBe(false);
+  });
+
+  it.each(["self", "direct report", "indirect report", "someone else"] as const)(
+    "lets an HR Admin see anyone's phone: %s",
+    (relation) => {
+      expect(viewContact("hr_admin", PEOPLE[relation])).toBe(true);
+    },
+  );
+
+  it.each(ROLES)("lets role %s see their own phone", (role) => {
+    expect(viewContact(role, PEOPLE.self)).toBe(true);
+  });
+});
+
+describe("can: employee.view_team_today, Working or On leave beside direct reports", () => {
+  const manager = user("manager", "active", MY_MANAGER);
+
+  it("lets a Manager see their own team's status today (target is self)", () => {
+    expect(can(manager, "employee.view_team_today", employee(PEOPLE.self))).toBe(true);
+  });
+
+  it("refuses a Manager the team of one of their direct reports", () => {
+    expect(can(manager, "employee.view_team_today", employee(PEOPLE["direct report"]))).toBe(false);
+  });
+
+  it("refuses a Manager the team of their own manager", () => {
+    expect(can(manager, "employee.view_team_today", employee(MY_MANAGER_PERSON))).toBe(false);
+  });
+
+  it("refuses a Manager the team of someone unrelated", () => {
+    expect(can(manager, "employee.view_team_today", employee(PEOPLE["someone else"]))).toBe(false);
+  });
+
+  it.each([
+    ["self", PEOPLE.self],
+    ["direct report", PEOPLE["direct report"]],
+    ["indirect report", PEOPLE["indirect report"]],
+    ["someone else", PEOPLE["someone else"]],
+    ["their own manager", MY_MANAGER_PERSON],
+  ] as const)("refuses an Employee any team's status: %s", (_relation, person) => {
+    expect(
+      can(user("employee", "active", MY_MANAGER), "employee.view_team_today", employee(person)),
+    ).toBe(false);
+  });
+
+  it.each([
+    ["self", PEOPLE.self],
+    ["direct report", PEOPLE["direct report"]],
+    ["indirect report", PEOPLE["indirect report"]],
+    ["someone else", PEOPLE["someone else"]],
+    ["their own manager", MY_MANAGER_PERSON],
+  ] as const)("lets an HR Admin see anyone's team: %s", (_relation, person) => {
+    expect(
+      can(user("hr_admin", "active", MY_MANAGER), "employee.view_team_today", employee(person)),
+    ).toBe(true);
+  });
+});
+
+describe("can: employee.edit_own_contact", () => {
+  it.each(ROLES)("lets role %s change their own contact details", (role) => {
+    expect(
+      can(user(role, "active", MY_MANAGER), "employee.edit_own_contact", employee(PEOPLE.self)),
+    ).toBe(true);
+  });
+
+  // An HR Admin changing someone else's contact details uses employee.edit instead.
+  it.each(ROLES)("refuses role %s someone else's contact details", (role) => {
+    expect(
+      can(
+        user(role, "active", MY_MANAGER),
+        "employee.edit_own_contact",
+        employee(PEOPLE["someone else"]),
+      ),
+    ).toBe(false);
+  });
+
+  it("refuses a Manager a direct report's contact details", () => {
+    expect(
+      can(
+        user("manager", "active", MY_MANAGER),
+        "employee.edit_own_contact",
+        employee(PEOPLE["direct report"]),
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("can: employee.view of an Exited person", () => {
+  // The target carries no status: permission never reads it, so an Exited person is found and
+  // viewed like anyone else (ER-2). This person has left; their old manager is OTHER_MANAGER.
+  const exitedPerson = {
+    employeeId: "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d06",
+    managerId: OTHER_MANAGER,
+  };
+
+  it.each(ROLES)("lets role %s view an Exited person's profile", (role) => {
+    expect(can(user(role, "active", MY_MANAGER), "employee.view", employee(exitedPerson))).toBe(
+      true,
+    );
+  });
+});
+
+describe("can: an Exited user and the People actions (002)", () => {
+  const NEW_ACTIONS = [
+    "employee.list",
+    "employee.view",
+    "employee.view_contact",
+    "employee.view_team_today",
+    "employee.edit_own_contact",
+  ] as const;
+
+  it.each(ROLES.flatMap((role) => NEW_ACTIONS.map((action) => [role, action] as const)))(
+    "refuses an Exited %s: %s, even on their own record",
+    (role, action) => {
+      const t: Target = action === "employee.list" ? { kind: "none" } : employee(PEOPLE.self);
+      expect(can(user(role, "exited", MY_MANAGER), action, t)).toBe(false);
+    },
+  );
+});
