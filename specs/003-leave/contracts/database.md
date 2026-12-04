@@ -15,9 +15,14 @@ only removes rights. It is here so the gap is closed before any later phase adds
 | Finding | What is wrong today |
 |---|---|
 | CR9 | Postgres lets **PUBLIC** (every role) run every new function. 001's lockdown took the right from `anon` and `authenticated` by name, but both roles also get it through PUBLIC. So a function added by a later migration could be run through the Data API |
-| CR9b | `service_role` still gets rights on tables, sequences and functions that a later migration creates in `public`. 001 took its rights from the nine tables only |
+| CR9b | `service_role` still gets rights on tables that a later migration creates in `public` (REFERENCES, TRIGGER, TRUNCATE and MAINTAIN, as measured in batch 01), and it can run a later function through PUBLIC (CR9). 001 took its rights from the nine tables only |
 
 No function exists in `public` today, so nothing is exposed yet.
+
+**Measured in batch 01 (amendment B01)**: on this database `service_role` already gets nothing
+on sequences. The one sequence, `activity_log_id_seq`, gives rights to its owner only, and the
+migration role's defaults give `service_role` nothing on a new sequence. So the sequence part of
+CR9b is already closed here. The table part and CR9 are open, as the review said.
 
 ## 2. Decisions
 
@@ -134,14 +139,35 @@ Rules for the probe:
 
 ## 5. Test first
 
-1. Widen `db:check` (section 4). Run `npm run db:check`. It must **fail** on exactly these five names,
-   and pass every other line:
-   - anon, authenticated and service_role have no rights on any sequence
+1. Widen `db:check` (section 4). Run `npm run db:check`. It must **fail** on exactly these three
+   names, and pass every other line (amendment B01; it said five before):
    - a function made later can't be run by PUBLIC, anon, authenticated or service_role
    - a table made later gives anon, authenticated and service_role no rights
-   - a sequence made later gives anon, authenticated and service_role no rights
    - anon, authenticated and service_role get no rights on new tables, sequences or functions
 2. Add the migration (section 3) and apply it with `npm run db:migrate`.
 3. Run `npm run db:check` again. Every line passes.
 
 If step 1 fails on other names, or passes, stop and report. Do not change the migration to fit.
+
+### Why three, and why the two sequence lines and statements stay (amendment B01)
+
+The first version of this section expected five failures. It guessed that `service_role` had
+rights on sequences. Batch 01 measured it: it has none (section 1). So these two lines pass
+before the migration, and that is right:
+
+- anon, authenticated and service_role have no rights on any sequence
+- a sequence made later gives anon, authenticated and service_role no rights
+
+- **The two lines stay in `db:check`.** They did not fail first, so they are not the test for
+  this migration. They are guards: they record a fact that holds, and they fail if it ever stops
+  holding (002 did the same with tests that "pass at once, and only record the rule", 002
+  amendment B2).
+- **The SQL in section 3 stays word for word**, its two sequence statements included. Today they
+  change nothing: a `revoke` of a right nobody holds does nothing and gives no error. They stay
+  because decision 3 is "`service_role` gets nothing in `public`, now or later", and the
+  migration should say all of that itself. Without them, the sequence part would rest on the
+  platform's defaults, which no file in this repo sets or records.
+- **The three failures are the whole gap**: PUBLIC can run a later function (CR9), and
+  `service_role` gets rights on a later table (CR9b). The third name fails because the defaults
+  that cause those two are still there.
+- After the migration all 17 lines pass, as before.

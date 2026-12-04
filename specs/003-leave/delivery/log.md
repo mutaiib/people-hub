@@ -9,3 +9,9 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 01:23 | coordinator | decisions | M1 keep race test (SC-007, PRD §6 'two approvals cannot overspend') but it never deletes activity_log rows: run on request only, leave its rows, reload sample data after (planner3 to amend T030); M2-M3, L1, L4, points 4-6 accepted; CLAUDE.md repointed at build time
 2026-12-04 02:42 | coordinator | routed from 001 T051 | CR9/CR9b: functions added by later migrations are executable by anon via PUBLIC; service_role keeps default rights on later tables → planner3 amends 003 (first migration + db:check)
 2026-12-04 04:22 | planner3 | round 3 | CR9/CR9b: new contracts/database.md, T002a ([Rule] db:check first) and T002b ([Rule] revoke-only migration); 66 tasks
+2026-12-04 12:1x | coordinator | 003 batch 01 start | builder2 (Sonnet, new pane wQ:pJ, replaced dead planner2) on T001-T006; T002b migration written but NOT applied until the hotfix stops using the db
+2026-12-04 12:3x | builder2 | batch 01 report | T003-T006 done test-first on Opus (1012 tests); T001 checks pass, seed not run; T002a fails on 3 names not 5 (sequences already locked) → stop per contract; T002b not written. Q to planner
+2026-12-04 12:4x | reviewer/auditor | verdict batch 01 | PASS (no findings T003-T006) / IN SCOPE
+2026-12-04 12:4x | planner | B01 | 3 failures is the right test-first result (sequences already closed; the 2 sequence lines stay as guards, section 3 SQL unchanged); contract section 1 and 5, T002a, T002b updated
+2026-12-04 12:4x | coordinator | decision | T002b applied only after hotfix/directory-speed is merged and its live re-check (seed 500 → 150) is done: after the lockdown, db:seed stops on branches without the file
+2026-12-04 12:4x | coordinator | close batch 01 | CLOSE: PASS
