@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { API_URL, AssistantHttpError, getAssistantClient, type ChatRequest } from "@/lib/assistant/client";
+import {
+  API_URL,
+  AssistantHttpError,
+  getAssistantClient,
+  retryAfterMs,
+  type ChatRequest,
+} from "@/lib/assistant/client";
 
 // The cases of contracts/assistant.md §6. The global fetch is a spy in every test, so nothing
 // here can reach the network. The key is always stubbed, so no real one can leak in.
@@ -8,7 +14,7 @@ const KEY_NAME = "OPENAI_API_KEY";
 const TEST_KEY = "test-key";
 
 const body: ChatRequest = {
-  model: "gpt-4.1-mini",
+  model: "gpt-4.1",
   max_completion_tokens: 4096,
   temperature: 0,
   store: false,
@@ -121,6 +127,80 @@ describe("getAssistantClient with a key", () => {
     const client = clientWithKey();
 
     await expect(client.create(body, { timeout: 5000 })).rejects.toBe(lost);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("retryAfterMs (D4)", () => {
+  // A whole second, so that an HTTP date (which holds whole seconds) lands exactly on it.
+  const NOW_MS = Date.UTC(2026, 11, 4, 10, 0, 0);
+
+  it("is null for no header", () => {
+    expect(retryAfterMs(null, NOW_MS)).toBeNull();
+  });
+
+  it.each<[string, number]>([
+    ["2", 2000],
+    ["0.5", 500],
+    ["0", 0],
+  ])("reads %j as a number of seconds: %i ms", (header, ms) => {
+    expect(retryAfterMs(header, NOW_MS)).toBe(ms);
+  });
+
+  it.each(["-1", "abc", ""])("is null for %j", (header) => {
+    expect(retryAfterMs(header, NOW_MS)).toBeNull();
+  });
+
+  it("reads an HTTP date 3 seconds after now as 3000 ms", () => {
+    const header = new Date(NOW_MS + 3000).toUTCString();
+    expect(retryAfterMs(header, NOW_MS)).toBe(3000);
+  });
+
+  it("reads an HTTP date in the past as 0", () => {
+    const header = new Date(NOW_MS - 60_000).toUTCString();
+    expect(retryAfterMs(header, NOW_MS)).toBe(0);
+  });
+});
+
+describe("the wait the service asks for (D4)", () => {
+  /** Calls create once and gives back what it rejected with. */
+  async function rejection(res: Response): Promise<AssistantHttpError> {
+    fetchSpy.mockResolvedValue(res);
+    const client = clientWithKey();
+    const error = await client.create(body, { timeout: 5000 }).then(
+      () => {
+        throw new Error("create resolved; it should have rejected");
+      },
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(AssistantHttpError);
+    return error as AssistantHttpError;
+  }
+
+  it("a 429 with Retry-After: 2 → retryAfterMs 2000; the body is not read and fetch ran once", async () => {
+    const res = new Response('{"error":{"message":"Rate limit reached"}}', {
+      status: 429,
+      headers: { "Retry-After": "2" },
+    });
+
+    const error = await rejection(res);
+
+    expect(error.status).toBe(429);
+    expect(error.retryAfterMs).toBe(2000);
+    expect(res.bodyUsed).toBe(false);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(error.message).not.toContain(TEST_KEY);
+    expect(error.message).not.toContain("Rate limit reached");
+  });
+
+  it("a 503 with no Retry-After → retryAfterMs null; the body is not read and fetch ran once", async () => {
+    const res = new Response("Service Unavailable", { status: 503 });
+
+    const error = await rejection(res);
+
+    expect(error.status).toBe(503);
+    expect(error.retryAfterMs).toBeNull();
+    expect(res.bodyUsed).toBe(false);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 });

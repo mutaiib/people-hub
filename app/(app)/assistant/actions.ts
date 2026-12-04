@@ -11,7 +11,8 @@ import { runAssistant } from "@/lib/assistant/run";
 import { makeToolRunner } from "@/lib/assistant/tools";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
-import { buildReply, checkQuestion, type AskResult } from "@/lib/domain/assistant";
+import { listEmployeeNames } from "@/lib/data/assistant";
+import { checkQuestion, decideReply, type AskResult } from "@/lib/domain/assistant";
 import { todayInZone } from "@/lib/domain/dates";
 
 /** One question from the signed-in person, answered only from their own sources. */
@@ -44,14 +45,41 @@ export async function askAction(question: string): Promise<AskResult> {
   const balances = await authorize("leave.view", target);
   if (!balances.ok) return { status: "no_access" };
 
-  // 6 to 9. Anything thrown here becomes "unavailable", with one line that names no one.
+  // 6 to 9. Anything thrown here becomes "unavailable", with one line that names no one. So if the
+  // names can't be read, the answer is never shown unchecked.
   try {
     const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
     const runTool = makeToolRunner({ policy: policy.grant, holidays: holidays.grant, balances: balances.grant }, today);
-    const result = await runAssistant({ client, runTool, question: checked.question, today, now: Date.now });
+    const result = await runAssistant({
+      client,
+      runTool,
+      question: checked.question,
+      today,
+      now: Date.now,
+      sleep: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+      random: Math.random,
+    });
     if (result.outcome === "unavailable") return { status: "unavailable" };
 
-    const reply = buildReply(result.final, result.read);
+    // 9. (D4) The checks on the answer. The names are read only for an answer with a source, after
+    // the AI's last message, and go to decideReply and nowhere else: not to the AI, the page or a
+    // log. The asker's own name is left out, so an answer may name the person asking.
+    let otherNames: string[] = [];
+    if (result.final.kind === "answer" && result.read.length > 0) {
+      const ownName = gate.user.fullName.trim().toLowerCase();
+      const names = await listEmployeeNames(gate.grant);
+      otherNames = names.filter((name) => name.trim().toLowerCase() !== ownName);
+    }
+    const decided = decideReply({
+      final: result.final,
+      read: result.read,
+      toolResults: result.results,
+      otherNames,
+    });
+    // One line that names the rule only: never the question, the answer, a name or a number.
+    if (decided.heldBack !== null) console.error("assistant answer held back:", decided.heldBack);
+
+    const reply = decided.reply;
     if (reply.kind === "answer") {
       return { status: "answer", text: reply.text, sourceLine: sourceLine(reply.sources) };
     }

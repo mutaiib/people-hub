@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authorize, employeeTarget, type Grant } from "@/lib/auth/guard";
-import { listHolidaysOfYear, listPolicyDocuments } from "@/lib/data/assistant";
+import { listEmployeeNames, listHolidaysOfYear, listPolicyDocuments } from "@/lib/data/assistant";
 import type { Action, CurrentUser } from "@/lib/types";
 
-// The two reads the HR assistant uses (contracts/assistant.md §4; task T011).
+// The reads the HR assistant uses (contracts/assistant.md §4; tasks T011 and T051).
 // listPolicyDocuments(grant): every policy document as { title, text }, ordered by title.
 // listHolidaysOfYear(grant, year): that year's holidays as { date, name }, ordered by date.
+// listEmployeeNames(grant) (D4): every employee's full name, for the check on an answer only.
 // The database client is the fake in tests/helpers/fake-tx.ts. Every grant is a real one from
 // authorize(), with the session and the employee lookup mocked as in lib/data/people.test.ts. A cast
 // grant and a copy appear only in the two tests that prove they are refused.
@@ -213,5 +214,109 @@ describe("both reads", () => {
     expect(fake.queries).toHaveLength(2);
     expect(fake.transactions).toEqual([]);
     for (const query of fake.queries) expect(query.handle).toBe(fake.sql);
+  });
+});
+
+// D4 (task T051). Not a tool: only askAction calls it, after the AI's last message, to check that
+// an answer names no other employee. It reads full_name and no other column, of every row.
+describe("listEmployeeNames (D4)", () => {
+  /** The columns of employees other than full_name (supabase/migrations, foundation). */
+  const OTHER_COLUMNS = [
+    "id",
+    "work_email",
+    "job_title",
+    "department_id",
+    "manager_id",
+    "role",
+    "status",
+    "join_date",
+    "exit_date",
+    "phone",
+    "emergency_contact",
+    "demo_login_order",
+    "demo_login_note",
+    "created_at",
+    "updated_at",
+  ];
+
+  it("throws before any query on a grant for assistant.read_policy", async () => {
+    const grant = await grantFor("assistant.read_policy");
+
+    await expect(listEmployeeNames(grant)).rejects.toThrow(/grant/);
+    expect(fake.queries).toHaveLength(0);
+  });
+
+  it("throws before any query on a grant for leave.view", async () => {
+    const grant = await ownLeaveViewGrant();
+
+    await expect(listEmployeeNames(grant)).rejects.toThrow(/grant/);
+    expect(fake.queries).toHaveLength(0);
+  });
+
+  it("throws before any query on a grant for section.view", async () => {
+    const grant = await sectionViewGrant();
+
+    await expect(listEmployeeNames(grant)).rejects.toThrow(/grant/);
+    expect(fake.queries).toHaveLength(0);
+  });
+
+  it("runs one query on employees with no values, naming full_name and no other column", async () => {
+    await listEmployeeNames(await grantFor("assistant.ask"));
+
+    expect(fake.queries).toHaveLength(1);
+    const [query] = fake.queries;
+    expect(query.values).toEqual([]);
+    expect(query.text).toContain("from employees");
+    expect(query.text).toContain("full_name");
+    const selected = /^select (.+?) from employees\b/.exec(query.text)?.[1];
+    expect(selected).toBe("full_name");
+    const words = query.text.split(/[^a-z_]+/);
+    for (const column of OTHER_COLUMNS) expect(words).not.toContain(column);
+  });
+
+  it("reads every row, whatever the status, ordered by name", async () => {
+    await listEmployeeNames(await grantFor("assistant.ask"));
+
+    const [query] = fake.queries;
+    expect(query.text).not.toContain("where");
+    expect(query.text).toContain("order by full_name");
+  });
+
+  it("gives the rows back as plain strings", async () => {
+    fake.queueRows("from employees", [
+      { full_name: "Arjun Mehta" },
+      { full_name: "Kabir Shah" },
+      { full_name: "Priya Nair" },
+    ]);
+
+    const result = await listEmployeeNames(await grantFor("assistant.ask"));
+
+    expect(result).toEqual(["Arjun Mehta", "Kabir Shah", "Priya Nair"]);
+  });
+
+  it("gives an empty list when there is no row", async () => {
+    expect(await listEmployeeNames(await grantFor("assistant.ask"))).toEqual([]);
+  });
+
+  it("throws before any query on a forged grant (a cast object with the right action)", async () => {
+    const forged = { user: priya, action: "assistant.ask", target: { kind: "none" } } as unknown as Grant;
+
+    await expect(listEmployeeNames(forged)).rejects.toThrow(/not made by authorize/);
+    expect(fake.queries).toHaveLength(0);
+  });
+
+  it("throws before any query on a copy of a real grant", async () => {
+    const copy = { ...(await grantFor("assistant.ask")) };
+
+    await expect(listEmployeeNames(copy)).rejects.toThrow(/not made by authorize/);
+    expect(fake.queries).toHaveLength(0);
+  });
+
+  it("runs its query on the shared client, never through a transaction", async () => {
+    await listEmployeeNames(await grantFor("assistant.ask"));
+
+    expect(fake.queries).toHaveLength(1);
+    expect(fake.transactions).toEqual([]);
+    expect(fake.queries[0].handle).toBe(fake.sql);
   });
 });

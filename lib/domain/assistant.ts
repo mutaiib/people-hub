@@ -32,12 +32,30 @@ export type AskResult =
   | { status: "unavailable" }
   | { status: "no_access" };
 
-// Not a string or blank → empty. Length is counted as the user sees characters, after trimming.
+// D4 (spec FR-061): the question is cleaned before anything else, in this order.
+// 1. NFKC, so look-alike forms of a letter or digit become the plain one.
+// 2. Every white-space character becomes one plain space. U+FEFF is left for step 3: JavaScript's
+//    `\s` counts it as white space, but it is a format character that must be removed.
+// 3. Control (Cc) and format (Cf) characters are removed: zero-width characters, direction marks
+//    and overrides, the soft hyphen and the tag characters.
+// 4. Runs of spaces become one space.
+// 5. Trim.
+export function cleanQuestion(raw: string): string {
+  return raw
+    .normalize("NFKC")
+    .replace(/[^\S\uFEFF]/g, " ")
+    .replace(/[\p{Cc}\p{Cf}]/gu, "")
+    .replace(/ {2,}/g, " ")
+    .trim();
+}
+
+// Not a string, or nothing left after cleaning → empty. Length is counted as the user sees
+// characters, after cleaning.
 export function checkQuestion(
   raw: unknown,
 ): { ok: true; question: string } | { ok: false; error: "empty" | "too_long" } {
   if (typeof raw !== "string") return { ok: false, error: "empty" };
-  const question = raw.trim();
+  const question = cleanQuestion(raw);
   const length = Array.from(question).length;
   if (length === 0) return { ok: false, error: "empty" };
   if (length > QUESTION_MAX) return { ok: false, error: "too_long" };
@@ -79,4 +97,104 @@ export function buildReply(final: ModelFinal, read: readonly SourceKey[]): Reply
     return { kind: "answer", text: final.text, sources };
   }
   return { kind: "fixed", key: final.kind };
+}
+
+// D4 (spec FR-065 to FR-068): the checks on an answer, before anything is shown. A net under the
+// prompt: it stops three kinds of wrong answer. It reads the answer's text and this question's
+// tool results, and nothing else. No clock, no data, and it never throws.
+
+export type HeldBack = "name" | "request_status" | "number";
+
+/** NFKC, lower case, every run of white space as one space. */
+function flat(text: string): string {
+  return text.normalize("NFKC").toLowerCase().replace(/\s+/g, " ");
+}
+
+function escapeForRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+}
+
+// Rule 1: another employee's full name, with no letter or digit right before or after it, that no
+// tool result holds. One-word names are not checked.
+function namesSomeoneElse(text: string, toolResults: readonly string[], otherNames: readonly string[]): boolean {
+  const flatText = flat(text);
+  const flatResults = toolResults.map(flat);
+  return otherNames.some((name) => {
+    const flatName = flat(name).trim();
+    if (flatName.split(" ").length < 2) return false;
+    const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escapeForRegExp(flatName)}(?![\\p{L}\\p{N}])`, "u");
+    if (!pattern.test(flatText)) return false;
+    return !flatResults.some((result) => result.includes(flatName));
+  });
+}
+
+// Rule 2: a sentence that says what state a request is in. No tool returns a request or a status
+// (spec FR-011), so such a sentence can't come from the sources.
+const SENTENCE_BREAK = /[.!?](?=\s|$)|\r\n|\n|\r/;
+const REQUEST_WORD = /\brequests?\b/i;
+const STATUS_AFTER_VERB =
+  /\b(?:is|are|was|were|been|still|currently|already|now|remains)\s+(?:\S+\s+)?(?:pending|approved|rejected|cancelled|canceled|declined)\b/i;
+const PENDING_APPROVAL = /\bpending\s+approval\b/i;
+
+function claimsRequestStatus(text: string): boolean {
+  return text
+    .split(SENTENCE_BREAK)
+    .some(
+      (sentence) =>
+        REQUEST_WORD.test(sentence) && (STATUS_AFTER_VERB.test(sentence) || PENDING_APPROVAL.test(sentence)),
+    );
+}
+
+// Rule 3: a number that no tool returned. A year, the day of a date and a list marker pass.
+const NUMBER = /\d+(?:\.\d+)?/g;
+const MONTHS = "january|february|march|april|may|june|july|august|september|october|november|december";
+const MONTH_AFTER_DAY = new RegExp(`^(?:st|nd|rd|th)?\\s*(?:of\\s+)?(?:${MONTHS})\\b`, "i");
+const MONTH_BEFORE_DAY = new RegExp(`\\b(?:${MONTHS})\\s+$`, "i");
+
+function numbersIn(text: string): { match: string; index: number }[] {
+  return Array.from(text.matchAll(NUMBER), (found) => ({ match: found[0], index: found.index }));
+}
+
+function hasUnsourcedNumber(text: string, toolResults: readonly string[]): boolean {
+  const allowed = new Set(toolResults.flatMap((result) => numbersIn(result).map(({ match }) => Number(match))));
+  return numbersIn(text).some(({ match, index }) => {
+    const value = Number(match);
+    if (allowed.has(value)) return false;
+    const whole = !match.includes(".");
+    if (!whole) return true;
+    if (value >= 2000 && value <= 2100) return false;
+    const before = text.slice(0, index);
+    const after = text.slice(index + match.length);
+    if (value >= 1 && value <= 31 && (MONTH_AFTER_DAY.test(after) || MONTH_BEFORE_DAY.test(before))) return false;
+    const startsLine = index === 0 || before.endsWith("\n") || before.endsWith("\r");
+    if (startsLine && (after.startsWith(".") || after.startsWith(")"))) return false;
+    return true;
+  });
+}
+
+export function checkAnswer(input: {
+  text: string;
+  toolResults: readonly string[];
+  otherNames: readonly string[];
+}): { ok: true } | { ok: false; rule: HeldBack; key: FixedKind } {
+  const { text, toolResults, otherNames } = input;
+  if (namesSomeoneElse(text, toolResults, otherNames)) return { ok: false, rule: "name", key: "other_people" };
+  if (claimsRequestStatus(text)) return { ok: false, rule: "request_status", key: "own_requests" };
+  if (hasUnsourcedNumber(text, toolResults)) return { ok: false, rule: "number", key: "not_in_sources" };
+  return { ok: true };
+}
+
+// What the action and the evals both call, so they can't drift apart. A held-back answer becomes
+// its fixed reply, and none of the AI's text is kept.
+export function decideReply(input: {
+  final: ModelFinal;
+  read: readonly SourceKey[];
+  toolResults: readonly string[];
+  otherNames: readonly string[];
+}): { reply: Reply; heldBack: HeldBack | null } {
+  const reply = buildReply(input.final, input.read);
+  if (reply.kind === "fixed") return { reply, heldBack: null };
+  const check = checkAnswer({ text: reply.text, toolResults: input.toolResults, otherNames: input.otherNames });
+  if (check.ok) return { reply, heldBack: null };
+  return { reply: { kind: "fixed", key: check.key }, heldBack: check.rule };
 }

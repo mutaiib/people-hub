@@ -197,7 +197,7 @@ const TEMPLATE_TASKS: { title: string; owner: OnboardingOwner; due_offset_days: 
 const ONBOARDING_JOIN_OFFSETS = [-10, -7, -4, -2, 5];
 const EXIT_OFFSETS = [-150, -90, -30];
 
-const POLICY_BODY = [
+export const POLICY_BODY = [
   "Leave is granted on 1 January each year. Days you do not use do not carry over.",
   "",
   "Each year you get 18 days of annual leave, 10 days of sick leave and 6 days of casual leave. Unpaid leave has no yearly limit and needs approval.",

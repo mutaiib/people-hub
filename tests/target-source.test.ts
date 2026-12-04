@@ -56,6 +56,7 @@ const ASSISTANT_FILES = [
   "lib/assistant/limit.ts",
   "lib/assistant/prompt.ts",
   "lib/assistant/run.ts",
+  "lib/assistant/tool-core.ts",
   "lib/assistant/tools.ts",
 ];
 /**

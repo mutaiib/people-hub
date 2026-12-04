@@ -37,16 +37,44 @@ export type ChatResponse = {
   }[];
 };
 
-/** The AI service answered with an error status. It holds the status and nothing else. */
+/**
+ * The AI service answered with an error status. It holds the status and the wait the service
+ * asked for, and nothing else: never the key, the request or the reply's body.
+ */
 export class AssistantHttpError extends Error {
   /** The HTTP status OpenAI answered with. */
   readonly status: number;
+  /** From the Retry-After header, in milliseconds; null if it was absent or unreadable. */
+  readonly retryAfterMs: number | null;
 
-  constructor(status: number) {
+  constructor(status: number, retryAfterMs: number | null = null) {
     super(`AI service answered ${status}`);
     this.name = "AssistantHttpError";
     this.status = status;
+    this.retryAfterMs = retryAfterMs;
   }
+}
+
+/** A number of seconds, whole or decimal, not below 0. */
+const SECONDS = /^\d+(\.\d+)?$/;
+/** An HTTP date, as servers send it: "Fri, 04 Dec 2026 10:00:03 GMT". */
+const HTTP_DATE = /^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/;
+
+/**
+ * The wait a Retry-After header asks for, in milliseconds: a number of seconds (rounded up to a
+ * whole millisecond), or the time from `nowMs` to an HTTP date (0 if it has passed). Null for no
+ * header or anything else. Never throws.
+ */
+export function retryAfterMs(header: string | null, nowMs: number): number | null {
+  if (header === null) return null;
+  // Through whole microseconds first, so that "2.007" gives 2007 and not 2008.
+  if (SECONDS.test(header)) return Math.ceil(Math.round(Number(header) * 1_000_000) / 1000);
+  if (HTTP_DATE.test(header)) {
+    const at = Date.parse(header);
+    if (Number.isNaN(at)) return null;
+    return Math.max(0, at - nowMs);
+  }
+  return null;
 }
 
 export const API_URL = "https://api.openai.com/v1/chat/completions";
@@ -74,7 +102,7 @@ export function getAssistantClient(): AssistantClient | null {
         signal: AbortSignal.timeout(options.timeout),
         cache: "no-store",
       });
-      if (!res.ok) throw new AssistantHttpError(res.status);
+      if (!res.ok) throw new AssistantHttpError(res.status, retryAfterMs(res.headers.get("retry-after"), Date.now()));
       return (await res.json()) as ChatResponse;
     },
   };

@@ -130,6 +130,10 @@ npm run db:check
 overlaps, balances, reporting loops, exit rules, onboarding completion and every permission for
 every role. No test calls the AI.
 
+`npm run eval` asks a fixed set of questions of the real AI. It needs `OPENAI_API_KEY` and costs a
+few dollars. It is not part of `npm test`. It must pass before a change to the assistant's prompt,
+model or tools ships.
+
 `npm run db:check` needs your database. It tries bad changes, checks that each is refused, and
 saves nothing.
 
@@ -163,16 +167,25 @@ The demo sign-in is not real security: anyone can pick a sample person. Use samp
 - Change anything. It can't apply for, approve or cancel leave.
 - Remember earlier questions. Ask the whole question each time.
 
+PeopleHub does some of the work itself:
+
+- It works out dates, so the AI never picks a year or a weekday.
+- It removes hidden characters from your question.
+- It checks each answer before you see it. It holds back an answer with a number the sources didn't
+  give (years and dates are fine), another employee's full name or a made-up request status.
+
 Every answer names its source. PeopleHub writes that line from what was actually read; the AI
 doesn't write it. If the sources don't cover your question, it says so and points you to the HR
 team.
 
 If the AI service is down, or no key is set, the rest of the app keeps working. Each signed-in
-person can ask 20 questions an hour.
+person can ask 20 questions an hour. If the AI service fails for a moment, PeopleHub tries again
+within the time limit.
 
-The AI service is OpenAI, with the model `gpt-4.1-mini`. PeopleHub sends it your question, today's
+The AI service is OpenAI, with the model `gpt-4.1`. PeopleHub sends it your question, today's
 date and whatever the answer needs: the policy text, the holiday list or your own balance numbers.
-PeopleHub never adds who is asking. Anything you type in the question is sent as you typed it.
+PeopleHub never adds who is asking. What you type in the question is sent too, without the hidden
+characters.
 
 ## How it is built
 

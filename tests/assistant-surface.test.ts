@@ -21,6 +21,7 @@ const ENV_FILE = /^\.env/;
 const ASSISTANT_DIR = "lib/assistant";
 const CLIENT_FILE = "lib/assistant/client.ts";
 const TOOLS_FILE = "lib/assistant/tools.ts";
+const TOOL_CORE_FILE = "lib/assistant/tool-core.ts";
 const CONFIG_FILE = "lib/config.ts";
 const DOMAIN_FILE = "lib/domain/assistant.ts";
 
@@ -78,6 +79,8 @@ function localImportsOf(repoPath: string): string[] {
 // --- Check 1: the three tools ---------------------------------------------------------------
 
 const TOOL_NAMES = ["get_leave_policy", "get_holidays", "get_my_leave_balances"];
+/** The only schema properties any tool may have (D4). */
+const TOOL_PROPERTIES = ["year", "month", "day"];
 
 /** A property of an object literal, by name. */
 function propertyOf(object: ts.ObjectLiteralExpression, name: string): ts.Expression | undefined {
@@ -154,7 +157,7 @@ function readToolDefs(repoPath: string): { names: string[]; problems: string[] }
             ts.isPropertyAssignment(property) && (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))
               ? property.name.text
               : null;
-          if (key !== "year") problems.push(`tool ${index + 1} has the schema property ${key ?? property.getText(source)}`);
+          if (key === null || !TOOL_PROPERTIES.includes(key)) problems.push(`tool ${index + 1} has the schema property ${key ?? property.getText(source)}`);
         }
       });
     }
@@ -163,11 +166,11 @@ function readToolDefs(repoPath: string): { names: string[]; problems: string[] }
   return { names, problems };
 }
 
-describe("check 1: exactly three tools, each a function, with year as the only input", () => {
-  it(`${TOOLS_FILE}: TOOL_DEFS has the three names, type "function" and only year`, () => {
-    const { names, problems } = readToolDefs(TOOLS_FILE);
-    expect(problems, `${TOOLS_FILE}: ${problems.join("; ")}`).toEqual([]);
-    expect([...names].sort(), `${TOOLS_FILE}: TOOL_DEFS has the names ${names.join(", ")}`).toEqual(
+describe("check 1: exactly three tools, each a function, with only year, month and day as inputs", () => {
+  it(`${TOOL_CORE_FILE}: TOOL_DEFS has the three names, type "function" and only year, month and day`, () => {
+    const { names, problems } = readToolDefs(TOOL_CORE_FILE);
+    expect(problems, `${TOOL_CORE_FILE}: ${problems.join("; ")}`).toEqual([]);
+    expect([...names].sort(), `${TOOL_CORE_FILE}: TOOL_DEFS has the names ${names.join(", ")}`).toEqual(
       [...TOOL_NAMES].sort(),
     );
   });
@@ -175,7 +178,7 @@ describe("check 1: exactly three tools, each a function, with year as the only i
 
 // --- Check 2: who may import the assistant --------------------------------------------------
 
-const ALLOWED_IMPORTERS = ["lib/assistant/", "app/(app)/assistant/", "tests/"];
+const ALLOWED_IMPORTERS = ["lib/assistant/", "app/(app)/assistant/", "tests/", "evals/assistant/"];
 /**
  * The read functions' own test sits beside them in lib/data/ (task T011). It is a test file and
  * never ships; it is left out by name only.
@@ -193,10 +196,10 @@ describe("check 2: only the assistant's own files import it", () => {
     expect(files).toContain("components/shell/menu.tsx");
     expect(files).toContain("lib/data/leave.ts");
     // The import reader sees the assistant's own imports, so it would see anyone else's.
-    expect(localImportsOf("lib/assistant/run.ts")).toContain("lib/assistant/tools");
+    expect(localImportsOf("lib/assistant/run.ts")).toContain("lib/assistant/tool-core");
   });
 
-  it("no file outside lib/assistant/, app/(app)/assistant/ and tests/ imports @/lib/assistant/ or @/lib/data/assistant", () => {
+  it("no file outside lib/assistant/, app/(app)/assistant/, tests/ and evals/assistant/ imports @/lib/assistant/ or @/lib/data/assistant", () => {
     const offenders = files
       .filter((file) => !ALLOWED_IMPORTERS.some((folder) => file.startsWith(folder)))
       .filter((file) => !ALLOWED_IMPORTER_FILES.includes(file))
@@ -392,5 +395,83 @@ describe("check 8: every file under lib/assistant/ is server code", () => {
     );
     const offenders = files.filter((file) => !read(file).startsWith(SERVER_ONLY));
     expect(offenders, `These files do not start with ${SERVER_ONLY}: ${offenders.join(", ")}`).toEqual([]);
+  });
+});
+
+// --- Check 9: the tool core is reached only through the grants (D4) --------------------------
+
+/** True for a repo path in that folder, or the folder itself. */
+function isUnder(target: string, folder: string): boolean {
+  return target === folder || target.startsWith(`${folder}/`);
+}
+
+describe("check 9: the tool core reads no data itself, and only the grants lead to it", () => {
+  it(`${TOOL_CORE_FILE} imports nothing from @/lib/data/ or @/lib/auth/`, () => {
+    expect(existsSync(join(ROOT, TOOL_CORE_FILE)), `${TOOL_CORE_FILE} is missing`).toBe(true);
+    const offenders = localImportsOf(TOOL_CORE_FILE).filter(
+      (target) => isUnder(target, "lib/data") || isUnder(target, "lib/auth"),
+    );
+    expect(offenders, `${TOOL_CORE_FILE} imports: ${offenders.join(", ")}`).toEqual([]);
+  });
+
+  it(`the name runToolsOn appears only in ${TOOL_CORE_FILE}, ${TOOLS_FILE}, files under evals/assistant/ and test files`, () => {
+    const files = repoCodeFiles();
+    // The search text is right: the core holds it.
+    expect(files).toContain(TOOL_CORE_FILE);
+    expect(read(TOOL_CORE_FILE)).toContain("runToolsOn");
+    const offenders = files
+      .filter((file) => !isTest(file) && file !== TOOL_CORE_FILE && file !== TOOLS_FILE && !file.startsWith("evals/assistant/"))
+      .filter((file) => read(file).includes("runToolsOn"));
+    expect(offenders, `These files name runToolsOn: ${offenders.join(", ")}`).toEqual([]);
+  });
+});
+
+// --- Check 10: the names are read only for the check (D4) ------------------------------------
+
+const NAMES_READ = "listEmployeeNames";
+const NAMES_READ_FILES = ["lib/data/assistant.ts", "app/(app)/assistant/actions.ts"];
+
+describe("check 10: no tool, prompt or loop can reach the names", () => {
+  it(`the name ${NAMES_READ} appears only in ${NAMES_READ_FILES.join(" and ")}, and in test files`, () => {
+    const files = repoCodeFiles();
+    expect(files).toEqual(expect.arrayContaining(NAMES_READ_FILES));
+    const offenders = files
+      .filter((file) => !isTest(file) && !NAMES_READ_FILES.includes(file))
+      .filter((file) => read(file).includes(NAMES_READ));
+    expect(offenders, `These files name ${NAMES_READ}: ${offenders.join(", ")}`).toEqual([]);
+  });
+});
+
+// --- Check 11: the evals stay apart from the database and the app (D4) -----------------------
+
+const EVALS_DIR = "evals";
+const EVALS_FORBIDDEN = ["lib/data", "lib/auth", "app"];
+
+describe("check 11: the evals can't reach the database, and the app can't depend on them", () => {
+  it("the import reader sees an eval's import of a data file, and an app file's import of an eval", () => {
+    expect(resolveImport("@/lib/data/leave", "evals/assistant/fixtures.ts")).toBe("lib/data/leave");
+    expect(resolveImport("../../evals/assistant/judge", "lib/assistant/run.ts")).toBe("evals/assistant/judge");
+  });
+
+  it(`no file under ${EVALS_DIR}/ imports from @/lib/data/, @/lib/auth/ or @/app/, or contains fetch(`, () => {
+    const files = filesUnder(EVALS_DIR).filter((file) => CODE_FILE.test(file));
+    const offenders = files.flatMap((file) => [
+      ...localImportsOf(file)
+        .filter((target) => EVALS_FORBIDDEN.some((folder) => isUnder(target, folder)))
+        .map((target) => `${file} imports ${target}`),
+      ...(read(file).includes("fetch(") ? [`${file} contains fetch(`] : []),
+    ]);
+    expect(offenders, `These eval files reach what they may not: ${offenders.join(", ")}`).toEqual([]);
+  });
+
+  it(`no file under app/, components/, lib/ or scripts/ imports from ${EVALS_DIR}/`, () => {
+    const files = ["app", "components", "lib", "scripts"].flatMap(filesUnder).filter((file) => CODE_FILE.test(file));
+    expect(files).toContain(TOOLS_FILE);
+    const offenders = files.flatMap((file) =>
+      localImportsOf(file)
+        .filter((target) => isUnder(target, EVALS_DIR))
+        .map((target) => `${file} imports ${target}`),
+    );
+    expect(offenders, `These files import the evals: ${offenders.join(", ")}`).toEqual([]);
   });
 });

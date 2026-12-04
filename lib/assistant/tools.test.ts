@@ -6,7 +6,7 @@ import type { Action, CurrentUser } from "@/lib/types";
 
 // The assistant's three tools (contracts/assistant.md §3; task T013).
 // TOOL_DEFS: exactly get_leave_policy, get_holidays and get_my_leave_balances, each strict, with
-// `year` as the only input. makeToolRunner(grants, today) throws unless the three grants are real,
+// `year`, `month` and `day` as the only inputs (D4). makeToolRunner(grants, today) throws unless the three grants are real,
 // for the right actions, for one user, and the balances grant is for that user's own record. The
 // function it returns checks each input itself and calls one data function.
 //
@@ -234,11 +234,13 @@ describe("TOOL_DEFS", () => {
     }
   });
 
-  it("has year as the only input of any tool", () => {
+  it("has year, month and day as the only inputs of any tool, and get_holidays requires all three", () => {
     expect(TOOL_DEFS).toHaveLength(3);
     const names = TOOL_DEFS.flatMap((def) => Object.keys((def.function.parameters as Parameters).properties));
     expect(names.length).toBeGreaterThan(0);
-    expect(new Set(names)).toEqual(new Set(["year"]));
+    expect(new Set(names)).toEqual(new Set(["year", "month", "day"]));
+    const holidays = TOOL_DEFS.find((def) => def.function.name === "get_holidays");
+    expect((holidays?.function.parameters as { required: unknown }).required).toEqual(["year", "month", "day"]);
   });
 });
 
@@ -381,45 +383,48 @@ describe("get_leave_policy", () => {
 });
 
 describe("get_holidays", () => {
-  it("passes the holidays grant and 2027 to the data function, and gives the year's list", async () => {
+  it("{ year: 2027, month: null, day: null }: passes the holidays grant and 2027 to the data function, and gives the year's list", async () => {
     const grants = await ownGrants(sara);
     mocks.listHolidaysOfYear.mockResolvedValue([{ date: "2027-01-26", name: "Republic Day" }]);
 
-    const outcome = await run(grants, "get_holidays", { year: 2027 });
+    const outcome = await run(grants, "get_holidays", { year: 2027, month: null, day: null });
 
     expect(mocks.listHolidaysOfYear).toHaveBeenCalledTimes(1);
     expect(mocks.listHolidaysOfYear.mock.calls[0][0]).toBe(grants.holidays);
     expect(mocks.listHolidaysOfYear.mock.calls[0][1]).toBe(2027);
     expect(outcome).toMatchObject({ ok: true, source: "holidays" });
-    expect(contentOf(outcome)).toEqual({ year: 2027, holidays: [{ date: "2027-01-26", name: "Republic Day" }] });
+    expect(contentOf(outcome)).toEqual({
+      year: 2027,
+      year_chosen_by: "question",
+      list_has_year: true,
+      holidays: [{ date: "2027-01-26", name: "Republic Day", weekday: "Tuesday" }],
+    });
   });
 
   it("gives source holidays for an empty list too", async () => {
-    const outcome = await run(await ownGrants(sara), "get_holidays", { year: 2027 });
+    const outcome = await run(await ownGrants(sara), "get_holidays", { year: 2027, month: null, day: null });
 
     expect(outcome).toMatchObject({ ok: true, source: "holidays" });
-    expect(contentOf(outcome)).toEqual({ year: 2027, holidays: [] });
+    expect(contentOf(outcome)).toEqual({ year: 2027, year_chosen_by: "question", list_has_year: false, holidays: [] });
   });
 
   it("accepts the years at both ends, 2000 and 2100", async () => {
     const grants = await ownGrants(sara);
 
-    expect((await run(grants, "get_holidays", { year: 2000 })).ok).toBe(true);
-    expect((await run(grants, "get_holidays", { year: 2100 })).ok).toBe(true);
+    expect((await run(grants, "get_holidays", { year: 2000, month: null, day: null })).ok).toBe(true);
+    expect((await run(grants, "get_holidays", { year: 2100, month: null, day: null })).ok).toBe(true);
     expect(mocks.listHolidaysOfYear.mock.calls.map((call) => call[1])).toEqual([2000, 2100]);
   });
 
   it.each([
-    ["a year as text", { year: "2027" }],
-    ["a year that is not whole", { year: 2027.5 }],
-    ["a year before 2000", { year: 1999 }],
-    ["a year after 2100", { year: 2101 }],
-    ["no year", {}],
-    ["null", null],
+    ["a year as text", { year: "2027", month: null, day: null }],
+    ["a year that is not whole", { year: 2027.5, month: null, day: null }],
+    ["a year before 2000", { year: 1999, month: null, day: null }],
+    ["a year after 2100", { year: 2101, month: null, day: null }],
   ])("refuses %s, with no data call", async (_label, input) => {
     const outcome = await run(await ownGrants(sara), "get_holidays", input);
 
-    expect(outcome).toEqual({ ok: false, content: "year must be a whole number from 2000 to 2100" });
+    expect(outcome).toEqual({ ok: false, content: "year must be a whole number from 2000 to 2100, or null" });
     expectNoDataCall();
   });
 });
