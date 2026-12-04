@@ -59,18 +59,23 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 1. **Setup**: Run `.specify/scripts/bash/setup-plan.sh --json` from repo root and parse JSON for FEATURE_SPEC, IMPL_PLAN, SPECS_DIR, BRANCH. For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
 
-2. **Load context**: Read FEATURE_SPEC and `.specify/memory/constitution.md`. Load IMPL_PLAN template (already copied).
+2. **Load context**: Read FEATURE_SPEC, `.specify/memory/constitution.md` and `AGENTS.md`. Load
+   IMPL_PLAN (the plan template, already copied). For a module after Module 0, read Module 0's
+   plan too: it holds the settled stack, database client settings, theme and layout.
 
-3. **Execute plan workflow**: Follow the structure in IMPL_PLAN template to:
-   - Fill Technical Context (mark unknowns as "NEEDS CLARIFICATION")
-   - Fill Constitution Check section from constitution
-   - Evaluate gates (ERROR if violations unjustified)
-   - Phase 0: Generate research.md (resolve all NEEDS CLARIFICATION)
-   - Phase 1: Generate data-model.md, contracts/, quickstart.md
-   - Phase 1: Update agent context by running the agent script
-   - Re-evaluate Constitution Check post-design
+3. **Fill the plan**: one file, `plan.md`, in the template's shape. Fill every section down to
+   Complexity Tracking. Leave the Tasks section for `/speckit-tasks`.
+   - Target time for the whole module
+   - Summary and Technical context
+   - Constitution Check, principles I to X (ERROR if a breach has no reason in Complexity Tracking)
+   - Decisions, Data changes and Files (see Phases below)
+   - Contracts: only for rule code and AI tools
+   - How to check, and Parallel work
+   - Update the agent context
+   - Check the Constitution Check again after the design
 
-4. **Stop and report**: Command ends after Phase 2 planning. Report branch, IMPL_PLAN path, and generated artifacts.
+4. **Stop and report**: Report the branch, the IMPL_PLAN path, any contract files, and the next
+   step (`/speckit-tasks`).
 
 5. **Check for extension hooks**: After reporting, check if `.specify/extensions.yml` exists in the project root.
    - If it exists, read it and look for entries under the `hooks.after_plan` key
@@ -104,50 +109,51 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 ## Phases
 
-### Phase 0: Outline & Research
+### Phase 0: Decisions
 
-1. **Extract unknowns from Technical Context** above:
-   - For each NEEDS CLARIFICATION → research task
-   - For each dependency → best practices task
-   - For each integration → patterns task
+1. List what the Technical context leaves open: a choice of approach, a package, a setting.
+2. Decide each one. Build on what Module 0 settled. Look up what you are unsure of.
+3. Write each decision in the plan's **Decisions** section, one line: what was chosen, and why.
+4. A question that changes what users see or what a rule allows goes back to the spec. Every
+   other question is decided here.
 
-2. **Generate and dispatch research agents**:
+**Output**: the Decisions section, with nothing left open.
 
-   ```text
-   For each unknown in Technical Context:
-     Task: "Research {unknown} for {feature context}"
-   For each technology choice:
-     Task: "Find best practices for {tech} in {domain}"
-   ```
+### Phase 1: Design
 
-3. **Consolidate findings** in `research.md` using format:
-   - Decision: [what was chosen]
-   - Rationale: [why chosen]
-   - Alternatives considered: [what else evaluated]
+1. **Data changes**: tables, columns, constraints and the migration file, from the spec's stories
+   and rules. A new table needs a reason in Complexity Tracking.
 
-**Output**: research.md with all NEEDS CLARIFICATION resolved
+2. **Files**: the real paths the module adds or changes, grouped by story.
 
-### Phase 1: Design & Contracts
+3. **Contracts**, in `contracts/`, only for:
+   - rule code: permissions and sign-in, domain rules, one-transaction writes;
+   - AI tools: each tool, the data it can reach for the asker, and the checks on answers.
 
-**Prerequisites:** `research.md` complete
+   Each contract says what goes in, what comes out, who may call it, and what it refuses. Screens
+   and ordinary routes need no contract: the spec's stories and the plan's Files section cover
+   them.
 
-1. **Extract entities from feature spec** → `data-model.md`:
-   - Entity name, fields, relationships
-   - Validation rules from requirements
-   - State transitions if applicable
+4. **How to check**: the rule tests, the browser check with screenshots for each role, the evals
+   for an AI module, and one scripted live check per role.
 
-2. **Define interface contracts** (if project has external interfaces) → `/contracts/`:
-   - Identify what interfaces the project exposes to users or other systems
-   - Document the contract format appropriate for the project type
-   - Examples: public APIs for libraries, command schemas for CLI tools, endpoints for web services, grammars for parsers, UI contracts for applications
-   - Skip if project is purely internal (build scripts, one-off tools, etc.)
+5. **Parallel work**: the stories or screens that separate agents can build, each in its own
+   worktree, and the files each one owns.
 
-3. **Agent context update**:
-   - Update the plan reference between the `<!-- SPECKIT START -->` and `<!-- SPECKIT END -->` markers in `CLAUDE.md` to point to the plan file created in step 1 (the IMPL_PLAN path)
+6. **Module 0 only**: plan the proofs the constitution asks for (Principle X): a stress test of
+   the database client settings, a deploy to the real host with page speed measured there, the
+   theme and layout system, sign-in and the permission check.
 
-**Output**: data-model.md, /contracts/*, quickstart.md, updated agent context file
+7. **Agent context update**:
+   - Update the plan path between the `<!-- SPECKIT START -->` and `<!-- SPECKIT END -->` markers
+     in `CLAUDE.md` to point to this module's plan file (the IMPL_PLAN path). Keep the rest of
+     that paragraph.
+
+**Output**: a complete `plan.md` except for Tasks, `contracts/*` where needed, and the updated
+agent context file.
 
 ## Key rules
 
 - Use absolute paths for filesystem operations; use project-relative paths for references in documentation and agent context files
 - ERROR on gate failures or unresolved clarifications
+- One plan file per module. Put decisions, data changes and checks in `plan.md` itself
