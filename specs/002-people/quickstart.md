@@ -51,6 +51,8 @@ Run `npm run dev` and open http://localhost:3000. Tick each line.
       US5-6, US6-4, SC-007)
 - [ ] Type `/people/not-an-id` and `/people/00000000-0000-4000-8000-000000000000`. Both show "Page
       not found". (US2-8, SC-009)
+- [ ] With the 150 sample people, the line above the table says "Showing the first 100 of 147
+      people. Search to find others." and the table has 100 rows. (FR-001, amendment B11)
 
 ### Arjun, Manager
 
@@ -127,6 +129,10 @@ server sits beside the database. The laptop's link to it is too slow to be a fai
 2. Open `/sign-in` on the live URL once, so the app is warm (as in 001 quickstart section 8).
 3. `npm run measure -- --url <live URL>`. It passes when every address, the new People addresses
    included, is under 2 seconds. (SC-008)
+3a. The cap (amendment B11), in a browser on the live URL, as Priya: open People. The line above
+   the table says "Showing the first 100 of 497 people. Search to find others." and the table
+   has 100 rows, in name order. Search "sara": Sara Khan is found, and the line is a plain count
+   again ("<n> people"). Choose the status Exited: "3 people". (FR-001)
 4. In a browser on the live URL, as Priya, starting from Home: time "Priya" line 1 of section 3
    (find Sara and read her manager's name). Under 10 seconds. (SC-001)
 5. `npm run db:seed` to go back to 150.
@@ -136,8 +142,8 @@ server sits beside the database. The laptop's link to it is too slow to be a fai
 - [ ] `/api/status` shows the shipped version.
 - [ ] As Priya: search, add, edit and exit each work. (SC-002)
 - [ ] As Arjun and as Sara: no HR-only button shows, and the typed addresses are refused. (SC-007)
-- [ ] Section 4, all five steps: the speed run at 500 people (SC-008) and the timed search
-      (SC-001).
+- [ ] Section 4, all five steps and step 3a: the speed run at 500 people (SC-008), the cap of
+      100 rows (FR-001) and the timed search (SC-001).
 - [ ] `npm run db:seed` at the end. The live site has no database of its own: the checks above
       changed the one database, and this puts the 150 sample people back.
 

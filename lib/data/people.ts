@@ -33,18 +33,23 @@ type DirectoryRow = {
   managerName: string | null;
 };
 
+/** The most people the directory shows at once (amendment B11). */
+export const DIRECTORY_LIMIT = 100;
+
 /**
- * The directory rows that pass the filters, by name. With no status, Onboarding and Active only.
+ * The directory rows that pass the filters, by name, at most DIRECTORY_LIMIT of them, and how many
+ * people pass in all. With no status, Onboarding and Active only.
  * No contact details: this list goes to everyone who is signed in.
  */
 export async function listDirectory(
   grant: Grant,
   { q, departmentId, status }: DirectoryFilter,
-): Promise<DirectoryRow[]> {
+): Promise<{ rows: DirectoryRow[]; total: number }> {
   assertGrant(grant, "employee.list");
   // \, % and _ are escaped, so what was typed matches itself.
   const pattern = q === null ? null : `%${q.replace(/[\\%_]/g, "\\$&")}%`;
-  return sql<DirectoryRow[]>`
+  // count(*) over () counts every match, before the limit. The database gives it as text.
+  const found = await sql<(DirectoryRow & { total: string })[]>`
     select
       e.id,
       e.full_name as "fullName",
@@ -52,7 +57,8 @@ export async function listDirectory(
       e.status,
       d.name as "departmentName",
       m.id as "managerId",
-      m.full_name as "managerName"
+      m.full_name as "managerName",
+      count(*) over () as total
     from employees e
     join departments d on d.id = e.department_id
     left join employees m on m.id = e.manager_id
@@ -63,7 +69,15 @@ export async function listDirectory(
         else e.status::text = ${status}::text
       end
     order by e.full_name, e.work_email
+    limit ${DIRECTORY_LIMIT}
   `;
+  const total = Number(found[0]?.total ?? 0);
+  const rows = found.map((match): DirectoryRow => {
+    const row: DirectoryRow & { total?: string } = { ...match };
+    delete row.total;
+    return row;
+  });
+  return { rows, total };
 }
 
 type DirectReport = { id: string; fullName: string; jobTitle: string; status: EmployeeStatus };

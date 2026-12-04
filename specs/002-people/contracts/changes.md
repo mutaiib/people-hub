@@ -388,7 +388,7 @@ calls `grantedEmployeeId(grant, …allowed actions)` and reads that person only.
 
 | Function | Grant | Returns |
 |---|---|---|
-| `listDirectory(grant, { q, departmentId, status })` | `employee.list` | Directory rows (data-model), by name |
+| `listDirectory(grant, { q, departmentId, status })` | `employee.list` | `{ rows, total }` (amendment B11). `rows`: the directory rows (data-model), by name, at most `DIRECTORY_LIMIT` (100). `total`: how many people match the filters, before the cut. One query: the `where` and `order by` as before, plus `count(*) over ()` and `limit`. No match → `{ rows: [], total: 0 }`. `total` is a number, and no row carries it |
 | `listDepartments(grant)` | `employee.list`, `employee.create` or `employee.edit` | `id`, `name`, by name |
 | `getProfile(grant)` | `employee.view` | The granted person's profile fields and direct reports (not Exited ones: `status <> 'exited'`, B3), or null |
 | `getContact(grant)` | `employee.view_contact`, `employee.edit` or `employee.edit_own_contact` | `phone`, `emergencyContact` |
