@@ -42,6 +42,11 @@ type Props<T extends Task> = {
   renderDoneAction?: (task: T) => ReactNode;
   /** Where a task is done, if it has such a place: its title then links there (006 Story 10). */
   taskHref?: (task: T) => string | undefined;
+  /**
+   * A task that opens in place (006 Story 12 check 40): its dialog's button for the Next card
+   * (`primary`, "Go to task") or its title in the list (`link`). Null for any other task.
+   */
+  renderOpener?: (task: T, variant: "primary" | "link") => ReactNode | null;
   /** The last task was just done (`?notice=all_done`): the ring gives a small burst, once. */
   celebrate?: boolean;
   /**
@@ -72,6 +77,7 @@ export function Checklist<T extends Task>({
   renderAction,
   renderDoneAction,
   taskHref,
+  renderOpener,
   celebrate = false,
   people,
 }: Props<T>) {
@@ -84,8 +90,9 @@ export function Checklist<T extends Task>({
   // The next task: the viewer's own, overdue first, then the earliest due (Story 12 check 27);
   // when the viewer can't act on any, the earliest open one.
   const actions = new Map(todo.map((task) => [task.id, renderAction?.(task) ?? null]));
+  const opens = (task: T) => renderOpener?.(task, "primary") ?? null;
   const mine = todo
-    .filter((task) => taskHref?.(task) !== undefined || actions.get(task.id) !== null)
+    .filter((task) => opens(task) !== null || taskHref?.(task) !== undefined || actions.get(task.id) !== null)
     .sort((a, b) => Number(b.overdue) - Number(a.overdue) || (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : 0));
   const next = mine[0] ?? todo.find((task) => task.id === progress.nextTask?.id) ?? todo[0];
   const rest = todo.filter((task) => task !== next);
@@ -119,7 +126,7 @@ export function Checklist<T extends Task>({
                   </VStack>
                 </div>
                 <span className="ph-next-action">
-                  <NextAction href={taskHref?.(next)} action={actions.get(next.id) ?? null} />
+                  <NextAction opener={opens(next)} href={taskHref?.(next)} action={actions.get(next.id) ?? null} />
                 </span>
               </div>
             </li>
@@ -129,7 +136,7 @@ export function Checklist<T extends Task>({
                   <span className="ph-tick-slot">{actions.get(task.id) ?? <QuietCircle who={who(task.owner)} />}</span>
                   <VStack gap={1}>
                     <Text weight="medium">
-                      <TaskTitle title={task.title} href={taskHref?.(task)} />
+                      {renderOpener?.(task, "link") ?? <TaskTitle title={task.title} href={taskHref?.(task)} />}
                     </Text>
                     <TaskMeta task={task} today={today} who={who(task.owner)} />
                   </VStack>
@@ -170,8 +177,12 @@ export function Checklist<T extends Task>({
   );
 }
 
-/** The Next card's one button: the link to where the task is done, else the same action as its tick. */
-function NextAction({ href, action }: { href: string | undefined; action: ReactNode }) {
+/**
+ * The Next card's one button: the task's dialog when it opens in place, else the link to where it is
+ * done, else the same action as its tick.
+ */
+function NextAction({ opener, href, action }: { opener: ReactNode | null; href: string | undefined; action: ReactNode }) {
+  if (opener) return opener;
   if (href) return <Button label={CHECKLIST_TEXT.goToTask} href={href} variant="primary" />;
   if (action) return <PrimaryLook>{action}</PrimaryLook>;
   return null;

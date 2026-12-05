@@ -2,7 +2,7 @@
 
 export const SIGN_IN_TEXT = {
   title: "Who are you today?",
-  tagline: "Leave, people and onboarding in one calm place.",
+  tagline: "People, leave and onboarding in one calm place.",
   demo: "A demo with made-up people. Choose one to sign in as them.",
   signedOut: (name: string) => `Signed out of ${name}.`,
   continueAs: (firstName: string) => `Continue as ${firstName}`,

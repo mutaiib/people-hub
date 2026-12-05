@@ -32,6 +32,8 @@ a red PRD line of 5 December 2026. Where the two differ, 006 holds.
   checklist) (Story 10, check 8). This changes FR-001 and SC-003.
 - **The contact-details task** is done by saving the phone and emergency contact, not by a tick
   (Story 10, check 15). This changes the assumption "Marking is a tick, not a check".
+- **The leave policy task** opens the leave policy in a dialog over the page, with "I've read it",
+  which marks it done like its tick (Story 12, check 40, 6 Dec 2026).
 - **Undo:** a task marked done by mistake can be undone from the message that confirms it. A person
   it made Active goes back to Onboarding. Both are logged (Story 10, check 16). This changes
   FR-014, the edge case "Done is final" and the assumption "One click, no undo".

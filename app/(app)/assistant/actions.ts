@@ -149,7 +149,7 @@ export async function askAction(question: string, look?: string): Promise<ChatRe
 /**
  * How many questions the signed-in person has left this hour, for the line under the box when the
  * chat opens (006 Story 12 check 3). It reads the limiter and takes nothing. Null when the person
- * may not ask, or when there is no AI key (the chat then says Biscuit isn't available).
+ * may not ask, or when there is no AI key (the chat then says the HR assistant isn't available).
  */
 export async function questionsLeftAction(): Promise<QuestionsLeft | null> {
   const gate = await authorize("assistant.ask", { kind: "none" });

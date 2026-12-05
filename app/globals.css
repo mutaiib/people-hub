@@ -38,7 +38,7 @@ p { text-wrap: pretty; }
 
 /* Tap targets (Story 11 check 13, WCAG 2.5.8): a link is 24 px or more each way. */
 .ph-link { display: inline-flex; align-items: center; min-height: 1.5rem; min-width: 1.5rem; }
-.ph-link a { min-height: 1.5rem; display: inline-flex; align-items: center; }
+.ph-link :is(a, button) { min-height: 1.5rem; display: inline-flex; align-items: center; }
 
 /* The "decision" size: Approve and Reject are 44 px tall on a phone. */
 @media (max-width: 767px) {
@@ -550,14 +550,14 @@ form .astryx-field [data-variant="detached"][data-type] { margin-top: 0.25rem; }
   .astryx-segmented-control-item { min-width: 2.75rem !important; }
   /* A tick box's real input is an invisible layer over the drawn box: it grows to 44 px, centred. */
   input[type="checkbox"][style], input[type="checkbox"] { width: 2.75rem !important; height: 2.75rem !important; }
-  .ph-link a,
+  .ph-link :is(a, button),
   .ph-see-all a,
   .ph-tap-24 button,
   .ph-hit-44,
   .astryx-selector button,
   .astryx-date-input button[aria-label="Open calendar"],
   button[aria-label="Toggle children"] { position: relative; }
-  .ph-link a::after,
+  .ph-link :is(a, button)::after,
   .ph-see-all a::after,
   .ph-tap-24 button::after,
   .ph-hit-44::after,
@@ -1535,6 +1535,12 @@ html[data-pet-look="corgi"] .ph-pet-spot:not([data-look="corgi"]),
 html[data-pet-look="orb"] .ph-pet-spot:not([data-look="orb"]),
 html[data-pet-look="mochi"] .ph-pet-spot:not([data-look="mochi"]),
 html[data-pet-look="orange"] .ph-pet-spot:not([data-look="orange"]) { visibility: hidden; }
+/* The assistant's name in words the server draws (Story 12 check 37; name-by-look.tsx): Orange's
+   words by default, Biscuit's once <html> is marked with a look called Biscuit. The same early
+   script marks it before the first paint, so neither name flashes. */
+.ph-name-biscuit { display: none; }
+html:is([data-pet-look="pup"], [data-pet-look="corgi"], [data-pet-look="orb"], [data-pet-look="mochi"], [data-pet-look="off"]) .ph-name-orange { display: none; }
+html:is([data-pet-look="pup"], [data-pet-look="corgi"], [data-pet-look="orb"], [data-pet-look="mochi"], [data-pet-look="off"]) .ph-name-biscuit { display: inline; }
 .ph-pet-spot[data-away] .pet-lid-up { transform: translateY(92%); }
 .ph-pet-spot[data-away] .pet-closed { opacity: 1; }
 .ph-pet-zzz {

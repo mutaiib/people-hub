@@ -1,9 +1,8 @@
-import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { MY_TASKS_TEXT, WELCOME_TEXT } from "@/components/home/text";
+import { WELCOME_TEXT } from "@/components/home/text";
 import { SectionCard } from "@/components/ui/section-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 
@@ -14,11 +13,11 @@ import { StatusBadge } from "@/components/ui/status-badge";
 export function WelcomePart({
   firstName,
   progress,
-  nextHref,
+  nextAction,
 }: {
   firstName: string;
-  /** Where the next task is done. */
-  nextHref?: string;
+  /** "Open next task": the task's dialog (check 40), or a link to where it is done. */
+  nextAction?: React.ReactNode;
   progress: { done: number; total: number; nextTitle: string | null; nextOverdue: boolean };
 }) {
   const { done, total, nextTitle, nextOverdue } = progress;
@@ -40,7 +39,7 @@ export function WelcomePart({
               {/* Overdue says so here too, as on the checklist (Story 12 check 27). */}
               {nextOverdue ? <StatusBadge kind="task" status="overdue" /> : null}
             </HStack>
-            {nextHref ? <Button label={MY_TASKS_TEXT.openTask} href={nextHref} variant="primary" /> : null}
+            {nextAction ?? null}
           </HStack>
         ) : null}
       </VStack>

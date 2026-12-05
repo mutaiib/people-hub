@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/HStack";
 import { VStack } from "@astryxdesign/core/VStack";
 import { MY_LEAVE_NOTICES, MY_LEAVE_TEXT } from "@/components/leave/text";
 import { NoAccess } from "@/components/no-access";
+import { PolicyDialog } from "@/components/onboarding/policy-dialog";
+import { POLICY_TASK_TEXT } from "@/components/onboarding/text";
+import { readPolicy } from "@/app/(app)/assistant/policy";
 import { BalancesSection } from "@/components/leave/balances-section";
 import { RequestsView } from "@/components/leave/requests-view";
 import { calendarMonth } from "@/components/ui/calendar-nav";
@@ -56,11 +60,18 @@ export default async function MyLeavePage({
   const teamGate = await authorize("leave.list_off_week", { kind: "none" });
   const monthHolidays = await listHolidaysInMonth(viewGate.grant, calendarMonth(query.month, today));
   const notice = readNotice(query.notice, approverName);
+  const policy = await readPolicy();
   return (
     <Page
       title={MY_LEAVE_TEXT.title}
       notice={<Notice tone="success" text={notice} />}
-      action={applyGate.ok ? <Button label={MY_LEAVE_TEXT.applyButton} href="/my-leave/apply" variant="primary" size="sm" /> : undefined}
+      action={
+        <HStack gap={2} wrap="wrap">
+          {/* The leave policy, for everyone, in the same dialog as the new hire's task (Story 12 check 40). */}
+          {policy ? <PolicyDialog documents={policy} trigger={{ label: POLICY_TASK_TEXT.open, variant: "secondary", size: "sm" }} /> : null}
+          {applyGate.ok ? <Button label={MY_LEAVE_TEXT.applyButton} href="/my-leave/apply" variant="primary" size="sm" /> : null}
+        </HStack>
+      }
     >
       <VStack gap={8}>
         <BalancesSection cards={cards} year={year} thisYear={thisYear} nextYear={nextYear} />
