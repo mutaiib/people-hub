@@ -51,7 +51,11 @@ export function Profile({ person, contact, onLeaveIds, exitDetails }: Props) {
       <SectionCard title={PROFILE_TEXT.jobDetails}>
         <MetadataList>
           <MetadataListItem label={PROFILE_TEXT.workEmail}>
-            <span className="block truncate" title={person.workEmail}>{person.workEmail}</span>
+            {/* Wraps only after the "@", never mid-word (check 39). */}
+            <span className="break-normal">
+              {person.workEmail.split("@")[0]}@<wbr />
+              {person.workEmail.split("@").slice(1).join("@")}
+            </span>
           </MetadataListItem>
           <MetadataListItem label={PROFILE_TEXT.role}>{ROLE_LABELS[person.role]}</MetadataListItem>
           {person.status === "exited" && person.exitDate ? (

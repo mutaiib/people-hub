@@ -196,3 +196,6 @@ form .astryx-field [data-variant="detached"][data-type] {
 @media (prefers-reduced-motion: no-preference) {
   .empty-art-float { animation: empty-art-float 4s ease-in-out infinite alternate; }
 }
+
+/* Guidelines pass: a disclosure's trigger (such as "Past holidays") is a full 32 px target, not just its line of text. */
+.astryx-collapsible-trigger { min-height: 2rem; }

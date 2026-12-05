@@ -89,7 +89,7 @@ export const DIRECTORY_TEXT = {
   clearSearchAndFilters: "Clear search and filters",
   clearFilters: "Clear filters",
   filtersButton: "Filters",
-  filtersDone: "Done",
+  filtersDone: "Show results",
   filtersSheet: "Filter people",
   /** Names the department chips for a screen reader. */
   departmentsLabel: "Department",
@@ -112,16 +112,16 @@ export const DIRECTORY_TEXT = {
   noMatch: (searched: string) => `No one matches \u201c${searched}\u201d`,
   noMatchFilters: "No one matches these filters",
   empty: "No people yet. Add the first employee.",
-  loadError: "Unable to load the directory.",
+  loadError: "We can't load the directory.",
 };
 
 /** Profile: /people/[id] */
 export const PROFILE_TEXT = {
-  editButton: "Edit",
+  editButton: "Edit details",
   exitButton: "Record exit\u2026",
   editContactButton: "Edit my contact details",
   // The Activity log about this person (006 Story 10 check 11; DA-2).
-  historyButton: "History",
+  historyButton: "Change history",
   jobDetails: "Details",
   workEmail: "Work email",
   role: "Access",
@@ -246,7 +246,7 @@ export const MY_PROFILE_TEXT = {
   notFound: "We can't find that person.",
   name: "Name",
   editContact: "Edit contact details",
-  save: "Save",
+  save: "Save contact details",
 };
 
 function hasReports({ first = "", count = 0 }: MessageNames): string {

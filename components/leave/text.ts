@@ -196,7 +196,7 @@ export const CANCEL_TEXT = {
  */
 export const END_TEXT = {
   keep: "Keep leave",
-  link: "End early",
+  link: "End leave early",
   linkLabel: (typeName: string, dates: string) => `End ${typeName}, ${dates}, early`,
   title: "End this leave early?",
   /** What happens, in one line. The server works out the count. */
@@ -231,7 +231,8 @@ export const APPROVALS_TEXT = {
   },
   /** Home's row still says "16 days left after"; check 38 removes it there too (the Home builder). */
   /** One request in one line (006 Story 11 check 38): "Annual · Mon 14 – Tue 15 Dec · 2 days". */
-  requestLine: (typeName: string, dates: string, days: number) => `${typeName} · ${dates} · ${formatDays(days)}`,
+  // A no-break space keeps "2 days" on one line on a phone (check 39).
+  requestLine: (typeName: string, dates: string, days: number) => `${typeName} · ${dates} · ${formatDays(days).replace(" ", "\u00a0")}`,
   /** Only when approving would leave the person below zero (check 38). */
   notEnough: (short: number) => `Not enough days: ${formatDays(short)} short`,
   approve: "Approve",

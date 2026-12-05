@@ -41,7 +41,7 @@ export async function MyLeavePart({
     limited.length === 0 ? (
       <Text type="supporting">{MY_LEAVE_PART_TEXT.noLimit}</Text>
     ) : (
-      <VStack gap={2}>
+      <VStack gap={3}>
         <HStack gap={6} wrap="wrap" vAlign="start">
           {limited.slice(0, cap).map((card) => (
             <LeaveDonut key={card.leaveTypeId} name={card.name} allocated={card.allocated ?? 0} used={card.used} pending={card.pending} />
