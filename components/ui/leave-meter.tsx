@@ -62,7 +62,10 @@ export function LeaveMeter({
   return (
     <HStack gap={3} vAlign="center">
       <span className="min-w-0 flex-1">{meter}</span>
-      <Text hasTabularNumbers>{leftOfText(left, allocated)}</Text>
+      {/* A fixed slot, so every bar in a list is the same length. */}
+      <span className="w-32 shrink-0 text-right">
+        <Text hasTabularNumbers>{leftOfText(left, allocated)}</Text>
+      </span>
     </HStack>
   );
 }

@@ -29,6 +29,7 @@ export const HOME_TEXT = {
     balances: "My leave",
     requests: "My requests",
     offWeek: "Off this week",
+    offMonth: "Who is off this month",
     nextLeave: "My next leave",
     onboarding: "Onboarding",
     changes: "What's changed",
@@ -66,8 +67,8 @@ export const MY_TASKS_TEXT = {
   emptySpan: "Nothing due",
   spans: { overdue: "Overdue", week: "This week", next: "Next week", month: "Month", later: "Later" },
   emptyWhy: "",
-  /** The main button of a new hire's Home: names the task it opens. */
-  openTask: (title: string) => `Open: ${title}`,
+  /** The main button of a new hire's Home: says what it opens; the task's name sits in the welcome card. */
+  openTask: "Open next task",
 };
 
 export const HOME_LEAVE_TEXT = {
@@ -163,3 +164,21 @@ export function changesShown(shown: number, total: number): string | null {
     ? `Showing the ${shown} newest of ${total} changes.`
     : null;
 }
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** The month view on Home (006 Story 11 check 22). */
+export const MONTH_TEXT = {
+  heading: "Who is off this month",
+  previous: "Previous",
+  next: "Next",
+  today: "This month",
+  /** "December 2026" for a month key written YYYY-MM. */
+  title: (key: string) => `${MONTH_NAMES[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`,
+  more: (n: number) => `+${n} more`,
+  empty: "Nobody is off this month.",
+  weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+  halfDay: "half day",
+  /** The words for a screen reader: one line for each day with someone off or a holiday. */
+  dayWords: (date: string, parts: string[]) => `${date}: ${parts.join(", ")}`,
+};

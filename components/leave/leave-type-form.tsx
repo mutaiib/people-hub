@@ -10,6 +10,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useAttempt } from "@/components/leave/apply-form";
 import { useSettingsErrors } from "@/components/leave/settings-errors";
+import { FORM_TEXT } from "@/components/people/text";
 import { ErrorSummary, FormActions } from "@/components/ui/form";
 import { TYPE_FORM_TEXT } from "@/components/leave/settings-text";
 import type { SettingsField } from "@/lib/domain/leave-settings";
@@ -30,7 +31,7 @@ export function LeaveTypeForm({ mode, action, initial = {}, cancelHref }: Props)
   return (
     <form action={formAction} onSubmit={onSubmit} noValidate>
       <VStack gap={4} maxWidth={560}>
-        <ErrorSummary messages={problems} answer={state} />
+        <ErrorSummary messages={problems} title={problems.length > 1 ? FORM_TEXT.checkFields : undefined} answer={state} />
         <Fields key={attempt} mode={mode} state={state} status={status} />
         {mode === "edit" ? <Text as="p">{TYPE_FORM_TEXT.editNote}</Text> : null}
         <FormActions

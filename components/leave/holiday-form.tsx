@@ -8,6 +8,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useAttempt } from "@/components/leave/apply-form";
 import { useSettingsErrors } from "@/components/leave/settings-errors";
+import { FORM_TEXT } from "@/components/people/text";
 import { ErrorSummary, FormActions } from "@/components/ui/form";
 import { HOLIDAY_FORM_TEXT } from "@/components/leave/settings-text";
 import { DateField } from "@/components/ui/date-field";
@@ -22,7 +23,6 @@ type Props = {
   initial?: SettingsFormState["values"];
   /** This year: a holiday falls in this year or next. */
   thisYear: number;
-  cancelHref: string;
 };
 
 /** The add and edit holiday form. The server checks every value. */
@@ -31,7 +31,6 @@ export function HolidayForm({
   action,
   initial = {},
   thisYear,
-  cancelHref,
 }: Props) {
   const [state, formAction] = useActionState(action, {
     values: initial,
@@ -43,7 +42,7 @@ export function HolidayForm({
   return (
     <form action={formAction} onSubmit={onSubmit} noValidate>
       <VStack gap={4} maxWidth={560}>
-        <ErrorSummary messages={problems} answer={state} />
+        <ErrorSummary messages={problems} title={problems.length > 1 ? FORM_TEXT.checkFields : undefined} answer={state} />
         <Fields key={attempt} state={state} thisYear={thisYear} status={status} />
         {mode === "edit" ? (
           <Text as="p">{HOLIDAY_FORM_TEXT.editNote}</Text>
@@ -52,7 +51,6 @@ export function HolidayForm({
           submitLabel={mode === "add" ? HOLIDAY_FORM_TEXT.addSubmit : HOLIDAY_FORM_TEXT.editSubmit}
           pendingLabel="Saving…"
           cancelLabel={HOLIDAY_FORM_TEXT.cancel}
-          cancelHref={cancelHref}
         />
       </VStack>
     </form>

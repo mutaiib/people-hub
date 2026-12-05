@@ -1,11 +1,13 @@
-import { Button } from "@astryxdesign/core/Button";
+import { ActionDialog } from "@/components/ui/action-dialog";
+import { addHolidayAction, editHolidayAction, removeHolidayAction } from "@/app/(app)/leave-settings/actions";
+import { HolidayForm } from "@/components/leave/holiday-form";
+import { RemoveHolidayForm } from "@/components/leave/remove-holiday-form";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { SETTINGS_TEXT } from "@/components/leave/settings-text";
+import { HOLIDAY_FORM_TEXT, REMOVE_HOLIDAY_TEXT, SETTINGS_TEXT } from "@/components/leave/settings-text";
 import { DataList } from "@/components/ui/data-list";
 import { formatDateWithWeekday } from "@/components/ui/format";
-import { TextLink } from "@/components/ui/link";
 import { Switch } from "@/components/ui/switch";
 import { EmptyList } from "@/components/ui/states";
 
@@ -39,7 +41,9 @@ export function HolidaysTable({ holidays, year, thisYear, nextYear, today }: Pro
             { value: String(nextYear), label: String(nextYear) },
           ]}
         />
-        <Button label={SETTINGS_TEXT.addHolidayButton} href="/leave-settings/holidays/new" variant="primary" />
+        <ActionDialog title={HOLIDAY_FORM_TEXT.addTitle} trigger={{ label: SETTINGS_TEXT.addHolidayButton, variant: "primary" }}>
+          <HolidayForm mode="add" action={addHolidayAction} thisYear={thisYear} />
+        </ActionDialog>
       </HStack>
       {holidays.length === 0 ? (
         <EmptyList title={SETTINGS_TEXT.noHolidays(year)} icon="calendar" />
@@ -63,13 +67,18 @@ export function HolidaysTable({ holidays, year, thisYear, nextYear, today }: Pro
             return <Text type="supporting">{words.length === 0 ? "–" : words.join(" · ")}</Text>;
           }}
           rowAction={(holiday) => (
-            <HStack gap={4}>
-              <TextLink href={`/leave-settings/holidays/${holiday.id}/edit`} label={SETTINGS_TEXT.editLabel(holiday.name)}>
-                {SETTINGS_TEXT.edit}
-              </TextLink>
-              <TextLink href={`/leave-settings/holidays/${holiday.id}/remove`} label={SETTINGS_TEXT.removeLabel(holiday.name)}>
-                {SETTINGS_TEXT.remove}
-              </TextLink>
+            <HStack gap={2}>
+              <ActionDialog title={HOLIDAY_FORM_TEXT.editTitle(holiday.name)} trigger={{ label: SETTINGS_TEXT.edit, variant: "ghost", size: "sm" }}>
+                <HolidayForm
+                  mode="edit"
+                  action={editHolidayAction.bind(null, holiday.id)}
+                  initial={{ holidayDate: holiday.holidayDate, name: holiday.name }}
+                  thisYear={thisYear}
+                />
+              </ActionDialog>
+              <ActionDialog title={REMOVE_HOLIDAY_TEXT.title(holiday.name)} trigger={{ label: SETTINGS_TEXT.remove, variant: "ghost", size: "sm" }}>
+                <RemoveHolidayForm action={removeHolidayAction.bind(null, holiday.id)} holidayDate={holiday.holidayDate} />
+              </ActionDialog>
             </HStack>
           )}
         />
