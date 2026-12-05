@@ -13,11 +13,16 @@ export type RequestFacts = {
   halfDay: boolean;
   workingDays: number;
   reason?: string | null;
+  /**
+   * The days the person has left once this is approved; null means no limit. The Approve confirm
+   * warns "Not enough days" when it is below zero (006 Story 11 check 38).
+   */
+  leftAfter?: number | null;
 };
 
 /** Only the RequestFacts fields of `row`. */
 export function requestFacts(row: RequestFacts): RequestFacts {
-  const { requestId, fullName, typeName, startDate, endDate, halfDay, workingDays, reason } = row;
+  const { requestId, fullName, typeName, startDate, endDate, halfDay, workingDays, reason, leftAfter } = row;
   return {
     requestId,
     fullName,
@@ -27,5 +32,6 @@ export function requestFacts(row: RequestFacts): RequestFacts {
     halfDay,
     workingDays,
     ...(reason !== undefined && { reason }),
+    ...(leftAfter !== undefined && { leftAfter }),
   };
 }

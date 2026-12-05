@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import { approveLeaveAction } from "@/app/(app)/approvals/actions";
 import { approvalNotice } from "@/app/(app)/approvals/approval-notice";
 import { peopleDays } from "@/components/leave/calendar-days";
 import { calendarMonth, calendarNav } from "@/components/ui/calendar-nav";
 import { LeaveCalendar } from "@/components/ui/leave-calendar";
 import { ViewSwitch, readView } from "@/components/ui/view-switch";
 import { companyToday } from "@/components/ui/today";
-import { ApprovalBatch, ApproveSelectedBar } from "@/components/leave/approval-batch";
+import { ApprovalBatch } from "@/components/leave/approval-batch";
 import { ApprovalsTable } from "@/components/leave/approvals-table";
 import {
   allWaitingCount,
@@ -76,7 +75,7 @@ export default async function ApprovalsPage({
   );
   const table = (
     <ApprovalsTable
-      rows={rows.map((row) => ({ ...row, approve: approveLeaveAction.bind(null, row.requestId) }))}
+      rows={rows}
       showManager={isHr}
       selectable
       from={all ? "approvals_all" : "approvals"}
@@ -94,23 +93,20 @@ export default async function ApprovalsPage({
   return (
     <Page title={APPROVALS_TEXT.title} help={help} notice={notice}>
       <ApprovalBatch ids={rows.map((row) => row.requestId)}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            {isHr ? (
-              <Switch
-                label={HR_APPROVALS_TEXT.switchLabel}
-                param="show"
-                defaultValue="mine"
-                value={view}
-                choices={[
-                  { value: "mine", label: HR_APPROVALS_TEXT.forYou, count: counts.mine },
-                  { value: "all", label: HR_APPROVALS_TEXT.allWaiting, count: counts.all },
-                ]}
-              />
-            ) : null}
-            <ViewSwitch defaultLabel={APPROVALS_TEXT.listView} value={shownAs} />
-          </div>
-          <ApproveSelectedBar show={all ? "all" : undefined} />
+        <div className="flex flex-wrap items-center gap-3">
+          {isHr ? (
+            <Switch
+              label={HR_APPROVALS_TEXT.switchLabel}
+              param="show"
+              defaultValue="mine"
+              value={view}
+              choices={[
+                { value: "mine", label: HR_APPROVALS_TEXT.forYou, count: counts.mine },
+                { value: "all", label: HR_APPROVALS_TEXT.allWaiting, count: counts.all },
+              ]}
+            />
+          ) : null}
+          <ViewSwitch defaultLabel={APPROVALS_TEXT.listView} value={shownAs} />
         </div>
         {shownAs === "calendar" ? calendar : table}
       </ApprovalBatch>
