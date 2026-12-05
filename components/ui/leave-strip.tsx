@@ -91,7 +91,7 @@ export function StripKey({ showToday = true }: { showToday?: boolean }) {
       </span>
       {showToday ? (
         <span className="flex items-center gap-1">
-          <span aria-hidden="true" className="inline-block h-3 w-0.5 bg-[var(--color-text-primary)]" />
+          <span aria-hidden="true" className={`inline-block size-3 rounded-sm ${TODAY_RING}`} />
           <Text type="supporting">Today</Text>
         </span>
       ) : null}

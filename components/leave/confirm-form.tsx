@@ -41,7 +41,6 @@ export function ConfirmForm({ action, submitLabel, from, pendingLabel = "Working
           pendingLabel={pendingLabel}
           cancelLabel={cancelLabel}
           closesDialog
-          variant="destructive"
         />
       </VStack>
     </form>

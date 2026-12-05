@@ -6,7 +6,6 @@ import { LABELS } from "@/components/leave/text";
 import { SETTINGS_TEXT } from "@/components/leave/settings-text";
 import { DataList } from "@/components/ui/data-list";
 import { formatNumber } from "@/components/ui/format";
-import { TextLink } from "@/components/ui/link";
 import { EmptyList } from "@/components/ui/states";
 
 type Row = { id: string; name: string; daysPerYear: number | null; isPaid: boolean; isActive: boolean };
@@ -47,9 +46,7 @@ export function LeaveTypesTable({ types }: { types: Row[] }) {
             }
           }}
           rowAction={(type) => (
-            <TextLink href={`/leave-settings/types/${type.id}/edit`} label={SETTINGS_TEXT.editLabel(type.name)}>
-              {SETTINGS_TEXT.edit}
-            </TextLink>
+            <Button label={SETTINGS_TEXT.edit} aria-label={SETTINGS_TEXT.editLabel(type.name)} href={`/leave-settings/types/${type.id}/edit`} variant="ghost" size="sm" />
           )}
         />
       )}

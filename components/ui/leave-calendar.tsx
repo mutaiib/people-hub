@@ -5,6 +5,7 @@ import { dayLines } from "@/components/ui/day-lines";
 import { DayTip } from "@/components/ui/day-tip";
 import { FILLED, OUTLINED, StripKey, TODAY_RING } from "@/components/ui/leave-strip";
 import { PersonAvatar } from "@/components/ui/person";
+import { RovingGrid } from "@/components/ui/roving-grid";
 import { CALENDAR_TEXT } from "@/components/ui/text";
 import { addDays } from "@/lib/domain/dates";
 import { weekOf } from "@/lib/domain/home";
@@ -29,8 +30,8 @@ const CHIP = "block min-w-0 truncate rounded-sm px-1 text-sm leading-4";
  * as a labelled chip ("Casual · waiting" dashed, "Casual" solid), or as avatars with "+N" on a
  * calendar of people, which keeps a small key because faces carry no words. Holidays are named.
  * Rows are about 72 px at 1440 and 44 px at 390; on a phone a chip is a bar and the words are in the
- * day's tip. Each day's tip says the date and everything on it, on hover, focus and tap; a day with
- * something on it is a tab stop named by those words. Previous and Next change the month in the
+ * day's tip. Each day's tip says the date and everything on it, on hover, focus and tap; every day is named by
+ * its tip's words; the days are one tab stop and the arrow keys move between them (RovingGrid). Previous and Next change the month in the
  * address in place. It reads nothing: the page gives it the days it already has.
  */
 export function LeaveCalendar({
@@ -56,12 +57,14 @@ export function LeaveCalendar({
   const byDate = new Map(days.map((day) => [day.date, day]));
   const first = weekOf(month.start).start;
   const cells = Array.from({ length: WEEKS * 7 }, (_, i) => addDays(first, i));
+  // The one tab stop: today when it is in this month, else the first day.
+  const stop = today >= month.start && today <= month.end ? today : month.start;
   const shownEach = hasAvatars ? perDay : Math.min(perDay, 2);
 
   return (
     <CalendarShell title={CALENDAR_TEXT.title(month.key)} aside={aside} nav={nav}>
       <VStack gap={3}>
-        <div className="grid grid-cols-7 gap-1">
+        <RovingGrid className="grid grid-cols-7 gap-1">
           {CALENDAR_TEXT.weekdays.map((name) => (
             <div key={name} aria-hidden="true" className="text-center">
               <Text type="supporting">{name}</Text>
@@ -78,7 +81,9 @@ export function LeaveCalendar({
               <DayTip
                 key={date}
                 lines={dayLines(date, today, day)}
-                isFocusable={entries.length > 0 || day.holiday !== null}
+                isFocusable
+                roving={date === stop ? "stop" : "arrow"}
+                date={date}
                 className={`${cellClass} ${day.weekend ? "bg-[color-mix(in_srgb,var(--color-border)_35%,var(--color-background-card))]" : "bg-[var(--color-background-card)]"} ${date === today ? TODAY_RING : ""}`}
               >
                 <span className="flex min-w-0 items-baseline gap-1 leading-4">
@@ -137,7 +142,7 @@ export function LeaveCalendar({
               </DayTip>
             );
           })}
-        </div>
+        </RovingGrid>
         {hasAvatars ? <StripKey showToday={false} /> : null}
       </VStack>
     </CalendarShell>

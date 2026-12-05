@@ -42,7 +42,7 @@ export function DataList<Row>({ caption, columns, rows, rowKey, renderCell, rowA
           <TableHeader>
             <TableRow>
               {columns.map((column) => (
-                <TableHeaderCell key={column.key}>{column.align === "end" ? <HStack justify="end">{column.label}</HStack> : column.label}</TableHeaderCell>
+                <TableHeaderCell key={column.key}>{column.align === "end" ? <div className="text-right">{column.label}</div> : column.label}</TableHeaderCell>
               ))}
               {rowAction ? (
                 <TableHeaderCell>
@@ -55,7 +55,7 @@ export function DataList<Row>({ caption, columns, rows, rowKey, renderCell, rowA
             {rows.map((row) => (
               <TableRow key={rowKey(row)}>
                 {columns.map((column) => (
-                  <TableCell key={column.key}>{column.align === "end" ? <Text as="div" type="inherit" justify="end" hasTabularNumbers>{renderCell(row, column.key)}</Text> : renderCell(row, column.key)}</TableCell>
+                  <TableCell key={column.key}>{column.align === "end" ? <div className="text-right tabular-nums">{renderCell(row, column.key)}</div> : renderCell(row, column.key)}</TableCell>
                 ))}
                 {rowAction ? (
                   <TableCell>

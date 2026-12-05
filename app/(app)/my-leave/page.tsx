@@ -6,8 +6,8 @@ import { MY_LEAVE_NOTICES, MY_LEAVE_TEXT } from "@/components/leave/text";
 import { NoAccess } from "@/components/no-access";
 import { BalancesSection } from "@/components/leave/balances-section";
 import { RequestsView } from "@/components/leave/requests-view";
-import { readView } from "@/components/ui/view-switch";
-import { calendarMonth, calendarNav } from "@/components/ui/calendar-nav";
+import { calendarMonth } from "@/components/ui/calendar-nav";
+import { CalendarTab } from "@/app/(app)/my-leave/calendar-tab";
 import { Notice } from "@/components/ui/notice";
 import { Page } from "@/components/ui/page";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
@@ -48,11 +48,12 @@ export default async function MyLeavePage({
 
   const query = await searchParams;
   const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
-  const view = readView(query.view);
   // The balances read the year asked for; the calendar shows the month in the address.
   const month = calendarMonth(query.month, today);
   const { thisYear, nextYear, year } = parseYear(query.year, today);
   const { cards, requests, approverName } = await getLeaveOverview(viewGate.grant, year);
+  // Managers and HR may see the team's month; the guard decides, never the address.
+  const teamGate = await authorize("leave.list_off_week", { kind: "none" });
   const notice = readNotice(query.notice, approverName);
   return (
     <Page
@@ -63,9 +64,18 @@ export default async function MyLeavePage({
       <VStack gap={8}>
         <BalancesSection cards={cards} year={year} thisYear={thisYear} nextYear={nextYear} />
         <RequestsView
-          view={view}
-          month={month}
-          nav={calendarNav("/my-leave", query, month, today)}
+          path="/my-leave"
+          query={query}
+          calendar={
+            <CalendarTab
+              teamGrant={teamGate.ok ? teamGate.grant : null}
+              who={query.who === "team" ? "team" : "mine"}
+              month={month}
+              today={today}
+              query={query}
+              requests={requests}
+            />
+          }
           requests={requests}
           today={today}
           waitingFor={{ approverName }}
