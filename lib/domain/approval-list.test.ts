@@ -6,6 +6,8 @@ import {
   pendingCounts,
   readApprovalView,
   readSelectedResult,
+  readUndoneResult,
+  soonestFirst,
 } from "@/lib/domain/approval-list";
 import { can } from "@/lib/domain/permissions";
 import type { CurrentUser } from "@/lib/types";
@@ -215,6 +217,31 @@ describe("readSelectedResult", () => {
   });
 });
 
+// The address the batch Undo lands on (006 Story 12 check 8; task T158):
+// ?notice=selected_undone&undone=<id>,<id>&kept=<id>.<reason>,… cleaned the same way.
+describe("readUndoneResult", () => {
+  const A = "7b1d3f5a-9c2e-4d6f-8a0b-1c3e5a7b9d21";
+  const B = "7b1d3f5a-9c2e-4d6f-8a0b-1c3e5a7b9d22";
+
+  it("reads the undone ids and each kept id with its reason", () => {
+    expect(readUndoneResult({ undone: A, kept: `${B}.undo_leave_started` })).toEqual({
+      undone: [A],
+      kept: [{ requestId: B, why: "undo_leave_started" }],
+    });
+  });
+
+  it.each(["no_access", "not_found", "not_approved", "not_your_approval", "undo_leave_started", "undo_recorded_leave", "failed"])(
+    "keeps the reason %s",
+    (why) => {
+      expect(readUndoneResult({ kept: `${A}.${why}` }).kept).toEqual([{ requestId: A, why }]);
+    },
+  );
+
+  it("drops an approve reason, an unknown one, ids that are not ids, and repeats", () => {
+    expect(readUndoneResult({ undone: `${A},${A},nope`, kept: `${B}.approve_over_balance,${A}.failed` })).toEqual({ undone: [A], kept: [] });
+  });
+});
+
 // How many wait (006 Story 11 check 6; task T095): from the rows the person may decide (the "all"
 // list), how many are theirs to decide ("mine") and how many in all. For a manager both are the
 // same. One read gives both, so Home and Approvals show "For you · 0" and "All waiting · 4".
@@ -237,5 +264,24 @@ describe("pendingCounts", () => {
 
   it("mine is the length of the default list, so the count and the list agree", () => {
     expect(pendingCounts(priyasDecidable, priya).mine).toBe(narrowApprovalList(PRIYA_ID, priyasDecidable, "mine").length);
+  });
+});
+
+// Home's "Waiting for your approval" (006 Story 12 check 12; coordinator, 5 Dec 2026): the leave that
+// starts soonest comes first, so the most urgent decision is in view; ties keep the order given,
+// which is the order they were sent. Approvals keeps oldest sent first (003 FR-016).
+describe("soonestFirst", () => {
+  const row = (id: string, startDate: string) => ({ requestId: id, startDate });
+
+  it("orders by start date, soonest first, and keeps sent order for the same start", () => {
+    // In sent order, as listPendingForApprover gives them: Sara's new request was sent last.
+    const sent = [row("zoya", "2026-12-14"), row("sara-old", "2026-12-30"), row("kabir", "2027-01-14"), row("sara-new", "2026-12-10"), row("dev", "2026-12-14")];
+    expect(soonestFirst(sent).map((r) => r.requestId)).toEqual(["sara-new", "zoya", "dev", "sara-old", "kabir"]);
+  });
+
+  it("does not change the list it was given", () => {
+    const sent = [row("b", "2026-12-14"), row("a", "2026-12-10")];
+    soonestFirst(sent);
+    expect(sent.map((r) => r.requestId)).toEqual(["b", "a"]);
   });
 });

@@ -2,7 +2,7 @@
 
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { approveLeaveAction, rejectLeaveAction } from "@/app/(app)/approvals/actions";
+import { approveLeaveAction, approveSelectedAction, rejectLeaveAction } from "@/app/(app)/approvals/actions";
 import { cancelLeaveAction, endLeaveEarlyAction } from "@/app/(app)/my-leave/actions";
 import { ConfirmForm } from "@/components/leave/confirm-form";
 import { RejectForm } from "@/components/leave/reject-form";
@@ -14,11 +14,14 @@ import {
   PENDING_TEXT,
   REJECT_TEXT,
   REQUEST_TABLE_TEXT,
+  SELECT_TEXT,
+  SELECTED_NOTICE_TEXT,
   firstName,
 } from "@/components/leave/text";
 import { ActionDialog } from "@/components/ui/action-dialog";
 import { AppIcon } from "@/components/ui/app-icon";
-import { DecisionTarget } from "@/components/ui/form";
+import { DecisionTarget, FormActions } from "@/components/ui/form";
+import { APPROVE_SELECTED_MAX } from "@/lib/domain/approval-list";
 import { formatRequestDates } from "@/components/ui/format";
 
 // The small leave actions as dialogs over the page they were opened on (006 Story 11 check 18). Each
@@ -75,7 +78,7 @@ export function RejectDialog({ request, from }: { request: RequestFacts; from: D
     <DecisionTarget>
       <ActionDialog
         title={REJECT_TEXT.title(first)}
-        trigger={{ label: APPROVALS_TEXT.reject, variant: "secondary", accessibleName: APPROVALS_TEXT.rejectLabel(request.fullName) }}
+        trigger={{ label: APPROVALS_TEXT.reject, variant: "secondary", accessibleName: APPROVALS_TEXT.rejectLabel(request.fullName, formatRequestDates(request.startDate, request.endDate, request.halfDay)) }}
       >
         <VStack gap={4}>
           <VStack gap={1}>
@@ -92,17 +95,31 @@ export function RejectDialog({ request, from }: { request: RequestFacts; from: D
   );
 }
 
+/** A dialog opened from outside (Approve selected), instead of its own button. */
+type Opened = { isOpen: boolean; onOpenChange: (isOpen: boolean) => void };
+
 /**
  * "Approve": a short confirm with the request, "Not enough days" when the days would run short, and
- * an optional note the person will see (006 Story 11 check 38; LV-5 red line of 5 Dec 2026).
+ * an optional note the person will see (006 Story 11 check 38; LV-5 red line of 5 Dec 2026). With
+ * `opened`, Approve selected opens it for one ticked request (006 Story 12 check 8).
  */
-export function ApproveDialog({ request, from }: { request: RequestFacts; from: DecisionFrom }) {
+export function ApproveDialog({ request, from, opened }: { request: RequestFacts; from: DecisionFrom; opened?: Opened }) {
   const first = firstName(request.fullName);
   return (
     <DecisionTarget>
       <ActionDialog
         title={APPROVE_TEXT.title(first)}
-        trigger={{ label: APPROVALS_TEXT.approve, variant: "primary", accessibleName: APPROVALS_TEXT.approveLabel(request.fullName) }}
+        trigger={
+          opened
+            ? undefined
+            : {
+                label: APPROVALS_TEXT.approve,
+                variant: "primary",
+                accessibleName: APPROVALS_TEXT.approveLabel(request.fullName, formatRequestDates(request.startDate, request.endDate, request.halfDay)),
+              }
+        }
+        isOpen={opened?.isOpen}
+        onOpenChange={opened?.onOpenChange}
       >
         <VStack gap={4}>
           <VStack gap={1}>
@@ -116,6 +133,54 @@ export function ApproveDialog({ request, from }: { request: RequestFacts; from: 
         </VStack>
       </ActionDialog>
     </DecisionTarget>
+  );
+}
+
+/**
+ * The confirm that Approve selected opens for two or more ticked requests (006 Story 12 check 8):
+ * each person with their dates and days, and "Not enough days" where the row shows it. Nothing is
+ * saved until "Approve N". The form posts each id as `request`; the server checks every one on its
+ * own, as if it had been approved alone.
+ */
+export function ApproveSelectedDialog({ requests, show, opened }: { requests: RequestFacts[]; show?: "all"; opened: Opened }) {
+  const count = requests.length;
+  const tooMany = count > APPROVE_SELECTED_MAX;
+  return (
+    <ActionDialog title={SELECT_TEXT.confirmTitle(count)} isOpen={opened.isOpen} onOpenChange={opened.onOpenChange}>
+      <form action={approveSelectedAction}>
+        {show ? <input type="hidden" name="show" value={show} /> : null}
+        {requests.map((request) => (
+          <input key={request.requestId} type="hidden" name="request" value={request.requestId} />
+        ))}
+        <VStack gap={4}>
+          {/* A long batch scrolls inside the dialog; the buttons stay in view. */}
+          <ul aria-label={SELECT_TEXT.confirmListLabel} className="m-0 flex max-h-[45vh] list-none flex-col gap-3 overflow-y-auto p-0">
+            {requests.map((request) => (
+              <li key={request.requestId}>
+                <VStack gap={1}>
+                  <Text as="p" weight="semibold">
+                    {request.fullName}
+                  </Text>
+                  <Summary request={request} />
+                  <NotEnoughDays leftAfter={request.leftAfter} />
+                </VStack>
+              </li>
+            ))}
+          </ul>
+          <Text as="p" type="supporting">
+            {SELECT_TEXT.confirmNote}
+          </Text>
+          <FormActions
+            submitLabel={SELECT_TEXT.confirmSubmit(count)}
+            pendingLabel={PENDING_TEXT.approve}
+            cancelLabel={SELECT_TEXT.confirmCancel}
+            closesDialog
+            isDisabled={tooMany}
+            reason={tooMany ? SELECTED_NOTICE_TEXT.tooMany(APPROVE_SELECTED_MAX) : undefined}
+          />
+        </VStack>
+      </form>
+    </ActionDialog>
   );
 }
 

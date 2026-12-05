@@ -12,12 +12,16 @@ const mocks = vi.hoisted(() => ({
   authorize: vi.fn(),
   getRequestSummary: vi.fn(),
   undoApprovalAction: vi.fn(),
+  undoSelectedAction: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/guard", () => ({ authorize: mocks.authorize, leaveRequestTarget: mocks.leaveRequestTarget }));
 vi.mock("@/lib/data/leave", () => ({ getRequestSummary: mocks.getRequestSummary }));
 vi.mock("@/lib/config", () => ({ getConfig: () => ({ COMPANY_TIME_ZONE: "Asia/Kolkata" }) }));
-vi.mock("@/app/(app)/approvals/actions", () => ({ undoApprovalAction: mocks.undoApprovalAction }));
+vi.mock("@/app/(app)/approvals/actions", () => ({
+  undoApprovalAction: mocks.undoApprovalAction,
+  undoSelectedAction: mocks.undoSelectedAction,
+}));
 vi.mock("@/components/ui/notice", () => ({ Notice: vi.fn() }));
 
 const PRIYA = "priya";
@@ -101,6 +105,8 @@ describe("the notice after Approve selected", () => {
     },
     tooMany: (max) => `Choose ${max} or fewer.`,
     noneChosen: "Tick the requests to approve.",
+    undone: (count) => `${count} waiting again.`,
+    notUndone: (fullName, dates, reason) => `Still approved: ${fullName}, ${dates}. ${reason}`,
   };
 
   /** Who each request belongs to, and how it stands now. */
@@ -138,10 +144,69 @@ describe("the notice after Approve selected", () => {
     for (const [grant] of mocks.getRequestSummary.mock.calls) expect(grant).toMatchObject({ standIn: "leave.approve" });
   });
 
-  it("says how many were approved; with nothing left waiting it is a success message with no Undo", async () => {
+  it("says how many were approved; with nothing left waiting it is a success message", async () => {
     const props = await selectedNotice({ approved: `${A},${B}` });
 
-    expect(props).toEqual({ text: "2 approved.", tone: "success" });
+    expect(props).toMatchObject({ text: "2 approved.", tone: "success" });
+  });
+
+  // 006 Story 12 check 8 (T158): the notice offers Undo for the batch, under the same rule as a
+  // single Undo. It posts each request it counted as approved; the action asks the guard and the
+  // rule again for each one.
+  describe("its Undo", () => {
+    type Undo = { label: string; action: (formData: FormData) => unknown; fields: Record<string, string | string[]> };
+    type Props = { text?: string; undo?: Undo };
+
+    it("is offered for the requests approved now by the asker, and posts each of them", async () => {
+      const props = (await selectedNotice({ approved: `${A},${B}`, refused: `${C}.approve_over_balance` })) as Props;
+
+      expect(props.undo?.label).toBe("Undo");
+      expect(props.undo?.fields).toEqual({ request: [A, B] });
+    });
+
+    it("goes back to the list it came from", async () => {
+      const element = (await approvalNotice({ notice: "approved_selected", approved: A }, "approvals_all", { selected: TEXT })) as {
+        props: { undo?: Undo };
+      };
+      const data = new FormData();
+      await element.props.undo?.action(data);
+      expect(mocks.undoSelectedAction).toHaveBeenCalledWith("approvals_all", data);
+    });
+
+    it("leaves out a request someone else approved", async () => {
+      REQUESTS[B] = summary({ fullName: "Kabir Das", decidedBy: "someone-else" });
+      try {
+        const props = (await selectedNotice({ approved: `${A},${B}` })) as Props;
+        expect(props.undo?.fields).toEqual({ request: [A] });
+      } finally {
+        REQUESTS[B] = summary({ fullName: "Kabir Das", startDate: "2099-02-02", endDate: "2099-02-02" });
+      }
+    });
+
+    it("is not offered when none of them could be undone (all have started)", async () => {
+      const saved = { a: REQUESTS[A], b: REQUESTS[B] };
+      REQUESTS[A] = summary({ fullName: "Sara Khan", startDate: "2020-01-06", endDate: "2020-01-07" });
+      REQUESTS[B] = summary({ fullName: "Kabir Das", startDate: "2020-02-03", endDate: "2020-02-03" });
+      try {
+        const props = (await selectedNotice({ approved: `${A},${B}` })) as Props;
+        expect(props.text).toBe("2 approved.");
+        expect(props.undo).toBeUndefined();
+      } finally {
+        REQUESTS[A] = saved.a;
+        REQUESTS[B] = saved.b;
+      }
+    });
+
+    it("still posts one that has started when another can be undone, so the answer can say why it stayed", async () => {
+      const saved = REQUESTS[B];
+      REQUESTS[B] = summary({ fullName: "Kabir Das", startDate: "2020-02-03", endDate: "2020-02-03" });
+      try {
+        const props = (await selectedNotice({ approved: `${A},${B}` })) as Props;
+        expect(props.undo?.fields).toEqual({ request: [A, B] });
+      } finally {
+        REQUESTS[B] = saved;
+      }
+    });
   });
 
   it("names each one not approved with its reason in plain words, and stays on screen", async () => {
@@ -153,7 +218,8 @@ describe("the notice after Approve selected", () => {
       `1 approved. Isha Pillai, ${isha}: not enough days left. Dev Rao, ${dev}: something went wrong, try again.`,
     );
     expect(props?.tone).toBe("neutral");
-    expect(props?.undo).toBeUndefined();
+    // 006 Story 12 check 8: Undo is offered for the one approved.
+    expect(props?.undo).toMatchObject({ fields: { request: [A] } });
   });
 
   it("an id the guard refuses adds nothing: not counted, not named, nothing read about it", async () => {
@@ -259,5 +325,88 @@ describe("the notice after Approve selected", () => {
 
   it("a refused batch with an unknown reason shows nothing", async () => {
     expect(await approvalNotice({ notice: "selected_refused", why: "hacked" }, "approvals", { selected: TEXT })).toBeNull();
+  });
+});
+
+// The notice after the batch Undo (006 Story 12 check 8; T158). The ids come from the address, so
+// each is read through the guard first. It counts the undone ids that are waiting now, and names
+// each one that stayed approved with the reason in the same words a single Undo uses.
+describe("the notice after undoing Approve selected", () => {
+  const A = "7b1d3f5a-9c2e-4d6f-8a0b-1c3e5a7b9d21";
+  const B = "7b1d3f5a-9c2e-4d6f-8a0b-1c3e5a7b9d22";
+  const C = "7b1d3f5a-9c2e-4d6f-8a0b-1c3e5a7b9d23";
+
+  const TEXT: SelectedNoticeText = {
+    approved: (count) => `${count} approved.`,
+    notApproved: (fullName, dates, reason) => `${fullName}, ${dates}: ${reason}.`,
+    reasons: { approve_over_balance: "short", not_pending: "decided", requester_exited: "left", failed: "Something went wrong." },
+    tooMany: (max) => `Choose ${max} or fewer.`,
+    noneChosen: "Tick.",
+    undone: (count) => `${count} waiting again.`,
+    notUndone: (fullName, dates, reason) => `Still approved: ${fullName}, ${dates}. ${reason}`,
+  };
+
+  const REQUESTS: Record<string, Record<string, unknown>> = {
+    [A]: summary({ fullName: "Sara Khan", status: "pending", decidedBy: null }),
+    [B]: summary({ fullName: "Kabir Das", status: "pending", decidedBy: null }),
+    [C]: summary({ fullName: "Isha Pillai", startDate: "2026-12-01", endDate: "2026-12-09" }),
+  };
+
+  async function undoneNotice(params: Record<string, string>) {
+    const element = (await approvalNotice({ notice: "selected_undone", ...params }, "approvals", { selected: TEXT })) as {
+      props: { text?: string; tone: string; undo?: unknown };
+    } | null;
+    return element?.props ?? null;
+  }
+
+  beforeEach(() => {
+    mocks.leaveRequestTarget.mockImplementation(async (id: string) =>
+      id in REQUESTS ? { kind: "leave_request", requestId: id, employeeId: "e", managerId: "arjun" } : null,
+    );
+    mocks.authorize.mockImplementation(async (action: string, target: { requestId: string }) => ({
+      ok: true,
+      grant: { standIn: action, requestId: target.requestId },
+      user: { id: PRIYA },
+    }));
+    mocks.getRequestSummary.mockImplementation(async (grant: { requestId: string }) => REQUESTS[grant.requestId] ?? null);
+  });
+
+  it("all undone: a success message with the count, and no second Undo", async () => {
+    expect(await undoneNotice({ undone: `${A},${B}` })).toEqual({ text: "2 waiting again.", tone: "success" });
+    for (const [action] of mocks.authorize.mock.calls) expect(action).toBe("leave.approve");
+  });
+
+  it("names each one that stayed approved, with the reason a single Undo gives", async () => {
+    const props = await undoneNotice({ undone: A, kept: `${C}.undo_leave_started` });
+
+    const dates = formatRequestDates("2026-12-01", "2026-12-09", false);
+    expect(props?.text).toBe(`1 waiting again. Still approved: Isha Pillai, ${dates}. This leave has started, so the approval can't be undone.`);
+    expect(props?.tone).toBe("neutral");
+  });
+
+  it("counts only ids that are waiting now", async () => {
+    REQUESTS[B] = summary({ fullName: "Kabir Das" });
+    try {
+      expect((await undoneNotice({ undone: `${A},${B}` }))?.text).toBe("1 waiting again.");
+    } finally {
+      REQUESTS[B] = summary({ fullName: "Kabir Das", status: "pending", decidedBy: null });
+    }
+  });
+
+  it("an id the guard refuses, or a no_access or not_found reason, adds nothing", async () => {
+    mocks.authorize.mockImplementation(async (action: string, target: { requestId: string }) =>
+      target.requestId === B
+        ? { ok: false, user: { id: PRIYA } }
+        : { ok: true, grant: { standIn: action, requestId: target.requestId }, user: { id: PRIYA } },
+    );
+
+    const props = await undoneNotice({ undone: `${A},${B}`, kept: `${C}.no_access` });
+
+    expect(props?.text).toBe("1 waiting again.");
+  });
+
+  it("a hand-made address with unknown ids or reasons shows nothing it was given", async () => {
+    expect(await undoneNotice({ undone: "nope,<b>x</b>", kept: `${C}.you_are_fired` })).toBeNull();
+    expect(mocks.authorize).not.toHaveBeenCalled();
   });
 });

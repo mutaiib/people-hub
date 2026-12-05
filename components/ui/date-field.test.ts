@@ -48,3 +48,14 @@ describe("dayMarks", () => {
     expect(dayMarks("2026-12-26", {})).toEqual({ kinds: [], spoken: "" });
   });
 });
+
+// 006 Story 12 check 9 (T159): end dates past the days left can't be picked, and each says why.
+describe("dayMarks: the end date's cap", () => {
+  const marks = { weekends: true, limit: { after: "2026-12-15", label: "past your days left" } };
+
+  it("marks each day after the cap with the reason, and none on or before it", () => {
+    expect(dayMarks("2026-12-16", marks)).toEqual({ kinds: ["limit"], spoken: "past your days left" });
+    expect(dayMarks("2026-12-15", marks)).toEqual({ kinds: [], spoken: "" });
+    expect(dayMarks("2026-12-19", marks).kinds).toEqual(["weekend", "limit"]);
+  });
+});

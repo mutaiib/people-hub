@@ -86,7 +86,9 @@ export function ApprovalsTable({
       actionLabel={LABELS.actions}
       actionWidth="15rem"
       lead={selectable ? { header: <SelectAll />, cell: (row) => <TickBox requestId={row.requestId} fullName={row.fullName} /> } : undefined}
-      actionHeader={selectable ? <ApproveSelectedButton show={from === "approvals_all" ? "all" : undefined} /> : undefined}
+      actionHeader={
+        selectable ? <ApproveSelectedButton requests={rows.map(requestFacts)} show={from === "approvals_all" ? "all" : undefined} /> : undefined
+      }
       renderCell={(row, key) => {
         switch (key) {
           case "employee":

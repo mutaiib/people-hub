@@ -10,16 +10,16 @@ type Props = {
   text?: string;
   /** Every message is a toast now, whatever the tone. Callers and the approval notice's tests still pass it. */
   tone: "success" | "neutral";
-  /** One "Undo" button. It posts `fields` to `action`. */
-  undo?: { label: string; action: (formData: FormData) => void | Promise<void>; fields: Record<string, string> };
+  /** One "Undo" button. It posts `fields` to `action`; a list posts one value for each item. */
+  undo?: { label: string; action: (formData: FormData) => void | Promise<void>; fields: Record<string, string | string[]> };
 };
 
 function UndoForm({ undo }: { undo: NonNullable<Props["undo"]> }) {
   return (
     <form action={undo.action}>
-      {Object.entries(undo.fields).map(([name, value]) => (
-        <input key={name} type="hidden" name={name} value={value} />
-      ))}
+      {Object.entries(undo.fields).flatMap(([name, value]) =>
+        (Array.isArray(value) ? value : [value]).map((item) => <input key={`${name}-${item}`} type="hidden" name={name} value={item} />),
+      )}
       <Button type="submit" label={undo.label} variant="ghost" size="sm" />
     </form>
   );

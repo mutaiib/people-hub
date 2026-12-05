@@ -6,6 +6,7 @@ import {
   approveSelectedAction,
   rejectLeaveAction,
   undoApprovalAction,
+  undoSelectedAction,
 } from "@/app/(app)/approvals/actions";
 import type { Grant } from "@/lib/auth/guard";
 import { APPROVE_SELECTED_MAX } from "@/lib/domain/approval-list";
@@ -523,5 +524,130 @@ describe("approveSelectedAction", () => {
 
     expect(mocks.approveLeave).not.toHaveBeenCalled();
     expect(mocks.redirect).toHaveBeenCalledWith("/approvals?notice=selected_refused&why=none_chosen");
+  });
+});
+
+// Undo after Approve selected (006 Story 12 check 8; LV-5; task T158). The notice's Undo posts each
+// approved request id as `request`. Each id goes through leaveRequestTarget() and authorize() for
+// leave.undo_approve on its own, then the existing undoApproval once with that grant: its own rule
+// (only the approver, only before the leave starts), transaction and activity_log row, exactly as a
+// single Undo. One that can't be undone stays approved and is named with its reason; it never stops
+// the others.
+describe("undoSelectedAction", () => {
+  const IDS = [
+    "7b1d3f5a-9c2e-4d6f-8a0b-1c3e5a7b9d21",
+    "7b1d3f5a-9c2e-4d6f-8a0b-1c3e5a7b9d22",
+    "7b1d3f5a-9c2e-4d6f-8a0b-1c3e5a7b9d23",
+  ];
+
+  function posted(...ids: string[]): FormData {
+    const data = new FormData();
+    for (const id of ids) data.append("request", id);
+    return data;
+  }
+
+  const grantFor = (requestId: string) => ({ standIn: requestId }) as unknown as Grant;
+  const targetFor = (requestId: string) => ({ kind: "leave_request", requestId, employeeId: SARA_ID, managerId: "arjun" });
+
+  function landing(): { path: string; show: string | null; notice: string | null; undone: string[]; kept: string[] } {
+    const url = new URL(mocks.redirect.mock.calls.at(-1)?.[0] as string, "http://x");
+    const list = (name: string) => (url.searchParams.get(name) ?? "").split(",").filter(Boolean);
+    return { path: url.pathname, show: url.searchParams.get("show"), notice: url.searchParams.get("notice"), undone: list("undone"), kept: list("kept") };
+  }
+
+  beforeEach(() => {
+    mocks.leaveRequestTarget.mockImplementation(async (id: string) => (IDS.includes(id) ? targetFor(id) : null));
+    mocks.authorize.mockImplementation(async (_action: string, target: { requestId: string }) => ({ ok: true, grant: grantFor(target.requestId) }));
+    mocks.undoApproval.mockImplementation(async (grant: { standIn: string }) => ({ ok: true, requestId: grant.standIn }));
+  });
+
+  it("asks the guard for leave.undo_approve once per request, then undoes each once with its own grant and today", async () => {
+    await undoSelectedAction("approvals", posted(IDS[0], IDS[1]));
+
+    expect(mocks.authorize.mock.calls).toEqual([IDS[0], IDS[1]].map((id) => ["leave.undo_approve", targetFor(id)]));
+    expect(mocks.undoApproval.mock.calls).toEqual([IDS[0], IDS[1]].map((id) => [grantFor(id), expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)]));
+    for (let i = 0; i < 2; i += 1) {
+      expect(mocks.authorize.mock.invocationCallOrder[i]).toBeLessThan(mocks.undoApproval.mock.invocationCallOrder[i]);
+    }
+    expect(mocks.approveLeave).not.toHaveBeenCalled();
+  });
+
+  it("lands back on the list it came from, naming the ids undone", async () => {
+    await undoSelectedAction("approvals", posted(IDS[0], IDS[1]));
+    expect(landing()).toEqual({ path: "/approvals", show: null, notice: "selected_undone", undone: [IDS[0], IDS[1]], kept: [] });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
+
+    await undoSelectedAction("approvals_all", posted(IDS[0]));
+    expect(landing()).toMatchObject({ path: "/approvals", show: "all", notice: "selected_undone" });
+
+    await undoSelectedAction("https://example.com", posted(IDS[0]));
+    expect(landing()).toMatchObject({ path: "/approvals", show: null });
+  });
+
+  it.each([
+    ["the leave has started", "undo_leave_started"],
+    ["someone else approved it", "not_your_approval"],
+    ["HR recorded it", "undo_recorded_leave"],
+    ["it is no longer approved", "not_approved"],
+  ])("one the rule refuses (%s) stays approved and is named; the others are still undone", async (_name, reason) => {
+    mocks.undoApproval.mockImplementation(async (grant: { standIn: string }) =>
+      grant.standIn === IDS[1] ? { ok: false, fieldErrors: {}, formError: reason } : { ok: true, requestId: grant.standIn },
+    );
+
+    await undoSelectedAction("approvals", posted(IDS[0], IDS[1], IDS[2]));
+
+    expect(mocks.undoApproval).toHaveBeenCalledTimes(3);
+    expect(landing()).toMatchObject({ notice: "selected_undone", undone: [IDS[0], IDS[2]], kept: [`${IDS[1]}.${reason}`] });
+  });
+
+  it("one the guard refuses is not undone, and the others still are", async () => {
+    mocks.authorize.mockImplementation(async (_action: string, target: { requestId: string }) =>
+      target.requestId === IDS[0] ? { ok: false } : { ok: true, grant: grantFor(target.requestId) },
+    );
+
+    await undoSelectedAction("approvals", posted(IDS[0], IDS[1]));
+
+    expect(mocks.undoApproval.mock.calls.map(([grant]) => grant)).toEqual([grantFor(IDS[1])]);
+    expect(landing()).toMatchObject({ undone: [IDS[1]], kept: [`${IDS[0]}.no_access`] });
+  });
+
+  it("one that fails on the database stays approved, says it failed, and the rest go on", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.undoApproval.mockImplementation(async (grant: { standIn: string }) => {
+      if (grant.standIn === IDS[0]) throw new Error("connection lost");
+      return { ok: true, requestId: grant.standIn };
+    });
+
+    await undoSelectedAction("approvals", posted(IDS[0], IDS[1]));
+
+    expect(landing()).toMatchObject({ undone: [IDS[1]], kept: [`${IDS[0]}.failed`] });
+    quiet.mockRestore();
+  });
+
+  it("drops repeats and ids that are not there; nothing is asked about those", async () => {
+    await undoSelectedAction("approvals", posted(IDS[0], IDS[0], "not-a-request", IDS[1]));
+
+    expect(mocks.authorize).toHaveBeenCalledTimes(2);
+    expect(landing()).toMatchObject({ undone: [IDS[0], IDS[1]], kept: [] });
+  });
+
+  it("when none is undone, nothing is revalidated", async () => {
+    mocks.undoApproval.mockResolvedValue({ ok: false, fieldErrors: {}, formError: "undo_leave_started" });
+
+    await undoSelectedAction("approvals", posted(IDS[0]));
+
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+    expect(landing()).toMatchObject({ undone: [], kept: [`${IDS[0]}.undo_leave_started`] });
+  });
+
+  it(`more than ${APPROVE_SELECTED_MAX} ids, nothing posted, or not a FormData: nothing is asked or undone`, async () => {
+    const many = Array.from({ length: 51 }, (_, i) => `7b1d3f5a-9c2e-4d6f-8a0b-${String(i).padStart(12, "0")}`);
+    await undoSelectedAction("approvals", posted(...many));
+    await undoSelectedAction("approvals", posted());
+    await undoSelectedAction("approvals", { request: IDS[0] } as unknown as FormData);
+
+    expect(mocks.leaveRequestTarget).not.toHaveBeenCalled();
+    expect(mocks.undoApproval).not.toHaveBeenCalled();
+    for (const [address] of mocks.redirect.mock.calls) expect(address).toBe("/approvals?notice=undo_refused&why=not_found");
   });
 });

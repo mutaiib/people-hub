@@ -43,7 +43,10 @@ body {
 }
 
 /* Calendar marks (components/ui/date-field.tsx): weekends dimmed, holidays and booked days get a dot. */
-button[data-date][data-ph-mark~="weekend"] { opacity: 0.55; }
+/* A day that can't be picked keeps the calendar's own disabled look, weekend or not. */
+button[data-date][data-ph-mark~="weekend"]:not([aria-disabled="true"]) { opacity: 0.55; }
+/* An end date past the days left (006 Story 12 check 9): struck through, and its title says why. */
+button[data-date][data-ph-mark~="limit"] { text-decoration: line-through; }
 button[data-date][data-ph-mark~="holiday"],
 button[data-date][data-ph-mark~="booked"] { position: relative; }
 button[data-date][data-ph-mark~="holiday"]::after,
