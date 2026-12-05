@@ -66,14 +66,13 @@ export function RequestTable(props: Props) {
       rows={requests}
       rowKey={(request) => request.id}
       actionLabel={LABELS.actions}
-      // On a phone: the leave type with its status at the right, then the dates and days, the reason
+      // On a phone: the leave type with its status at the right, then the dates and days
       // and who decides, in quiet lines; no labels (Story 12 check 11).
       phone={{
         end: (request) => <StatusBadge kind="request" status={request.status} />,
         line: (request) => (
           <VStack gap={0}>
             <DateText start={request.startDate} end={request.endDate} halfDay={request.halfDay} today={today} note={formatDays(request.workingDays)} />
-            {request.reason ? <Text type="supporting">{request.reason}</Text> : null}
             <DecisionLines request={request} waitingFor={waitingFor} />
           </VStack>
         ),

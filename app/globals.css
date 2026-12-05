@@ -507,6 +507,11 @@ form .astryx-field [data-variant="detached"][data-type] {
   }
   /* A row of switch segments or tabs that doesn't fit scrolls sideways in its own row. */
   .ph-switch, .astryx-tab-strip { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  /* Tabs sit closer on a phone, so My leave's four (Waiting, Coming, Past, Calendar) fit at 360 px. */
+  .astryx-tab { padding-inline: 0.3125rem !important; }
+  /* Balance cards two to a row, so four leave types take one screen, not two. */
+  .ph-balance-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 0.75rem !important; }
+  .ph-balance-grid > * { padding: 0.875rem !important; }
   /* Long names and emails break at a sensible point instead of running out of their box. */
   #astryx-app-shell-main :is(p, dd, td, h1, h2, h3, a) { overflow-wrap: anywhere; }
 }

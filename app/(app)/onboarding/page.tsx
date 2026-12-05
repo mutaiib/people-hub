@@ -138,7 +138,8 @@ export default async function OnboardingPage({
                   { value: "overdue", label: ONBOARDING_TEXT.showOverdue, count: overdueCount },
                 ]}
               />
-              <NewHiresPager page={page} pageSize={PAGE_SIZE} totalItems={filtered.length} />
+              {/* No pager when every new hire fits on one page; it is judged on All, so the Overdue switch moves nothing. */}
+              {newHires.length > PAGE_SIZE ? <NewHiresPager page={page} pageSize={PAGE_SIZE} totalItems={filtered.length} /> : null}
             </div>
           ) : null}
           <NewHiresTable
