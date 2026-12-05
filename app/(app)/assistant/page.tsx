@@ -45,7 +45,8 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
             </div>
           </SectionCard>
         ) : null}
-        <AskPanel ask={askAction} loadQuestionsLeft={questionsLeftAction} />
+        {/* No pet shows here, so small talk is Biscuit with no animal sound (Story 12 check 37). */}
+        <AskPanel ask={askAction} loadQuestionsLeft={questionsLeftAction} look="off" />
       </div>
     </Page>
   );

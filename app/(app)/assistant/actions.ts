@@ -5,6 +5,7 @@
 // from the question. They redirect nowhere, revalidate nothing and write nothing.
 
 import { questionErrorText, fixedReplyText, HELP_EXAMPLES, HELP_REPLY, limitedText, outOfCreditsText, sourceLine } from "@/components/assistant/text";
+import { lookFromRequest, petVoiceFor } from "@/components/shell/pet-look";
 import { formatTimeOfDay } from "@/components/ui/format";
 import { getAssistantClient } from "@/lib/assistant/client";
 import { creditsMemory, watchCredits } from "@/lib/assistant/credits";
@@ -22,8 +23,12 @@ import { todayInZone } from "@/lib/domain/dates";
 /** The AI account has run out of credits (owner, 5 Dec 2026; contracts/assistant.md §9d). */
 const OUT_OF_CREDITS = { status: "out_of_credits", text: outOfCreditsText, next: ["my_leave"] } as const satisfies ChatResult;
 
-/** One question from the signed-in person, answered only from their own sources. */
-export async function askAction(question: string): Promise<ChatResult> {
+/**
+ * One question from the signed-in person, answered only from their own sources. `look` is the pet's
+ * look on this device (006 Story 12 check 37): it picks only the words of small talk, never who is
+ * asking, what is read or what is allowed. Anything not on the list of looks is Orange.
+ */
+export async function askAction(question: string, look?: string): Promise<ChatResult> {
   // Steps 1 and 5 call the guard, which sends a signed-out visitor to the sign-in page by
   // throwing. So no guard call sits inside the try below: that redirect must reach Next.js.
 
@@ -44,7 +49,8 @@ export async function askAction(question: string): Promise<ChatResult> {
   if (talk === "help") return { status: "fixed", text: HELP_REPLY, examples: HELP_EXAMPLES };
   if (talk !== null) {
     const firstName = gate.user.fullName.trim().split(/\s+/)[0] ?? "";
-    const fallback = { status: "fixed" as const, text: smallTalkReply(talk, firstName) };
+    const voice = petVoiceFor(lookFromRequest(look));
+    const fallback = { status: "fixed" as const, text: smallTalkReply(talk, firstName, voice) };
     const chatClient = getAssistantClient();
     if (chatClient === null) return fallback;
     // Out of credits a moment ago: the friendly fixed line at once, without the AI (owner, 5 Dec 2026).
@@ -53,7 +59,7 @@ export async function askAction(question: string): Promise<ChatResult> {
     const ownName = gate.user.fullName.trim().toLowerCase();
     const otherNames = (await listEmployeeNames(gate.grant)).filter((name) => name.trim().toLowerCase() !== ownName);
     const watched = watchCredits(chatClient);
-    const line = await smallTalkChat(watched.client, checked.question, firstName, otherNames);
+    const line = await smallTalkChat(watched.client, checked.question, firstName, otherNames, voice);
     if (watched.ranOut()) noteOutOfCredits();
     return line === null ? fallback : { status: "fixed", text: line };
   }

@@ -3,6 +3,7 @@
 import type { ChatResult } from "@/lib/domain/chat-result";
 
 import { InlineBanner } from "@/components/ui/banner";
+import type { PetLook } from "@/components/shell/pet-look";
 import { formatClockTime } from "@/components/ui/format";
 import { Button } from "@astryxdesign/core/Button";
 import {
@@ -71,9 +72,10 @@ export function AskPanel({
   isBubble = false,
   onNavigate,
   name = ASSISTANT_TEXT.petName,
+  look,
   frameClassName = "mx-auto flex h-[calc(100dvh-220px)] min-h-[420px] w-full max-w-[760px] flex-col",
 }: {
-  ask: (question: string) => Promise<ChatResult>;
+  ask: (question: string, look: PetLook) => Promise<ChatResult>;
   /** Reads how many questions are left this hour, for the line under the box (006 Story 12 check 3). */
   loadQuestionsLeft?: () => Promise<QuestionsLeft | null>;
   /** False while Biscuit's bubble is closed: the count is read again each time it opens. */
@@ -90,6 +92,8 @@ export function AskPanel({
   onNavigate?: () => void;
   /** The pet's name on its messages and in its box: Orange as Orange (006 Story 12 check 37). */
   name?: string;
+  /** The look the pet shows, sent with each question so small talk uses its voice (check 37). */
+  look: PetLook;
   /** The box around the chat: the page's height by default, the side panel's in the pet's panel. */
   frameClassName?: string;
 }) {
@@ -147,7 +151,7 @@ export function AskPanel({
     lastSent.current = checked.question;
     setQuestion("");
     const at = sentAt();
-    const result = await replyInTime(ask, checked.question);
+    const result = await replyInTime(() => ask(checked.question, look));
     setIsWaiting(false);
     onBusyChange?.(false);
     onResult?.(result.status);
@@ -431,14 +435,11 @@ function WordFade({ text, end }: { text: string; end?: React.ReactNode }) {
 }
 
 /** The action's reply. A thrown error, or no reply in time, counts as "unavailable". */
-function replyInTime(
-  ask: (question: string) => Promise<ChatResult>,
-  question: string,
-): Promise<ChatResult> {
+function replyInTime(ask: () => Promise<ChatResult>): Promise<ChatResult> {
   return new Promise((resolve) => {
     const unavailable = () => resolve({ status: "unavailable" });
     const timer = setTimeout(unavailable, GIVE_UP_MS);
-    ask(question)
+    ask()
       .then(resolve, unavailable)
       .finally(() => clearTimeout(timer));
   });
