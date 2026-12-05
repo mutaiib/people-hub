@@ -4,6 +4,7 @@ import { Divider } from "@astryxdesign/core/Divider";
 import { SideNav, SideNavHeading } from "@astryxdesign/core/SideNav";
 import { VStack } from "@astryxdesign/core/VStack";
 import { TopLoader } from "@/components/shell/top-loader";
+import { BottomNav } from "@/components/shell/bottom-nav";
 import { Menu, type MenuGroup } from "@/components/shell/menu";
 import { PersonBadge } from "@/components/shell/person-badge";
 import type { Section } from "@/lib/domain/sections";
@@ -72,6 +73,7 @@ export function Shell({
     >
       <TopLoader />
       {children}
+      <BottomNav sections={sections} role={role} />
     </AppShell>
   );
 }
