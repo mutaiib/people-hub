@@ -416,6 +416,13 @@ earlier the same day.
     "+ N more". Each row's dates read in the main text colour, and Approve and Reject name the
     person and the dates ("Approve Sara Khan's leave, Thu 10 – Fri 11 Dec"). Approvals keeps oldest
     first (003 FR-016). (LV-5)
+13. Company holidays show on every month calendar (Home, My leave, Approvals, a person's leave)
+    with the holiday's name, and on Home's small month a grey bar with a key (Off, Waiting, Holiday).
+14. A month's count on one person's calendar counts only approved days as off: "3 days off · 2
+    waiting". Waiting days use the dashed style (a light bar on Home), never colour alone.
+15. Following a next-step link in Biscuit's chat shrinks the chat back to Biscuit and keeps the
+    conversation. Home's My tasks keeps its "For" and "Due" columns at fixed widths. My team shows
+    "Starts Mon 14 Dec" for someone whose join date is still ahead.
 
 Throughout Story 12: prevent the mistake rather than refuse it. An action that commits several
 things, or is hard to undo, asks first or offers Undo, and a disabled button says why, next to it.

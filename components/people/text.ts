@@ -317,6 +317,8 @@ export const MY_TEAM_TEXT = {
   caption: "Team today",
   columns: { name: "Name", jobTitle: "Job title", today: "Status", nextLeave: "Next leave" },
   offNow: "Off now",
+  /** A report whose join date is still ahead: "Starts Mon 14 Dec". */
+  starts: (date: string) => `Starts ${date}`,
   /** Marks a next leave that still waits for a decision (Story 11 check 4). */
   waiting: "waiting",
   halfDay: "half day",

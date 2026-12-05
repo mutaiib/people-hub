@@ -116,8 +116,8 @@ function queueArjunsTeam() {
     },
   ]);
   fake.queueRows("where manager_id", [
-    { id: KABIR_ID, fullName: "Kabir Das", jobTitle: "Engineer", status: "onboarding" },
-    { id: SARA_ID, fullName: "Sara Khan", jobTitle: "Senior Engineer", status: "active" },
+    { id: KABIR_ID, fullName: "Kabir Das", jobTitle: "Engineer", status: "onboarding", joinDate: "2026-12-01" },
+    { id: SARA_ID, fullName: "Sara Khan", jobTitle: "Senior Engineer", status: "active", joinDate: "2024-01-16" },
   ]);
   fake.queueRows("join leave_requests", [{ id: KABIR_ID }]);
 }
@@ -146,6 +146,13 @@ describe("a /my-team request (006 Story 8)", () => {
 });
 
 describe("readMyTeam", () => {
+  it("gives a report whose join date is ahead a startsOn date (006 Story 12 check 13)", async () => {
+    signedInAs(arjun);
+    queueArjunsTeam();
+    const team = await readMyTeam(await myTeamGrant(), "2026-11-30");
+    expect(team.map((member) => member.startsOn)).toEqual(["2026-12-01", null]);
+  });
+
   it("gives the asker's own direct reports, each Working or On leave today", async () => {
     signedInAs(arjun);
     queueArjunsTeam();
@@ -153,8 +160,8 @@ describe("readMyTeam", () => {
     const team = await readMyTeam(await myTeamGrant(), TODAY);
 
     expect(team).toEqual([
-      { id: KABIR_ID, fullName: "Kabir Das", jobTitle: "Engineer", status: "onboarding", today: "on_leave", nextLeave: null },
-      { id: SARA_ID, fullName: "Sara Khan", jobTitle: "Senior Engineer", status: "active", today: "working", nextLeave: null },
+      { id: KABIR_ID, fullName: "Kabir Das", jobTitle: "Engineer", status: "onboarding", today: "on_leave", startsOn: null, nextLeave: null },
+      { id: SARA_ID, fullName: "Sara Khan", jobTitle: "Senior Engineer", status: "active", today: "working", startsOn: null, nextLeave: null },
     ]);
   });
 

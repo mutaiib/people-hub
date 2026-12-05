@@ -69,6 +69,7 @@ export function AskPanel({
   onResult,
   greeting,
   isBubble = false,
+  onNavigate,
   frameClassName = "mx-auto flex h-[calc(100dvh-220px)] min-h-[420px] w-full max-w-[760px] flex-col",
 }: {
   ask: (question: string) => Promise<AskResult>;
@@ -84,6 +85,8 @@ export function AskPanel({
   greeting?: string;
   /** In Biscuit's chat bubble: message styles, a word fade on answers and times on hover. */
   isBubble?: boolean;
+  /** Told when a next-step link is followed: Biscuit then shrinks back to the corner and keeps the chat. */
+  onNavigate?: () => void;
   /** The box around the chat: the page's height by default, the side panel's in the pet's panel. */
   frameClassName?: string;
 }) {
@@ -316,6 +319,7 @@ export function AskPanel({
                               key={step}
                               variant="secondary"
                               href={NEXT_STEP_LINKS[step].href}
+                              onClick={onNavigate}
                               label={NEXT_STEP_LINKS[step].open}
                             >
                               {NEXT_STEP_LINKS[step].label}

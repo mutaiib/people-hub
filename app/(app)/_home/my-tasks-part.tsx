@@ -53,8 +53,9 @@ export function MyTasksPart({ tasks, selected }: { tasks: Task[]; selected?: str
         caption={MY_TASKS_TEXT.caption}
         columns={[
           { key: "task", label: columns.task, isMain: true },
-          ...(allOwn ? [] : [{ key: "for", label: columns.for }]),
-          { key: "due", label: columns.due },
+          // Fixed widths for the two side columns, so This week and Next week lay out the same (no layout shift).
+          ...(allOwn ? [] : [{ key: "for", label: columns.for, width: "28%" }]),
+          { key: "due", label: columns.due, width: allOwn ? "40%" : "32%" },
         ]}
         rows={rows.slice(0, SHOWN)}
         rowKey={(task) => task.taskId}

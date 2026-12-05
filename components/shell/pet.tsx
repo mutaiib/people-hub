@@ -880,6 +880,7 @@ export function Pet({ firstName }: { firstName: string }) {
           onResult={onResult}
           greeting={petChatHello(firstName)}
           isBubble
+          onNavigate={() => close("minimise")}
           frameClassName="flex min-h-0 w-full flex-1 flex-col"
         />
       </dialog>

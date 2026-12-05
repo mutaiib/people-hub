@@ -568,4 +568,6 @@ vitest, lint and the production build pass; `npm run eval:smoke` passes if any p
 - [ ] T161 [US12] Calmer phone cards: one main fact and one action each (check 11).
 - [ ] T162 Every claim in the build email is true, with evidence: each write and its activity_log row in one transaction (with a test), prompts tested against the fixed eval set before each change (with a guard), each open PRD decision traced to a spec line. Eval part done: `evals/last-run.json` and its guard test (contracts/evals.md §10).
 - [x] T163 [US12] No link changes data or settings: drop `?pet=` and the reset deep link (`?step=reset`), add `app/robots.ts` disallowing all, keep the Biscuit lab dev-only (check 12).
+- [x] T180 [US12] Holidays named on every month calendar (read for the month with the page's own grant); Home's month key; "3 days off · 2 waiting" count (checks 13, 14).
+- [x] T181 [US12] Next-step links shrink Biscuit's chat; My tasks side columns fixed width; My team "Starts <date>" (check 15).
 - [x] T164 [US12] Home's "Waiting for your approval" lists the soonest leave first; Approve and Reject name the person and dates (check 13). Approvals keeps 003 FR-016's order.
