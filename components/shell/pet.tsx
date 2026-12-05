@@ -30,6 +30,8 @@ import { blinkDelay, initialPetState, isDoubleBlink, isSuccessMessage, lookTowar
 
 const GREETED_KEY = "ph-pet-greeted";
 const GREETING_MS = 4_000;
+/** After a wake, the hover set waits this long, so the stretch is not lost under it. */
+const WAKE_CALM_MS = 1_400;
 /** The bubble's closing spring; with reduced motion it closes at once. */
 const CLOSE_MS = 180;
 /** The pointer counts as near inside this many px of the orb's middle. */
@@ -134,6 +136,7 @@ export function Pet({ firstName }: { firstName: string }) {
   const isAway = useSyncExternalStore(subscribeAway, readAway, () => false);
   const zzz = useRef<HTMLButtonElement>(null);
   const focusAfterMove = useRef(false);
+  const wokeAt = useRef(0);
   const orb = useRef<HTMLButtonElement>(null);
   const bubble = useRef<HTMLDialogElement>(null);
   const lastWoof = useRef(0);
@@ -556,9 +559,25 @@ export function Pet({ firstName }: { firstName: string }) {
       timer = window.setTimeout(blink, blinkDelay(Math.random()));
     };
     timer = window.setTimeout(blink, blinkDelay(Math.random()));
+    // Small glances at rest, at random times so no pattern shows: the shine darts to one of four
+    // places, holds, and comes back (CSS data-glance).
+    let glance = 0;
+    let back = 0;
+    const dog = orb.current;
+    const look = () => {
+      if (dog) {
+        dog.dataset.glance = String(1 + Math.floor(Math.random() * 4));
+        back = window.setTimeout(() => delete dog.dataset.glance, 500 + Math.random() * 900);
+      }
+      glance = window.setTimeout(look, 2_500 + Math.random() * 4_500);
+    };
+    glance = window.setTimeout(look, 1_500 + Math.random() * 3_000);
     return () => {
       window.clearTimeout(timer);
       window.clearTimeout(second);
+      window.clearTimeout(glance);
+      window.clearTimeout(back);
+      if (dog) delete dog.dataset.glance;
     };
   }, [isStill, isHidden]);
 
@@ -656,6 +675,8 @@ export function Pet({ firstName }: { firstName: string }) {
   /** The hover set: woof or hi, squint, wag, bounce, hearts; a wave after a long hover. */
   function startHover() {
     const dog = orb.current;
+    // Just woken under the pointer: the stretch plays alone first.
+    if (Date.now() - wokeAt.current < WAKE_CALM_MS) return;
     woof();
     if (!dog || isStill || isOpen || dog.dataset.hover) return;
     dog.dataset.hover = "true";
@@ -807,12 +828,16 @@ export function Pet({ firstName }: { firstName: string }) {
     window.clearTimeout(pendingOpen.current);
     // Focus follows only a keyboard user; a mouse or a finger leaves it where it was.
     focusAfterMove.current = Boolean(orb.current?.matches(":focus-visible"));
+    // Sink just past the bottom edge from wherever it sits, so the move is all on screen.
+    const box = spot.current?.getBoundingClientRect();
+    if (box) spot.current?.style.setProperty("--pet-drop", `${Math.round(window.innerHeight - box.top + 24)}px`);
     saveAway(true);
   }
 
   /** The zzz: it pops back to the same spot with a little stretch. */
   function wake() {
     focusAfterMove.current = Boolean(zzz.current?.matches(":focus-visible"));
+    wokeAt.current = Date.now();
     saveAway(false);
   }
 
