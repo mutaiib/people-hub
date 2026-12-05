@@ -3,10 +3,10 @@ import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { Grid } from "@astryxdesign/core/Grid";
 import { HStack } from "@astryxdesign/core/HStack";
 import { InfoTip } from "@astryxdesign/core/InfoTip";
-import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { BALANCE_TEXT, LABELS } from "@/components/leave/text";
+import { LeaveMeter } from "@/components/ui/leave-meter";
 import {
   formatDays,
   formatNumber,
@@ -14,14 +14,13 @@ import {
 } from "@/components/ui/format";
 import type { Card as Balance, DaysGiven } from "@/lib/domain/leave-balance";
 
-/** One compact card per leave type: the days left, a bar of the days taken, and one grey line. */
+/** One compact card per leave type: the days left, a meter of the days left, waiting and used, and one grey line. */
 export function BalanceCards({ cards }: { cards: Balance[] }) {
   if (cards.length === 0) return <Text as="p">{BALANCE_TEXT.noTypes}</Text>;
 
   return (
     <Grid columns={{ minWidth: 200 }} gap={3}>
       {cards.map((card) => {
-        const taken = card.used + card.pending;
         return (
           <Card key={card.leaveTypeId} padding={3}>
             <VStack gap={1}>
@@ -44,13 +43,7 @@ export function BalanceCards({ cards }: { cards: Balance[] }) {
                 {BALANCE_TEXT.ofLine(card.allocated, card.pending)}
               </Text>
               {card.allocated !== null && card.allocated > 0 ? (
-                <ProgressBar
-                  label={`${card.name}: ${formatNumber(taken)} of ${formatNumber(card.allocated)}`}
-                  isLabelHidden
-                  value={Math.min(taken, card.allocated)}
-                  max={card.allocated}
-                  variant="neutral"
-                />
+                <LeaveMeter name={card.name} allocated={card.allocated} used={card.used} pending={card.pending} />
               ) : null}
               {card.requests.length > 0 ? (
                 <Collapsible
