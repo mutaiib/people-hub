@@ -519,8 +519,8 @@ earlier the same day.
 36. Quiet motion (owner, 5 Dec 2026), within check 6: on arriving at a page, its cards rise into
     place once, one after another, quickly; a change of view on the same page doesn't replay it.
     Notices slide in, counts in tabs and switches roll to the new number, rows and cards ease
-    their hover colour, and the confirms slide up from the bottom of a phone as the other dialogs
-    do. Picking a choice never shifts a label, even by a pixel. Every move is a fade or a slide,
+    their hover colour, and the confirms on a phone fade in with a short rise from the bottom, as the
+    other dialogs do. Picking a choice never shifts a label, even by a pixel. Every move is a fade or a slide,
     and all of it is off with animations off or reduced motion.
 
 Throughout Story 12: prevent the mistake rather than refuse it. An action that commits several

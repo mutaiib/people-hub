@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { playCountIn } from "@/components/ui/animated-count";
 import { withoutOneTime } from "@/components/ui/one-time";
 import { useViewChange } from "@/components/ui/view-change";
 
@@ -52,6 +53,19 @@ export function Switch({ label, param, defaultValue, value, choices, size = "md"
     setPicked(value);
   }
 
+  // A count that changes (after an approval, say) eases its label in, like every count (check 36).
+  const box = useRef<HTMLDivElement>(null);
+  const counts = useRef(new Map(choices.map((choice) => [choice.value, choice.count])));
+  useEffect(() => {
+    for (const choice of choices) {
+      const before = counts.current.get(choice.value);
+      if (before !== undefined && choice.count !== undefined && before !== choice.count) {
+        playCountIn(box.current?.querySelector(`[data-value="${CSS.escape(choice.value)}"] [data-astryx-segment-title]`) ?? null);
+      }
+      counts.current.set(choice.value, choice.count);
+    }
+  }, [choices]);
+
   const go = (next: string) => {
     setPicked(next);
     if (onPick) {
@@ -67,7 +81,7 @@ export function Switch({ label, param, defaultValue, value, choices, size = "md"
   };
 
   return (
-    <div className="ph-switch">
+    <div ref={box} className="ph-switch">
       <SegmentedControl label={label} size={size} value={picked} onChange={go}>
         {choices.map((choice) => (
           <SegmentedControlItem
