@@ -268,7 +268,13 @@ earlier the same day.
     step back shows. On a profile, its actions read as buttons at full strength (one primary),
     and avatars are large enough to recognise: large in a profile header, medium in lists.
     (owner, 5 Dec 2026: "add breadcrumbs… the buttons look a little duller in profile and avatars
-    are small") (LV-1, LV-5, LV-7, DA-1; owner, 5 Dec 2026: "like My leave, we
+    are small")
+35. Given a page with main sections (Leave settings: Leave types, Allocations, Holidays; a person:
+    Profile, Leave, History), then tabs separate them, kept in the page address; the small
+    segmented switch is only for views and filters inside a section (Week | Month, For you | All
+    waiting). Given an approval, then **Approve** is one button with its note attached: pressing it
+    approves in one click, and its attached menu offers "Approve with a note". Given HR's Record
+    leave form, then its fields sit together with no large empty gap. (owner, 5 Dec 2026) (LV-1, LV-5, LV-7, DA-1; owner, 5 Dec 2026: "like My leave, we
     can have a calendar view and a default one")
 
 ## Rules
