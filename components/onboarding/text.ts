@@ -162,6 +162,12 @@ export const CHECKLIST_TEXT = {
   markDoneLabel: (title: string) => `Mark '${title}' as done`,
   /** The highlight above the steps: the next task (check 39). */
   next: "Next",
+  /** The Next card when the task is the viewer's own to do (006 Story 12 check 18). */
+  nextForYou: "Next for you",
+  /** The owner chip on the new hire's own list. */
+  you: "You",
+  /** A grey tick the viewer can't press: "Arjun Mehta ticks this". */
+  ticksThis: (who: string) => `${who} ticks this`,
   /** The Next card's button when the task is done somewhere else in the app. */
   goToTask: "Go to task",
   /** The fold that holds the done tasks: "Done · 5". */

@@ -42,6 +42,11 @@ type Props<T extends Task> = {
   taskHref?: (task: T) => string | undefined;
   /** The last task was just done (`?notice=all_done`): the ring gives a small burst, once. */
   celebrate?: boolean;
+  /**
+   * Who ticks each task, by name (006 Story 12 check 18): the new hire ("You" on their own list) and
+   * their manager. Without it the chip says the role.
+   */
+  people?: { newHire: string; manager: string | null; isOwn: boolean };
 };
 
 const OWNER_ICONS: Record<OnboardingOwner, AppIconName> = {
@@ -65,6 +70,7 @@ export function Checklist<T extends Task>({
   renderAction,
   taskHref,
   celebrate = false,
+  people,
 }: Props<T>) {
   if (tasks.length === 0) return <EmptyList title={emptyText} icon="checklist" />;
 
@@ -72,13 +78,15 @@ export function Checklist<T extends Task>({
   const todo = tasks.filter((task) => task.doneBy === null);
   const done = tasks.filter((task) => task.doneBy !== null);
 
-  // The next task: the first open one the viewer can act on, else the earliest open one.
+  // The next task: the viewer's own, overdue first, then the earliest due (Story 12 check 18);
+  // when the viewer can't act on any, the earliest open one.
   const actions = new Map(todo.map((task) => [task.id, renderAction?.(task) ?? null]));
-  const next =
-    todo.find((task) => taskHref?.(task) !== undefined || actions.get(task.id) !== null) ??
-    todo.find((task) => task.id === progress.nextTask?.id) ??
-    todo[0];
+  const mine = todo
+    .filter((task) => taskHref?.(task) !== undefined || actions.get(task.id) !== null)
+    .sort((a, b) => Number(b.overdue) - Number(a.overdue) || (a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : 0));
+  const next = mine[0] ?? todo.find((task) => task.id === progress.nextTask?.id) ?? todo[0];
   const rest = todo.filter((task) => task !== next);
+  const who = (owner: OnboardingOwner) => whoTicks(owner, people);
 
   return (
     <VStack gap={6}>
@@ -95,16 +103,16 @@ export function Checklist<T extends Task>({
             <li className="ph-step ph-step-next" style={{ "--i": 0 } as React.CSSProperties}>
               <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-5">
                 <div className="flex items-start gap-4">
-                  <span className="ph-tick-slot ph-tick-slot-next">{actions.get(next.id) ?? <QuietCircle />}</span>
+                  <span className="ph-tick-slot ph-tick-slot-next">{actions.get(next.id) ?? <QuietCircle who={who(next.owner)} />}</span>
                   <VStack gap={2}>
                     <Text type="supporting" weight="semibold" className="ph-next-label">
-                      {CHECKLIST_TEXT.next}
+                      {mine[0] === next ? CHECKLIST_TEXT.nextForYou : CHECKLIST_TEXT.next}
                     </Text>
                     {/* The button beside it carries the link, so the title is plain (each fact once). */}
                     <Text size="lg" weight="semibold">
                       {next.title}
                     </Text>
-                    <TaskMeta task={next} today={today} />
+                    <TaskMeta task={next} today={today} who={who(next.owner)} />
                   </VStack>
                 </div>
                 <span className="ph-next-action">
@@ -115,12 +123,12 @@ export function Checklist<T extends Task>({
             {rest.map((task, index) => (
               <li key={task.id} className="ph-step" style={{ "--i": index + 1 } as React.CSSProperties}>
                 <div className="flex items-start gap-4 px-5 py-4">
-                  <span className="ph-tick-slot">{actions.get(task.id) ?? <QuietCircle />}</span>
+                  <span className="ph-tick-slot">{actions.get(task.id) ?? <QuietCircle who={who(task.owner)} />}</span>
                   <VStack gap={1}>
                     <Text weight="medium">
                       <TaskTitle title={task.title} href={taskHref?.(task)} />
                     </Text>
-                    <TaskMeta task={task} today={today} />
+                    <TaskMeta task={task} today={today} who={who(task.owner)} />
                   </VStack>
                 </div>
               </li>
@@ -165,13 +173,20 @@ function NextAction({ href, action }: { href: string | undefined; action: ReactN
   return null;
 }
 
-/** Who the task is for, when it is due, and Overdue only when it is: one quiet line. */
-function TaskMeta({ task, today }: { task: Task; today: string }) {
+/** Who ticks a task: "You", the new hire's or the manager's name, else the team ("HR", "IT"). */
+function whoTicks(owner: OnboardingOwner, people: Props<Task>["people"]): string {
+  if (people && owner === "new_hire") return people.isOwn ? CHECKLIST_TEXT.you : people.newHire;
+  if (people?.manager && owner === "manager") return people.manager;
+  return ownerLabel(owner);
+}
+
+/** Who ticks the task, when it is due, and Overdue only when it is: one quiet line. */
+function TaskMeta({ task, today, who }: { task: Task; today: string; who: string }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <span className="ph-owner-chip">
         <AppIcon name={OWNER_ICONS[task.owner]} size="xsm" />
-        <Text type="supporting">{ownerLabel(task.owner)}</Text>
+        <Text type="supporting">{who}</Text>
       </span>
       <Text type="supporting" hasTabularNumbers>
         {task.overdue
@@ -183,12 +198,15 @@ function TaskMeta({ task, today }: { task: Task; today: string }) {
   );
 }
 
-/** A tick the viewer can't press: an empty circle, not a button. */
-function QuietCircle() {
+/** A tick the viewer can't press: an empty circle, not a button, that says who ticks it (check 18). */
+function QuietCircle({ who }: { who: string }) {
+  const label = CHECKLIST_TEXT.ticksThis(who);
   return (
-    <svg className="ph-quiet-circle" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
-      <circle cx="14" cy="14" r="12.5" />
-    </svg>
+    <span role="img" aria-label={label} title={label}>
+      <svg className="ph-quiet-circle" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
+        <circle cx="14" cy="14" r="12.5" />
+      </svg>
+    </span>
   );
 }
 

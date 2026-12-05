@@ -107,6 +107,7 @@ export default async function OnboardingPage({
             emptyText={CHECKLIST_TEXT.noTasksOnboarding}
             timeZone={timeZone}
             celebrate={one(params.notice) === "all_done"}
+            people={{ newHire: own.person.fullName, manager: own.person.managerName, isOwn: true }}
             taskHref={(task) => taskHref(task)}
             renderAction={
               own.person.status === "onboarding"

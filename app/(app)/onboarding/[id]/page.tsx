@@ -102,6 +102,7 @@ export default async function ChecklistPage({
         }
         timeZone={timeZone}
         celebrate={one(query.notice) === "all_done"}
+        people={{ newHire: person.fullName, manager: person.managerName, isOwn: own }}
         // The new hire's own contact and policy tasks link to where they are done (006 Story 10).
         taskHref={own ? (task) => taskHref(task) : undefined}
         renderAction={

@@ -105,7 +105,15 @@ describe("getMyChecklistProgress", () => {
     const progress = await getMyChecklistProgress(await viewGrant(kabir, KABIR_ID), TODAY);
 
     // The HR task is due first, but Kabir can't do it: his own next one is the earliest due of his.
-    expect(progress).toEqual({ done: 5, total: 8, nextTitle: "Add contact details" });
+    expect(progress).toEqual({ done: 5, total: 8, nextTitle: "Add contact details", nextOverdue: false });
+  });
+
+  it("says when the asker's next task is past its due date", async () => {
+    queueKabirsChecklist();
+
+    const progress = await getMyChecklistProgress(await viewGrant(kabir, KABIR_ID), "2026-12-10");
+
+    expect(progress).toMatchObject({ nextTitle: "Add contact details", nextOverdue: true });
   });
 
   it("reads only the asker's own checklist", async () => {
@@ -121,7 +129,7 @@ describe("getMyChecklistProgress", () => {
     fake.queueRows("from employees", [{ id: KABIR_ID, fullName: "Kabir Das", joinDate: "2026-12-01", status: "onboarding", managerId: ARJUN_ID }]);
     fake.queueRows("from onboarding_tasks", [task("Read the leave policy", "new_hire", 5, "2026-12-10", true), task("Order a badge", "hr", 4, "2026-12-08")]);
 
-    await expect(getMyChecklistProgress(await viewGrant(kabir, KABIR_ID), TODAY)).resolves.toEqual({ done: 1, total: 2, nextTitle: null });
+    await expect(getMyChecklistProgress(await viewGrant(kabir, KABIR_ID), TODAY)).resolves.toEqual({ done: 1, total: 2, nextTitle: null, nextOverdue: false });
   });
 
   it("no checklist: null, so Home shows no progress", async () => {
