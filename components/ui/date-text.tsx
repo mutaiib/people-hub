@@ -20,7 +20,7 @@ type Props = {
 /** The dates of a request or a task as "Wed 23 – Thu 24 Dec", with how far away they are under them. */
 export function DateText({ start, end, halfDay = false, today, relative = "when", note, inline = false }: Props) {
   const dates = end && end !== start ? formatShortRange(start, end, halfDay, today) : halfDay ? formatShortRange(start, start, true, today) : formatShortDate(start, today);
-  const when = relative === "none" ? "" : relative === "due" ? formatDue(end ?? start, today) : formatRelativeDay(start, today);
+  const when = relative === "none" ? "" : relative === "due" ? formatDue(end ?? start, today) : startWhen(start, today);
   const under = [note, when].filter(Boolean).join(" · ");
   if (!under) return <Text hasTabularNumbers>{dates}</Text>;
   if (inline) {
@@ -41,4 +41,14 @@ export function DateText({ start, end, halfDay = false, today, relative = "when"
       </Text>
     </VStack>
   );
+}
+
+/**
+ * When the leave starts, said as such ("starts in 3 days", "started 4 days ago"), so a request
+ * sent today for past days doesn't read as sent days ago (006 Story 12 check 23).
+ */
+export function startWhen(start: string, today: string): string {
+  const day = formatRelativeDay(start, today);
+  if (!day) return "";
+  return start < today ? `started ${day}` : `starts ${day}`;
 }

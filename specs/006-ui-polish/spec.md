@@ -428,15 +428,19 @@ earlier the same day.
 16. Given a form shows a problem under a field, then the problem clears as soon as that field is
     filled in, and the count under the buttons ("2 fields need attention") goes down with it. The
     problem line sits clear of the field's focus ring.
-17. Given a tablet (768 to 1100 px), then names, dates and statuses never break mid-word: lists
-    drop their lower-value columns (People: Manager and Department; Approvals: Sent) and the menu
-    takes less room. A name or title too long for its column ends in "…" and shows in full on hover
-    and focus. Phones (under 768 px) are check 7.
-18. Given a checklist, then "Next" is the first overdue open task, if there is one, before the
-    soonest due. The new hire's Home says when a task of theirs is overdue. A tick the person can't
-    press says who ticks it ("Arjun Mehta ticks this"), and the owner chip names that person.
+17. Given a tablet (768 to 1100 px), then names, dates and statuses never break mid-word: the menu
+    becomes a rail of icons (each keeps its name on hover and for screen readers), and lists drop
+    their lower-value columns (People: Department and Manager; Onboarding and Approvals: Manager).
+    A date stays whole; a range breaks only at its dash. A long name wraps between words in a list;
+    where it must stay on one line (Home's onboarding card) it ends in "…" and shows in full on
+    hover. Phones (under 768 px) are check 7.
+18. Given a checklist, then "Next for you" is the viewer's own open task, overdue first, then the
+    soonest due (when they have none, "Next" is the soonest due). The new hire's Home says when
+    their next task is overdue. A tick the person can't press says who ticks it ("Arjun Mehta ticks
+    this"), and the owner chip names that person ("You" on the new hire's own list; HR and IT stay
+    teams).
 19. A disabled button's reason is a visible line next to it: Approve selected says "Tick one or more
-    requests first", and Download CSV says why there is nothing to download. In Apply's date picker,
+    requests first" under it, and Download CSV says why there is nothing to download. In Apply's date picker,
     days already booked can't be picked and read "Your leave". The Approve and Reject dialogs show
     the person's balance for that type ("Isha has 4 Casual days; 3 left after this").
 20. A screen reader hears each control's own name: optional fields aren't announced as required,
@@ -450,8 +454,8 @@ earlier the same day.
     people have a phone number and emergency contact, except the new hire whose task is to add them.
     On that task, the contact form says both are needed to finish the task.
 23. Wording: "cancelled their leave" when someone cancels their own; "reopened" rather than "undid";
-    "You can't send yet" with the reason beside it; "Left in 2026 after this"; a just-sent request
-    says "Sent today"; the done notice names the task; the Reject comment is marked required; a
+    "You can't send yet" with the reason beside it; "Left in 2026 after this"; a request's dates
+    say when the leave starts ("started 4 days ago"), so they don't read as when it was sent; the done notice names the task; the Reject comment is marked required; a
     title already naming the department isn't followed by it again ("Head of People", not "Head of
     People · People").
 Throughout Story 12: prevent the mistake rather than refuse it. An action that commits several

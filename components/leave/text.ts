@@ -5,7 +5,7 @@
 import type { SelectedNoticeText } from "@/app/(app)/approvals/approval-notice";
 import { COMMON_TEXT, firstName } from "@/components/people/text";
 import { VOCAB } from "@/components/ui/text";
-import { formatDate, formatDays, formatNumber, formatRequestDates } from "@/components/ui/format";
+import { formatDate, formatDays, formatNumber, formatRequestDates, wholeDates } from "@/components/ui/format";
 import type { LeaveRefusal } from "@/lib/domain/leave-decisions";
 import type { LeaveMessageKey } from "@/lib/domain/leave-input";
 import type { LeaveRequestStatus } from "@/lib/types";
@@ -270,10 +270,7 @@ export const APPROVALS_TEXT = {
   // A no-break space keeps "2 days" on one line on a phone (check 39).
   // Each date stays whole on its line: a range breaks only at its dash (006 Story 12 check 17).
   requestLine: (typeName: string, dates: string, days: number) =>
-    `${typeName} · ${dates
-      .split(" \u2013 ")
-      .map((part) => part.replaceAll(" ", "\u00a0"))
-      .join(" \u2013 ")} · ${formatDays(days).replace(" ", "\u00a0")}`,
+    `${typeName} · ${wholeDates(dates)} · ${formatDays(days).replace(" ", "\u00a0")}`,
   /** Only when approving would leave the person below zero (check 38). */
   notEnough: (short: number) => `Not enough days: ${formatDays(short)} short`,
   // The balance in the Approve and Reject dialogs (006 Story 12 check 19).

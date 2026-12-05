@@ -1,7 +1,7 @@
 import "server-only";
 import { undoApprovalAction, undoSelectedAction } from "@/app/(app)/approvals/actions";
 import { APPROVALS_NOTICES, messageText } from "@/components/leave/text";
-import { formatRequestDates } from "@/components/ui/format";
+import { formatRequestDates, wholeDates } from "@/components/ui/format";
 import { Notice } from "@/components/ui/notice";
 import { authorize, leaveRequestTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
@@ -100,7 +100,7 @@ async function ApprovedNotice({ requestId, from, nextWeek = false }: { requestId
 
   const text = APPROVALS_NOTICES.approvedFor(
     request.fullName,
-    formatRequestDates(request.startDate, request.endDate, request.halfDay),
+    wholeDates(formatRequestDates(request.startDate, request.endDate, request.halfDay)),
   );
   const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
   // Only shows the button: the action asks the guard and the rule again. Leave HR recorded never
