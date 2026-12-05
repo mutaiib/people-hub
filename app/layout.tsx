@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Caveat } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
+import { MOTION_EARLY_SCRIPT } from "@/components/shell/device-settings";
 import { DateFavicon } from "@/components/shell/date-favicon";
 
 export const metadata: Metadata = {
@@ -13,7 +14,10 @@ const hand = Caveat({ subsets: ["latin"], weight: ["500"], variable: "--font-han
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={hand.variable}>
+    <html lang="en" className={hand.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: MOTION_EARLY_SCRIPT }} />
+      </head>
       <body>
         <DateFavicon />
         <Providers>{children}</Providers>

@@ -502,22 +502,29 @@ form .astryx-field [data-variant="detached"][data-type] {
 .ph-hand-note {
   font-family: var(--font-hand), "Segoe Print", "Bradley Hand", cursive;
   font-size: 1.5rem;
-  line-height: 1;
+  line-height: 1.25;
   color: var(--ph-navy);
   opacity: 0.85;
   display: inline-block;
-  margin-left: 0.5rem;
+  /* Room around the strokes (tops, tails, the last letter), taken back with a negative margin so
+     the line sits where it did. */
+  padding: 0.3em 0.4em;
+  margin: -0.3em -0.4em -0.3em 0.1rem;
   /* Sits on the greeting's baseline, tilted a little, like a note written beside it. */
   transform: rotate(-2deg) translateY(0.3rem);
   transform-origin: left bottom;
   white-space: nowrap;
 }
-@media (max-width: 767px) { .ph-hand-note { font-size: 1.25rem; margin-left: 0; white-space: normal; } }
+/* On a phone it has its own line under the greeting and never wraps in the middle of a phrase. */
+@media (max-width: 767px) {
+  .ph-hand-note { font-size: min(1.25rem, 5.4vw); flex-basis: 100%; max-width: 100%; margin-left: -0.4em; transform: rotate(-1.5deg); }
+}
 @media (prefers-reduced-motion: no-preference) {
-  .ph-hand-note:not(.is-drawn) { animation: ph-hand-in 700ms cubic-bezier(0.2, 0.7, 0.3, 1) 200ms both; }
+  .ph-hand-note { animation: ph-hand-in 700ms cubic-bezier(0.2, 0.7, 0.3, 1) 200ms both; }
+  /* The write-in wipes from the left; it ends with the clip well outside the box, so no stroke is cut. */
   @keyframes ph-hand-in {
-    from { opacity: 0; clip-path: inset(0 100% 0 0); }
-    to { opacity: 0.85; clip-path: inset(0 0 0 0); }
+    from { opacity: 0; clip-path: inset(-0.4em 100% -0.4em -0.4em); }
+    to { opacity: 0.85; clip-path: inset(-0.6em -0.8em -0.6em -0.6em); }
   }
 }
 
@@ -1443,4 +1450,21 @@ form .astryx-field-status span:has(> .astryx-field-status-icon) { height: 1rem !
    from behind the pup (006 review, 5 Dec). Phones already end above the tab bar. */
 @media (min-width: 768px) {
   #astryx-app-shell-main { padding-bottom: 7rem; }
+}
+
+/* "Play animations" off on this device (My profile, This device): every animation and transition
+   stops, the same as reduced motion. The page then shows each thing in its finished state. */
+html[data-motion="off"] *,
+html[data-motion="off"] *::before,
+html[data-motion="off"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+/* The HR assistant item joins the menu when Biscuit is turned off (Story 12 check 4): it fades in,
+   in place, so nothing else in the menu moves. */
+@keyframes ph-nav-arrive { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  #astryx-app-shell-sidenav a[href="/assistant"], .astryx-app-shell-sidenav a[href="/assistant"] { animation: ph-nav-arrive 200ms ease-out both; }
 }
