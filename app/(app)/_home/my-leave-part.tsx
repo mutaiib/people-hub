@@ -26,7 +26,7 @@ export async function MyLeavePart({
   part = "both",
   isRoomy = false,
 }: {
-  /** Larger rings with more space between them: everyone but HR, whose column holds more cards (check 39). */
+  /** Larger rings with more space between them (check 39): on for everyone on Home. */
   isRoomy?: boolean;
   /** "both": one card. "days" and "calendar": the two halves as cards of their own, for a page with room for two columns. */
   part?: "both" | "days" | "calendar";

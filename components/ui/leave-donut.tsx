@@ -5,7 +5,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { formatNumber } from "@/components/ui/format";
 import { METER } from "@/components/ui/leave-meter";
 
-// Sizes (check 39): 72 px for HR, 84 px in a narrow column, 96 px in a wide card.
+// Sizes (check 39): 72 px compact, 84 px in a narrow column, 96 px in a wide card.
 // The ring is drawn once at 72 and scaled, so its stroke grows with it.
 const SIZES = { md: 72, lg: 84, xl: 96 } as const;
 const RING = SIZES.md;
