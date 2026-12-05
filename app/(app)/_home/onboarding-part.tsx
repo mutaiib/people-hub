@@ -44,12 +44,12 @@ export async function OnboardingPart({ grant }: { grant: Grant }) {
           start: <PersonAvatar name={row.fullName} />,
           middle: (
             <HStack gap={2} vAlign="center">
-              <div className="w-32 shrink-0 truncate">
+              <div className="w-28 shrink-0 truncate">
                 <Link href={`/onboarding/${row.employeeId}`} isStandalone>
                   {row.fullName}
                 </Link>
               </div>
-              <div aria-hidden="true" className="min-w-0 flex-1">
+              <div aria-hidden="true" className="min-w-0 flex-1 overflow-hidden">
                 <ProgressBar
                   label={`${row.progress.done}/${row.progress.total}`}
                   isLabelHidden
@@ -58,9 +58,12 @@ export async function OnboardingPart({ grant }: { grant: Grant }) {
                   variant="accent"
                 />
               </div>
-              <Text type="supporting" hasTabularNumbers>
-                {row.progress.done}/{row.progress.total}
-              </Text>
+              {/* A fixed slot that never shrinks, so the bar can't run under the count. */}
+              <div className="w-9 shrink-0 text-right">
+                <Text type="supporting" hasTabularNumbers>
+                  {row.progress.done}/{row.progress.total}
+                </Text>
+              </div>
             </HStack>
           ),
           end: row.progress.overdue > 0 ? <StatusBadge kind="task" status="overdue" /> : undefined,

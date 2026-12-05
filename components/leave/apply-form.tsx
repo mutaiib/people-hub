@@ -264,8 +264,9 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
           status={status("endDate")}
         />
       </FormLayout>
-      {/* Always on the page, so a screen reader hears the count when it first appears. */}
-      <div aria-live="polite">
+      {/* Always on the page, so a screen reader hears the count when it first appears. `contents`
+          keeps an empty region from taking a gap in the stack. */}
+      <div aria-live="polite" className="contents">
         {count === null ? null : (
           <VStack gap={1}>
             <Text as="p">{workingDaysLine(count)}</Text>
@@ -282,7 +283,7 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
         )}
       </div>
       {/* Warnings before Send, also announced when they appear. */}
-      <div aria-live="polite">
+      <div aria-live="polite" className="contents">
         {short || overlap ? (
           <VStack gap={2}>
             {shortPart && chosen ? (

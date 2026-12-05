@@ -1,32 +1,26 @@
 import { Card } from "@astryxdesign/core/Card";
-import { Link } from "@astryxdesign/core/Link";
-import { List, ListItem } from "@astryxdesign/core/List";
-import { Text } from "@astryxdesign/core/Text";
+import { CountBars } from "@/components/ui/count-bars";
 import { PeopleEmpty } from "@/components/people/empty";
 import { DIRECTORY_TEXT } from "@/components/people/text";
 
 type Department = { id: string; name: string; count: number };
 
-/** The directory's opening view: each department as a link to its people, with its number. */
+/** The directory's opening view: each department as a linked bar, largest first, with its number and share. */
 export function DepartmentList({ departments }: { departments: Department[] }) {
   const total = departments.reduce((sum, { count }) => sum + count, 0);
   if (total === 0) return <PeopleEmpty title={DIRECTORY_TEXT.empty} />;
 
   return (
-    <Card padding={2}>
-      <List hasDividers edge="flush">
-        {departments.map(({ id, name, count }) => (
-          <ListItem
-            key={id}
-            label={
-              <Link href={`/people?department=${id}`} isStandalone>
-                {name}
-              </Link>
-            }
-            endContent={<Text type="supporting" hasTabularNumbers>{count}</Text>}
-          />
-        ))}
-      </List>
+    <Card padding={3}>
+      <CountBars
+        label={DIRECTORY_TEXT.departmentsCaption}
+        rows={departments.map(({ id, name, count }) => ({
+          id,
+          name,
+          count,
+          href: `/people?department=${id}`,
+        }))}
+      />
     </Card>
   );
 }

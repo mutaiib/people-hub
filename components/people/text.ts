@@ -54,6 +54,7 @@ export const PAGE_SIZES = [10, 25, 50];
 
 /** Directory: /people */
 export const DIRECTORY_TEXT = {
+  departmentsCaption: "People by department",
   title: "People",
   addButton: "Add employee",
   downloadCsv: "Download CSV",
