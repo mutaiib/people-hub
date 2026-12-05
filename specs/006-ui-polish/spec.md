@@ -352,6 +352,11 @@ earlier the same day.
       is turned off.
     - No arrow icons on links: a card's title is itself the link to its page, underlined on hover
       and focus; the assistant's next-step buttons have no arrow.
+    - Forms are calm and tidy: fields in short labelled groups with an even rhythm, widths that
+      fit what goes in them (dates side by side), help under the label, one reserved line for an
+      error, and the actions in one bar at the end (pinned to the bottom on a phone). Apply for
+      leave shows its live summary beside the form on a wide screen and under it on a phone.
+      Dialog forms follow the same rules.
     - Phone first (390 px): every screen reads and works one-handed. No page scrolls sideways;
       tables become stacked rows or scroll inside their card; tap targets are 44 px or more; the
       main action of a page is within thumb reach; dialogs fit the screen; text never overlaps.
