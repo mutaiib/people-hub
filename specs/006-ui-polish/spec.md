@@ -279,7 +279,16 @@ earlier the same day.
     Contract ended, Other), may add a note, and sets the last working day (today by default; not in
     the future, not before the join date). The profile then shows "Left on <date> · <why>", the
     Activity log sentence names why, and an Exited person on People shows the same. Only HR sees
-    the note. (ER-1 red line of 5 Dec 2026) (LV-1, LV-5, LV-7, DA-1; owner, 5 Dec 2026: "like My leave, we
+    the note. (ER-1 red line of 5 Dec 2026)
+37. Given any card, table or page, then each fact shows once and every mark carries information
+    (owner review of 5 Dec 2026): a request's status and who decides it share one column; empty
+    groups are hidden; a card has at most one legend, or none when its words say it. Home's My
+    leave card is meters with words plus the next two requests; Who's off this week is one row per
+    day with faces and names together; an approval row is two lines with no table header. My leave
+    shows balances first, then its requests with List | Calendar; the year view is gone. Calendar
+    cells are light, weekends tinted, and leave fills its cell as a labelled mark. A person's pages
+    keep one header across their tabs; only the main button changes. Record exit sits in a "More"
+    menu beside Edit. (LV-1, LV-5, LV-7, DA-1; owner, 5 Dec 2026: "like My leave, we
     can have a calendar view and a default one")
 
 ## Rules
