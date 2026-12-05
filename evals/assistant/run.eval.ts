@@ -3,15 +3,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { it } from "vitest";
-import { getAssistantClient, type AssistantClient } from "@/lib/assistant/client";
-import { MODEL, runAssistant } from "@/lib/assistant/run";
-import { runToolsOn } from "@/lib/assistant/tool-core";
+import { getAssistantClient } from "@/lib/assistant/client";
+import { MODEL } from "@/lib/assistant/run";
 import { getConfig } from "@/lib/config";
-import { checkQuestion, decideReply } from "@/lib/domain/assistant";
-import { otherNamesFor, readsFor } from "./fixtures";
 import { assistantFingerprint, LAST_RUN_FILE, readLastRun, withRun } from "./last-run";
-import { judgeRun, summarise, type EvalCase, type RunRecord, type Shown, type ToolCallRecord } from "./judge";
+import { summarise, type EvalCase, type RunRecord } from "./judge";
 import { reportText, type RunKind } from "./report";
+import { askOnce, costLine, planRuns, runCases, type RunPlan } from "./runner";
 import { smokeCases } from "./smoke";
 
 // The runner (contracts/evals.md §5): `npm run eval`, and `npm run eval:smoke` for the smoke set
@@ -21,14 +19,13 @@ import { smokeCases } from "./smoke";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const DEFAULT_REPORT_DIR = "specs/005-assistant/delivery/evals";
-const AT_ONCE = 4;
 const NO_KEY = "No OPENAI_API_KEY in .env.local. The evals need it.";
 
 function print(line: string): void {
   process.stdout.write(`${line}\n`);
 }
 
-type Settings = { runs: number; cases: EvalCase[]; kind: RunKind; reportDir: string };
+type Settings = { plan: RunPlan; cases: EvalCase[]; kind: RunKind; reportDir: string };
 
 function readSettings(): Settings {
   const { EVAL_RUNS, EVAL_SET, EVAL_CASE, EVAL_REPORT_DIR, EVAL_SMOKE } = process.env;
@@ -36,9 +33,8 @@ function readSettings(): Settings {
   if (smoke && (EVAL_SET || EVAL_CASE)) {
     throw new Error("The smoke set is a fixed list. Leave out EVAL_SET and EVAL_CASE.");
   }
-  // The full set runs each case 3 times. The smoke set runs each once.
-  const runs = EVAL_RUNS || (smoke ? "1" : "3");
-  if (!/^([1-9]|10)$/.test(runs)) throw new Error("EVAL_RUNS must be a whole number from 1 to 10.");
+  // Each case once, and a failed case twice more (§5, owner, 5 Dec 2026). EVAL_RUNS forces N runs.
+  if (EVAL_RUNS && !/^([1-9]|10)$/.test(EVAL_RUNS)) throw new Error("EVAL_RUNS must be a whole number from 1 to 10.");
 
   const all = JSON.parse(readFileSync(new URL("./cases.json", import.meta.url), "utf8")) as EvalCase[];
   const cases = smoke
@@ -46,86 +42,19 @@ function readSettings(): Settings {
     : all.filter((c) => (!EVAL_SET || c.set === EVAL_SET) && (!EVAL_CASE || c.id === EVAL_CASE));
   if (cases.length === 0) throw new Error("No case matches EVAL_SET and EVAL_CASE.");
 
+  const kind: RunKind = smoke ? "smoke" : EVAL_SET || EVAL_CASE ? "partial" : "full";
   return {
-    runs: Number(runs),
+    plan: planRuns(kind, EVAL_RUNS ? Number(EVAL_RUNS) : null),
     cases,
-    kind: smoke ? "smoke" : EVAL_SET || EVAL_CASE ? "partial" : "full",
+    kind,
     reportDir: resolve(ROOT, EVAL_REPORT_DIR || DEFAULT_REPORT_DIR),
   };
-}
-
-const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
-
-/** One question, asked and checked the way the app does it. */
-async function runOnce(client: AssistantClient, c: EvalCase, run: number): Promise<RunRecord> {
-  const started = Date.now();
-  const toolCalls: ToolCallRecord[] = [];
-  const base = () => ({ caseId: c.id, run, ms: Date.now() - started, toolCalls });
-  const failed = (reason: string, retries: number): RunRecord => ({
-    ...base(),
-    retries,
-    judged: true,
-    pass: false,
-    reasons: [reason],
-    shown: null,
-    heldBack: null,
-  });
-
-  const checked = checkQuestion(c.question);
-  if (!checked.ok) return failed("the question did not pass the check", 0);
-
-  const tools = runToolsOn(readsFor(c.as), c.today);
-  const result = await runAssistant({
-    client,
-    runTool: (name, input) => {
-      toolCalls.push({ name, input });
-      return tools(name, input);
-    },
-    question: checked.question,
-    today: c.today,
-    now: Date.now,
-    sleep,
-    random: Math.random,
-  });
-  if (result.outcome === "unavailable") {
-    return { ...base(), retries: result.retries, judged: false, reason: result.reason };
-  }
-
-  // The names go to the check and nowhere else.
-  const { reply, heldBack } = decideReply({
-    final: result.final,
-    read: result.read,
-    toolResults: result.results,
-    otherNames: otherNamesFor(c.as),
-  });
-  const shown: Shown =
-    reply.kind === "answer"
-      ? { kind: "answer", text: reply.text, sources: reply.sources }
-      : { kind: reply.key, text: "", sources: [] };
-  return { ...base(), retries: result.retries, judged: true, ...judgeRun(c, shown), shown, heldBack };
 }
 
 function caseLine(c: EvalCase, records: RunRecord[]): string {
   const passed = records.filter((r) => r.judged && r.pass).length;
   const notJudged = records.filter((r) => !r.judged).length;
   return `${c.id}: ${passed} of ${records.length} passed${notJudged > 0 ? `, ${notJudged} not judged` : ""}`;
-}
-
-/** Every case `runs` times, at most AT_ONCE questions at once. */
-async function runAll(client: AssistantClient, { cases, runs }: Settings): Promise<RunRecord[]> {
-  const waiting = cases.flatMap((c) => Array.from({ length: runs }, (_, i) => ({ c, run: i + 1 })));
-  const done = new Map<string, RunRecord[]>(cases.map((c) => [c.id, []]));
-
-  const worker = async () => {
-    for (let job = waiting.shift(); job; job = waiting.shift()) {
-      const records = done.get(job.c.id)!;
-      records.push(await runOnce(client, job.c, job.run));
-      if (records.length === runs) print(caseLine(job.c, records));
-    }
-  };
-  await Promise.all(Array.from({ length: AT_ONCE }, worker));
-
-  return cases.flatMap((c) => done.get(c.id)!.sort((a, b) => a.run - b.run));
 }
 
 /** The date and time in the company time zone: for the report's header, and for its file name. */
@@ -160,22 +89,30 @@ function commit(): string {
 }
 
 /** A passing smoke or full run is written to evals/last-run.json, for the guard (§10). */
-function recordPass(kind: RunKind, when: string, cases: number, results: RunRecord[]): void {
+function recordPass(kind: RunKind, when: string, cases: number, results: RunRecord[], flaky: string[]): void {
   if (kind !== "smoke" && kind !== "full") return;
   const previous = existsSync(LAST_RUN_FILE) ? readLastRun(readFileSync(LAST_RUN_FILE, "utf8")) : {};
   const passed = results.filter((r) => r.judged && r.pass).length;
-  const entry = { fingerprint: assistantFingerprint(), when, cases, runs: results.length, passed };
+  const entry = { fingerprint: assistantFingerprint(), when, cases, runs: results.length, passed, flaky };
   writeFileSync(LAST_RUN_FILE, `${JSON.stringify(withRun(previous, kind, entry), null, 2)}\n`);
   print(`Recorded in ${relative(ROOT, fileURLToPath(LAST_RUN_FILE))}`);
 }
 
 it("passes the gate", async () => {
   const settings = readSettings();
+  // The cost is seen before anything is asked.
+  print(costLine(settings.cases.length, settings.plan));
   const client = getAssistantClient();
   if (client === null) throw new Error(NO_KEY);
   const zone = getConfig().COMPANY_TIME_ZONE;
 
-  const results = await runAll(client, settings);
+  const { results, counted, flaky } = await runCases(
+    settings.cases,
+    settings.plan,
+    (c, run) => askOnce(client, c, run),
+    undefined,
+    (c, records) => print(caseLine(c, records)),
+  );
 
   const { when, file } = stamp(zone, new Date());
   mkdirSync(settings.reportDir, { recursive: true });
@@ -185,19 +122,22 @@ it("passes the gate", async () => {
     reportText({
       when,
       model: MODEL,
-      runsPerCase: settings.runs,
+      runsPerCase: settings.plan.firstRuns,
+      reruns: settings.plan.reruns,
       kind: settings.kind,
       commit: commit(),
       fingerprint: assistantFingerprint(),
       cases: settings.cases,
       results,
+      counted,
+      flaky,
     }),
   );
 
-  const { verdict } = summarise(results, settings.cases);
+  const { verdict } = summarise(counted, settings.cases);
   print(`Verdict: ${verdict}${settings.kind === "full" ? "" : ` (${settings.kind} run, not a gate)`}`);
   print(`Report: ${relative(ROOT, path)}`);
   // A failed test is what ends the process with code 1.
   if (verdict !== "PASS") throw new Error(`The evals did not pass: ${verdict}.`);
-  recordPass(settings.kind, when, settings.cases.length, results);
+  recordPass(settings.kind, when, settings.cases.length, results, flaky);
 });
