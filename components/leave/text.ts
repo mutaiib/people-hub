@@ -224,7 +224,6 @@ export const APPROVALS_TEXT = {
     request: "Request",
   },
   /** Home's row still says "16 days left after"; check 38 removes it there too (the Home builder). */
-  leftAfter: (left: number) => `${VOCAB.daysLeft(left)} after`,
   /** One request in one line (006 Story 11 check 38): "Annual · Mon 14 – Tue 15 Dec · 2 days". */
   requestLine: (typeName: string, dates: string, days: number) => `${typeName} · ${dates} · ${formatDays(days)}`,
   /** Only when approving would leave the person below zero (check 38). */

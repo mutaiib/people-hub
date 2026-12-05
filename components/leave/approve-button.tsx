@@ -10,13 +10,6 @@ type Props = {
   from?: DecisionFrom;
   /** What sits beside the button: the row's "Reject" dialog. */
   children: React.ReactNode;
-  /** @deprecated The old name of `from`. Home still passes it; use `from`. */
-  noteFrom?: DecisionFrom;
-  /**
-   * @deprecated Not used: the confirm posts to approveLeaveAction itself. Home still passes its old
-   * one-click action; leave it out.
-   */
-  action?: unknown;
 };
 
 /**
@@ -24,10 +17,10 @@ type Props = {
  * a short confirm with the request, an optional note and "Not enough days" when the days would run
  * short. Reject sits beside it. A refusal shows inside the confirm.
  */
-export function ApproveButton({ request, from, noteFrom, children }: Props) {
+export function ApproveButton({ request, from, children }: Props) {
   return (
     <HStack gap={2} vAlign="center" hAlign="end" wrap="wrap">
-      <ApproveDialog request={request} from={from ?? noteFrom ?? "approvals"} />
+      <ApproveDialog request={request} from={from ?? "approvals"} />
       {children}
     </HStack>
   );

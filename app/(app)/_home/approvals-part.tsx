@@ -5,7 +5,6 @@ import { withFrom } from "@/components/ui/crumbs";
 import { AppIcon } from "@/components/ui/app-icon";
 import { PersonAvatar } from "@/components/ui/person";
 import { TextLink } from "@/components/ui/link";
-import { approveFromHomeAction } from "@/app/(app)/actions";
 import { HOME_TEXT } from "@/components/home/text";
 import { SectionCard } from "@/components/ui/section-card";
 import { ApproveButton } from "@/components/leave/approve-button";
@@ -67,7 +66,7 @@ export async function ApprovalsPart({ grant }: { grant: Grant }) {
                   </VStack>
                 </div>
                 <div className="shrink-0 md:ml-auto">
-                  <ApproveButton action={approveFromHomeAction.bind(null, row.requestId)} request={requestFacts(row)} noteFrom="home">
+                  <ApproveButton request={requestFacts(row)} from="home">
                     <RejectDialog request={requestFacts(row)} from="home" />
                   </ApproveButton>
                 </div>
