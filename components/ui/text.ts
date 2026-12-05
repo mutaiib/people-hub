@@ -43,6 +43,8 @@ export const CALENDAR_TEXT = {
   peopleOff: (n: number) => `${n} ${n === 1 ? "person" : "people"} off`,
   /** "December 2026" for a month key written YYYY-MM. */
   title: (key: string) => `${MONTH_NAMES[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`,
+  /** "Dec 2026": the title in a narrow calendar, so the count beside it fits on the one line. */
+  shortTitle: (key: string) => `${MONTH_NAMES[Number(key.slice(5, 7)) - 1].slice(0, 3)} ${key.slice(0, 4)}`,
   more: (n: number) => `+${n} more`,
   weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
   weekend: "Weekend",

@@ -6,7 +6,6 @@ import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 import { monthHref, shiftMonthKey } from "@/components/ui/calendar-nav";
 import { CALENDAR_TEXT } from "@/components/ui/text";
 import type { CalendarNav } from "@/components/ui/leave-calendar";
@@ -78,7 +77,7 @@ export function CalendarShell({ aside, nav, month, children }: { title?: string;
   const animate = slide && slide.month === month;
 
   return (
-    <VStack gap={3}>
+    <div className="@container flex flex-col gap-3">
       {/* One line always, so a longer count never pushes Today onto another line; the count shortens first. */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1">
@@ -91,9 +90,11 @@ export function CalendarShell({ aside, nav, month, children }: { title?: string;
             isDisabled={!canPrevious}
             onClick={() => goTo(shiftMonthKey(target, -1))}
           />
-          <p className="w-[8.5rem] shrink-0 text-center" aria-live="polite">
+          {/* Narrow calendars (Home, a phone) say "Dec 2026" so the count fits; wider ones say it in full. */}
+          <p className="w-[5.5rem] shrink-0 text-center @[30rem]:w-[8.5rem]" aria-live="polite">
             <Text as="span" weight="semibold">
-              {CALENDAR_TEXT.title(target)}
+              <span className="@[30rem]:hidden" aria-hidden="true">{CALENDAR_TEXT.shortTitle(target)}</span>
+              <span className="sr-only @[30rem]:not-sr-only">{CALENDAR_TEXT.title(target)}</span>
             </Text>
           </p>
           <IconButton
@@ -120,6 +121,6 @@ export function CalendarShell({ aside, nav, month, children }: { title?: string;
           {children}
         </div>
       </div>
-    </VStack>
+    </div>
   );
 }
