@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { withoutOneTime } from "@/components/ui/one-time";
 
 export type SwitchChoice = {
   value: string;
@@ -28,7 +29,8 @@ type Props = {
 
 /**
  * The one switch of the app. Each choice writes its value to the page address, so Back and a shared
- * link return to it, and the page keeps its scroll place. The count sits in the label. Items are
+ * link return to it, and the page keeps its scroll place. A change of view drops the one-time
+ * parameters (ONE_TIME_PARAMS), so an old message never shows again. The count sits in the label. Items are
  * 32 px tall or more (see `.ph-switch` in `app/globals.css`).
  */
 export function Switch({ label, param, defaultValue, value, choices, size = "md" }: Props) {
@@ -45,7 +47,7 @@ export function Switch({ label, param, defaultValue, value, choices, size = "md"
 
   const go = (next: string) => {
     setPicked(next);
-    const query = new URLSearchParams(params.toString());
+    const query = withoutOneTime(params);
     if (next === defaultValue) query.delete(param);
     else query.set(param, next);
     const text = query.toString();

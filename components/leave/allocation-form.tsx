@@ -20,7 +20,8 @@ type Props = {
   leaveTypes: { id: string; name: string }[];
   thisYear: number;
   nextYear: number;
-  cancelHref: string;
+  /** Left out on the Allocations tab, which has no page to go back to. */
+  cancelHref?: string;
 };
 
 /** "Set days for everyone". The server checks every value. */

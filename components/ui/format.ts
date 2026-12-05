@@ -1,15 +1,16 @@
 // The one place that writes dates, date ranges, dates with a time, numbers and "n days".
 // Every screen shows them through these helpers, so one change shows everywhere.
 
-import { isCalendarDate, todayInZone } from "@/lib/domain/dates";
+import { DEFAULT_COMPANY_TIME_ZONE, isCalendarDate, todayInZone } from "@/lib/domain/dates";
 
 /**
  * A calendar date written YYYY-MM-DD, shown as "3 December 2026". Text that is not a real date, as
  * a refused join date can be, comes back as it is: it never throws and never shows another date.
  */
-export function formatDate(isoDate: string): string {
+export function formatDate(isoDate: string, timeZone: string = DEFAULT_COMPANY_TIME_ZONE): string {
   if (!isCalendarDate(isoDate)) return isoDate;
-  const today = new Date().toISOString().slice(0, 10);
+  // Today in the company's zone, not UTC: at 03:00 on 1 Jan in India it is still 31 Dec in UTC.
+  const today = todayInZone(timeZone, new Date());
   // "Thu 3 Dec", with the year only when it is not this year: the one short date of the app.
   return formatShortDate(isoDate, today);
 }
@@ -19,8 +20,9 @@ export function formatDateWithWeekday(isoDate: string): string {
   return formatDate(isoDate);
 }
 
-export function formatRequestDates(start: string, end: string, halfDay: boolean): string {
-  const today = new Date().toISOString().slice(0, 10);
+/** "Tue 8 – Wed 9 Dec", or "Mon 7 Dec (half day)"; the year shows when it is not this year in `timeZone`. */
+export function formatRequestDates(start: string, end: string, halfDay: boolean, timeZone: string = DEFAULT_COMPANY_TIME_ZONE): string {
+  const today = todayInZone(timeZone, new Date());
   if (halfDay) return `${formatShortDate(start, today)} (half day)`;
   return formatShortRange(start, end, false, today);
 }

@@ -265,4 +265,46 @@ describe("describeEntry", () => {
     const result = describeEntry(entry({ createdAt: "2026-12-04T20:00:00.000Z" }), NAMES, "Asia/Kolkata");
     expect(result.when).toBe("Sat 5 Dec, 01:30");
   });
+  // Code review, 5 Dec 2026: whether a date shows its year was decided by the UTC date. At 03:00 on
+  // 1 Jan 2027 in India it is still 31 Dec 2026 in UTC, so this year's dates showed "2027" and last
+  // year's did not. It is decided by the date in the zone passed in.
+  describe("at 03:00 on 1 Jan 2027 in India (still 31 Dec 2026 in UTC)", () => {
+    const at = (fn: () => void) => {
+      vi.setSystemTime(new Date("2026-12-31T21:30:00Z"));
+      try {
+        fn();
+      } finally {
+        vi.setSystemTime(new Date("2026-12-05T10:00:00Z"));
+      }
+    };
+    const names = (startDate: string, endDate: string, halfDay = false): LogNames => ({
+      ...NAMES,
+      requests: { [REQUEST]: { employeeId: SARA, startDate, endDate, halfDay } },
+    });
+    const approve = entry({ action: "leave.approve", entityType: "leave_request", entityId: REQUEST });
+
+    it("a leave in January 2027 is this year: no year", () => {
+      at(() => {
+        expect(describeEntry(approve, names("2027-01-05", "2027-01-06"), "Asia/Kolkata").sentence).toBe(
+          "Priya Nair approved Sara Khan\u2019s leave on Tue 5 \u2013 Wed 6 Jan",
+        );
+      });
+    });
+
+    it("a half day in December 2026 is last year: with its year", () => {
+      at(() => {
+        expect(describeEntry(approve, names("2026-12-21", "2026-12-21", true), "Asia/Kolkata").sentence).toBe(
+          "Priya Nair approved Sara Khan\u2019s half day on Mon 21 Dec 2026",
+        );
+      });
+    });
+
+    it("a date in the changes is shown against India's date too", () => {
+      at(() => {
+        const row = entry({ action: "employee.edit", before: { join_date: "2026-12-01" }, after: { join_date: "2027-01-04" } });
+        const [change] = describeEntry(row, NAMES, "Asia/Kolkata").changes;
+        expect(change).toMatchObject({ before: "Tue 1 Dec 2026", after: "Mon 4 Jan" });
+      });
+    });
+  });
 });

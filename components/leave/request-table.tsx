@@ -1,6 +1,7 @@
 import { VStack } from "@astryxdesign/core/VStack";
 import { Text } from "@astryxdesign/core/Text";
 import { CancelDialog, EndDialog } from "@/components/leave/request-dialogs";
+import { requestFacts } from "@/components/leave/request-facts";
 import { LABELS, REQUEST_TABLE_TEXT } from "@/components/leave/text";
 import { DataList } from "@/components/ui/data-list";
 import { DateText } from "@/components/ui/date-text";
@@ -98,10 +99,10 @@ export function RequestTable(props: Props) {
           ? (request) => (
               <div className="flex flex-wrap items-center gap-2 md:justify-end">
                 {props.showCancel && canStillCancel(request, props.today) ? (
-                  <CancelDialog request={{ requestId: request.id, fullName: "", ...request }} from={props.from ?? "my_leave"} />
+                  <CancelDialog request={requestFacts({ requestId: request.id, fullName: "", ...request })} from={props.from ?? "my_leave"} />
                 ) : null}
                 {props.showCancel && isInProgress(request, props.today) ? (
-                  <EndDialog request={{ requestId: request.id, fullName: "", ...request }} from={props.from ?? "my_leave"} />
+                  <EndDialog request={requestFacts({ requestId: request.id, fullName: "", ...request })} from={props.from ?? "my_leave"} />
                 ) : null}
                 {rowAction?.(request)}
               </div>

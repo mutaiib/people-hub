@@ -97,6 +97,17 @@ const RESET_LOCK_KEY = 6_006_061;
 
 export type ResetResult = { outcome: "done" } | { outcome: "too_soon"; waitSeconds: number };
 
+/** How long since the last reset, by the database's own clock; null when there has never been one. */
+async function secondsSinceLastReset(run: typeof sql | WriteTx): Promise<number | null> {
+  // As text, so no precision is lost.
+  const [last] = await run<{ seconds: string | number | null }[]>`
+    select extract(epoch from clock_timestamp() - max(created_at))::text as seconds
+    from activity_log
+    where action = ${RESET_ACTION}
+  `;
+  return last?.seconds === null || last?.seconds === undefined ? null : Number(last.seconds);
+}
+
 /**
  * Reset demo data (006 Story 9 check 1, T061): puts back exactly the sample company, removing
  * everything added since, and writes one `demo.reset` log row, all in one transaction. Refused,
@@ -104,22 +115,22 @@ export type ResetResult = { outcome: "done" } | { outcome: "too_soon"; waitSecon
  *
  * Anyone on the sign-in page may reset (PRD §5 sign-in line added 5 Dec 2026), so it takes no
  * grant. It is the only write that does not go through saveChange. The wait is decided from the
- * database, not from memory: the lock makes a second reset wait until the first commits, and then
- * the database's own clock says how long ago that one was.
+ * database, not from memory. A quick read without the lock refuses early, before the company is
+ * made (`makeCompany`, the expensive part) or a transaction opens. Inside the transaction the lock
+ * makes a second reset wait until the first commits, and the wait is checked again.
  */
-export async function resetSampleData(company: Company): Promise<ResetResult> {
+export async function resetSampleData(makeCompany: () => Company): Promise<ResetResult> {
+  const early = checkResetWait(await secondsSinceLastReset(sql));
+  if (!early.ok) return { outcome: "too_soon", waitSeconds: early.waitSeconds };
+
+  // Made and checked only once a reset may go ahead; a throw here changes nothing.
+  const company = makeCompany();
+
   return sql.begin(async (transaction): Promise<ResetResult> => {
     const tx = transaction as WriteTx;
     // Held until this transaction ends.
     await tx`select pg_advisory_xact_lock(${RESET_LOCK_KEY})`;
-    // As text, so no precision is lost; null when there has never been a reset.
-    const [last] = await tx<{ seconds: string | number | null }[]>`
-      select extract(epoch from clock_timestamp() - max(created_at))::text as seconds
-      from activity_log
-      where action = ${RESET_ACTION}
-    `;
-    const seconds = last?.seconds === null || last?.seconds === undefined ? null : Number(last.seconds);
-    const wait = checkResetWait(seconds);
+    const wait = checkResetWait(await secondsSinceLastReset(tx));
     if (!wait.ok) return { outcome: "too_soon", waitSeconds: wait.waitSeconds };
 
     await loadCompany(tx, company);

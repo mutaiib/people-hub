@@ -222,6 +222,16 @@ describe("screens use the shared parts", () => {
     expect(offenders.map((file) => file.name)).toEqual([]);
   });
 
+  // 006 spec check 35 (owner, 5 Dec 2026): tabs for a page's main sections come from one part,
+  // components/ui/page-tabs.tsx, which keeps the tab in the address; Switch is for views inside one.
+  it("only components/ui/ imports the Astryx tab list", () => {
+    const offenders = files.filter(
+      (file) => !file.name.startsWith("components/ui/") && file.imports.some((name) => name === "@astryxdesign/core/TabList"),
+    );
+
+    expect(offenders.map((file) => file.name)).toEqual([]);
+  });
+
   it("no text is set below 14 px", () => {
     const offenders = files
       .filter((file) => !SMALL_TEXT_NOT_YET.includes(file.name))

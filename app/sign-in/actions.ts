@@ -12,7 +12,7 @@ import { todayInZone } from "@/lib/domain/dates";
 import { clearSession, readSessionEmployeeId, setSession } from "@/lib/auth/session";
 import { listDemoUsers } from "@/lib/data/employees";
 import { resetSampleData, type ResetResult } from "@/lib/data/write";
-import { generateCompany, SEED_SIZE, SEED_TIME_ZONE } from "@/lib/seed/generate";
+import { generateCompany, SEED_SIZE, SEED_TIME_ZONE, type Company } from "@/lib/seed/generate";
 import { validateCompany } from "@/lib/seed/validate";
 
 /** Signs in the chosen person, if checkSignIn lets them in. Otherwise back to the list with an error. */
@@ -44,17 +44,23 @@ export async function switchUser(): Promise<void> {
 /** What the reset's confirm step shows after a refusal. Empty before anything is posted. */
 export type ResetState = { formError?: "too_soon" | "failed"; waitSeconds?: number };
 
+/** The sample company as `npm run db:seed` makes it today, checked. Throws if it fails its checks. */
+function makeSampleCompany(): Company {
+  const company = generateCompany({ size: SEED_SIZE, today: todayInZone(SEED_TIME_ZONE, new Date()) });
+  const problems = validateCompany(company);
+  if (problems.length > 0) throw new Error(`The sample data failed its checks: ${problems.join("; ")}`);
+  return company;
+}
+
 /**
  * Puts the sample data back as `npm run db:seed` makes it today, for everyone, then goes back to the
- * sign-in page with a notice. Refused within a minute of the last reset; nothing changes then.
+ * sign-in page with a notice. Refused within a minute of the last reset; nothing changes then, and
+ * the company is not even made: resetSampleData asks for it only once a reset may go ahead.
  */
 export async function resetDemoData(): Promise<ResetState> {
   let result: ResetResult;
   try {
-    const company = generateCompany({ size: SEED_SIZE, today: todayInZone(SEED_TIME_ZONE, new Date()) });
-    const problems = validateCompany(company);
-    if (problems.length > 0) throw new Error(`The sample data failed its checks: ${problems.join("; ")}`);
-    result = await resetSampleData(company);
+    result = await resetSampleData(makeSampleCompany);
   } catch (error) {
     console.error("Reset demo data failed:", error instanceof Error ? error.message : error);
     return { formError: "failed" };

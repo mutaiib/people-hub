@@ -6,6 +6,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { withNonce } from "@/components/ui/one-time";
 import { authorize, leaveRequestTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { approveLeave, rejectLeave, undoApproval } from "@/lib/data/leave-changes";
@@ -100,7 +101,8 @@ export async function approveWithNoteAction(
   if (!result.ok) return refused(values, result);
 
   revalidatePath("/", "layout");
-  redirect(backTo(readFrom(formData), target.employeeId, `notice=approved&request=${target.requestId}`));
+  // A dialog's save: the nonce makes each landing new, so the dialog closes and the message shows.
+  redirect(withNonce(backTo(readFrom(formData), target.employeeId, `notice=approved&request=${target.requestId}`)));
 }
 
 /** The ticked ids, as text, each once, in the order ticked. Anything that is not text is ignored. */
@@ -230,5 +232,6 @@ export async function rejectLeaveAction(
   if (!result.ok) return refused(values, result);
 
   revalidatePath("/", "layout");
-  redirect(backTo(readFrom(formData), target.employeeId, "notice=rejected"));
+  // A dialog's save: the nonce makes each landing new, so the dialog closes and the message shows.
+  redirect(withNonce(backTo(readFrom(formData), target.employeeId, "notice=rejected")));
 }

@@ -67,3 +67,36 @@ describe("the short dates of the design", () => {
     expect(formatDue("2026-12-06", today)).toBe("tomorrow");
   });
 });
+
+// Code review, 5 Dec 2026: whether a date shows its year was decided by the UTC date. At 03:00 on
+// 1 Jan 2027 in India it is still 31 Dec 2026 in UTC. The year is decided by the company's date.
+describe("the year at 03:00 on 1 Jan 2027 in India (still 31 Dec 2026 in UTC)", () => {
+  const at = (fn: () => void) => {
+    vi.setSystemTime(new Date("2026-12-31T21:30:00Z"));
+    try {
+      fn();
+    } finally {
+      vi.setSystemTime(new Date("2026-12-05T10:00:00Z"));
+    }
+  };
+
+  it("formatDate: a January 2027 date has no year, a December 2026 date has one", () => {
+    at(() => {
+      expect(formatDate("2027-01-05")).toBe("Tue 5 Jan");
+      expect(formatDate("2026-12-21")).toBe("Mon 21 Dec 2026");
+    });
+  });
+
+  it("formatRequestDates: the same", () => {
+    at(() => {
+      expect(formatRequestDates("2027-01-05", "2027-01-06", false)).toBe("Tue 5 – Wed 6 Jan");
+      expect(formatRequestDates("2026-12-21", "2026-12-21", true)).toBe("Mon 21 Dec 2026 (half day)");
+    });
+  });
+
+  it("another zone can be passed in", () => {
+    at(() => {
+      expect(formatDate("2026-12-21", "UTC")).toBe("Mon 21 Dec");
+    });
+  });
+});

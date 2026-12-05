@@ -25,17 +25,10 @@ import { formatRequestDates } from "@/components/ui/format";
 // a refusal shows inside the dialog and a save goes back to `from` with its notice. Showing a
 // button only hides what the server refuses.
 
-/** What a dialog says about the request: it comes from the row the page already has. */
-export type RequestFacts = {
-  requestId: string;
-  fullName: string;
-  typeName: string;
-  startDate: string;
-  endDate: string;
-  halfDay: boolean;
-  workingDays: number;
-  reason?: string | null;
-};
+import type { RequestFacts } from "@/components/leave/request-facts";
+
+// Pass requestFacts(row), never the whole row: these props are sent to the browser.
+export type { RequestFacts } from "@/components/leave/request-facts";
 
 function Summary({ request, withReason = false }: { request: RequestFacts; withReason?: boolean }) {
   return (

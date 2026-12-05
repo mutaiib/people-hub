@@ -1,3 +1,4 @@
+import { nonced } from "@/tests/helpers/nonce";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cancelLeaveAction, endLeaveEarlyAction } from "@/app/(app)/my-leave/actions";
 import type { Grant } from "@/lib/auth/guard";
@@ -52,7 +53,7 @@ describe("endLeaveEarlyAction", () => {
     expect(mocks.authorize).toHaveBeenCalledWith("leave.end_early", TARGET);
     expect(mocks.endLeaveEarly).toHaveBeenCalledWith(GRANT, expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
-    expect(mocks.redirect).toHaveBeenCalledWith("/my-leave?notice=ended");
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced("/my-leave?notice=ended"));
   });
 
   it("HR ending someone's leave on its first day lands on their leave, saying it is cancelled", async () => {
@@ -61,7 +62,7 @@ describe("endLeaveEarlyAction", () => {
 
     await endLeaveEarlyAction(REQUEST_ID, {}, new FormData());
 
-    expect(mocks.redirect).toHaveBeenCalledWith(`/people/${SARA_ID}/leave?notice=cancelled`);
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced(`/people/${SARA_ID}/leave?notice=cancelled`));
   });
 
   it("refused by the guard: nothing ended", async () => {
@@ -124,7 +125,7 @@ describe("cancelLeaveAction in a dialog", () => {
     expect(mocks.authorize).toHaveBeenCalledWith("leave.cancel", TARGET);
     expect(mocks.cancelLeave).toHaveBeenCalledWith(GRANT, expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
-    expect(mocks.redirect).toHaveBeenCalledWith(address);
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced(address));
     expect(allAddresses().filter((a) => DELETED.test(a))).toEqual([]);
   });
 
@@ -135,7 +136,7 @@ describe("cancelLeaveAction in a dialog", () => {
 
     await cancelLeaveAction(REQUEST_ID, {}, form({ from: "my_leave" }));
 
-    expect(mocks.redirect).toHaveBeenCalledWith(`/my-leave?year=${nextYear}&notice=cancelled`);
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced(`/my-leave?year=${nextYear}&notice=cancelled`));
   });
 
   it.each(NOT_OURS)("the person, `from` not on the list (%j): lands on My leave", async (from) => {
@@ -143,7 +144,7 @@ describe("cancelLeaveAction in a dialog", () => {
 
     await cancelLeaveAction(REQUEST_ID, {}, form({ from }));
 
-    expect(mocks.redirect).toHaveBeenCalledWith("/my-leave?notice=cancelled");
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced("/my-leave?notice=cancelled"));
   });
 
   it("HR cancelling someone's leave from their own My leave lands on that person's leave", async () => {
@@ -151,7 +152,7 @@ describe("cancelLeaveAction in a dialog", () => {
 
     await cancelLeaveAction(REQUEST_ID, {}, form({ from: "my_leave" }));
 
-    expect(mocks.redirect).toHaveBeenCalledWith(`/people/${SARA_ID}/leave?notice=cancelled`);
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced(`/people/${SARA_ID}/leave?notice=cancelled`));
   });
 
   it("HR from Home lands on Home", async () => {
@@ -159,7 +160,7 @@ describe("cancelLeaveAction in a dialog", () => {
 
     await cancelLeaveAction(REQUEST_ID, {}, form({ from: "home" }));
 
-    expect(mocks.redirect).toHaveBeenCalledWith("/?notice=cancelled");
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced("/?notice=cancelled"));
   });
 
   it("refused by the guard: nothing cancelled, the answer is form state", async () => {
@@ -191,7 +192,7 @@ describe("endLeaveEarlyAction in a dialog", () => {
     await endLeaveEarlyAction(REQUEST_ID, {}, form({ from }));
 
     expect(mocks.authorize).toHaveBeenCalledWith("leave.end_early", TARGET);
-    expect(mocks.redirect).toHaveBeenCalledWith(address);
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced(address));
     expect(allAddresses().filter((a) => DELETED.test(a))).toEqual([]);
   });
 
@@ -201,7 +202,7 @@ describe("endLeaveEarlyAction in a dialog", () => {
 
     await endLeaveEarlyAction(REQUEST_ID, {}, form({ from: "home" }));
 
-    expect(mocks.redirect).toHaveBeenCalledWith("/?notice=cancelled");
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced("/?notice=cancelled"));
   });
 
   it.each(NOT_OURS)("HR, `from` not on the list (%j): lands on the person's leave", async (from) => {
@@ -210,6 +211,6 @@ describe("endLeaveEarlyAction in a dialog", () => {
 
     await endLeaveEarlyAction(REQUEST_ID, {}, form({ from }));
 
-    expect(mocks.redirect).toHaveBeenCalledWith(`/people/${SARA_ID}/leave?notice=ended`);
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced(`/people/${SARA_ID}/leave?notice=ended`));
   });
 });

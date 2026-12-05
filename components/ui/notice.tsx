@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
 import { useToast } from "@astryxdesign/core/Toast";
 
@@ -30,23 +31,25 @@ function UndoForm({ undo }: { undo: NonNullable<Props["undo"]> }) {
  * The message after an action, as a toast (Story 11 check 27). Nothing in the page moves. The
  * Astryx toast viewport is a live region, so a screen reader hears it. A toast with Undo stays until
  * it is closed or the person leaves the page; one without closes after about 6 seconds and pauses
- * while hovered or focused.
+ * while hovered or focused. A save from a dialog lands with a one-time nonce (`n`, see
+ * `components/ui/one-time.ts`), so the same message shows again after a second save of the same kind.
  */
 export function Notice({ text, undo }: Props) {
   const showToast = useToast();
+  const nonce = useSearchParams().get("n") ?? "";
 
   useEffect(() => {
     if (!text) return;
     return showToast({
       body: text,
-      uniqueID: `notice-${text}`,
+      uniqueID: `notice-${nonce}-${text}`,
       isAutoHide: !undo,
       autoHideDuration: 6000,
       endContent: undo ? <UndoForm undo={undo} /> : undefined,
     });
-    // The toast is shown once for each message.
+    // The toast is shown once for each message and each landing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text]);
+  }, [text, nonce]);
 
   return null;
 }

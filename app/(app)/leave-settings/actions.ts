@@ -5,6 +5,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { withNonce } from "@/components/ui/one-time";
 import { authorize } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { getHoliday } from "@/lib/data/leave";
@@ -113,10 +114,16 @@ export async function setAllocationAction(_previous: SettingsFormState, formData
   if (!result.ok) return refused(values, result);
 
   revalidatePath("/", "layout");
-  redirect("/leave-settings?notice=days_set");
+  // Back to the Allocations tab it was sent from (006 check 35). The form stays on the page, so the
+  // nonce lets the same notice show again after a second save.
+  redirect(withNonce("/leave-settings?tab=allocations&notice=days_set"));
 }
 
-/** The settings page showing the year of this holiday date, with a notice if there is one. */
+/**
+ * The settings page showing the year of this holiday date, with a notice if there is one. A dialog's
+ * save adds a one-time nonce (withNonce), so a second save of the same kind still closes the dialog
+ * and shows its message (code review, 5 Dec 2026).
+ */
 function holidaysAddress(holidayDate: string, notice?: "holiday_added" | "holiday_saved" | "holiday_removed"): string {
   const year = `/leave-settings?tab=holidays&year=${yearOf(holidayDate.trim())}`;
   return notice ? `${year}&notice=${notice}` : year;
@@ -133,7 +140,7 @@ export async function addHolidayAction(_previous: SettingsFormState, formData: F
 
   revalidatePath("/", "layout");
   // The holiday was saved, so the posted date is a real date.
-  redirect(holidaysAddress(values.holidayDate ?? "", "holiday_added"));
+  redirect(withNonce(holidaysAddress(values.holidayDate ?? "", "holiday_added")));
 }
 
 /** HR changes a holiday. The page binds `holidayId`; a holiday is a setting, not a person. */
@@ -150,7 +157,7 @@ export async function editHolidayAction(
   if (!result.ok) return refused(values, result);
 
   revalidatePath("/", "layout");
-  redirect(holidaysAddress(values.holidayDate ?? "", result.changed ? "holiday_saved" : undefined));
+  redirect(withNonce(holidaysAddress(values.holidayDate ?? "", result.changed ? "holiday_saved" : undefined)));
 }
 
 /**
@@ -171,7 +178,7 @@ export async function removeHolidayAction(holidayId: string, _previous: RemoveHo
   revalidatePath("/", "layout");
   // The removed date goes with the notice, so the page can look up the removal and offer Undo
   // (006 spec R-2). The name is not sent: Undo takes it from the removal's log row.
-  redirect(`${holidaysAddress(holiday.holidayDate, "holiday_removed")}&date=${holiday.holidayDate}`);
+  redirect(withNonce(`${holidaysAddress(holiday.holidayDate, "holiday_removed")}&date=${holiday.holidayDate}`));
 }
 
 /**

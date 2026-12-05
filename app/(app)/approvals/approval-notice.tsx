@@ -17,7 +17,8 @@ import type { LeaveMessageKey } from "@/lib/domain/leave-input";
 // else, or a request that is no longer approved, gets the plain words.
 
 type Params = Record<string, string | string[] | undefined>;
-type From = "home" | "approvals" | "person";
+/** The page Undo goes back to; `approvals_all` is HR's "All waiting" list. */
+type From = "home" | "approvals" | "approvals_all" | "person";
 
 /** The refusals the notice after Approve selected names. A request the asker may not see adds nothing. */
 type NamedRefusal = Exclude<SelectedRefusal, "no_access" | "not_found">;

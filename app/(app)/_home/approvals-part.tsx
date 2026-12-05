@@ -7,6 +7,7 @@ import { SectionCard } from "@/components/ui/section-card";
 import { LeftAfter, TypeAndReason } from "@/components/leave/approvals-table";
 import { ApproveButton } from "@/components/leave/approve-button";
 import { ApproveNoteDialog, RejectDialog } from "@/components/leave/request-dialogs";
+import { requestFacts } from "@/components/leave/request-facts";
 import { APPROVALS_TEXT, LABELS } from "@/components/leave/text";
 import { DataList } from "@/components/ui/data-list";
 import { formatDays } from "@/components/ui/format";
@@ -63,8 +64,8 @@ export async function ApprovalsPart({ grant, emphasis }: { grant: Grant; emphasi
           }}
           rowAction={(row) => (
             <ApproveButton action={approveFromHomeAction.bind(null, row.requestId)} fullName={row.fullName} emphasis={emphasis}>
-              <RejectDialog request={row} from="home" />
-              <ApproveNoteDialog request={row} from="home" />
+              <RejectDialog request={requestFacts(row)} from="home" />
+              <ApproveNoteDialog request={requestFacts(row)} from="home" />
             </ApproveButton>
           )}
         />

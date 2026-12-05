@@ -10,11 +10,11 @@ export const SETTINGS_TEXT = {
   title: "Leave settings",
   undo: "Undo",
   typesHeading: "Leave types",
+  allocationsTab: "Allocations",
   holidaysTab: "Holidays",
   past: "Past",
   weekend: "Weekend",
   addTypeButton: "Add leave type",
-  setDaysButton: "Set days for everyone",
   typeColumns: { name: "Name", daysPerYear: "Days per year", paid: "Paid", status: "Status" },
   edit: "Edit",
   editLabel: (name: string) => `Edit ${name}`,
@@ -62,7 +62,7 @@ export const TYPE_FORM_TEXT = {
   cancel: COMMON_TEXT.cancel,
 };
 
-/** /leave-settings/allocations */
+/** The Allocations tab of Leave settings: set days for everyone (006 check 35). */
 export const ALLOCATION_TEXT = {
   back: "Back to Leave settings",
   title: "Set days for everyone",

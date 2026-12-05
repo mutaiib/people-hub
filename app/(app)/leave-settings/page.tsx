@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import { Notice } from "@/components/ui/notice";
 import { Page } from "@/components/ui/page";
-import { Switch } from "@/components/ui/switch";
+import { PageTabs } from "@/components/ui/page-tabs";
+import { viewHref } from "@/components/ui/one-time";
+import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { AllocationForm } from "@/components/leave/allocation-form";
 import { HolidaysTable } from "@/components/leave/holidays-table";
 import { LeaveTypesTable } from "@/components/leave/leave-types-table";
-import { SETTINGS_NOTICES, SETTINGS_TEXT } from "@/components/leave/settings-text";
+import { ALLOCATION_TEXT, SETTINGS_NOTICES, SETTINGS_TEXT } from "@/components/leave/settings-text";
 import { NoAccess } from "@/components/no-access";
-import { undoRemoveHolidayAction } from "@/app/(app)/leave-settings/actions";
+import { setAllocationAction, undoRemoveHolidayAction } from "@/app/(app)/leave-settings/actions";
 import { authorize } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { getHolidayRemoval, listHolidays, listLeaveTypes } from "@/lib/data/leave";
@@ -15,7 +18,11 @@ import { isCalendarDate, todayInZone } from "@/lib/domain/dates";
 import { parseYear } from "@/lib/domain/leave-input";
 import { SECTIONS } from "@/lib/domain/sections";
 
-// Leave settings: /leave-settings (contracts/routes.md, "Leave settings").
+// Leave settings: /leave-settings (contracts/routes.md, "Leave settings"). Three tabs, kept in the
+// address as `?tab=` (006 spec check 35, owner, 5 Dec 2026): Leave types, Allocations, Holidays.
+
+const TABS = ["types", "allocations", "holidays"] as const;
+type SettingsTab = (typeof TABS)[number];
 
 const section = SECTIONS.find(({ id }) => id === "leave_settings")!;
 
@@ -45,9 +52,10 @@ export default async function LeaveSettingsPage({
     listLeaveTypes(configureGate.grant),
     listHolidays(configureGate.grant, year),
   ]);
-  // The tab is in the address. A holiday notice also means the holidays list.
-  const tab =
-    query.tab === "holidays" || (typeof query.notice === "string" && query.notice.startsWith("holiday")) ? "holidays" : "types";
+  // The tab comes from `?tab=` only: every redirect that lands on a tab names it, so a notice left in
+  // the address never holds a tab in place (code review, 5 Dec 2026).
+  const tab: SettingsTab = TABS.find((value) => value === query.tab) ?? "types";
+  const tabHref = (value: SettingsTab) => viewHref("/leave-settings", query, "tab", value, "types");
   const notice = readNotice(query.notice);
   // Undo after removing a holiday (006 spec R-2): only when this HR user's own recent removal of
   // that date is in the log. The address gives just the date to look for; the action checks again.
@@ -72,24 +80,31 @@ export default async function LeaveSettingsPage({
       }
     >
       <VStack gap={4}>
-        {/* Both counts sit in the switch, so the tabs keep their place whichever list is shown. */}
-        <div>
-          <Switch
-            label={SETTINGS_TEXT.title}
-            param="tab"
-            defaultValue="types"
-            value={tab}
-            choices={[
-              { value: "types", label: SETTINGS_TEXT.typesHeading, count: types.length },
-              { value: "holidays", label: SETTINGS_TEXT.holidaysTab, count: holidays.length },
-            ]}
-          />
-        </div>
-        {tab === "types" ? (
-          <LeaveTypesTable types={types} />
-        ) : (
+        {/* The tabs sit above the panel, so only the panel changes when a tab is picked (check 15). */}
+        <PageTabs
+          label={SETTINGS_TEXT.title}
+          value={tab}
+          tabs={[
+            { value: "types", label: SETTINGS_TEXT.typesHeading, href: tabHref("types") },
+            { value: "allocations", label: SETTINGS_TEXT.allocationsTab, href: tabHref("allocations") },
+            { value: "holidays", label: SETTINGS_TEXT.holidaysTab, href: tabHref("holidays") },
+          ]}
+        />
+        {tab === "types" ? <LeaveTypesTable types={types} /> : null}
+        {tab === "allocations" ? (
+          <VStack gap={4}>
+            <Text as="p">{ALLOCATION_TEXT.intro}</Text>
+            <AllocationForm
+              action={setAllocationAction}
+              leaveTypes={types.map(({ id, name }) => ({ id, name }))}
+              thisYear={thisYear}
+              nextYear={nextYear}
+            />
+          </VStack>
+        ) : null}
+        {tab === "holidays" ? (
           <HolidaysTable holidays={holidays} year={year} thisYear={thisYear} nextYear={nextYear} today={today} />
-        )}
+        ) : null}
       </VStack>
     </Page>
   );
