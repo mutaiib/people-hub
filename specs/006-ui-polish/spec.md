@@ -450,6 +450,8 @@ Switch user · Not found, No access and Something went wrong.
 - New features, screens, notifications, reports or a team calendar (PRD "After the MVP"), apart
   from those Stories 8–11 name.
 - Changes to the assistant's answers, tools or prompt (its evals stay as they are).
+  Exception (owner, 5 Dec 2026): the help reply of Story 12 and the balances tool's words that
+  the days left already have waiting days taken off, both covered by eval runs.
 - Specific visual choices (colour, type, spacing, layout, a mascot): decided in the plan.
 
 ## Assumptions
