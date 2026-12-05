@@ -11,8 +11,9 @@ Each part is built from Astryx components. Use a part before you build a new one
 | `PersonAvatar`, `PersonCell` | `person.tsx` | A grey initials avatar, alone or with the name as a link |
 | `DateText` | `date-text.tsx` | The dates of a request or a task with "in 18 days" or "7 days overdue" under them |
 | `ListRows` | `list-row.tsx` | A short list inside a card: avatar, middle, end part |
-| `DataList` | `data-list.tsx` | A compact table with columns (`align: "end"` for numbers; actions right-aligned); stacked blocks with dividers on a phone |
-| `ApproveButton` | `components/leave/approve-button.tsx` | Approve on a waiting request's row, beside the Reject and Approve with note dialogs |
+| `DataList` | `data-list.tsx` | A compact table with columns (`align: "end"` for numbers; actions right-aligned); stacked blocks with dividers on a phone. `lead` adds a narrow first column with its own header (tick boxes); `actionHeader` heads the action column. On a phone both headers sit over the list. A column's `width` or `actionWidth` fixes the layout, so rows leaving or another list never move a column |
+| `ApproveButton` | `components/leave/approve-button.tsx` | Approve on a waiting request, beside Reject: `request={requestFacts(row)} from="approvals" \| "approvals_all" \| "home" \| "person"`, Reject as its child. It opens a short confirm: the request, "Not enough days" when `leftAfter` is below zero, an optional note, then Approve and Cancel |
+| `SelectAll`, `TickBox`, `ApproveSelectedButton` | `components/leave/approval-batch.tsx` | Approve selected, inside an `ApprovalBatch`: the tick column's header selects all (a dash when some are ticked); the action column's header holds "Approve selected (n)", off until a box is ticked, with the reason for a screen reader |
 | `EmptyList`, `NoResults`, `PageLoading`, `PageError` | `states.tsx` | Empty (a small icon and one line), no match, page-shaped loading skeletons (`list`, `form`, `detail`, `switch-list`, `cards-list`, `home`) and error states |
 | `Notice` | `notice.tsx` | The message after an action, as a toast in the `LayerProvider` viewport (`app/providers.tsx`): one with Undo stays until closed, the others close after about 6 seconds. It takes no room in the page |
 | `InlineBanner` | `banner.tsx` | A warning or problem inside a screen |

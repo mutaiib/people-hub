@@ -1,19 +1,16 @@
 import { Text } from "@astryxdesign/core/Text";
-import { HStack } from "@astryxdesign/core/HStack";
 import { VStack } from "@astryxdesign/core/VStack";
-import type { DecisionState } from "@/app/(app)/approvals/actions";
-import { TickBox } from "@/components/leave/approval-batch";
+import { ApproveSelectedButton, SelectAll, TickBox } from "@/components/leave/approval-batch";
 import { ApproveButton } from "@/components/leave/approve-button";
-import { RejectDialog } from "@/components/leave/request-dialogs";
+import { NotEnoughDays, RejectDialog } from "@/components/leave/request-dialogs";
 import { requestFacts } from "@/components/leave/request-facts";
 import { withFrom } from "@/components/ui/crumbs";
 import { PersonCell } from "@/components/ui/person";
-import { RequestDates } from "@/components/leave/request-dates";
-import { APPROVALS_TEXT, LABELS, waitingCount } from "@/components/leave/text";
+import { APPROVALS_TEXT, LABELS, alsoOffText, waitingCount } from "@/components/leave/text";
 import { DataList } from "@/components/ui/data-list";
-import { formatDays } from "@/components/ui/format";
-import { LeaveMeter } from "@/components/ui/leave-meter";
+import { formatShortRange } from "@/components/ui/format";
 import { EmptyList } from "@/components/ui/states";
+import { companyToday } from "@/components/ui/today";
 import type { TeamLeave } from "@/lib/domain/approval-list";
 
 export type ApprovalRow = {
@@ -26,17 +23,11 @@ export type ApprovalRow = {
   endDate: string;
   halfDay: boolean;
   workingDays: number;
-  /** The days the person has left once this is approved, and the year's days for the meter. Null means no limit. */
+  /** The days the person has left once this is approved; null means no limit. Below zero, the row warns. */
   leftAfter: number | null;
-  yearDays: number | null;
   reason: string | null;
   /** Who else on the team is off on those dates (006 Story 10 check 4). */
   alsoOff: TeamLeave[];
-  /** The approve action, bound to this row's request. */
-  approve: (
-    previous: DecisionState,
-    formData: FormData,
-  ) => Promise<DecisionState>;
 };
 
 /** The words that say which list it is: the caption, the count and the empty state. */
@@ -62,9 +53,12 @@ export function ApprovalsTable({
 }: {
   rows: ApprovalRow[];
   showManager: boolean;
-  /** Each row has a tick box for Approve selected; the page wraps the table in an `ApprovalBatch`. */
+  /**
+   * A tick column whose header selects all, and "Approve selected (n)" over the actions (check 38).
+   * The page wraps the table in an `ApprovalBatch`.
+   */
   selectable?: boolean;
-  /** The page the dialogs return to. */
+  /** The page Approve, Reject and Approve selected return to. */
   from?: "approvals" | "approvals_all";
   text?: ApprovalsListText;
 }) {
@@ -73,103 +67,61 @@ export function ApprovalsTable({
   }
 
   const { columns } = APPROVALS_TEXT;
+  // Fixed widths (check 38): a row leaving, or For you against All waiting, moves no column, and
+  // Approve and Reject always sit side by side. The request takes what is left.
   const shown = [
-    { key: "employee", label: columns.employee, isMain: true },
-    ...(showManager ? [{ key: "manager", label: columns.manager }] : []),
-    { key: "leaveType", label: columns.leaveType },
-    { key: "dates", label: columns.dates },
-    { key: "available", label: columns.available },
+    { key: "employee", label: columns.employee, isMain: true, width: "24%" },
+    ...(showManager ? [{ key: "manager", label: columns.manager, width: "18%" }] : []),
+    { key: "request", label: columns.request },
   ];
+  const today = companyToday();
 
   return (
-    <VStack gap={2}>
-      <DataList
-        inCard
-        caption={text.caption}
-        columns={shown}
-        rows={rows}
-        rowKey={(row) => row.requestId}
-        actionLabel={LABELS.actions}
-        renderCell={(row, key) => {
-          switch (key) {
-            case "employee":
-              return (
-                <HStack gap={2} vAlign="center">
-                  {selectable ? <TickBox requestId={row.requestId} fullName={row.fullName} /> : null}
-                  <PersonCell name={row.fullName} href={withFrom(`/people/${row.employeeId}`, "approvals")} />
-                </HStack>
-              );
-            case "manager":
-              return row.managerName ?? LABELS.noManager;
-            case "leaveType":
-              return (
-                <TypeAndReason typeName={row.typeName} reason={row.reason} />
-              );
-            case "dates":
-              return (
-                <RequestDates {...row} note={formatDays(row.workingDays)} />
-              );
-            default:
-              return <LeftAfter {...row} />;
-          }
-        }}
-        rowAction={(row) => (
-          <div className="md:flex md:justify-end">
-            <ApproveButton action={row.approve} request={requestFacts(row)} noteFrom={from} from={from}>
-              <RejectDialog request={requestFacts(row)} from={from} />
-            </ApproveButton>
-          </div>
-        )}
-      />
-    </VStack>
+    <DataList
+      inCard
+      caption={text.caption}
+      columns={shown}
+      rows={rows}
+      rowKey={(row) => row.requestId}
+      actionLabel={LABELS.actions}
+      actionWidth="15rem"
+      lead={selectable ? { header: <SelectAll />, cell: (row) => <TickBox requestId={row.requestId} fullName={row.fullName} /> } : undefined}
+      actionHeader={selectable ? <ApproveSelectedButton show={from === "approvals_all" ? "all" : undefined} /> : undefined}
+      renderCell={(row, key) => {
+        switch (key) {
+          case "employee":
+            return <PersonCell name={row.fullName} href={withFrom(`/people/${row.employeeId}`, "approvals")} />;
+          case "manager":
+            return row.managerName ?? LABELS.noManager;
+          default:
+            return <RequestCell row={row} today={today} />;
+        }
+      }}
+      rowAction={(row) => (
+        <div className="md:flex md:justify-end">
+          <ApproveButton request={requestFacts(row)} from={from}>
+            <RejectDialog request={requestFacts(row)} from={from} />
+          </ApproveButton>
+        </div>
+      )}
+    />
   );
 }
 
 /**
- * "16 days left after", with a small meter of the year beside it (006 Story 11 checks 2 and 16).
- * No meter when the type has no limit. The words carry the same facts as the meter.
+ * One request (006 Story 11 check 38): "Annual · Mon 14 – Tue 15 Dec · 2 days", the person's reason
+ * muted under it, who else is off then (Story 10 check 4), and "Not enough days" only when approving
+ * would take them below zero.
  */
-export function LeftAfter({
-  typeName,
-  leftAfter,
-  yearDays,
-}: {
-  typeName: string;
-  leftAfter: number | null;
-  yearDays: number | null;
-}) {
-  if (leftAfter === null) return <Text>{LABELS.noLimit}</Text>;
+function RequestCell({ row, today }: { row: ApprovalRow; today: string }) {
   return (
     <VStack gap={1}>
-      <Text hasTabularNumbers>{APPROVALS_TEXT.leftAfter(leftAfter)}</Text>
-      {yearDays !== null && yearDays > 0 ? (
-        <div className="w-32 max-w-full">
-          <LeaveMeter
-            name={APPROVALS_TEXT.leftAfterMeter(typeName)}
-            allocated={yearDays}
-            used={Math.max(0, yearDays - leftAfter)}
-            pending={0}
-            size="small"
-          />
-        </div>
-      ) : null}
-    </VStack>
-  );
-}
-
-/** The leave type, with the person's reason in grey under it when they gave one (003 FR-006, Story 3). */
-export function TypeAndReason({
-  typeName,
-  reason,
-}: {
-  typeName: string;
-  reason: string | null;
-}) {
-  if (!reason) return typeName;
-  return (
-    <VStack gap={0}>
-      <Text>{typeName}</Text>
-      <Text type="supporting">{reason}</Text>
+      <Text hasTabularNumbers>
+        {APPROVALS_TEXT.requestLine(row.typeName, formatShortRange(row.startDate, row.endDate, row.halfDay, today), row.workingDays)}
+      </Text>
+      {row.reason ? <Text type="supporting">{row.reason}</Text> : null}
+      {row.alsoOff.length > 0 ? <Text type="supporting">{alsoOffText(row.alsoOff)}</Text> : null}
+      <NotEnoughDays leftAfter={row.leftAfter} />
     </VStack>
   );
 }

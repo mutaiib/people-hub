@@ -18,7 +18,7 @@ export type CalendarDay = { date: string; weekend: boolean; holiday: string | nu
 /** Where Previous, This month and Next go: an address each, or none when that month can't be shown. */
 export type CalendarNav = { previous?: string; current?: string; next?: string };
 
-/** Six weeks always, so the calendar keeps its height from one month to the next. */
+/** Six weeks tall always, so the calendar keeps its height from one month to the next. */
 const WEEKS = 6;
 
 const CHIP = "block min-w-0 truncate rounded-sm px-1 text-sm leading-4";
@@ -55,7 +55,10 @@ export function LeaveCalendar({
 }) {
   const byDate = new Map(days.map((day) => [day.date, day]));
   const first = weekOf(month.start).start;
-  const cells = Array.from({ length: WEEKS * 7 }, (_, i) => addDays(first, i));
+  // Only the month's own weeks are drawn, so the key sits right under them; the weeks left over
+  // become space after the key, so the calendar keeps its six-week height.
+  const weeks = Array.from({ length: WEEKS }, (_, w) => w).filter((w) => addDays(first, w * 7) <= month.end).length;
+  const cells = Array.from({ length: weeks * 7 }, (_, i) => addDays(first, i));
   const shownEach = hasAvatars ? perDay : Math.min(perDay, 2);
 
   return (
@@ -140,6 +143,8 @@ export function LeaveCalendar({
         </div>
         {hasAvatars ? <StripKey showToday={false} /> : null}
       </VStack>
+      {/* One row's height and its gap for each week the month didn't need. */}
+      {weeks < WEEKS ? <div aria-hidden="true" style={{ height: `calc(${WEEKS - weeks} * var(--ph-week))` }} className="[--ph-week:3rem] md:[--ph-week:76px]" /> : null}
     </CalendarShell>
   );
 }

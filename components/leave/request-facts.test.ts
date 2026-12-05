@@ -25,4 +25,11 @@ describe("requestFacts", () => {
     void _reason;
     expect(requestFacts(withoutReason)).toEqual(withoutReason);
   });
+
+  // Check 38: the Approve confirm warns "Not enough days" when the days would run short, so the
+  // days left after the request go in when the row has them; nothing else from the balance does.
+  it.each([[-1], [0], [null]])("keeps the days left after (%j) when the row has them", (leftAfter) => {
+    const row = { ...facts, leftAfter, yearDays: 25, employeeId: "e1" };
+    expect(requestFacts(row)).toEqual({ ...facts, leftAfter });
+  });
 });

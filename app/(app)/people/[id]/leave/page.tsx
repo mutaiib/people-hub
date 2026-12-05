@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
 import { VStack } from "@astryxdesign/core/VStack";
-import { approveFromPersonLeaveAction } from "@/app/(app)/approvals/actions";
 import { approvalNotice } from "@/app/(app)/approvals/approval-notice";
 import { ApproveButton } from "@/components/leave/approve-button";
 import { calendarMonth, calendarNav } from "@/components/ui/calendar-nav";
@@ -106,11 +105,7 @@ export default async function PersonLeavePage({
     if (request.status === "pending" && (await authorize("leave.approve", requestTarget)).ok) {
       actions.set(
         request.id,
-        <ApproveButton
-          action={approveFromPersonLeaveAction.bind(null, requestTarget.requestId)}
-          request={facts}
-          noteFrom="person"
-        >
+        <ApproveButton request={facts} from="person">
           <RejectDialog request={facts} from="person" />
         </ApproveButton>,
       );

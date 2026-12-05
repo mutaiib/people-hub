@@ -1,20 +1,18 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useId, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Text } from "@astryxdesign/core/Text";
+import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { approveSelectedAction } from "@/app/(app)/approvals/actions";
 import { SELECT_TEXT } from "@/components/leave/text";
 
-// Approve selected (006 Story 11 check 3). The tick boxes and the button share one list of ticked
-// requests. Each ticked id is posted as `request`; the server checks every one on its own, as if it
-// had been approved alone. Nothing here decides who may approve what.
+// Approve selected (006 Story 11 checks 3 and 38). The tick column's header ticks every row; the
+// action column's header holds "Approve selected (n)". They share one list of ticked requests. Each
+// ticked id is posted as `request`; the server checks every one on its own, as if it had been
+// approved alone. Nothing here decides who may approve what.
 
-const FORM_ID = "approve-selected";
-
-type Batch = { ticked: string[]; toggle: (id: string, on: boolean) => void };
+type Batch = { ids: string[]; ticked: string[]; toggle: (id: string, on: boolean) => void; setAll: (on: boolean) => void };
 const BatchContext = createContext<Batch | null>(null);
 
 /** Holds the ticked requests. `ids` are the rows on the page, so a request that left the list is never posted. */
@@ -23,10 +21,20 @@ export function ApprovalBatch({ ids, children }: { ids: string[]; children: Reac
   const ticked = picked.filter((id) => ids.includes(id));
   const toggle = (id: string, on: boolean) =>
     setPicked((current) => (on ? [...current.filter((x) => x !== id), id] : current.filter((x) => x !== id)));
-  return <BatchContext.Provider value={{ ticked, toggle }}>{children}</BatchContext.Provider>;
+  const setAll = (on: boolean) => setPicked(on ? ids : []);
+  return <BatchContext.Provider value={{ ids, ticked, toggle, setAll }}>{children}</BatchContext.Provider>;
 }
 
-/** The tick box of one row. It belongs to the batch form on the page. */
+/** The tick column's header: ticks every waiting request, or none. Some ticked shows as a dash. */
+export function SelectAll() {
+  const batch = useContext(BatchContext);
+  if (!batch) return null;
+  const count = batch.ticked.length;
+  const value = count === 0 ? false : count === batch.ids.length ? true : "indeterminate";
+  return <CheckboxInput label={SELECT_TEXT.selectAll} isLabelHidden value={value} onChange={(on) => batch.setAll(on)} />;
+}
+
+/** The tick box of one row. */
 export function TickBox({ requestId, fullName }: { requestId: string; fullName: string }) {
   const batch = useContext(BatchContext);
   if (!batch) return null;
@@ -41,25 +49,30 @@ export function TickBox({ requestId, fullName }: { requestId: string; fullName: 
 }
 
 /**
- * "Approve selected": a secondary button that is always in its place and is off until a box is
- * ticked. The count beside it keeps its space, so ticking moves nothing.
+ * The action column's header: "Approve selected (n)", off until a box is ticked, with the reason
+ * for a screen reader. It keeps room for two digits, so ticking moves nothing (check 15).
  */
-export function ApproveSelectedBar({ show }: { show?: "all" }) {
+export function ApproveSelectedButton({ show }: { show?: "all" }) {
   const batch = useContext(BatchContext);
+  const reasonId = useId();
   if (!batch) return null;
   const count = batch.ticked.length;
   return (
-    <form id={FORM_ID} action={approveSelectedAction}>
+    <form action={approveSelectedAction}>
       {show ? <input type="hidden" name="show" value={show} /> : null}
       {batch.ticked.map((id) => (
         <input key={id} type="hidden" name="request" value={id} />
       ))}
-      <HStack gap={3} vAlign="center">
-        <Text type="supporting" hasTabularNumbers className="min-w-[5.5rem] text-right">
-          {SELECT_TEXT.ticked(count)}
-        </Text>
-        <Button type="submit" label={SELECT_TEXT.approveSelected} variant="secondary" isDisabled={count === 0} />
-      </HStack>
+      <Button
+        type="submit"
+        label={SELECT_TEXT.approveSelected(count)}
+        variant="secondary"
+        size="sm"
+        className="min-w-[11.5rem] tabular-nums"
+        isDisabled={count === 0}
+        aria-describedby={count === 0 ? reasonId : undefined}
+      />
+      <VisuallyHidden id={reasonId}>{count === 0 ? SELECT_TEXT.offReason : ""}</VisuallyHidden>
     </form>
   );
 }
