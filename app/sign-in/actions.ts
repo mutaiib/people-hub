@@ -7,9 +7,9 @@
 // /sign-in is on the public list, so these actions take no grant.
 
 import { redirect } from "next/navigation";
-import { checkSignIn } from "@/lib/domain/sign-in";
+import { checkSignIn, UUID_PATTERN } from "@/lib/domain/sign-in";
 import { todayInZone } from "@/lib/domain/dates";
-import { clearSession, setSession } from "@/lib/auth/session";
+import { clearSession, readSessionEmployeeId, setSession } from "@/lib/auth/session";
 import { listDemoUsers } from "@/lib/data/employees";
 import { resetSampleData, type ResetResult } from "@/lib/data/write";
 import { generateCompany, SEED_SIZE, SEED_TIME_ZONE } from "@/lib/seed/generate";
@@ -30,10 +30,15 @@ export async function signIn(formData: FormData): Promise<void> {
   redirect("/");
 }
 
-/** Ends the session and goes back to the sign-in list. */
+/**
+ * Ends the session and goes back to the sign-in list. It reads who was signed in first and puts
+ * only their id in the address, so the page can say "Signed out of Priya Nair." (006 Story 11
+ * check 5). The page names someone only when that id is on its own list (signedOutName).
+ */
 export async function switchUser(): Promise<void> {
+  const who = await readSessionEmployeeId();
   await clearSession();
-  redirect("/sign-in");
+  redirect(who !== null && UUID_PATTERN.test(who) ? `/sign-in?notice=signed_out&who=${who}` : "/sign-in");
 }
 
 /** What the reset's confirm step shows after a refusal. Empty before anything is posted. */

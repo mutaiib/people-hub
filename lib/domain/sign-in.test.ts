@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrangeSignInList, checkSignIn, type SignInCandidate } from "@/lib/domain/sign-in";
+import { arrangeSignInList, checkSignIn, signedOutName, type SignInCandidate } from "@/lib/domain/sign-in";
 import type { EmployeeStatus } from "@/lib/types";
 
 // checkSignIn(employeeId, demoUsers): research.md section 1, contracts/routes.md "Actions".
@@ -130,5 +130,30 @@ describe("arrangeSignInList", () => {
     const rows = [sara, priya];
     arrangeSignInList(rows);
     expect(labels(rows)).toEqual(["Sara", "Priya"]);
+  });
+});
+
+// The notice after Switch user (006 Story 11 check 5; task T098 a): "Signed out of Priya Nair." The id
+// comes from the address, so the page names someone only when that exact id is on its own sign-in
+// list, which anyone may already see. Anything else names nobody.
+describe("signedOutName", () => {
+  const LIST = [
+    { id: "6f1c2a4e-3b7d-4c9a-8e21-5d0f9b3a7c11", fullName: "Priya Nair" },
+    { id: "a2d4f6b8-1c3e-4a5b-9c7d-2e4f6a8b0c22", fullName: "Arjun Mehta" },
+  ];
+
+  it("names a person on the list", () => {
+    expect(signedOutName("6f1c2a4e-3b7d-4c9a-8e21-5d0f9b3a7c11", LIST)).toBe("Priya Nair");
+  });
+
+  it.each([
+    ["an id not on the list", "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c66"],
+    ["the id in another letter case", "6F1C2A4E-3B7D-4C9A-8E21-5D0F9B3A7C11"],
+    ["a name instead of an id", "Priya Nair"],
+    ["nothing", undefined],
+    ["an empty value", ""],
+    ["a repeated value", ["6f1c2a4e-3b7d-4c9a-8e21-5d0f9b3a7c11"]],
+  ])("names nobody for %s", (_case, who) => {
+    expect(signedOutName(who, LIST)).toBeNull();
   });
 });

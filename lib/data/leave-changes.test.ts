@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGrant, authorize, employeeTarget, leaveRequestTarget, type Grant } from "@/lib/auth/guard";
 import { applyForLeave, approveLeave, cancelLeave, rejectLeave } from "@/lib/data/leave-changes";
+import { approveSelectedAction } from "@/app/(app)/approvals/actions";
 import { can } from "@/lib/domain/permissions";
 import type { FakeHandle } from "@/tests/helpers/fake-tx";
 import type { Action, CurrentUser, EmployeeStatus } from "@/lib/types";
@@ -59,6 +60,9 @@ vi.mock("@/lib/data/leave-facts", () => ({
 }));
 
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
+
+// Approve selected (below) revalidates the pages after its approvals.
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 vi.mock("@/lib/domain/permissions", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/domain/permissions")>();
@@ -1315,6 +1319,63 @@ describe("approveLeave: what it reads, writes and logs", () => {
     expect(fake.queriesWith(LOG_INSERT)).toHaveLength(0);
     expect(fake.transactions).toHaveLength(1);
     expect(fake.transactions[0].state).toBe("rolled_back");
+  });
+});
+
+// Approve selected (006 Story 11 check 3; LV-5 line of 5 Dec 2026; task T092), end to end on the
+// fake database: the real action, the real guard and the real approveLeave. Arjun ticks two of
+// Sara's requests that fit her balance one at a time but not together. Each is its own approval:
+// its own guard check, transaction, balance check and log row. The first is saved; the second is
+// refused under the lock with approve_over_balance, writes nothing, and the first stays approved.
+describe("approveSelectedAction: two of one person's requests that together don't fit", () => {
+  it("approves the first, refuses the second, each in its own transaction with its own log row", async () => {
+    // Sara has 3 days of Annual leave in 2026 and two pending requests of 2 days each.
+    const first = storedRequest(SARAS_REQUEST_ID, "2026-12-07", "2026-12-08", "pending");
+    const second = storedRequest(SARAS_OTHER_REQUEST_ID, "2026-12-09", "2026-12-10", "pending");
+    const allocations = [{ leaveTypeId: ANNUAL_ID, year: 2026, days: "3.0" }];
+    const approvedFirst = { ...first, status: "approved", decidedBy: ARJUN_ID, decidedAt: NOW };
+
+    mocks.readSessionEmployeeId.mockResolvedValue(arjun.id);
+    mocks.getSessionUser.mockResolvedValue(arjun);
+    // The guard looks each request up just before its approval; that is when its rows are queued,
+    // so the second approval reads the first as approved, as the database would after its commit.
+    mocks.getLeaveRequestFacts.mockImplementation(async (requestId: string) => {
+      if (requestId === SARAS_REQUEST_ID) queueApproval({ request: first, allocations, requests: [first, second] });
+      else queueApproval({ request: second, allocations, requests: [approvedFirst, second] });
+      return { requestId, employeeId: SARA_ID, managerId: ARJUN_ID };
+    });
+    const data = new FormData();
+    data.append("request", SARAS_REQUEST_ID);
+    data.append("request", SARAS_OTHER_REQUEST_ID);
+
+    await expect(approveSelectedAction(data)).rejects.toThrow(
+      `redirect(/approvals?notice=approved_selected&approved=${SARAS_REQUEST_ID}&refused=${SARAS_OTHER_REQUEST_ID}.approve_over_balance)`,
+    );
+
+    // One can() check per request, for leave.approve on that request.
+    const approveChecks = vi.mocked(can).mock.calls.filter(([, action]) => action === "leave.approve");
+    expect(approveChecks.map(([, , target]) => target)).toEqual([
+      { kind: "leave_request", requestId: SARAS_REQUEST_ID, employeeId: SARA_ID, managerId: ARJUN_ID },
+      { kind: "leave_request", requestId: SARAS_OTHER_REQUEST_ID, employeeId: SARA_ID, managerId: ARJUN_ID },
+    ]);
+    // Two transactions: the first committed, the second rolled back.
+    expect(fake.transactions.map((t) => t.state)).toEqual(["committed", "rolled_back"]);
+    // Each took the leave lock and checked the balance inside its own transaction.
+    for (const transaction of fake.transactions) {
+      const own = fake.queries.filter((q) => q.handle === transaction.handle);
+      expect(own[0].text).toContain(LOCK);
+      expect(own.some((q) => q.text.includes(ALLOCATIONS_READ))).toBe(true);
+    }
+    // One update and one log row, both for the first request, in the first transaction.
+    const [update] = fake.queriesWith(REQUEST_UPDATE);
+    expect(fake.queriesWith(REQUEST_UPDATE)).toHaveLength(1);
+    expect(update.handle).toBe(fake.transactions[0].handle);
+    expect(update.values).toContain(SARAS_REQUEST_ID);
+    const logs = fake.queriesWith(LOG_INSERT);
+    expect(logs).toHaveLength(1);
+    expect(logs[0].handle).toBe(fake.transactions[0].handle);
+    // Nothing undoes the first: no write outside the first transaction.
+    expect(writes().every((q) => q.handle === fake.transactions[0].handle)).toBe(true);
   });
 });
 

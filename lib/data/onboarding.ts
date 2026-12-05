@@ -178,6 +178,28 @@ const loadChecklist = cache(async (id: string, today: string): Promise<Checklist
   return { person, tasks, progress: progress(tasks, today) };
 });
 
+/** A new hire's own progress for Home: tasks done, tasks in all, and their own next task's title. */
+export type MyChecklistProgress = { done: number; total: number; nextTitle: string | null };
+
+/**
+ * The asker's own checklist progress, for a new hire's Home (006 Story 11 check 10; OB-3, DA-1):
+ * "5 of 8 done", counting every task, and the title of the next open task they do themselves
+ * (owner new_hire; earliest due, then set order), or null when none of theirs is open. The grant
+ * must be onboarding.view on the asker's own record: anyone else's checklist throws before any
+ * query, even one the guard allows. Null when the asker has no checklist.
+ */
+export async function getMyChecklistProgress(grant: Grant, today: string): Promise<MyChecklistProgress | null> {
+  const id = grantedEmployeeId(grant, "onboarding.view");
+  if (id !== grant.user.id) throw new Error("getMyChecklistProgress reads only the asker's own checklist.");
+  const checklist = await loadChecklist(id, today);
+  if (!checklist || checklist.tasks.length === 0) return null;
+  const own = progress(
+    checklist.tasks.filter((task) => task.owner === "new_hire"),
+    today,
+  );
+  return { done: checklist.progress.done, total: checklist.progress.total, nextTitle: own.nextTask?.title ?? null };
+}
+
 type OpenTaskRow = {
   taskId: string;
   title: string;

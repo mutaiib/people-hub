@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { alsoOffFor, narrowApprovalList, readApprovalView } from "@/lib/domain/approval-list";
+import {
+  alsoOffFor,
+  APPROVE_SELECTED_MAX,
+  narrowApprovalList,
+  pendingCounts,
+  readApprovalView,
+  readSelectedResult,
+} from "@/lib/domain/approval-list";
 import { can } from "@/lib/domain/permissions";
 import type { CurrentUser } from "@/lib/types";
 
@@ -148,5 +155,87 @@ describe("alsoOffFor", () => {
     const first = leave("isha", ARJUN_ID, "2026-12-23", "2026-12-23");
     const second = leave("isha", ARJUN_ID, "2026-12-24", "2026-12-24");
     expect(alsoOffFor(row, [second, first])).toEqual([first]);
+  });
+});
+
+// The address Approve selected lands on (006 Story 11 check 3; task T092 and T093):
+// ?notice=approved_selected&approved=<id>,<id>&refused=<id>.<reason>,… Anyone can type an address,
+// so only well-formed ids and known reasons are kept, each id once, at most APPROVE_SELECTED_MAX of
+// each. The notice then reads each id through the guard.
+describe("readSelectedResult", () => {
+  const A = "7b1d3f5a-9c2e-4d6f-8a0b-1c3e5a7b9d11";
+  const B = "7b1d3f5a-9c2e-4d6f-8a0b-1c3e5a7b9d12";
+  const C = "7b1d3f5a-9c2e-4d6f-8a0b-1c3e5a7b9d13";
+
+  it("is 50", () => {
+    expect(APPROVE_SELECTED_MAX).toBe(50);
+  });
+
+  it("reads the approved ids and each refused id with its reason, in order", () => {
+    expect(readSelectedResult({ approved: `${A},${B}`, refused: `${C}.approve_over_balance` })).toEqual({
+      approved: [A, B],
+      refused: [{ requestId: C, why: "approve_over_balance" }],
+    });
+  });
+
+  it.each(["no_access", "not_found", "not_pending", "requester_exited", "approve_over_balance", "failed"])(
+    "keeps the reason %s",
+    (why) => {
+      expect(readSelectedResult({ refused: `${A}.${why}` }).refused).toEqual([{ requestId: A, why }]);
+    },
+  );
+
+  it("drops an unknown reason, a value that is not an id, and anything empty", () => {
+    expect(
+      readSelectedResult({ approved: `${A},,nope,<b>hi</b>`, refused: `${B}.you_are_fired,${C},${C}.`, other: A }),
+    ).toEqual({ approved: [A], refused: [] });
+  });
+
+  it("keeps each id once, in either list", () => {
+    expect(readSelectedResult({ approved: `${A},${A}`, refused: `${B}.not_pending,${B}.failed` })).toEqual({
+      approved: [A],
+      refused: [{ requestId: B, why: "not_pending" }],
+    });
+  });
+
+  it("an id named as both approved and refused counts as approved only", () => {
+    expect(readSelectedResult({ approved: A, refused: `${A}.not_pending` })).toEqual({ approved: [A], refused: [] });
+  });
+
+  it(`keeps at most ${APPROVE_SELECTED_MAX} of each`, () => {
+    const ids = Array.from({ length: 60 }, (_, i) => `7b1d3f5a-9c2e-4d6f-8a0b-${String(i).padStart(12, "0")}`);
+    const result = readSelectedResult({ approved: ids.join(","), refused: ids.map((id) => `${id}.failed`).join(",") });
+    expect(result.approved).toHaveLength(50);
+    expect(result.refused).toHaveLength(10);
+  });
+
+  it("reads the first value of a repeated parameter, and nothing from a missing one", () => {
+    expect(readSelectedResult({ approved: [A, B] })).toEqual({ approved: [A], refused: [] });
+    expect(readSelectedResult({})).toEqual({ approved: [], refused: [] });
+  });
+});
+
+// How many wait (006 Story 11 check 6; task T095): from the rows the person may decide (the "all"
+// list), how many are theirs to decide ("mine") and how many in all. For a manager both are the
+// same. One read gives both, so Home and Approvals show "For you · 0" and "All waiting · 4".
+describe("pendingCounts", () => {
+  it("as HR: hers are the no-manager request and her own report's; all is every one she may decide", () => {
+    expect(pendingCounts(priyasDecidable, priya)).toEqual({ mine: 2, all: 4 });
+  });
+
+  it("as HR with none of her own waiting: mine is 0, all still counts the managers' requests", () => {
+    expect(pendingCounts([strangersRow, sarasRow], priya)).toEqual({ mine: 0, all: 2 });
+  });
+
+  it("as a manager: both are the same", () => {
+    expect(pendingCounts(arjunsDecidable, { id: ARJUN_ID })).toEqual({ mine: 1, all: 1 });
+  });
+
+  it("nothing waiting: both 0", () => {
+    expect(pendingCounts([], priya)).toEqual({ mine: 0, all: 0 });
+  });
+
+  it("mine is the length of the default list, so the count and the list agree", () => {
+    expect(pendingCounts(priyasDecidable, priya).mine).toBe(narrowApprovalList(PRIYA_ID, priyasDecidable, "mine").length);
   });
 });

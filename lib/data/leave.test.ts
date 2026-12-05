@@ -185,6 +185,69 @@ describe("listPendingForApprover: also off then", () => {
   });
 });
 
+// Days left after, on each approval row (006 Story 11 check 2; task T094): the requester's days of
+// that type once the request is approved (daysLeftAfter), and the year's days for the row's meter.
+// The rows and the people are the same as before; only these two numbers are added.
+describe("listPendingForApprover: days left after", () => {
+  async function arjunsRows({ joinDate = "2020-01-01", typeDays = "18.0" as string | null } = {}) {
+    mocks.readSessionEmployeeId.mockResolvedValue(arjun.id);
+    mocks.getSessionUser.mockResolvedValue(arjun);
+    const gate = await authorize("leave.list_pending", { kind: "none" });
+    if (!gate.ok) throw new Error("no grant");
+    fake.queueRows("where r.status = 'pending'", PENDING_ROWS);
+    fake.queueRows("from leave_types", [{ id: ANNUAL_ID, daysPerYear: typeDays }]);
+    // Sara's leave of 2026: 3 days approved in March, this request (2 days) and 1 more day waiting.
+    fake.queueRows("and status in ('pending', 'approved')", [
+      { employeeId: SARA_ID, leaveTypeId: ANNUAL_ID, startDate: "2026-03-02", endDate: "2026-03-04", halfDay: false, status: "approved" },
+      { employeeId: SARA_ID, leaveTypeId: ANNUAL_ID, startDate: "2026-12-14", endDate: "2026-12-15", halfDay: false, status: "pending" },
+      { employeeId: SARA_ID, leaveTypeId: ANNUAL_ID, startDate: "2026-12-18", endDate: "2026-12-18", halfDay: false, status: "pending" },
+    ]);
+    fake.queueRows("join_date", [{ id: SARA_ID, joinDate }]);
+    return listPendingForApprover(gate.grant);
+  }
+
+  it("Sara's row: 18 given, 3 used, this request 2 → 13 left after; available still counts the other waiting day", async () => {
+    const [row] = await arjunsRows();
+
+    expect(row.fullName).toBe("Sara Khan");
+    expect(row.workingDays).toBe(2);
+    expect(row.leftAfter).toBe(13);
+    expect(row.yearDays).toBe(18);
+    expect(row.available).toBe(12);
+  });
+
+  it("a late joiner's year has their cut days: joined 15 July 2026 → 9 days, 4 left after", async () => {
+    const [row] = await arjunsRows({ joinDate: "2026-07-15" });
+
+    expect(row.yearDays).toBe(9);
+    expect(row.leftAfter).toBe(4);
+  });
+
+  it("a type with no limit: both null", async () => {
+    const [row] = await arjunsRows({ typeDays: null });
+
+    expect(row.leftAfter).toBeNull();
+    expect(row.yearDays).toBeNull();
+  });
+
+  it("the same rows and the same people as before, for HR's full list", async () => {
+    mocks.readSessionEmployeeId.mockResolvedValue(priya.id);
+    mocks.getSessionUser.mockResolvedValue(priya);
+    const gate = await authorize("leave.list_pending", { kind: "none" });
+    if (!gate.ok) throw new Error("no grant");
+    fake.queueRows("where r.status = 'pending'", PENDING_ROWS);
+    fake.queueRows("from leave_types", [{ id: ANNUAL_ID, daysPerYear: "18.0" }]);
+
+    const rows = await listPendingForApprover(gate.grant, "all");
+
+    expect(rows.map((row) => row.fullName)).toEqual(["Dev Rao", "Sara Khan", "Lena Fox", "Arjun Mehta"]);
+    for (const row of rows) {
+      expect(row.leftAfter).toBe(16);
+      expect(row.yearDays).toBe(18);
+    }
+  });
+});
+
 // My team's "Next leave" (006 Story 10 check 1; task T073): each direct report's next approved
 // leave that has not ended, read with the grant My team already uses (employee.view_team_today).
 describe("listTeamNextLeave", () => {
@@ -199,18 +262,30 @@ describe("listTeamNextLeave", () => {
     return gate.grant;
   }
 
-  it("reads the grant's own reports' approved leave that ends today or later, earliest first per person", async () => {
+  // 006 Story 11 check 4 (task T096): waiting leave counts too, marked `waiting`. This replaces the
+  // T073 choice to leave it out. The grant, the people and the dates are the same.
+  it("reads the grant's own reports' approved or waiting leave that ends today or later, earliest first per person", async () => {
     const grant = await teamGrant(arjun);
     fake.queueRows("distinct on", [
-      { employeeId: SARA_ID, startDate: "2026-12-23", endDate: "2026-12-24", halfDay: false },
+      { employeeId: SARA_ID, startDate: "2026-12-23", endDate: "2026-12-24", halfDay: false, status: "pending" },
+      { employeeId: STRANGER_ID, startDate: "2026-12-09", endDate: "2026-12-09", halfDay: true, status: "approved" },
     ]);
 
     const rows = await listTeamNextLeave(grant, "2026-12-07");
 
-    expect(rows).toEqual([{ employeeId: SARA_ID, startDate: "2026-12-23", endDate: "2026-12-24", halfDay: false }]);
+    expect(rows).toEqual([
+      { employeeId: SARA_ID, startDate: "2026-12-23", endDate: "2026-12-24", halfDay: false, waiting: true },
+      { employeeId: STRANGER_ID, startDate: "2026-12-09", endDate: "2026-12-09", halfDay: true, waiting: false },
+    ]);
     const [query] = fake.queriesWith("distinct on");
-    expect(query.text).toContain("r.status = 'approved'");
+    expect(query.text).toContain("r.status in ('approved', 'pending')");
+    expect(query.text).not.toContain("'rejected'");
+    expect(query.text).not.toContain("'cancelled'");
+    expect(query.text).toContain("e.manager_id = $1");
     expect(query.text).toContain("e.status <> 'exited'");
+    expect(query.text).toContain("r.end_date >= $2::date");
+    // Earliest first per person; on the same start, approved before waiting.
+    expect(query.text).toMatch(/order by r\.employee_id, r\.start_date, r\.status = 'pending'/);
     expect(query.values).toEqual([ARJUN_ID, "2026-12-07"]);
   });
 
