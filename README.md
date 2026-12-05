@@ -14,8 +14,11 @@ All the people and data in it are made up.
   type a name or work email, with no Enter needed. Department counts and status filter it, and on
   a phone the filters sit behind one **Filters** button. HR can download every match as a CSV file,
   with the same columns as the screen, join date included.
-- A profile shows the job details, the manager and the direct reports. On **My profile** you edit
-  your own phone and emergency contact.
+- A profile shows the job details and the reporting line: the manager above, the person, and their
+  direct reports below. On **My profile** you edit your own phone and emergency contact, and choose
+  how Biscuit looks.
+- **People** also has an **Org chart** view: everyone under their manager, folded open one level at
+  a time.
 - A manager's **My team** shows each direct report, whether they are working or on leave today,
   and their next leave.
 - PeopleHub refuses a reporting loop, and it won't exit someone who still has direct reports. The
@@ -56,11 +59,12 @@ All the people and data in it are made up.
 
 **Home page and activity log**
 
-- Home is each role's dashboard, with pictures where they read faster than words. Everyone has
-  one My leave card: their balances as bars, the coming weeks as a strip, and their next two
-  requests with their status. Managers and HR see the requests waiting for them and one Who's off
-  card that switches between this week (a Monday-to-Friday strip and the names) and a month
-  calendar. HR also sees how many requests wait with managers and each new hire's checklist as a
+- Home is each role's dashboard, with pictures where they read faster than words. It greets you
+  with your job title written beside your name. Everyone has a My leave card: days left as rings
+  with a small key (left, waiting, used), and the month as a calendar. An employee also sees their
+  coming requests and the next company holidays. Managers and HR see the requests waiting for them,
+  their onboarding tasks for this week and next, and Who's off: today, or the next day in the coming
+  two weeks when someone is off. HR also sees how many requests wait with managers and each new hire's checklist as a
   progress bar. A new hire sees a welcome and how far through their checklist they are. Home also
   lists what changed for you in the last 7 days. On a phone, what needs you comes first.
 - My leave, a person's leave, Approvals and the Holidays tab can switch to a month calendar. Each
@@ -69,9 +73,24 @@ All the people and data in it are made up.
   until you close it; the others close after a few seconds.
 - HR can read and filter a log of changes: who made each one, when, and the values before and after.
 
-**HR assistant**
+**Biscuit, the HR assistant**
 
-- You ask about your leave balances, company holidays or the leave policy in your own words.
+- Biscuit is a small pet at the bottom-right of every page: a yellow pup, or a navy orb if you
+  prefer (My profile). It watches the pointer, says hello, and naps when you're away. Drag it to
+  another corner and it stays there.
+- Click it to open the chat. You ask about your leave balances, company holidays or the leave
+  policy in your own words. Minimise the chat and come back to it on the same page.
+
+**On a phone**
+
+- A tab bar at the bottom holds each role's main pages, with **More** for the rest. Buttons and
+  fields are big enough to tap, and forms keep their buttons at the bottom of the screen.
+
+**Small touches**
+
+- A thin navy line at the top shows that a page is loading.
+- The browser tab shows today's date.
+- Every animation stops when your device asks for reduced motion.
 
 ## What it leaves out
 
@@ -95,7 +114,7 @@ adds in the app has a card too. **Reset demo data** puts the sample data back fo
 |---|---|---|
 | Priya Nair | HR Admin | Add an employee, change leave settings, read the activity log |
 | Arjun Mehta | Manager of a team of 8 | Approve a leave request, check who is off this week |
-| Sara Khan | Employee on Arjun's team | Check balances, apply for leave, ask the HR assistant |
+| Sara Khan | Employee on Arjun's team | Check balances, apply for leave, ask Biscuit |
 | Vikram Rao | Manager with no manager | Apply for leave and see that HR approves it |
 | Kabir Das | Employee, new hire on Arjun's team | Mark your own onboarding tasks as done |
 | Meera Iyer | Manager with 12 direct reports | See a larger team's approvals and profiles |
@@ -104,7 +123,8 @@ People lists everyone, so type a name to narrow the list and open a profile.
 
 ## Five-minute walkthrough
 
-1. Sign in as **Sara**. Ask the HR assistant how many annual days you have. Then apply for 2 days
+1. Sign in as **Sara**. Click Biscuit, the pup at the bottom-right, and ask how many annual days
+   you have. Then apply for 2 days
    of annual leave in the current week.
 2. Switch user to **Arjun**. The request is on the home page. Approve it. Sara now shows as on
    leave under "Off this week", or on the profile on a day of the leave.
@@ -127,7 +147,7 @@ other people use.
    | `DATABASE_ADMIN_URL` | Used to set up and load the database: the session pooler string |
    | `SESSION_SECRET` | At least 32 random characters. It signs the sign-in cookie |
    | `COMPANY_TIME_ZONE` | The company's time zone. The example file has a value |
-   | `OPENAI_API_KEY` | Optional. Without it, the HR assistant says it isn't available |
+   | `OPENAI_API_KEY` | Optional. Without it, Biscuit says it isn't available |
 
 2. Install the packages:
 
@@ -202,7 +222,7 @@ only hides what the server would refuse anyway.
 
 The demo sign-in is not real security: anyone can pick a sample person. Use sample data only.
 
-## The HR assistant
+## Biscuit, the HR assistant
 
 **What it reads:** the leave policy, the holiday list and your own leave balances.
 
@@ -240,7 +260,7 @@ characters.
 | Data | Supabase Postgres |
 | Screens | Astryx design system |
 | Hosting | Render |
-| HR assistant | OpenAI API, called from the server only |
+| HR assistant (Biscuit) | OpenAI API, called from the server only |
 
 Four design decisions:
 
