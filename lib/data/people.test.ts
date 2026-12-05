@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authorize } from "@/lib/auth/guard";
-import { getExitDetails, getProfile, listDepartmentCounts, listDirectory } from "@/lib/data/people";
+import { getExitDetails, getProfile, listDepartmentCounts, listDirectory, listOrgChart } from "@/lib/data/people";
 import type { Action, CurrentUser } from "@/lib/types";
 
 // listDirectory(grant, filter): at most the first 50 people who match, and how many match in all,
@@ -398,5 +398,35 @@ describe("the exit's date, why and note", () => {
   ])("%s gets no grant that reads why or the note on a profile", async (_name, user) => {
     signInAs(user);
     expect((await authorize("employee.exit", LEAVER)).ok).toBe(false);
+  });
+});
+
+describe("listOrgChart (006 Story 11 check 39)", () => {
+  it("runs one query that leaves out Exited people", async () => {
+    await listOrgChart(await grantFor("employee.list"));
+
+    expect(fake.queries).toHaveLength(1);
+    expect(fake.queries[0].text).toContain("<> 'exited'");
+  });
+
+  it("reads nothing the list does not show", async () => {
+    await listOrgChart(await grantFor("employee.list"));
+
+    expect(fake.queries[0].text).not.toMatch(/email|exit_reason|exit_note|phone|address/);
+  });
+
+  it("gives back the rows", async () => {
+    fake.queueRows("from employees e", [{ id: "a", fullName: "Asha", jobTitle: "CEO", departmentName: "Ops", managerId: null, status: "active" }]);
+
+    const rows = await listOrgChart(await grantFor("employee.list"));
+
+    expect(rows.map((r) => r.fullName)).toEqual(["Asha"]);
+  });
+
+  it("throws before any query on a grant for another action", async () => {
+    const grant = await grantFor("employee.create");
+
+    await expect(listOrgChart(grant)).rejects.toThrow();
+    expect(fake.queries).toHaveLength(0);
   });
 });
