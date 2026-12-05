@@ -59,3 +59,72 @@ describe("dayMarks: the end date's cap", () => {
     expect(dayMarks("2026-12-19", marks).kinds).toEqual(["weekend", "limit"]);
   });
 });
+
+// 006 Story 12 check 17: every date field reads typed dates day first, as the app writes them
+// ("07/12/2026" is 7 December, never 12 July). The field reads typed text in the locale its
+// provider gives it, so DateField gives the app's locale to every date input.
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { useLocale } from "@astryxdesign/core/i18n";
+import { dateToISO, isLocaleDayFirst, parseDateInput } from "@astryxdesign/core/utils";
+import { DATE_LOCALE } from "./format";
+import { DateLocale } from "./date-field";
+
+const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return sourceFiles(path);
+    return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
+  });
+}
+
+const parsed = (text: string) => {
+  const date = parseDateInput(text, DATE_LOCALE);
+  return date ? dateToISO(date) : null;
+};
+
+describe("typed dates read day first", () => {
+  it("the app's locale writes the day first", () => {
+    expect(isLocaleDayFirst(DATE_LOCALE)).toBe(true);
+  });
+
+  it.each([
+    ["07/12/2026", "2026-12-07"],
+    ["14/12/2026", "2026-12-14"],
+    ["1/2/2027", "2027-02-01"],
+  ])("%s is %s", (text, iso) => {
+    expect(parsed(text)).toBe(iso);
+  });
+
+  it("DateField's inputs read in the app's locale", () => {
+    function Probe() {
+      return createElement("span", null, useLocale());
+    }
+    expect(renderToStaticMarkup(createElement(DateLocale, null, createElement(Probe)))).toBe(`<span>${DATE_LOCALE}</span>`);
+    expect(readFileSync(join(ROOT, "components/ui/date-field.tsx"), "utf8")).toMatch(/<DateLocale>\s*<DateInput/);
+  });
+
+  // Each kind of date field: Join date, leave start and end, a holiday, an exit date, the log's dates.
+  it.each([
+    "components/people/employee-form.tsx",
+    "components/leave/apply-form.tsx",
+    "components/leave/holiday-form.tsx",
+    "components/people/exit-confirm.tsx",
+    "components/activity/log-filters.tsx",
+  ])("%s takes its dates through DateField", (file) => {
+    const source = readFileSync(join(ROOT, file), "utf8");
+    expect(source).toContain("<DateField");
+    expect(source).not.toMatch(/@astryxdesign\/core\/Date(Time)?Input|type="date"/);
+  });
+
+  it("no other file uses a date input of its own", () => {
+    const users = ["app", "components", "lib"]
+      .flatMap((dir) => sourceFiles(join(ROOT, dir)))
+      .filter((path) => /@astryxdesign\/core\/Date(Time|Range)?Input|type="date"/.test(readFileSync(path, "utf8")))
+      .map((path) => path.slice(ROOT.length));
+    expect(users).toEqual(["components/ui/date-field.tsx"]);
+  });
+});
