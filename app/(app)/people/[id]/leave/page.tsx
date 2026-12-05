@@ -23,7 +23,7 @@ import { Notice } from "@/components/ui/notice";
 import { readFrom, withFrom } from "@/components/ui/crumbs";
 import { authorize, employeeTarget, leaveRequestTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
-import { getLeaveOverview } from "@/lib/data/leave";
+import { getLeaveOverview, listHolidaysInMonth } from "@/lib/data/leave";
 import { getProfile } from "@/lib/data/people";
 import { todayInZone } from "@/lib/domain/dates";
 import { parseYear } from "@/lib/domain/leave-input";
@@ -74,6 +74,7 @@ export default async function PersonLeavePage({
   const month = calendarMonth(query.month, today);
   const { thisYear, nextYear, year } = parseYear(query.year, today);
   const { cards, requests, approverName } = await getLeaveOverview(viewGate.grant, year);
+  const monthHolidays = await listHolidaysInMonth(viewGate.grant, month);
   const recordGate = await authorize("leave.record", target);
 
   const first = firstName(person.fullName);
@@ -149,7 +150,7 @@ export default async function PersonLeavePage({
         <RequestsView
           path={`${profileHref}/leave`}
           query={query}
-          calendar={<LeaveCalendar month={month} days={requestDays(requests, month)} today={today} nav={calendarNav(`${profileHref}/leave`, query, month, today)} />}
+          calendar={<LeaveCalendar month={month} days={requestDays(requests, month, monthHolidays)} today={today} nav={calendarNav(`${profileHref}/leave`, query, month, today)} />}
           requests={requests}
           today={today}
           waitingFor={{ approverName }}

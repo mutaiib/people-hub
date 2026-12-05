@@ -22,6 +22,7 @@ export async function CalendarTab({
   today,
   query,
   requests,
+  holidays,
 }: {
   teamGrant: Grant | null;
   who: "mine" | "team";
@@ -29,6 +30,8 @@ export async function CalendarTab({
   today: string;
   query: Record<string, string | string[] | undefined>;
   requests: RequestRow[];
+  /** The company holidays in the month: their days carry the name. */
+  holidays: { date: string; name: string }[];
 }) {
   const nav = calendarNav("/my-leave", query, month, today);
   const team = teamGrant && who === "team" ? await loadOffMonth(teamGrant, month.key, today) : null;
@@ -64,7 +67,7 @@ export async function CalendarTab({
           }))}
         />
       ) : (
-        <LeaveCalendar month={month} days={requestDays(requests, month)} today={today} nav={nav} />
+        <LeaveCalendar month={month} days={requestDays(requests, month, holidays)} today={today} nav={nav} />
       )}
     </VStack>
   );

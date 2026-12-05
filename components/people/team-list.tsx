@@ -18,6 +18,8 @@ export type TeamRow = {
   jobTitle: string;
   status: EmployeeStatus;
   today: "working" | "on_leave";
+  /** The join date while it is still ahead: the column then says "Starts Mon 14 Dec". */
+  startsOn?: string | null;
   /** Their next approved leave, or null (006 Story 10 check 1). */
   nextLeave: { startDate: string; endDate: string; halfDay: boolean; waiting: boolean } | null;
 };
@@ -79,7 +81,7 @@ export function TeamList({ rows }: { rows: TeamRow[] }) {
               );
             default: {
               // The dot and the word together: colour never carries the status alone.
-              const { variant, label } = TODAY[row.today];
+              const { variant, label } = row.startsOn ? { variant: "neutral" as const, label: MY_TEAM_TEXT.starts(formatShortDate(row.startsOn, companyToday())) } : TODAY[row.today];
               return (
                 <HStack gap={2} vAlign="center" wrap="wrap">
                   <StatusDot variant={variant} label={label} />

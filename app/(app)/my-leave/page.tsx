@@ -12,7 +12,7 @@ import { Notice } from "@/components/ui/notice";
 import { Page } from "@/components/ui/page";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
-import { getLeaveOverview } from "@/lib/data/leave";
+import { getLeaveOverview, listHolidaysInMonth } from "@/lib/data/leave";
 import { todayInZone } from "@/lib/domain/dates";
 import { parseYear } from "@/lib/domain/leave-input";
 import { SECTIONS } from "@/lib/domain/sections";
@@ -54,6 +54,7 @@ export default async function MyLeavePage({
   const { cards, requests, approverName } = await getLeaveOverview(viewGate.grant, year);
   // Managers and HR may see the team's month; the guard decides, never the address.
   const teamGate = await authorize("leave.list_off_week", { kind: "none" });
+  const monthHolidays = await listHolidaysInMonth(viewGate.grant, calendarMonth(query.month, today));
   const notice = readNotice(query.notice, approverName);
   return (
     <Page
@@ -74,6 +75,7 @@ export default async function MyLeavePage({
               today={today}
               query={query}
               requests={requests}
+              holidays={monthHolidays}
             />
           }
           requests={requests}

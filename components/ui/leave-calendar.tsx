@@ -69,7 +69,9 @@ export function LeaveCalendar({
   // The month's count, worked out from the days given: days off on a calendar of one person, people on a calendar of people.
   const inMonth = days.filter((day) => day.date >= month.start && day.date <= month.end && day.entries.length > 0);
   const count = hasAvatars ? new Set(inMonth.flatMap((day) => day.entries.map((e) => e.id))).size : inMonth.length;
-  const countText = count > 0 ? (hasAvatars ? CALENDAR_TEXT.peopleOff(count) : CALENDAR_TEXT.daysOff(count)) : undefined;
+  // One person's month: a day with any approved leave is "off"; a day with only waiting leave is "waiting" (not counted as off).
+  const waitingDays = inMonth.filter((day) => day.entries.every((e) => e.waiting)).length;
+  const countText = count > 0 ? (hasAvatars ? CALENDAR_TEXT.peopleOff(count) : (isCompact ? CALENDAR_TEXT.daysOffShort : CALENDAR_TEXT.daysOffWaiting)(count - waitingDays, waitingDays)) : undefined;
   const shownEach = hasAvatars ? perDay : Math.min(perDay, 2);
 
   return (
@@ -155,9 +157,33 @@ export function LeaveCalendar({
           })}
         </RovingGrid>
         {hasAvatars ? <StripKey showToday={false} /> : null}
+        {isCompact && !hasAvatars ? <CompactKey /> : null}
       </VStack>
       {/* One row's height and its gap for each week the month didn't need. */}
       {weeks < WEEKS && !isCompact ? <div aria-hidden="true" style={{ height: `calc(${WEEKS - weeks} * var(--ph-week))` }} className="[--ph-week:3rem] md:[--ph-week:76px]" /> : null}
     </CalendarShell>
+  );
+}
+
+/**
+ * The key under Home's small month, where a day's leave is a bar with no words: solid is off, light
+ * is waiting, grey is a company holiday. It always shows, so nothing moves when the month changes.
+ */
+function CompactKey() {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span className="flex items-center gap-1">
+        <span aria-hidden="true" className={`inline-block h-1.5 w-4 rounded-sm ${FILLED}`} />
+        <Text type="supporting">{CALENDAR_TEXT.keyApproved}</Text>
+      </span>
+      <span className="flex items-center gap-1">
+        <span aria-hidden="true" className="inline-block h-1.5 w-4 rounded-sm bg-[color-mix(in_srgb,var(--color-accent)_35%,transparent)]" />
+        <Text type="supporting">{CALENDAR_TEXT.keyWaiting}</Text>
+      </span>
+      <span className="flex items-center gap-1">
+        <span aria-hidden="true" className="inline-block h-1.5 w-4 rounded-sm bg-[var(--color-border)]" />
+        <Text type="supporting">{CALENDAR_TEXT.keyHoliday}</Text>
+      </span>
+    </div>
   );
 }

@@ -18,7 +18,7 @@ import { NoAccess } from "@/components/no-access";
 import { Switch } from "@/components/ui/switch";
 import { Page } from "@/components/ui/page";
 import { authorize } from "@/lib/auth/guard";
-import { listPendingForApprover } from "@/lib/data/leave";
+import { listHolidaysInMonth, listPendingForApprover } from "@/lib/data/leave";
 import { narrowApprovalList, pendingCounts, readApprovalView } from "@/lib/domain/approval-list";
 import { SECTIONS } from "@/lib/domain/sections";
 
@@ -57,6 +57,7 @@ export default async function ApprovalsPage({
   const today = companyToday();
   const shownAs = readView(params.view);
   const month = calendarMonth(params.month, today);
+  const monthHolidays = await listHolidaysInMonth(listGate.grant, month);
   // The waiting requests in the list, and who else is off then, so overlaps show (Story 11 check 33).
   const calendar = (
     <LeaveCalendar
@@ -70,6 +71,7 @@ export default async function ApprovalsPage({
           ...rows.flatMap((row) => row.alsoOff),
         ],
         month,
+        monthHolidays,
       )}
     />
   );

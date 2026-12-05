@@ -17,6 +17,8 @@ export type TeamMember = {
   /** Onboarding or Active, from the profile's own direct reports read (006 Story 11, T152). */
   status: EmployeeStatus;
   today: "working" | "on_leave";
+  /** The join date while it is still ahead ("Starts Mon 14 Dec"), else null. */
+  startsOn: string | null;
   /**
    * Their next approved or waiting leave that has not ended, or null (006 Story 10 check 1). `waiting`
    * is true while it waits for a decision (006 Story 11 check 4).
@@ -59,6 +61,7 @@ export async function readMyTeam(grant: Grant, today: string): Promise<TeamMembe
       jobTitle: report.jobTitle,
       status: report.status,
       today: onLeave.has(report.id) ? "on_leave" : "working",
+      startsOn: report.joinDate && report.joinDate > today ? report.joinDate : null,
       nextLeave: leave
         ? { startDate: leave.startDate, endDate: leave.endDate, halfDay: leave.halfDay, waiting: leave.waiting }
         : null,

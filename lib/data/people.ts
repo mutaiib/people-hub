@@ -166,7 +166,7 @@ export async function listDepartmentCounts(grant: Grant): Promise<DepartmentCoun
   return found.map((department) => ({ ...department, count: Number(department.count) }));
 }
 
-type DirectReport = { id: string; fullName: string; jobTitle: string; status: EmployeeStatus };
+type DirectReport = { id: string; fullName: string; jobTitle: string; status: EmployeeStatus; joinDate: string };
 
 type ProfileFields = {
   id: string;
@@ -224,7 +224,8 @@ const loadProfile = cache(async (id: string): Promise<Profile | null> => {
       id,
       full_name as "fullName",
       job_title as "jobTitle",
-      status
+      status,
+      join_date::text as "joinDate"
     from employees
     where manager_id = ${id}
       and status <> 'exited'

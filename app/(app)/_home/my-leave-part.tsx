@@ -2,6 +2,7 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { loadOverview } from "@/app/(app)/_home/overview";
+import { listHolidaysInMonth } from "@/lib/data/leave";
 import { HOME_TEXT, MY_LEAVE_PART_TEXT } from "@/components/home/text";
 import { requestDays } from "@/components/leave/calendar-days";
 import { BALANCE_TEXT } from "@/components/leave/text";
@@ -36,6 +37,7 @@ export async function MyLeavePart({
 }) {
   const { cards, requests } = await loadOverview(grant, yearOf(today));
   const month = calendarMonth(params.month, today);
+  const monthHolidays = await listHolidaysInMonth(grant, month);
   // Only types with a yearly limit get a donut; Unpaid and other unlimited types have nothing to
   // count down (check 39). A narrow card shows 3, a half-width one 6; more go behind "+ N more".
   const limited = cards.filter((card) => card.allocated !== null && card.allocated > 0);
@@ -61,7 +63,7 @@ export async function MyLeavePart({
     );
   const calendar = (
     <div className="home-compact-calendar">
-      <LeaveCalendar month={month} days={requestDays(requests, month)} today={today} nav={calendarNav("/", params, month, today)} isCompact />
+      <LeaveCalendar month={month} days={requestDays(requests, month, monthHolidays)} today={today} nav={calendarNav("/", params, month, today)} isCompact />
     </div>
   );
   if (cards.length === 0) {
