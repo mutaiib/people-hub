@@ -1,3 +1,4 @@
+import { addDays } from "@/lib/domain/dates";
 import { describe, expect, it } from "vitest";
 import { LOG_KINDS } from "@/lib/domain/activity";
 import { weekOf } from "@/lib/domain/home";
@@ -362,6 +363,10 @@ describe.each(TODAYS)("the sample data fills every screen, today %s (%s)", (_wha
     expect(
       most(offPerDay(company, month.start, month.end, ["approved", "pending"], reportOf("Arjun Mehta"))),
     ).toBeGreaterThanOrEqual(MORE_THAN_FIT);
+  });
+
+  it("(b) has someone on Arjun's team off in the next two weeks, so his Who's off is never empty (owner, 5 Dec 2026)", () => {
+    expect(most(offPerDay(company, today, addDays(today, 13), ["approved"], reportOf("Arjun Mehta")))).toBeGreaterThanOrEqual(1);
   });
 
   it("(b) shows Meera's and Vikram's teams off this week too", () => {

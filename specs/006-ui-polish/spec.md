@@ -494,7 +494,9 @@ earlier the same day.
 33. Owner's pass (5 Dec 2026): a button in Biscuit's chat never shows a scrollbar of its own; a
     search or filter row keeps no empty problem line under its fields, so the list sits close under
     it; a table's header row never greys on hover; and Home's role note writes itself in like ink,
-    left to right at a steady pace with a soft leading edge, in full colour from the first letter.
+    left to right at a steady pace with a soft leading edge, in full colour from the first letter. Biscuit's chat times use the 24-hour clock like the rest of the app; a wide Days left card spaces its
+    rings evenly; and the sample data always has someone on Arjun's team off in the next two weeks, so
+    his Who's off is never empty, even on a weekend.
 34. Design polish of Home and sign-in (5 Dec 2026), in the current look, nothing new added:
     - Sign-in: the chosen person's card centres its words in its box; "Continue as …" is a full-size
       button on a computer; on a phone the six sample people sit on one row, and the name band's

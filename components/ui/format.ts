@@ -153,7 +153,10 @@ export function formatWeekday(isoDate: string): string {
   return WEEKDAY_SHORT.format(new Date(`${isoDate}T00:00:00Z`));
 }
 
-/** A clock time, such as "6:45 pm", in the viewer's own time: the time on Biscuit's chat messages. */
+/**
+ * A clock time, such as "18:45", in the viewer's own time: the time on Biscuit's chat messages. A
+ * 24-hour clock in the app's locale, like every other time in the app (owner's pass, 5 Dec 2026).
+ */
 export function formatClockTime(epochMs: number): string {
-  return new Date(epochMs).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return new Date(epochMs).toLocaleTimeString(DATE_LOCALE, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 }

@@ -680,6 +680,15 @@ function planLeave({
     if (day) busyOn(day);
   }
 
+  // 2b. Who's off on Home looks two weeks ahead. When this week's working days are all past (a
+  // weekend, or a holiday Friday), the next working day is busy too, so a manager's Who's off is never
+  // empty (owner: no empty demo states, 5 Dec 2026).
+  if (busy && busy < today) {
+    let next = today;
+    while (!isWorkingDay(next)) next = addDays(next, 1);
+    busyOn(next);
+  }
+
   // 3. Each sample person on the sign-in list: past, coming and waiting leave of their own.
   plan(sara, "approved", "sick", -20, 2);
   plan(sara, "approved", "annual", 14, 3);

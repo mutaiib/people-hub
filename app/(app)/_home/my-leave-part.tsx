@@ -48,11 +48,11 @@ export async function MyLeavePart({
       <Text type="supporting">{MY_LEAVE_PART_TEXT.noLimit}</Text>
     ) : (
       <VStack gap={3}>
-        {/* Roomy: the rings spread across the card on one row, in the narrow column and in a wide
+        {/* Roomy: the rings spread evenly across the card on one row (space-around, so the last never hugs the edge), in the narrow column and in a wide
             card alike, so a wide card has no empty half (check 34). */}
         {/* On a phone the rings sit in three even columns, the first at the card's left edge. */}
         <div className="ph-ring-row">
-          <HStack gap={isRoomy ? 8 : 6} wrap="wrap" vAlign="start" hAlign={isRoomy ? "between" : undefined}>
+          <HStack gap={isRoomy ? 8 : 6} wrap="wrap" vAlign="start" hAlign={isRoomy ? "around" : undefined}>
             {limited.slice(0, cap).map((card) => (
               <LeaveDonut key={card.leaveTypeId} name={card.name} allocated={card.allocated ?? 0} used={card.used} pending={card.pending} size={!isRoomy ? "md" : part === "both" ? "lg" : "xl"} />
             ))}

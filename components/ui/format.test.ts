@@ -107,3 +107,11 @@ describe("wholeDates", () => {
     expect(wholeDates("Mon 21 Dec")).toBe("Mon 21 Dec");
   });
 });
+
+describe("formatClockTime (owner's pass, 5 Dec 2026)", () => {
+  it("is a 24-hour clock, like every other time in the app", async () => {
+    const { formatClockTime } = await import("./format");
+    expect(formatClockTime(new Date(2026, 11, 5, 22, 10).getTime())).toBe("22:10");
+    expect(formatClockTime(new Date(2026, 11, 5, 9, 5).getTime())).toBe("09:05");
+  });
+});
