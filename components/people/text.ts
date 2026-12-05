@@ -80,6 +80,7 @@ export const DIRECTORY_TEXT = {
   title: "People",
   addButton: "Add employee",
   downloadCsv: "Download CSV",
+  csvOffReason: "No one matches, so there's nothing to download",
   searchLabel: "Search by name or email",
   departmentLabel: "Department",
   allDepartments: "All departments",
@@ -212,6 +213,21 @@ export const EDIT_TEXT = {
   title: (fullName: string) => `Edit ${fullName}`,
 };
 
+/**
+ * "Software Engineer · Engineering", or the title alone when it already names the department
+ * ("Head of People", not "Head of People · People") (006 Story 12 check 32).
+ */
+export function titleWithDepartment(jobTitle: string, departmentName: string): string {
+  const words = jobTitle.toLowerCase().split(/[^a-z0-9]+/);
+  return words.includes(departmentName.toLowerCase()) ? jobTitle : `${jobTitle} · ${departmentName}`;
+}
+
+/** "Aarav Bose, Isha Rao and Kabir Das". */
+function listNames(names: string[]): string {
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
 /** Confirm exit: /people/[id]/exit */
 export const EXIT_TEXT = {
   title: (fullName: string) => `Record exit for ${fullName}`,
@@ -228,6 +244,11 @@ export const EXIT_TEXT = {
     `The exit goes in the Activity log.`,
   ],
   submit: "Exit employee",
+  // The confirm before the exit is saved (006 Story 12 check 24).
+  confirmTitle: (fullName: string, day: string) => `Exit ${fullName} on ${day}?`,
+  confirmWhat: (first: string) =>
+    `${first} becomes Exited and can no longer sign in. Waiting leave requests leave the approval lists; approved leave stays on the record. You can't undo an exit.`,
+  confirmAction: (first: string) => `Exit ${first}`,
   // Why and when (006 Story 11 check 36; ER-1 red line of 5 Dec 2026).
   reasonLabel: "Why are they leaving?",
   lastDayLabel: "Last working day",
@@ -243,6 +264,28 @@ export const EXIT_TEXT = {
   moveHelp: "Everyone listed moves to this person",
   moveSubmit: (count: number) => (count === 1 ? "Move 1 person" : `Move all ${count} people`),
   moved: (first: string) => `${first}'s team has a new manager. You can now exit ${first}.`,
+  // Move all asks first, and its notice offers Undo (006 Story 12 check 23).
+  moveConfirmTitle: (count: number, manager: string) => `Move ${count === 1 ? "1 person" : `${count} people`} to ${manager}?`,
+  moveConfirmWhat: (names: string[], manager: string) =>
+    `${listNames(names)} will report to ${firstName(manager)}. You can undo this straight after.`,
+  moveConfirmAction: (count: number) => (count === 1 ? "Move 1 person" : `Move ${count} people`),
+  movedTo: (count: number, manager: string, first: string) =>
+    `${count === 1 ? "1 person now reports" : `${count} people now report`} to ${manager}. You can now exit ${first}.`,
+  undo: "Undo",
+  moveUndone: (undone: number, kept: number, first: string) => {
+    const back = undone === 1 ? "1 person reports" : `${undone} people report`;
+    const stay = kept === 1 ? "1 person stays where they are" : `${kept} people stay where they are`;
+    if (kept === 0) return `Moved back. ${back} to ${first} again.`;
+    if (undone === 0) return `No one moved back: their records changed since the move.`;
+    return `${back} to ${first} again. ${stay}: their records changed since the move.`;
+  },
+};
+
+/** The contact form when the new hire's own task is to add these (006 Story 12 check 31). */
+export const CONTACT_TASK_TEXT = {
+  intro: "Add both to finish your task \u201cAdd your phone number and emergency contact\u201d.",
+  phoneNeeded: "Add your phone number to finish your task",
+  emergencyNeeded: "Add an emergency contact to finish your task",
 };
 
 /** My profile: /my-profile (006 Story 10 check 17; ER-3). The menu's My profile link opens it. */
@@ -296,6 +339,7 @@ const MESSAGES: Record<MessageKey, (names: MessageNames) => string> = {
   move_to_report: ({ first = "", last = "" }) =>
     `${first} reports to ${firstName(last)} now. Choose someone outside ${firstName(last)}'s team, or give ${firstName(first)} a new manager first.`,
   move_no_reports: ({ first = "" }) => `Nobody reports to ${firstName(first)} now.`,
+  move_back_changed: ({ first = "" }) => `${firstName(first)} has a different manager now, so stays there.`,
   start_as_required: () => "Choose new hire or already working here",
   // The exit form (006 Story 11 check 36).
   exit_reason_required: () => "Choose why they are leaving",

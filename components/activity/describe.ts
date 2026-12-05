@@ -154,9 +154,10 @@ function sentenceText(row: LogRow, names: LogNames, timeZone: string, who: strin
     case "leave.reject":
       return `${who} rejected ${ownerLeave}`;
     case "leave.cancel":
-      return `${who} cancelled ${ownerLeave}`;
+      // Their own reads "Rohan Shah cancelled their leave on …" (006 Story 12 check 32).
+      return leave && leave.owner === who ? `${who} cancelled their ${leave.what}` : `${who} cancelled ${ownerLeave}`;
     case "leave.undo_approve":
-      return `${who} undid the approval of ${ownerLeave}`;
+      return `${who} reopened ${ownerLeave} for a decision`;
     case "leave.end_early": {
       const range = leave ? leave.what.replace(/^(leave|half day) on /, "") : "";
       return leave ? `${who} ended ${leave.owner}\u2019s leave early (${range})` : `${who} ended a leave early`;
@@ -183,8 +184,10 @@ function sentenceText(row: LogRow, names: LogNames, timeZone: string, who: strin
       const owner = task && find(names.employees, task.employeeId);
       if (!task || !owner) return `${who}: ${what}`;
       const quoted = `\u201c${task.title}\u201d`;
-      if (row.action === "onboarding.undo_reopen") return `${who} marked ${quoted} done again for ${owner}`;
+      if (row.action === "onboarding.undo_reopen") return `${who} marked ${quoted} done again${owner === who ? "" : ` for ${owner}`}`;
       const verb = row.action === "onboarding.undo_task" ? "undid" : row.action === "onboarding.reopen_task" ? "reopened" : "completed";
+      // A new hire's own task reads without "for" their own name (006 Story 12 check 32).
+      if (owner === who) return `${who} ${verb} ${quoted}`;
       return `${who} ${verb} ${quoted} for ${owner}`;
     }
     // Anyone on the sign-in page may reset, so the row names no one (006 Story 12 check 20).

@@ -552,7 +552,7 @@ Each task writes its failing tests first, in the file it names, watches them fai
 
 ### Phase: Story 12, final polish (added 5 Dec 2026, owner)
 
-**Done when**: Story 12 checks 1 to 13 pass in the browser as each role at 1440 px and 390 px; tsc,
+**Done when**: Story 12 checks 1 to 23 pass in the browser as each role at 1440 px and 390 px; tsc,
 vitest, lint and the production build pass; `npm run eval:smoke` passes if any prompt changed.
 
 - [x] T151 [Rule] [US12] Biscuit's help reply: a fixed "help" small-talk kind matched before the AI, with example questions to tap; the "not in sources" reply adds what Biscuit can help with (checks 1, 2). Tests first.
@@ -580,3 +580,11 @@ vitest, lint and the production build pass; `npm run eval:smoke` passes if any p
 - [x] T168 [US12] Every date field reads typed dates day first: DateField gives DateInput the app's locale (check 21).
 - [x] T193 [US12] The Activity log's When column: `Timestamp` as `date_time` in the company time zone, inside the app's locale (check 22).
 - [ ] T194 README for the hand-over (owner, 5 Dec 2026): what each role can do with pictures, Meet Biscuit (pup, orb, how it behaves, This device), run it on your computer, tests and evals, how it is built, known limits; no live address (`specs/005-assistant/contracts/readme.md`, amended). Pictures in `docs/screens/` once the last screen changes are in.
+- [x] T170 [Rule] [US12] Move all asks first in a dialog listing each name; the notice names the new manager and offers Undo, which moves each person back under employee.edit and the manager rule of a single edit (new `decideMoveBack` and `moveBack`, one transaction and one activity_log row each) (check 23). Tests first.
+- [x] T171 [US12] Exit asks first in a dialog naming the person and the date, Cancel focused first; the last working day starts on the last working day on or before today; the exit page's no-access message gives a reason (check 24).
+- [x] T172 [US12] Form problems clear as each field is filled in, the count follows, and the problem line clears the focus ring, in the shared form parts (check 25).
+- [x] T173 [US12] Tablet pass at 768 and 1024 px: no word broken mid-way, lower-value columns hidden, long names end in "…" with the full name on hover and focus (check 26). Phone widths are T155's.
+- [x] T174 [US12] Checklist "Next" puts an overdue task first; the new hire's Home says a task is overdue; ticks the person can't press and the owner chip name who ticks them (check 27).
+- [x] T175 [US12] Visible reasons beside disabled buttons, booked days off in Apply's picker, the balance line in Approve and Reject (check 28); screen-reader names (check 29).
+- [x] T176 [US12] A notice from the address shows once and the address drops it; the view picked stays (check 30).
+- [x] T177 [US12] One pager with the total; one place for Leave settings' Add buttons; sample contact details; the contact task's form says both are needed (check 31). Wording (check 32).

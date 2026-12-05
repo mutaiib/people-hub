@@ -16,6 +16,7 @@ import {
   editEmployee,
   editOwnContact,
   exitEmployee,
+  moveBack,
   moveReports,
   type ChangeResult,
 } from "@/lib/data/people-changes";
@@ -197,10 +198,65 @@ export async function moveReportsAction(
   const result = await moveReports(gate.grant, { managerId: values.managerId });
   if (!result.ok) return refused(values, result);
 
-  // The address uses the id as stored, from the guard, not the text that was posted.
+  // The address uses the id as stored, from the guard, not the text that was posted. It names who
+  // moved and to whom, for the notice's Undo, which asks the guard again for each (006 Story 12
+  // check 23). The move ran from a dialog: the nonce makes each landing new, so it closes.
   // redirect() works by throwing, so it stays outside any try block.
   revalidatePath("/people", "layout");
-  redirect(`/people/${target.employeeId}/exit?notice=moved`);
+  const moved = new URLSearchParams({ notice: "moved", to: (values.managerId ?? "").trim(), moved: (result.moved ?? []).join(",") });
+  redirect(withNonce(`/people/${target.employeeId}/exit?${moved}`));
+}
+
+/** The most people one Undo after Move all puts back: more than any team, fewer than a crafted post could send. */
+const UNDO_MOVE_MAX = 200;
+
+/**
+ * Undo after Move all, from the "moved" notice on the exit page (006 Story 12 check 23). The page
+ * binds `employeeId`, the person leaving, used only to ask employeeTarget() who they are: everyone
+ * goes back to them. The form posts each person moved in `person` and the manager they moved to in
+ * `to`. Each person is asked of the guard on their own (employee.edit, as a single manager edit),
+ * and moveBack runs the single-edit manager rule in its own transaction with its own activity_log
+ * row. One that can't go back stays where it is and never stops the others; the notice says how
+ * many went back and how many stayed.
+ */
+export async function undoMoveAction(employeeId: string, formData: FormData): Promise<void> {
+  const leaving = await employeeTarget(typeof employeeId === "string" ? employeeId : "");
+  const posted = formData instanceof FormData ? formData.getAll("person").filter((value): value is string => typeof value === "string") : [];
+  const toEntries = formData instanceof FormData ? formData.getAll("to") : [];
+  const to = toEntries.length === 1 && typeof toEntries[0] === "string" ? toEntries[0].trim() : "";
+  if (!leaving || posted.length === 0 || posted.length > UNDO_MOVE_MAX || to === "") return redirect("/people");
+
+  let undone = 0;
+  let kept = 0;
+  const seen = new Set<string>();
+  for (const id of posted) {
+    const target = await employeeTarget(id);
+    if (!target) {
+      kept++;
+      continue;
+    }
+    if (seen.has(target.employeeId)) continue;
+    seen.add(target.employeeId);
+
+    const gate = await authorize("employee.edit", target);
+    if (!gate.ok) {
+      kept++;
+      continue;
+    }
+    try {
+      // No id goes in for the person: moveBack acts on the one in the grant, in its own transaction.
+      const result = await moveBack(gate.grant, { managerId: leaving.employeeId, fromManagerId: to });
+      if (result.ok) undone++;
+      else kept++;
+    } catch (error) {
+      // That one rolled back on its own and stays; the rest go on.
+      console.error("Undo move: one move back failed:", error instanceof Error ? error.message : error);
+      kept++;
+    }
+  }
+
+  if (undone > 0) revalidatePath("/people", "layout");
+  redirect(withNonce(`/people/${leaving.employeeId}/exit?notice=move_undone&undone=${undone}&kept=${kept}`));
 }
 
 /** The fields on the contact form (contracts/routes.md "Edit my contact details"): these two only. */

@@ -449,6 +449,48 @@ earlier the same day.
     "07/12/2026" is 7 December, as "14/12/2026" is 14 December.
 22. Given the Activity log, then each change's time reads day first in the company's time zone,
     like every other date in the app ("5 Dec 2026, 21:18"), never month first or in UTC.
+23. Given HR moves a leaving person's team on Record exit, then **Move all N people** first opens a
+    dialog, "Move N people to Meera Iyer?", that lists each name; nothing moves before Move. The
+    notice after it says "N people now report to Meera Iyer" and offers **Undo**, which moves each
+    one back under the same rule as a single manager edit, each with its own activity_log row in one
+    transaction. Anyone who can't move back stays, and the next notice says how many. (ER-4)
+24. Given HR records an exit, then **Exit** opens a dialog, "Exit Arjun Mehta on Fri 4 Dec?", that
+    lists what happens, with Cancel focused first and Exit in the danger colour. The last working day
+    starts on the last working day on or before today (a weekend or company holiday steps back).
+    The exit page's "no access" message says why, as the other refusals do. (FR-019)
+25. Given a form shows a problem under a field, then the problem clears as soon as that field is
+    filled in, and the count under the buttons ("2 fields need attention") goes down with it. The
+    problem line sits clear of the field's focus ring.
+26. Given a tablet (768 to 1100 px), then names, dates and statuses never break mid-word: the menu
+    becomes a rail of icons (each keeps its name on hover and for screen readers), and lists drop
+    their lower-value columns (People: Department and Manager; Onboarding and Approvals: Manager).
+    A date stays whole; a range breaks only at its dash. A long name wraps between words in a list;
+    where it must stay on one line (Home's onboarding card) it ends in "…" and shows in full on
+    hover. Phones (under 768 px) are check 7.
+27. Given a checklist, then "Next for you" is the viewer's own open task, overdue first, then the
+    soonest due (when they have none, "Next" is the soonest due). The new hire's Home says when
+    their next task is overdue. A tick the person can't press says who ticks it ("Arjun Mehta ticks
+    this"), and the owner chip names that person ("You" on the new hire's own list; HR and IT stay
+    teams).
+28. A disabled button's reason is a visible line next to it: Approve selected says "Tick one or more
+    requests first" under it, and Download CSV says why there is nothing to download. In Apply's date picker,
+    days already booked can't be picked and read "Your leave". The Approve and Reject dialogs show
+    the person's balance for that type ("Isha has 4 Casual days; 3 left after this").
+29. A screen reader hears each control's own name: optional fields aren't announced as required,
+    each holiday's Edit and Remove name the holiday, two requests from one person differ by their
+    dates, the selected department chip is announced as pressed, and calendar days can be reached
+    by keyboard.
+30. A notice that came with the page address shows once: after it shows, the address drops it, so a
+    refresh doesn't show it again. The view the person picked (This week or Next week) stays.
+31. Every list's pager looks the same, sits in the same place under the list and says the total
+    ("1–10 of 135"). On Leave settings, each tab's Add button sits in the same place. The sample
+    people have a phone number and emergency contact, except the new hire whose task is to add them.
+    On that task, the contact form says both are needed to finish the task.
+32. Wording: "cancelled their leave" when someone cancels their own; "reopened … for a decision" rather than "undid the approval" (a task's Undo still reads "undid", so it differs from check 17's Reopen);
+    "You can't send yet" with the reason beside it; "Left in 2026 after this"; a request's dates
+    say when the leave starts ("started 4 days ago"), so they don't read as when it was sent; the done notice names the task; the Reject comment is marked required; a
+    title already naming the department isn't followed by it again ("Head of People", not "Head of
+    People · People").
 
 Throughout Story 12: prevent the mistake rather than refuse it. An action that commits several
 things, or is hard to undo, asks first or offers Undo, and a disabled button says why, next to it.

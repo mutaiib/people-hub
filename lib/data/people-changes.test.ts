@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGrant, authorize, employeeTarget } from "@/lib/auth/guard";
-import { addEmployee, editEmployee, editOwnContact, exitEmployee, moveReports } from "@/lib/data/people-changes";
+import { addEmployee, editEmployee, editOwnContact, exitEmployee, moveBack, moveReports } from "@/lib/data/people-changes";
 import { can } from "@/lib/domain/permissions";
 import type { EmployeeRow } from "@/lib/domain/people-decisions";
 import type { FakeHelper } from "@/tests/helpers/fake-tx";
@@ -776,7 +776,8 @@ describe("moveReports", () => {
 
     const result = await moveReports(grant, { managerId: PRIYA_ID });
 
-    expect(result).toEqual({ ok: true, employeeId: MEERA_ID, changed: true });
+    // `moved` names who moved, for the notice's Undo (006 Story 12 check 23).
+    expect(result).toEqual({ ok: true, employeeId: MEERA_ID, changed: true, moved: [RAVI_ID, KAVYA_ID] });
     expect(fake.queries[0].text).toBe("select pg_advisory_xact_lock(7002)");
 
     const moves = fake.queriesWith(MOVE);
@@ -825,6 +826,87 @@ describe("moveReports", () => {
     expect(result).toMatchObject({ ok: false, fieldErrors: { managerId: "move_to_report" } });
     expect(writes()).toEqual([]);
     expect(fake.transactions[0].state).toBe("rolled_back");
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// moveBack (006 Story 12 check 23): the Undo after Move all, for one person. Ravi was moved from
+// Meera to Priya; Undo puts him back under Meera, under employee.edit and the manager rule of a
+// single edit, with one log row, in one transaction.
+
+/** Ravi after the move: he reports to Priya now. */
+const RAVI_MOVED_ROW: EmployeeRow = { ...RAVI_ROW, manager_id: PRIYA_ID };
+const RAVI_MOVED_PEOPLE = EDIT_PEOPLE_ROWS.map((person) => (person.id === RAVI_ID ? { ...person, managerId: PRIYA_ID } : person));
+
+function queueMoveBack(current: EmployeeRow | null, people: unknown[] = RAVI_MOVED_PEOPLE) {
+  fake.queueRows(CURRENT_ROW, current === null ? [] : [current]);
+  fake.queueRows("from employees", people);
+  fake.queueRows("from departments", DEPARTMENT_ROWS);
+}
+
+describe("moveBack", () => {
+  it("a grant for another action throws before any query", async () => {
+    const grant = await priyasGrantFor(RAVI_MOVED_ROW, "employee.move_reports");
+
+    await expect(moveBack(grant, { managerId: MEERA_ID, fromManagerId: PRIYA_ID })).rejects.toThrow(
+      'A grant for "employee.move_reports" was used where only [employee.edit] is allowed.',
+    );
+    expect(fake.queries).toHaveLength(0);
+  });
+
+  it("puts the person back: the lock, one update that still finds them under the new manager, one log row, through one handle", async () => {
+    const grant = await priyasGrantFor(RAVI_MOVED_ROW, "employee.edit");
+    queueMoveBack(RAVI_MOVED_ROW);
+
+    const result = await moveBack(grant, { managerId: MEERA_ID, fromManagerId: PRIYA_ID });
+
+    expect(result).toEqual({ ok: true, employeeId: RAVI_ID, changed: true });
+    expect(fake.queries[0].text).toBe("select pg_advisory_xact_lock(7002)");
+    const moves = fake.queriesWith(MOVE);
+    expect(moves).toHaveLength(1);
+    expect(moves[0].text).toBe("update employees set manager_id = $1, updated_at = now() where id = $2 and manager_id = $3");
+    expect(moves[0].values).toEqual([MEERA_ID, RAVI_ID, PRIYA_ID]);
+    expect(fake.queriesWith(LOG_INSERT).map((q) => q.values)).toEqual([
+      [PRIYA_ID, "employee.edit", "employee", RAVI_ID, { json: { manager_id: PRIYA_ID } }, { json: { manager_id: MEERA_ID } }],
+    ]);
+    const handle = fake.transactions[0].handle;
+    expect(fake.transactions).toHaveLength(1);
+    expect(fake.queries.every((q) => q.handle === handle)).toBe(true);
+    expect(fake.transactions[0].state).toBe("committed");
+  });
+
+  it("someone moved again since: refused, nothing written, rolled back", async () => {
+    const grant = await priyasGrantFor(RAVI_ROW, "employee.edit");
+    queueMoveBack(RAVI_ROW, EDIT_PEOPLE_ROWS);
+
+    const result = await moveBack(grant, { managerId: MEERA_ID, fromManagerId: PRIYA_ID });
+
+    expect(result).toMatchObject({ ok: false, formError: "move_back_changed" });
+    expect(writes()).toEqual([]);
+    expect(fake.transactions[0].state).toBe("rolled_back");
+  });
+
+  it("the manager they had has exited since: refused under the single-edit rule, nothing written", async () => {
+    const grant = await priyasGrantFor(RAVI_MOVED_ROW, "employee.edit");
+    queueMoveBack(
+      RAVI_MOVED_ROW,
+      RAVI_MOVED_PEOPLE.map((person) => (person.id === MEERA_ID ? { ...person, status: "exited" } : person)),
+    );
+
+    const result = await moveBack(grant, { managerId: MEERA_ID, fromManagerId: PRIYA_ID });
+
+    expect(result).toMatchObject({ ok: false, fieldErrors: { managerId: "manager_not_allowed" } });
+    expect(writes()).toEqual([]);
+    expect(fake.transactions[0].state).toBe("rolled_back");
+  });
+
+  it("reads no id from the input other than the two managers: the person is the grant's", async () => {
+    const grant = await priyasGrantFor(RAVI_MOVED_ROW, "employee.edit");
+    queueMoveBack(RAVI_MOVED_ROW);
+
+    await moveBack(grant, { managerId: MEERA_ID, fromManagerId: PRIYA_ID, id: MEERA_ID, employeeId: MEERA_ID });
+
+    expect(fake.queriesWith(MOVE)[0].values[1]).toBe(RAVI_ID);
   });
 });
 

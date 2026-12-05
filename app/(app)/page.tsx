@@ -15,7 +15,7 @@ import { HOME_TEXT, MY_TASKS_TEXT } from "@/components/home/text";
 import { MyRequestsPart } from "@/app/(app)/_home/my-requests-part";
 import { HolidaysPart } from "@/app/(app)/_home/holidays-part";
 import { WhosOffPart } from "@/app/(app)/_home/whos-off-part";
-import { DIRECTORY_TEXT, firstName } from "@/components/people/text";
+import { DIRECTORY_TEXT, firstName, titleWithDepartment } from "@/components/people/text";
 import { MY_LEAVE_NOTICES, MY_LEAVE_TEXT } from "@/components/leave/text";
 import { NoAccess } from "@/components/no-access";
 import { Notice } from "@/components/ui/notice";
@@ -130,7 +130,7 @@ export default async function HomePage({
   const notice = approval ?? <Notice text={leaveNotice} tone="success" />;
   // The handwritten note beside the greeting: the person's job title and team (owner, 5 Dec).
   const self = selfView?.ok ? await getProfile(selfView.grant) : null;
-  const note = self ? `${self.jobTitle} · ${self.departmentName}` : null;
+  const note = self ? titleWithDepartment(self.jobTitle, self.departmentName) : null;
 
   const { headings } = HOME_TEXT;
 

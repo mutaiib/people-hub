@@ -1,7 +1,8 @@
 import { HStack } from "@astryxdesign/core/HStack";
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { Divider } from "@astryxdesign/core/Divider";
-import { SideNav, SideNavHeading } from "@astryxdesign/core/SideNav";
+import { SideNavHeading } from "@astryxdesign/core/SideNav";
+import { SideRail } from "@/components/shell/side-rail";
 import { VStack } from "@astryxdesign/core/VStack";
 import { TopLoader } from "@/components/shell/top-loader";
 import { barSections } from "@/components/shell/bar-sections";
@@ -57,7 +58,7 @@ export function Shell({
   return (
     <AppShell
       sideNav={
-        <SideNav
+        <SideRail
           header={
             <div className="ph-brand-band">
               <SideNavHeading heading="PeopleHub" />
@@ -77,7 +78,7 @@ export function Shell({
             assistant={sections.find((section) => section.id === "assistant")}
             barIds={barSections(sections, role).map((section) => section.id)}
           />
-        </SideNav>
+        </SideRail>
       }
     >
       <TopLoader />

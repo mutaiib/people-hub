@@ -45,11 +45,11 @@ export function NewHiresTable({ rows, showManager, emptyText }: Props) {
       caption={ONBOARDING_TEXT.caption}
       columns={[
         { key: "name", label: columns.newHire, isMain: true, width: showManager ? "16%" : "19%" },
-        { key: "join", label: columns.startDate, width: showManager ? "16%" : "16%" },
-        ...(showManager ? [{ key: "manager", label: columns.manager, width: "15%" }] : []),
-        { key: "progress", label: columns.progress, width: showManager ? "17%" : "20%" },
-        { key: "status", label: columns.overdue, width: showManager ? "10%" : "11%" },
-        { key: "waiting", label: columns.waitingOn, width: showManager ? "26%" : "34%" },
+        { key: "join", label: columns.startDate, width: "16%" },
+        ...(showManager ? [{ key: "manager", label: columns.manager, width: "14%", isWide: true }] : []),
+        { key: "progress", label: columns.progress, width: showManager ? "15%" : "18%" },
+        { key: "status", label: columns.overdue, width: "14%" },
+        { key: "waiting", label: columns.waitingOn, width: showManager ? "25%" : "33%" },
       ]}
       rows={rows}
       rowKey={(row) => row.employeeId}
@@ -81,15 +81,17 @@ export function NewHiresTable({ rows, showManager, emptyText }: Props) {
         switch (key) {
           case "name":
             return (
+              // A long name wraps between words, as on My team, never cut (006 Story 12 check 26).
               <HStack gap={2} vAlign="center">
                 <PersonAvatar name={row.fullName} size="md" />
-                <span className="whitespace-nowrap">
+                <span className="min-w-0">
                   <TextLink href={withFrom(`/onboarding/${row.employeeId}`, "onboarding")}>{row.fullName}</TextLink>
                 </span>
               </HStack>
             );
           case "join":
-            return <span className="whitespace-nowrap">{`${VOCAB.joined(row.joinDate, today)} ${formatShortDate(row.joinDate, today)}`}</span>;
+            // One line where there is room; at tablet widths it wraps between words (check 26).
+            return <span className="ph-nowrap-wide">{`${VOCAB.joined(row.joinDate, today)} ${formatShortDate(row.joinDate, today)}`}</span>;
           case "manager":
             return row.managerName ?? ONBOARDING_TEXT.noManager;
           case "progress":
@@ -97,7 +99,8 @@ export function NewHiresTable({ rows, showManager, emptyText }: Props) {
               <Text type="supporting">{ONBOARDING_TEXT.noTasks}</Text>
             ) : (
               <HStack gap={2} vAlign="center">
-                <VStack aria-hidden="true" width={96} className="ph-navy-bar">
+                {/* At tablet widths the words alone say it (check 26). */}
+                <VStack aria-hidden="true" width={96} className="ph-navy-bar ph-wide-only">
                   <ProgressBar label={`${row.progress.percent}%`} isLabelHidden value={row.progress.percent} variant="accent" />
                 </VStack>
                 <Text type="supporting" hasTabularNumbers className="whitespace-nowrap">

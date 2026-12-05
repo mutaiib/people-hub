@@ -2,7 +2,7 @@
 
 import { messageText } from "@/components/leave/text";
 import type { LeaveMessageKey } from "@/lib/domain/leave-input";
-import { useRequiredCheck, type Problem } from "@/components/ui/form";
+import { useFixing, useRequiredCheck, type Problem } from "@/components/ui/form";
 import type { SettingsFormState } from "@/app/(app)/leave-settings/actions";
 import type { SettingsField } from "@/lib/domain/leave-settings";
 
@@ -18,9 +18,14 @@ export function useSettingsErrors(
 ) {
   const words = Object.fromEntries(Object.entries(required).map(([field, key]) => [field, messageText(key as LeaveMessageKey)]));
   const { errors, onSubmit } = useRequiredCheck(words);
+  // The browser's check answers when it finds a gap; otherwise the server's answer does.
+  const answer = Object.keys(errors).length > 0 ? errors : state;
+  // A problem clears as soon as its field is filled in again (Story 12 check 25).
+  const fixing = useFixing(answer);
 
   /** The message beside a field: the browser's check first, then the server's. */
   const message = (field: SettingsField): string | undefined => {
+    if (fixing.isFixed(field)) return undefined;
     if (errors[field]) return errors[field];
     const key = state.fieldErrors[field];
     return key ? messageText(key, state.details) : undefined;
@@ -37,7 +42,5 @@ export function useSettingsErrors(
     }),
     ...(state.formError ? [messageText(state.formError, state.details)] : []),
   ];
-  // The browser's check answers when it finds a gap; otherwise the server's answer does.
-  const answer = Object.keys(errors).length > 0 ? errors : state;
-  return { onSubmit, status, problems, answer };
+  return { onSubmit, onChange: fixing.onChange, edit: fixing.edit, status, problems, answer };
 }

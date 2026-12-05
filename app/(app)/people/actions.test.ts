@@ -1,6 +1,6 @@
 import { nonced } from "@/tests/helpers/nonce";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { addEmployeeAction, editOwnContactAction, exitEmployeeAction, moveReportsAction, type FormState } from "@/app/(app)/people/actions";
+import { addEmployeeAction, editOwnContactAction, exitEmployeeAction, moveReportsAction, undoMoveAction, type FormState } from "@/app/(app)/people/actions";
 import type { Grant } from "@/lib/auth/guard";
 
 // Add employee's server action (006 spec R-1 and Story 1 check 1; plan task T018).
@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   editOwnContact: vi.fn(),
   exitEmployee: vi.fn(),
   moveReports: vi.fn(),
+  moveBack: vi.fn(),
   getConfig: vi.fn(),
   redirect: vi.fn(),
   revalidatePath: vi.fn(),
@@ -35,6 +36,7 @@ vi.mock("@/lib/data/people-changes", () => ({
   editOwnContact: mocks.editOwnContact,
   exitEmployee: mocks.exitEmployee,
   moveReports: mocks.moveReports,
+  moveBack: mocks.moveBack,
 }));
 vi.mock("@/lib/config", () => ({ getConfig: mocks.getConfig }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
@@ -180,7 +182,7 @@ describe("moveReportsAction", () => {
   beforeEach(() => {
     mocks.employeeTarget.mockResolvedValue(TARGET);
     mocks.authorize.mockResolvedValue({ ok: true, user: HR_USER, grant: MOVE_GRANT });
-    mocks.moveReports.mockResolvedValue({ ok: true, employeeId: ARJUN_ID, changed: true });
+    mocks.moveReports.mockResolvedValue({ ok: true, employeeId: ARJUN_ID, changed: true, moved: ["r1", "r2"] });
   });
 
   it("asks the guard for employee.move_reports on the stored target, then moves with that grant and the chosen manager only", async () => {
@@ -191,11 +193,10 @@ describe("moveReportsAction", () => {
     expect(mocks.moveReports).toHaveBeenCalledWith(MOVE_GRANT, { managerId: "m2" });
   });
 
-  it("on success goes back to the exit page with the moved notice", async () => {
-    const outcome = await move(form({ managerId: "m2" }));
+  it("on success goes back to the exit page with the moved notice, naming who moved and to whom (for Undo)", async () => {
+    await move(form({ managerId: "m2" }));
 
-    expect(mocks.redirect).toHaveBeenCalledWith(`/people/${ARJUN_ID}/exit?notice=moved`);
-    expect(outcome).toEqual({ rejected: redirectError(`/people/${ARJUN_ID}/exit?notice=moved`) });
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced(`/people/${ARJUN_ID}/exit?notice=moved&to=m2&moved=r1%2Cr2`));
   });
 
   it("refused by the guard → no_access, and nothing moves", async () => {
@@ -214,6 +215,63 @@ describe("moveReportsAction", () => {
 
     expect(outcome).toEqual({ returned: { values: { managerId: "m2" }, fieldErrors: { managerId: "move_to_report" } } });
     expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+});
+
+// Undo after Move all (006 Story 12 check 23): each person back under employee.edit and the
+// single-edit manager rule, one at a time; one that can't go back never stops the others.
+describe("undoMoveAction", () => {
+  const ARJUN_ID = "a1b2c3d4-1111-4111-8111-111111111111";
+  const ARJUN = { kind: "employee", employeeId: ARJUN_ID, managerId: HR_ID };
+  const target = (id: string) => ({ kind: "employee", employeeId: id, managerId: "m2" });
+  const grantFor = (id: string) => ({ standIn: `employee.edit:${id}` }) as unknown as Grant;
+
+  function undoForm(people: string[], to = "m2"): FormData {
+    const data = new FormData();
+    for (const id of people) data.append("person", id);
+    data.append("to", to);
+    return data;
+  }
+
+  beforeEach(() => {
+    mocks.employeeTarget.mockImplementation(async (id: string) => (id === ARJUN_ID ? ARJUN : id.startsWith("r") ? target(id) : null));
+    mocks.authorize.mockImplementation(async (_action: string, t: { employeeId: string }) => ({ ok: true, user: HR_USER, grant: grantFor(t.employeeId) }));
+    mocks.moveBack.mockResolvedValue({ ok: true, employeeId: "r1", changed: true });
+  });
+
+  it("asks the guard for employee.edit on each person, then moves each back to the stored leaving person, from the posted manager", async () => {
+    await undoMoveAction(ARJUN_ID, undoForm(["r1", "r2"])).catch(() => undefined);
+
+    expect(mocks.authorize).toHaveBeenCalledWith("employee.edit", target("r1"));
+    expect(mocks.authorize).toHaveBeenCalledWith("employee.edit", target("r2"));
+    expect(mocks.moveBack).toHaveBeenNthCalledWith(1, grantFor("r1"), { managerId: ARJUN_ID, fromManagerId: "m2" });
+    expect(mocks.moveBack).toHaveBeenNthCalledWith(2, grantFor("r2"), { managerId: ARJUN_ID, fromManagerId: "m2" });
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced(`/people/${ARJUN_ID}/exit?notice=move_undone&undone=2&kept=0`));
+  });
+
+  it("one that can't go back (refused, no access, unknown or failed) stays and is counted; the rest go back", async () => {
+    mocks.authorize.mockImplementation(async (_action: string, t: { employeeId: string }) =>
+      t.employeeId === "r2" ? { ok: false, user: HR_USER } : { ok: true, user: HR_USER, grant: grantFor(t.employeeId) },
+    );
+    mocks.moveBack.mockImplementation(async (grant: { standIn: string }) => {
+      if (grant.standIn === "employee.edit:r3") return { ok: false, fieldErrors: {}, formError: "move_back_changed" };
+      if (grant.standIn === "employee.edit:r4") throw new Error("lost the connection");
+      return { ok: true, employeeId: "r1", changed: true };
+    });
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await undoMoveAction(ARJUN_ID, undoForm(["r1", "r2", "r3", "r4", "nobody", "r1"])).catch(() => undefined);
+
+    expect(mocks.moveBack).toHaveBeenCalledTimes(3);
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced(`/people/${ARJUN_ID}/exit?notice=move_undone&undone=1&kept=4`));
+  });
+
+  it("an unknown leaving person or nothing posted moves no one", async () => {
+    await undoMoveAction("someone-else", undoForm(["r1"])).catch(() => undefined);
+    await undoMoveAction(ARJUN_ID, undoForm([])).catch(() => undefined);
+    await undoMoveAction(ARJUN_ID, undoForm(["r1"], "")).catch(() => undefined);
+
+    expect(mocks.moveBack).not.toHaveBeenCalled();
   });
 });
 

@@ -23,7 +23,7 @@ describe("withoutOneTime", () => {
   });
 
   it("names every one-time parameter", () => {
-    expect([...ONE_TIME_PARAMS]).toEqual(["notice", "request", "approved", "refused", "why", "date", "n"]);
+    expect([...ONE_TIME_PARAMS]).toEqual(["notice", "request", "approved", "refused", "undone", "kept", "why", "date", "task", "moved", "to", "n"]);
   });
 });
 

@@ -29,6 +29,9 @@ export function stopFor(path: string): Stop | undefined {
   if (parts[0] === "people" && parts[1] && parts[2] === "edit") {
     return { sentence: "Only HR Admins can edit employees.", back: { label: "Back to People", href: "/people" } };
   }
+  if (parts[0] === "people" && parts[1] && parts[2] === "exit") {
+    return { sentence: "Only HR Admins can record an exit.", back: { label: "Back to People", href: "/people" } };
+  }
   const sentence = AUDIENCE[parts[0] ?? ""];
   return sentence ? { sentence } : undefined;
 }

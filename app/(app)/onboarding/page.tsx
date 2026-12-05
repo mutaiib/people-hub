@@ -74,7 +74,7 @@ export default async function OnboardingPage({
     const undoTaskId =
       justMarked && justMarked.doneBy === user.id && templateTaskKey(justMarked) !== "contact_details" ? justMarked.taskId : null;
     const reopened = one(params.notice) === "reopened" && justMarked && justMarked.doneBy === null ? justMarked : null;
-    notice = readNotice(params, own.person.fullName, undoTaskId, reopened ? { taskId: reopened.taskId, title: reopened.title } : null);
+    notice = readNotice(params, own.person.fullName, undoTaskId, reopened ? { taskId: reopened.taskId, title: reopened.title } : null, justMarked?.title);
   }
 
   const listGate = await authorize("onboarding.list", { kind: "none" });
@@ -117,6 +117,7 @@ export default async function OnboardingPage({
             emptyText={CHECKLIST_TEXT.noTasksOnboarding}
             timeZone={timeZone}
             celebrate={one(params.notice) === "all_done"}
+            people={{ newHire: own.person.fullName, manager: own.person.managerName, isOwn: true }}
             taskHref={(task) => taskHref(task)}
             renderDoneAction={(task) =>
               reopenable.has(task.taskId) ? <ReopenButton action={reopenTaskAction} taskId={task.taskId} title={task.title} /> : null
@@ -151,8 +152,6 @@ export default async function OnboardingPage({
                   { value: "overdue", label: ONBOARDING_TEXT.showOverdue, count: overdueCount },
                 ]}
               />
-              {/* No pager when every new hire fits on one page; it is judged on All, so the Overdue switch moves nothing. */}
-              {newHires.length > PAGE_SIZE ? <NewHiresPager page={page} pageSize={PAGE_SIZE} totalItems={filtered.length} /> : null}
             </div>
           ) : null}
           <NewHiresTable
@@ -166,6 +165,8 @@ export default async function OnboardingPage({
                   : ONBOARDING_TEXT.emptyManager
             }
           />
+          {/* Under the list at the right, as on every list (Story 12 check 31). */}
+          {filtered.length > PAGE_SIZE ? <NewHiresPager page={page} pageSize={PAGE_SIZE} totalItems={filtered.length} /> : null}
         </VStack>
       ) : null}
     </Page>

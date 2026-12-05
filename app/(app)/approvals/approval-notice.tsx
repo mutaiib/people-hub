@@ -1,7 +1,7 @@
 import "server-only";
 import { undoApprovalAction, undoSelectedAction } from "@/app/(app)/approvals/actions";
 import { APPROVALS_NOTICES, messageText } from "@/components/leave/text";
-import { formatRequestDates } from "@/components/ui/format";
+import { formatRequestDates, wholeDates } from "@/components/ui/format";
 import { Notice } from "@/components/ui/notice";
 import { authorize, leaveRequestTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
@@ -75,7 +75,7 @@ export async function approvalNotice(params: Params, from: From, words: NoticeWo
       return null;
     }
     case "approved":
-      return <ApprovedNotice requestId={one(params.request)} from={from} />;
+      return <ApprovedNotice requestId={one(params.request)} from={from} nextWeek={from === "home" && params.tasks === "next"} />;
     case "rejected":
       return <Notice text={APPROVALS_NOTICES.rejected} tone="neutral" />;
     case "approval_undone":
@@ -89,7 +89,7 @@ export async function approvalNotice(params: Params, from: From, words: NoticeWo
   }
 }
 
-async function ApprovedNotice({ requestId, from }: { requestId: string; from: From }) {
+async function ApprovedNotice({ requestId, from, nextWeek = false }: { requestId: string; from: From; /** Home's My tasks shows next week: Undo keeps it (Story 12 check 30). */ nextWeek?: boolean }) {
   const plain = <Notice text={APPROVALS_NOTICES.approved} tone="success" />;
   const target = await leaveRequestTarget(requestId);
   if (!target) return plain;
@@ -100,7 +100,7 @@ async function ApprovedNotice({ requestId, from }: { requestId: string; from: Fr
 
   const text = APPROVALS_NOTICES.approvedFor(
     request.fullName,
-    formatRequestDates(request.startDate, request.endDate, request.halfDay),
+    wholeDates(formatRequestDates(request.startDate, request.endDate, request.halfDay)),
   );
   const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
   // Only shows the button: the action asks the guard and the rule again. Leave HR recorded never
@@ -116,7 +116,7 @@ async function ApprovedNotice({ requestId, from }: { requestId: string; from: Fr
           ? {
               label: APPROVALS_NOTICES.undo,
               action: undoApprovalAction.bind(null, from),
-              fields: { request: target.requestId },
+              fields: { request: target.requestId, ...(nextWeek && { tasks: "next" }) },
             }
           : undefined
       }

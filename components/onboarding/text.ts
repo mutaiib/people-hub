@@ -138,8 +138,6 @@ export const ONBOARDING_TEXT = {
   showAll: "All",
   showOverdue: "Overdue",
   pagesLabel: "Pages of new hires",
-  newer: "Newer",
-  older: "Older",
   emptyOverdue: "Nobody is overdue.",
   emptyHr: "Nobody is onboarding.",
   emptyManager: "Nobody on your team is onboarding.",
@@ -167,6 +165,12 @@ export const CHECKLIST_TEXT = {
   reopenLabel: (title: string) => `Reopen '${title}'`,
   /** The highlight above the steps: the next task (check 39). */
   next: "Next",
+  /** The Next card when the task is the viewer's own to do (006 Story 12 check 27). */
+  nextForYou: "Next for you",
+  /** The owner chip on the new hire's own list. */
+  you: "You",
+  /** A grey tick the viewer can't press: "Arjun Mehta ticks this". */
+  ticksThis: (who: string) => `${who} ticks this`,
   /** The Next card's button when the task is done somewhere else in the app. */
   goToTask: "Go to task",
   /** The fold that holds the done tasks: "Done · 5". */
@@ -185,7 +189,8 @@ export const ONBOARDING_LINK_TEXT = {
 
 /** The notices at the top of a checklist, by the `?notice=` value. */
 export const NOTICE_TEXT = {
-  done: () => "Task marked as done.",
+  /** Names the task when it is known (006 Story 12 check 32). */
+  done: (_fullName: string, title?: string) => (title ? `Done: ${title}.` : "Task marked as done."),
   all_done: (fullName: string) => `All tasks are done. ${firstName(fullName)} is now Active.`,
   added: (fullName: string) => `${fullName} is added. Here is their onboarding checklist.`,
   // Undo after Mark as done (006 Story 10 check 16).

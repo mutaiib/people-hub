@@ -45,6 +45,8 @@ export function readNotice(
   undoTaskId: string | null,
   /** After "reopened": the task, still open, so the notice names it and offers Undo (Story 12 check 17). */
   reopened: { taskId: string; title: string } | null = null,
+  /** The task just marked done, to name it in the notice. */
+  taskTitle?: string,
 ): React.ReactNode {
   const value = params.notice;
   if (value === "reopened" && reopened) {
@@ -64,7 +66,7 @@ export function readNotice(
   if (value === "done" || value === "all_done") {
     return (
       <Notice
-        text={NOTICE_TEXT[value](fullName)}
+        text={value === "done" ? NOTICE_TEXT.done(fullName, taskTitle) : NOTICE_TEXT.all_done(fullName)}
         tone="success"
         undo={
           undoTaskId

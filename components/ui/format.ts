@@ -33,6 +33,17 @@ export function formatRequestDates(start: string, end: string, halfDay: boolean,
   return formatShortRange(start, end, false, today);
 }
 
+/**
+ * Dates that stay whole on a line: each date's words are joined by no-break spaces, so a range can
+ * break only at its dash ("Thu 14 –" / "Fri 15 Jan 2027"), never inside a date (006 Story 12 check 26).
+ */
+export function wholeDates(dates: string): string {
+  return dates
+    .split(" \u2013 ")
+    .map((part) => part.replaceAll(" ", "\u00a0"))
+    .join(" \u2013 ");
+}
+
 /** A number of days without the word: "18", "0.5". */
 export function formatNumber(n: number): string {
   return String(n);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { ISODateString } from "@astryxdesign/core/Calendar";
 import { VOCAB } from "@/components/ui/text";
 import { DateInput } from "@astryxdesign/core/DateInput";
@@ -38,7 +38,7 @@ export function dayMarks(date: string, marks: DateMarks): DayMark {
   }
   if (booked !== undefined) {
     kinds.push("booked");
-    spoken.push(`already booked, ${booked}`);
+    spoken.push(booked);
   }
   if (marks.limit && date > marks.limit.after) {
     kinds.push("limit");
@@ -66,6 +66,11 @@ type Props = {
   /** The id of a line that describes the field, such as the days left over the dates. */
   describedBy?: string;
 };
+
+/** A calendar's Date (local midnight) as YYYY-MM-DD. */
+function localIso(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
 
 /** The day buttons of this field's own calendar: inside the field, or in the popup its input controls. */
 function ownDays(field: HTMLElement | null): HTMLElement[] {
@@ -141,6 +146,13 @@ export function DateField({
 }: Props) {
   const field = useRef<HTMLDivElement>(null);
   useCalendarMarks(field, marks, limit?.after, limit?.label);
+  // Days the person already has leave on can't be picked (006 Story 12 check 28): the calendar
+  // turns them off, and their name says "your leave". The server's overlap check is unchanged.
+  const booked = marks?.booked;
+  const constraints = useMemo(
+    () => (booked && Object.keys(booked).length > 0 ? [(date: Date) => booked[localIso(date)] === undefined] : undefined),
+    [booked],
+  );
   // The form posts the date as YYYY-MM-DD from a hidden input. DateInput's own text input shows
   // the date as words ("29 December 2026"), so it takes no name: the server would get the words.
   return (
@@ -159,6 +171,7 @@ export function DateField({
           onChange={(next) => onChange(next ?? "")}
           min={min as ISODateString | undefined}
           max={max as ISODateString | undefined}
+          dateConstraints={constraints}
           status={status}
           width={width}
         />
