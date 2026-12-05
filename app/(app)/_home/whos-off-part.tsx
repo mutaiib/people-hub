@@ -107,10 +107,10 @@ export async function WhosOffPart({
                 <Text type="supporting">{WHOS_OFF_TEXT.noOne}</Text>
               ) : (
                 <>
-                  <span className="flex w-28 shrink-0 items-center">
+                  <span className="flex w-40 shrink-0 items-center">
                     {people.slice(0, MAX_AVATARS).map((row, i) => (
-                      <span key={row.employeeId} className={`inline-flex rounded-full bg-white ring-2 ring-white ${i > 0 ? "-ml-1.5" : ""}`}>
-                        <PersonAvatar name={row.fullName} size="sm" />
+                      <span key={row.employeeId} className={`inline-flex rounded-full bg-white ring-2 ring-white ${i > 0 ? "-ml-1" : ""}`}>
+                        <PersonAvatar name={row.fullName} size="stack" />
                       </span>
                     ))}
                     {people.length > MAX_AVATARS ? (
