@@ -134,4 +134,22 @@ describe("reportText", () => {
     expect(smoke).toContain("(smoke run, not a gate)");
     expect(smoke).not.toContain("partial");
   });
+
+  it("with re-runs (owner, 5 Dec 2026): says so, lists the flaky case and judges on the counted runs", () => {
+    const failedRun = results[1] as Extract<RunRecord, { judged: true }>;
+    const rerun = (run: number): RunRecord => ({ ...failedRun, run, pass: true, reasons: [], heldBack: null });
+    const withReruns = reportText({
+      ...input,
+      reruns: 2,
+      results: [...results, rerun(2), rerun(3)],
+      counted: [results[0], rerun(2), rerun(3), results[2]],
+      flaky: ["F1"],
+    });
+    expect(withReruns).toContain("Runs for each case: 1, and 2 more for a case that fails");
+    expect(withReruns).toContain("## Flaky cases\n\n- F1: failed once, passed both re-runs");
+    expect(withReruns).toContain("Overall: 100.0% (3 of 3 judged runs");
+    // The failed first run is still shown in full.
+    expect(withReruns).toContain("### F1, run 1");
+    expect(report).not.toContain("Flaky cases");
+  });
 });

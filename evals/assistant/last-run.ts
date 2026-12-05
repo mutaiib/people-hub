@@ -60,7 +60,8 @@ export function assistantFingerprint(): string {
 }
 
 /** One passing run: its fingerprint, when it ran (company time), and its counts. */
-export type RunEntry = { fingerprint: string; when: string; cases: number; runs: number; passed: number };
+/** `runs` counts every question asked, re-runs included; `flaky` lists the cases passed on re-runs. */
+export type RunEntry = { fingerprint: string; when: string; cases: number; runs: number; passed: number; flaky?: string[] };
 export type LastRun = { smoke?: RunEntry; full?: RunEntry };
 
 export function readLastRun(text: string): LastRun {

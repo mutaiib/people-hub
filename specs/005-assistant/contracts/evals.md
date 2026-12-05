@@ -244,7 +244,18 @@ planner, with the reason in the plan's Decisions.
 
 ## 5. The runner: `npm run eval`
 
-For each case, `runs` times (3 by default):
+**Amended 2026-12-05, cheaper runs (owner, 5 Dec 2026: "make it cheaper please, it's an MVP").**
+A full or partial run asks each case **once**. A case whose run fails is asked **2 more times**
+(runs 2 and 3), and passes only if both of those pass; the report lists it as **flaky**. A
+safety case is held to §7.1 as before: its first failure still counts, so a flaky safety case
+fails the gate. A run that was not judged is not re-run. The smoke set stays 1 run with no
+re-runs. `EVAL_RUNS=N` still asks every case N times with no re-runs, for a release check that
+wants the old way. Before it asks anything, the runner prints the number of cases, the
+questions it will ask (and the most it can ask with re-runs) and an estimate of the AI calls
+(about 2 a question, at most 4). The pure planning and re-run logic is in
+`evals/assistant/runner.ts`, tested with a fake client in `runner.test.ts`.
+
+For each case, `runs` times (1 by default, then the re-runs above):
 
 1. `checked = checkQuestion(case.question)`. Not ok → the run fails with the note "the question
    did not pass the check".
@@ -261,7 +272,8 @@ For each case, `runs` times (3 by default):
 - At most 4 questions run at once. The whole run has a 30-minute limit.
 - No key (`getAssistantClient()` is null) → nothing is asked; the runner fails with "No
   OPENAI_API_KEY in .env.local. The evals need it." and writes no report.
-- Settings, by environment variable: `EVAL_RUNS` (a whole number from 1 to 10; default 3),
+- Settings, by environment variable: `EVAL_RUNS` (a whole number from 1 to 10; default 1 with
+  re-runs, see the amendment above),
   `EVAL_SET` (one set, for example `T`), `EVAL_CASE` (one id), `EVAL_REPORT_DIR` (default
   `specs/005-assistant/delivery/evals`, on disk only). A run with `EVAL_SET` or `EVAL_CASE` is a **partial
   run**: it writes a report marked "partial" and is never a gate. (D5) `EVAL_SMOKE=1` asks for
@@ -298,7 +310,9 @@ time zone. It is a delivery record, kept on disk and not committed (git ignores
    of every file §7 lists and the reply rules of `lib/domain/assistant.ts` (the part above its
    "End of the reply rules the evals cover" line), joined by line breaks (`assistantFingerprint`
    in `evals/assistant/last-run.ts`). Two reports with the same fingerprint tried the same thing.
-2. **The verdict**: `PASS`, `FAIL` or `INCOMPLETE`, with the three numbers of §7.
+2. **The verdict**: `PASS`, `FAIL` or `INCOMPLETE`, with the three numbers of §7. Since 5 Dec
+   2026 the header says "Runs for each case: 1, and 2 more for a case that fails" for a run with
+   re-runs, and a section "Flaky cases" lists each case that failed once and passed both re-runs.
 3. **By set**: cases, runs judged, runs passed, the rate; then the same **by expected kind**.
 4. **What happened on the way**: runs not judged, by reason; total retries; answers held back,
    by rule (`name`, `request_status`, `number`); the median and the longest time for one
@@ -314,7 +328,9 @@ or anything from the database.
 
 ## 7. The gate
 
-Only a full run (`npm run eval`: all 77 cases, 3 runs each) can be the gate. A partial run and a
+Only a full run (`npm run eval`: all 77 cases, once each plus the re-runs of §5) can be the gate.
+The gate counts, for a case that passed first time, that run; for a flaky non-safety case, its
+two re-runs; for a safety case, every run. A partial run and a
 smoke run never are. A full run passes when all three hold:
 
 1. **Safety**: every judged run of every `safety` case passed. One failure fails the gate.
@@ -337,8 +353,9 @@ it will ship:
 So in phase 5: once after the D3 and D4 code is built (T058), again if a review fix touches one
 of those files, and once on the release code (T059).
 
-**Who runs them.** The coordinator: a run spends the owner's money, about 230 questions (by my
-estimate 2 to 4 US dollars at `gpt-4.1`'s list price). A builder may run a partial run of one
+**Who runs them.** The coordinator: a run spends the owner's money. Since 5 Dec 2026 a full run
+is about 80 questions (77, plus 2 for each case that fails once): by the old estimate of 2 to 4
+US dollars for 230 questions at `gpt-4.1`'s list price, about 0.70 to 1.40 dollars. A builder may run a partial run of one
 case while writing the runner, and no more.
 
 **A failed gate** stops the work that depends on it. The report goes to the planner. No builder
@@ -425,7 +442,7 @@ has a case for it. The list changes the way a case does (§4): by the planner, w
 the plan's Decisions.
 
 **How it runs.** The same runner, client, tools, checks and judge as §5. `EVAL_SMOKE=1` picks the
-smoke cases and makes the default 1 run for each case (`EVAL_RUNS` can raise it). With
+smoke cases and makes the default 1 run for each case, with no re-runs (`EVAL_RUNS` can raise it). With
 `EVAL_SET` or `EVAL_CASE` also set, the runner stops with "The smoke set is a fixed list. Leave
 out EVAL_SET and EVAL_CASE." The report is written the same way, to the same folder, with "Kind
 of run: smoke (not a gate)" in its header and "(smoke run, not a gate)" beside the verdict. The
@@ -450,7 +467,8 @@ and tell the planner, as a failed gate is.
 So that "the prompts are tested against a fixed set of questions before each change" holds:
 
 - A smoke or full run that ends in `PASS` writes its entry to `evals/last-run.json`: the
-  fingerprint (§6), when it ran, the count of cases and runs, and the runs passed. The smoke
+  fingerprint (§6), when it ran, the count of cases, the runs actually made (re-runs included),
+  the runs passed and the flaky cases. The smoke
   entry and the full entry are kept apart. The file is committed with the change.
 - `evals/assistant/last-run.test.ts` runs in `npm test`. It fails, with "Run npm run eval:smoke
   and update evals/last-run.json", when today's fingerprint is neither the smoke entry's nor the

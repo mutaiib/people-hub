@@ -616,7 +616,8 @@ date with no year" with "Dates go to the tool" and leaves the other cases as the
 
 **What tests can't show.** Whether `gpt-4.1` follows this text is seen only with real
 questions. Since D4 those are the evals (`contracts/evals.md`): `npm run eval` asks every case
-three times and reports. If the gate fails, the builder changes nothing; the planner changes
+once, asks a case that fails twice more, and reports (owner, 5 Dec 2026: cheaper runs,
+`contracts/evals.md` §5; it was three times each). If the gate fails, the builder changes nothing; the planner changes
 this section first.
 
 ## 6. The client: `lib/assistant/client.ts`

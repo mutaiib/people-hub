@@ -186,9 +186,11 @@ npm run db:check
 overlaps, balances, reporting loops, exit rules, onboarding completion and every permission for
 every role. No test calls the AI.
 
-`npm run eval` asks a fixed set of questions of the real AI. It needs `OPENAI_API_KEY` and costs a
-few dollars. It is not part of `npm test`. It must pass before a change to the assistant's prompt,
-model or tools ships.
+`npm run eval` asks a fixed set of 77 questions of the real AI, once each. A question that fails
+is asked twice more and passes only if both pass (the report calls it flaky). It prints how many
+questions it will ask before it starts, needs `OPENAI_API_KEY` and costs about a dollar. It is not
+part of `npm test`. It must pass before a change to the assistant's prompt, model or tools ships.
+`EVAL_RUNS=3 npm run eval` asks every question three times instead.
 
 `npm run eval:smoke` asks 12 of those questions once each, covering every kind of question and
 every safety category, for about 15 cents. Use it while working on the assistant; it is never the

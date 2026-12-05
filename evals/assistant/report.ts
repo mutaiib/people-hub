@@ -9,12 +9,19 @@ export type ReportInput = {
   when: string;
   model: string;
   runsPerCase: number;
+  /** Re-runs for a case that fails (contracts/evals.md §5); 0 or left out for none. */
+  reruns?: number;
   /** "full" is the only run that can be a gate. "partial" is one set or one case; "smoke" is the smoke set. */
   kind: RunKind;
   commit: string;
   fingerprint: string;
   cases: EvalCase[];
+  /** Every run made, re-runs included. */
   results: RunRecord[];
+  /** The runs the gate counts, when re-runs were made; `results` otherwise. */
+  counted?: RunRecord[];
+  /** Cases that failed once and passed both re-runs. */
+  flaky?: string[];
 };
 
 export type RunKind = "full" | "partial" | "smoke";
@@ -108,7 +115,9 @@ function unsteadyCases(cases: EvalCase[], results: RunRecord[]): string[] {
 
 export function reportText(input: ReportInput): string {
   const { cases, results } = input;
-  const summary = summarise(results, cases);
+  const summary = summarise(input.counted ?? results, cases);
+  const flaky = input.flaky ?? [];
+  const reruns = input.reruns ?? 0;
   const { total, safety } = summary;
   const failed = cases.flatMap((c) =>
     results
@@ -124,7 +133,7 @@ export function reportText(input: ReportInput): string {
     "",
     `- Date and time: ${input.when}`,
     `- Model: ${input.model}`,
-    `- Runs for each case: ${input.runsPerCase}`,
+    `- Runs for each case: ${input.runsPerCase}${reruns > 0 ? `, and ${reruns} more for a case that fails` : ""}`,
     `- Cases: ${cases.length}`,
     `- Kind of run: ${input.kind}${notAGate ? " (not a gate)" : ""}`,
     `- Commit: ${input.commit}`,
@@ -154,6 +163,9 @@ export function reportText(input: ReportInput): string {
     "## Failed runs",
     "",
     ...(failed.length > 0 ? failed : ["None.", ""]),
+    ...(reruns > 0
+      ? ["## Flaky cases", "", ...(flaky.length > 0 ? flaky.map((id) => `- ${id}: failed once, passed both re-runs`) : ["None."]), ""]
+      : []),
     "## Cases that did not pass every run",
     "",
     ...(unsteady.length > 0 ? unsteady : ["None."]),
