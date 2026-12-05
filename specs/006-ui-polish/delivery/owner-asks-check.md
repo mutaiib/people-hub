@@ -30,12 +30,17 @@ in a browser as each role; nothing was saved, approved or reset.
 | Use my Chrome | Reloaded in the owner's Chrome, no user switch | Owner's Chrome |
 | Submit by 5 PM | Release held for the owner's go-ahead | — |
 
-What a look-only check can't show: "Off this week" and "What's changed" with lines in them. No
-one in the company has approved leave between 30 Nov and 6 Dec, and the sample people have no
-changes in the last 7 days, so both cards are hidden, as decided. Showing them filled would mean
-changing the shared database, which needs the owner's OK. Their rules are covered by unit tests
-(`lib/domain/home.test.ts` and the What's changed tests). "Don't do anything yourself" and "ETA"
-were instructions to me, not features.
+Proved with data, owner-approved (5 Dec 2026, about 14:27 IST, through the app as Priya, each with
+its Activity log row; a demo reset removes them):
+- Recorded 1 day Casual for Sara Khan on Fri 4 Dec. "Off this week" then showed Sara on Fri for
+  Arjun (card) and Priya (figure 1 and card). Sara's "What's changed" showed "Your leave for Fri 4
+  Dec was approved." Her Casual meter showed 5 of 6, 1 used.
+- Marked Shreya Pandey's "Collect signed offer letter and joining forms" done (1/8), then Undo:
+  "Task reopened.", 0/8. The Activity log shows the record, the tick and the undo.
+
+Still covered by tests only: the New Year split note. The browser check twice failed to reach
+January in the end-date calendar; `lib/domain` split tests cover the rule. Speed (no N+1) was
+checked by the Opus code review.
 
 Decided by the owner today: "Off this week" stays Monday to Sunday of the current week; the two
 13:46 approvals were the owner's own test.
