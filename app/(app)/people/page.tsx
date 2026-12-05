@@ -56,7 +56,10 @@ export default async function PeoplePage({
     return (
       <Page title={DIRECTORY_TEXT.title} help={ORG_TEXT.help} action={addGate.ok ? <Button label={DIRECTORY_TEXT.addButton} href="/people/new" variant="primary" /> : undefined}>
         <VStack gap={3}>
-          <PeopleViewSwitch value="org" />
+          {/* The switch keeps the place it has on the list: the right end of the top row. */}
+          <div className="flex items-start md:justify-end">
+            <PeopleViewSwitch value="org" />
+          </div>
           <OrgChart rows={chart} />
         </VStack>
       </Page>
@@ -109,8 +112,12 @@ export default async function PeoplePage({
     >
       {hasPeople ? (
         <VStack gap={3}>
-          <PeopleViewSwitch value="list" />
+          {/* On a phone the switch has its own row; from md up it sits at the end of the search row. */}
+          <div className="md:hidden">
+            <PeopleViewSwitch value="list" />
+          </div>
           <DirectoryFilters
+            viewSwitch={<PeopleViewSwitch value="list" />}
             departments={departments}
             q={query.q}
             departmentId={query.departmentId}
