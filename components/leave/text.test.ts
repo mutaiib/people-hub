@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APPLY_TEXT, MESSAGE_KEYS, messageText, workingDaysLine } from "./text";
+import { APPLY_TEXT, APPROVALS_TEXT, MESSAGE_KEYS, messageText, REJECT_TEXT, workingDaysLine } from "./text";
 
 describe("messageText", () => {
   it("has text for every message key", () => {
@@ -41,5 +41,21 @@ describe("the leave type options of the apply form", () => {
 
   it("says when a type has no limit", () => {
     expect(APPLY_TEXT.typeOption("Unpaid", null)).toBe("Unpaid (no limit)");
+  });
+});
+
+// v1.2.1 (006 Story 12 check 28): the dialogs' days left are the person's own card's.
+describe("the Approve and Reject dialogs' balance line", () => {
+  it("Approve: the card's number, with this request taken off", () => {
+    expect(APPROVALS_TEXT.balance("Sara", "Annual", 11, null)).toBe("Sara has 11 days of Annual left, with this request taken off.");
+  });
+
+  it("Reject: the card's number and what it is after", () => {
+    expect(APPROVALS_TEXT.balance("Sara", "Annual", 11, 13)).toBe("Sara has 11 days of Annual left; 13 after this.");
+    expect(APPROVALS_TEXT.balance("Isha", "Casual", 1, 1.5)).toBe("Isha has 1 day of Casual left; 1.5 after this.");
+  });
+
+  it("Reject says the person keeps the days: nothing was taken", () => {
+    expect(REJECT_TEXT.next("Isha")).toBe("Isha keeps these days. Isha sees your comment.");
   });
 });

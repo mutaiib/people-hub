@@ -18,11 +18,17 @@ export type RequestFacts = {
    * warns "Not enough days" when it is below zero (006 Story 11 check 38).
    */
   leftAfter?: number | null;
+  /**
+   * The days left on the person's own balance card for the request's type and year, waiting days
+   * (this request's too) taken off; null means no limit. The Approve and Reject dialogs show it
+   * (v1.2.1, 006 Story 12 check 28).
+   */
+  available?: number | null;
 };
 
 /** Only the RequestFacts fields of `row`. */
 export function requestFacts(row: RequestFacts): RequestFacts {
-  const { requestId, fullName, typeName, startDate, endDate, halfDay, workingDays, reason, leftAfter } = row;
+  const { requestId, fullName, typeName, startDate, endDate, halfDay, workingDays, reason, leftAfter, available } = row;
   return {
     requestId,
     fullName,
@@ -33,5 +39,6 @@ export function requestFacts(row: RequestFacts): RequestFacts {
     workingDays,
     ...(reason !== undefined && { reason }),
     ...(leftAfter !== undefined && { leftAfter }),
+    ...(available !== undefined && { available }),
   };
 }
