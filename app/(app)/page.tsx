@@ -153,7 +153,7 @@ export default async function HomePage({
         order puts what needs me first: approvals and tasks, then My leave, then Who's off, then the
         rest (Story 11 check 32). Empty cards stay off Home.
       */}
-      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[2fr_1fr] lg:items-start">
+      <div className="flex flex-col gap-4 md:gap-6 lg:grid lg:grid-cols-[2fr_1fr] lg:items-start">
         <div className="contents lg:flex lg:flex-col lg:gap-6">
           {approvals.ok ? (
             <Part heading={headings.approvals} isSelfFramed mayHide className="order-1 lg:order-none">

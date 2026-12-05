@@ -47,11 +47,14 @@ export async function MyLeavePart({
       <VStack gap={3}>
         {/* Roomy: in the narrow column the three rings spread across the card on one row; in a wide
             card they are larger with 32 px between them. */}
-        <HStack gap={isRoomy ? 8 : 6} wrap="wrap" vAlign="start" hAlign={isRoomy && part === "both" ? "between" : undefined}>
-          {limited.slice(0, cap).map((card) => (
-            <LeaveDonut key={card.leaveTypeId} name={card.name} allocated={card.allocated ?? 0} used={card.used} pending={card.pending} size={!isRoomy ? "md" : part === "both" ? "lg" : "xl"} />
-          ))}
-        </HStack>
+        {/* On a phone the rings sit in three even columns, the first at the card's left edge. */}
+        <div className="ph-ring-row">
+          <HStack gap={isRoomy ? 8 : 6} wrap="wrap" vAlign="start" hAlign={isRoomy && part === "both" ? "between" : undefined}>
+            {limited.slice(0, cap).map((card) => (
+              <LeaveDonut key={card.leaveTypeId} name={card.name} allocated={card.allocated ?? 0} used={card.used} pending={card.pending} size={!isRoomy ? "md" : part === "both" ? "lg" : "xl"} />
+            ))}
+          </HStack>
+        </div>
         <DonutLegend hasWaiting={limited.slice(0, cap).some((card) => card.pending > 0)} hasUsed={limited.slice(0, cap).some((card) => card.used > 0)} />
         {limited.length > cap ? <MoreRow href="/my-leave" count={limited.length - cap} /> : null}
       </VStack>
