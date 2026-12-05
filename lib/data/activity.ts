@@ -135,7 +135,7 @@ export async function listActivity(
       created_at as "createdAt"
     from activity_log
     where true
-      ${actorId === null ? sql`` : sql`and actor_id = ${actorId}`}
+      ${actorId === null ? sql`` : sql`and actor_id = ${actorId} and action <> 'demo.reset'`}
       ${aboutId === null ? sql`` : aboutFilter(aboutId)}
       ${kind === null ? sql`` : sql`and action = ${kind}`}
       ${from === null ? sql`` : sql`and created_at >= (${from})::date::timestamp at time zone ${timeZone}`}
@@ -148,7 +148,11 @@ export async function listActivity(
   return { rows, names: await loadNames(rows), hasOlder: found.length > PAGE_SIZE };
 }
 
-/** Everyone who appears in the log as the person who did something, by name. */
+/**
+ * Everyone who appears in the log as the person who did something, by name. A reset names no one
+ * (006 Story 12 check 16), so its placeholder actor is not counted, and filtering by a person leaves
+ * resets out.
+ */
 export async function listLogActors(grant: Grant): Promise<{ id: string; fullName: string }[]> {
   assertGrant(grant, "activity_log.view");
   // A semi-join: each person is checked for one log row, instead of joining every log row and then
@@ -156,7 +160,7 @@ export async function listLogActors(grant: Grant): Promise<{ id: string; fullNam
   const found = await sql<{ id: string; fullName: string }[]>`
     select e.id, e.full_name as "fullName"
     from employees e
-    where exists (select 1 from activity_log a where a.actor_id = e.id)
+    where exists (select 1 from activity_log a where a.actor_id = e.id and a.action <> 'demo.reset')
     order by e.full_name
   `;
   return [...found];

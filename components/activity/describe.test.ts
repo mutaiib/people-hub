@@ -75,7 +75,6 @@ describe("describeEntry", () => {
     ["leave_type.edit", "leave_type", ANNUAL, "Priya Nair edited the leave type Annual"],
     ["onboarding.complete_task", "onboarding_task", TASK, "Priya Nair completed \u201cRead the leave policy\u201d for Sara Khan"],
     ["onboarding.undo_task", "onboarding_task", TASK, "Priya Nair undid \u201cRead the leave policy\u201d for Sara Khan"],
-    ["demo.reset", "demo_data", GONE, "Priya Nair reset the demo data"],
   ])("writes %s as one sentence about a record", (action, entityType, entityId, sentence) => {
     expect(describeRow({ action, entityType, entityId }).sentence).toBe(sentence);
   });
@@ -350,5 +349,16 @@ describe("describeEntry", () => {
         expect(change).toMatchObject({ before: "Tue 1 Dec 2026", after: "Mon 4 Jan" });
       });
     });
+  });
+});
+
+// 006 Story 12 check 16: anyone on the sign-in page may reset, signed in or not, so the row names no
+// person. The database keeps the sample HR Admin as its actor (the column can't be empty without a
+// migration); the log shows no one.
+describe("describeEntry: Reset demo data names no person", () => {
+  it("reads \u201cThe demo data was reset\u201d, with no one as who", () => {
+    const result = describeRow({ action: "demo.reset", entityType: "demo_data", entityId: GONE });
+    expect(result.sentence).toBe("The demo data was reset");
+    expect(result.who).toBe("");
   });
 });
