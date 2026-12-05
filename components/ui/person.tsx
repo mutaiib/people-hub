@@ -4,9 +4,13 @@ import { TextLink } from "@/components/ui/link";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 
-/** A grey initials avatar. The name sits beside it, so the avatar adds no tooltip of its own. */
+/** A grey initials avatar, hidden from a screen reader: the name beside it is the text. */
 export function PersonAvatar({ name, size = "sm" }: { name: string; size?: "xsm" | "sm" | "md" | "lg" }) {
-  return <Avatar name={name} size={size} tooltip={false} alt="" />;
+  return (
+    <span aria-hidden="true" className="inline-flex shrink-0">
+      <Avatar name={name} size={size} tooltip={false} alt="" />
+    </span>
+  );
 }
 
 /** The avatar and the name in one cell, as a link to the profile when `href` is given. */

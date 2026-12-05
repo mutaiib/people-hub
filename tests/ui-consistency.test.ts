@@ -32,8 +32,8 @@ const SWITCH_NOT_YET: string[] = [
 ];
 
 /**
- * Files that still set 12 px text outside `components/ui/` (Story 11 check 13, F32: help, error and
- * count text is 13 px or more). Each screen group clears its own file.
+ * Files that still set text below 14 px outside `components/ui/` (Story 11 check 13, F32: help, error and
+ * count text is 14 px or more). Each screen group clears its own file.
  */
 const SMALL_TEXT_NOT_YET: string[] = [
   // The sidebar user card (the shell is outside the screen groups; its group clears it).
@@ -100,12 +100,12 @@ function nativeTags(name: string, text: string): string[] {
   return found;
 }
 
-/** Sizes of the Astryx `Text` and `Link` that give 12 px or less. */
+/** Sizes of the Astryx `Text` and `Link` that give less than 14 px. */
 const SMALL_SIZES = new Set(["4xs", "3xs", "2xs", "xs", "xsm", "sm"]);
 
-/** True when a file sets 12 px text: a `text-xs` class, or a Text or Link with a small `size`. */
+/** True when a file sets text below 14 px: a `text-xs` class, or a Text or Link with a small `size`. */
 function smallText(name: string, text: string): boolean {
-  if (/\btext-(xs|\[1[0-2]px\])/.test(text)) return true;
+  if (/\btext-(xs|\[1[0-3]px\])/.test(text)) return true;
   const source = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let found = false;
   const visit = (node: ts.Node) => {
@@ -225,7 +225,7 @@ describe("screens use the shared parts", () => {
     expect(offenders.map((file) => file.name)).toEqual([]);
   });
 
-  it("no text is set to 12 px or smaller", () => {
+  it("no text is set below 14 px", () => {
     const offenders = files
       .filter((file) => !SMALL_TEXT_NOT_YET.includes(file.name))
       .filter((file) => smallText(file.name, file.text));

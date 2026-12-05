@@ -285,17 +285,17 @@
     },
     {
       "thing": "spacing",
-      "value": "compact",
+      "value": "medium",
       "source": "dial"
     },
     {
       "thing": "text-size",
-      "value": "14",
+      "value": "16",
       "source": "dial"
     },
     {
       "thing": "--text-supporting-size",
-      "value": "13px",
+      "value": "14px",
       "source": "token"
     }
   ],

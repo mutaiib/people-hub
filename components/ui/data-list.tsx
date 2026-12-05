@@ -37,7 +37,7 @@ export function DataList<Row>({ caption, columns, rows, rowKey, renderCell, rowA
   const list = (
     <>
       <div className="hidden md:block">
-        <Table hasHover density="compact">
+        <Table hasHover density="balanced">
           <VisuallyHidden as="caption">{caption}</VisuallyHidden>
           <TableHeader>
             <TableRow>
@@ -68,11 +68,11 @@ export function DataList<Row>({ caption, columns, rows, rowKey, renderCell, rowA
         </Table>
       </div>
       <ul aria-label={caption} className="m-0 list-none p-0 md:hidden">
-        <VStack gap={3}>
+        <VStack gap={4}>
           {rows.map((row, index) => (
             <VStack as="li" key={rowKey(row)} gap={0}>
               {index > 0 ? <Divider /> : null}
-              <VStack gap={2} paddingBlockStart={index > 0 ? 3 : 0}>
+              <VStack gap={2} paddingBlockStart={index > 0 ? 4 : 0}>
                 <Text as="div" weight="semibold">
                   {renderCell(row, main.key)}
                 </Text>
@@ -91,5 +91,5 @@ export function DataList<Row>({ caption, columns, rows, rowKey, renderCell, rowA
       </ul>
     </>
   );
-  return inCard ? <Card padding={2}>{list}</Card> : list;
+  return inCard ? <Card padding={3}>{list}</Card> : list;
 }

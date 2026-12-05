@@ -42,8 +42,8 @@ export function Page({
   children,
 }: Props) {
   return (
-    <div className={`ph-fade-in w-full p-4 md:p-6 ${WIDTHS[width]}`}>
-      <VStack gap={4}>
+    <div className={`ph-fade-in w-full p-4 md:p-8 ${WIDTHS[width]}`}>
+      <VStack gap={6}>
         {back ? <BackLink label={back.label} href={back.href} /> : null}
         {notice}
         <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
@@ -65,7 +65,7 @@ export function Page({
           </HStack>
           {action}
         </HStack>
-        {width === "form" ? <Card padding={4}>{children}</Card> : children}
+        {width === "form" ? <Card padding={5}>{children}</Card> : children}
       </VStack>
     </div>
   );
