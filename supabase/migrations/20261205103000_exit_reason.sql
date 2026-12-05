@@ -26,10 +26,5 @@ alter table public.employees
   add constraint employees_exit_reason_only_when_exited
   check (status = 'exited' or (exit_reason is null and exit_note is null));
 
--- Every exit from now on says why. NOT VALID: people who exited before this change have no reason
--- and keep none, and the app never changes an Exited record. Every new row and every update is
--- still checked.
-alter table public.employees
-  add constraint employees_exited_has_reason
-  check (status <> 'exited' or exit_reason is not null)
-  not valid;
+-- The rule that every new exit has a reason is its own migration (20261205103100), applied with the
+-- release whose code writes the reason, so the site already running never trips it.
