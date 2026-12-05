@@ -7,15 +7,8 @@ import type { Role } from "@/lib/types";
 export const ASSISTANT_TEXT = {
   heading: "HR assistant",
   intro: "Your leave, holidays and the leave policy. It sees only your own data.",
-  secondLine:
-    "It can only see your own balances, and it can't change anything. Each question is answered on its own, so ask the whole question each time.",
   boxLabel: "Your question",
-  hint: "Up to 500 characters.",
-  ask: "Ask",
-  asking: "Asking…",
   examplesHeading: "Try asking",
-  visitHeading: "This visit",
-  youAsked: "You asked:",
   lookingUp: "Looking that up…",
   loadError: "We can't load the HR assistant.",
 };

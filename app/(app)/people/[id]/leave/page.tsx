@@ -7,6 +7,10 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { approveFromPersonLeaveAction } from "@/app/(app)/approvals/actions";
 import { approvalNotice } from "@/app/(app)/approvals/approval-notice";
 import { ApproveButton } from "@/components/leave/approve-button";
+import { requestDays } from "@/components/leave/calendar-days";
+import { calendarMonth, calendarNav } from "@/components/ui/calendar-nav";
+import { LeaveCalendar } from "@/components/ui/leave-calendar";
+import { ViewSwitch, readView } from "@/components/ui/view-switch";
 import { ApproveNoteDialog, CancelDialog, EndDialog, RejectDialog, type RequestFacts } from "@/components/leave/request-dialogs";
 import { BalanceCards } from "@/components/leave/balance-cards";
 import { RequestGroups } from "@/components/leave/request-groups";
@@ -73,7 +77,11 @@ export default async function PersonLeavePage({
 
   const query = await searchParams;
   const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
-  const { year, thisYear, nextYear } = parseYear(query.year, today);
+  const view = readView(query.view);
+  // The calendar shows the month in the address and reads that month's year (Story 11 check 33).
+  const month = calendarMonth(query.month, today);
+  const { thisYear, nextYear, year: askedYear } = parseYear(query.year, today);
+  const year = view === "calendar" ? Number(month.key.slice(0, 4)) : askedYear;
   const { cards, requests, approverName } = await getLeaveOverview(viewGate.grant, year);
   const recordGate = await authorize("leave.record", target);
 
@@ -91,7 +99,17 @@ export default async function PersonLeavePage({
     if (!open && !inProgress) continue;
     const requestTarget = await leaveRequestTarget(request.id);
     if (!requestTarget) continue;
-    const facts: RequestFacts = { ...request, requestId: requestTarget.requestId, fullName: person.fullName };
+    // Only the facts the dialogs show go to the browser, not the whole row.
+    const facts: RequestFacts = {
+      requestId: requestTarget.requestId,
+      fullName: person.fullName,
+      typeName: request.typeName,
+      startDate: request.startDate,
+      endDate: request.endDate,
+      halfDay: request.halfDay,
+      workingDays: request.workingDays,
+      reason: request.reason,
+    };
     if (request.status === "pending" && (await authorize("leave.approve", requestTarget)).ok) {
       actions.set(
         request.id,
@@ -127,9 +145,7 @@ export default async function PersonLeavePage({
       <Notice text={PERSON_LEAVE_TEXT.cancelled} tone="neutral" />
     ) : query.notice === "ended" ? (
       <Notice text={PERSON_LEAVE_TEXT.ended} tone="neutral" />
-    ) : (
-      <Notice tone="success" />
-    ));
+    ) : null);
 
   return (
     <Page
@@ -151,26 +167,41 @@ export default async function PersonLeavePage({
         <VStack gap={4}>
           <HStack hAlign="between" vAlign="center" wrap="wrap" gap={3}>
             <Heading level={2}>{BALANCE_TEXT.heading(year)}</Heading>
-            <Switch
-              label={YEAR_TEXT.switchLabel}
-              param="year"
-              defaultValue={String(thisYear)}
-              value={String(year)}
-              choices={[
-                { value: String(thisYear), label: String(thisYear) },
-                { value: String(nextYear), label: String(nextYear) },
-              ]}
-            />
+            <HStack gap={2} vAlign="center" wrap="wrap">
+              <ViewSwitch defaultLabel={PERSON_LEAVE_TEXT.listView} value={view} />
+              {view === "default" ? (
+                <Switch
+                  label={YEAR_TEXT.switchLabel}
+                  param="year"
+                  defaultValue={String(thisYear)}
+                  value={String(year)}
+                  size="sm"
+                  choices={[
+                    { value: String(thisYear), label: String(thisYear) },
+                    { value: String(nextYear), label: String(nextYear) },
+                  ]}
+                />
+              ) : null}
+            </HStack>
           </HStack>
           <BalanceCards cards={cards} />
           <LeaveMeterKey />
         </VStack>
+        {view === "calendar" ? (
+          <LeaveCalendar
+            month={month}
+            days={requestDays(requests, month)}
+            today={today}
+            nav={calendarNav(`${profileHref}/leave`, query, month, today)}
+          />
+        ) : (
         <RequestGroups
           requests={requests}
           today={today}
           waitingFor={{ approverName }}
           rowAction={actions.size > 0 ? (request) => actions.get(request.id) ?? null : undefined}
         />
+        )}
       </VStack>
     </Page>
   );

@@ -8,10 +8,9 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
-import { useAttempt } from "@/components/leave/apply-form";
 import { useSettingsErrors } from "@/components/leave/settings-errors";
-import { FORM_TEXT } from "@/components/people/text";
-import { ErrorSummary, FormActions } from "@/components/ui/form";
+import { PENDING_TEXT } from "@/components/leave/text";
+import { FormActions, useAnswerCount } from "@/components/ui/form";
 import { ALLOCATION_TEXT } from "@/components/leave/settings-text";
 import type { SettingsField } from "@/lib/domain/leave-settings";
 
@@ -29,16 +28,15 @@ export function AllocationForm({ action, leaveTypes, thisYear, nextYear, cancelH
     values: { year: String(thisYear) },
     fieldErrors: {},
   });
-  const attempt = useAttempt(state);
-  const { onSubmit, status, problems } = useSettingsErrors(state, { leaveTypeId: "alloc_type_required", days: "alloc_days_required" });
+  const attempt = useAnswerCount(state);
+  const { onSubmit, status, problems, answer } = useSettingsErrors(state, { leaveTypeId: "alloc_type_required", days: "alloc_days_required" }, { leaveTypeId: ALLOCATION_TEXT.leaveType, year: ALLOCATION_TEXT.year, days: ALLOCATION_TEXT.days });
 
   return (
     <form action={formAction} onSubmit={onSubmit} noValidate>
       <VStack gap={4} maxWidth={560}>
-        <ErrorSummary messages={problems} title={problems.length > 1 ? FORM_TEXT.checkFields : undefined} answer={state} />
         <Fields key={attempt} state={state} leaveTypes={leaveTypes} years={[thisYear, nextYear]} status={status} />
         <Text as="p">{ALLOCATION_TEXT.note}</Text>
-        <FormActions submitLabel={ALLOCATION_TEXT.submit} pendingLabel="Saving…" cancelLabel={ALLOCATION_TEXT.cancel} cancelHref={cancelHref} />
+        <FormActions submitLabel={ALLOCATION_TEXT.submit} pendingLabel={PENDING_TEXT.save} cancelLabel={ALLOCATION_TEXT.cancel} cancelHref={cancelHref} problems={problems} answer={answer} />
       </VStack>
     </form>
   );

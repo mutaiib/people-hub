@@ -21,8 +21,6 @@ import {
 } from "@/lib/domain/leave-balance";
 import { alsoOffFor, narrowApprovalList, type ApprovalView, type TeamLeave } from "@/lib/domain/approval-list";
 import { countWorkingDays, yearOf } from "@/lib/domain/leave-days";
-import { decideEndEarly, type EndEarlyOutcome } from "@/lib/domain/leave-corrections";
-import type { LeaveMessageKey } from "@/lib/domain/leave-input";
 import {
   decideRestoreHoliday,
   type HolidayInput,
@@ -479,46 +477,6 @@ const loadRequestSummary = cache(async (id: string): Promise<RequestSummary | nu
     workingDays: countWorkingDays(request.startDate, request.endDate, request.halfDay, holidays),
   };
 });
-
-/**
- * The confirm step of "End leave early" (006 Story 10 check 13; task T077): the request, and what
- * ending it today would do, from the same rule the change runs (decideEndEarly). Writes nothing.
- * Null if there is no request.
- */
-export async function getEndEarlyPreview(
-  grant: Grant,
-  today: string,
-): Promise<{
-  request: RequestSummary;
-  result: { ok: true; outcome: EndEarlyOutcome; daysBack: number } | { ok: false; formError: LeaveMessageKey };
-} | null> {
-  const requestId = grantedLeaveRequestId(grant, "leave.end_early");
-  const request = await getRequestSummary(grant);
-  if (!request) return null;
-  const holidays = await loadHolidayDates(new Set([yearOf(request.startDate)]));
-  const decision = decideEndEarly(
-    {
-      id: requestId,
-      employeeId: request.employeeId,
-      leaveTypeId: "",
-      startDate: request.startDate,
-      endDate: request.endDate,
-      halfDay: request.halfDay,
-      reason: request.reason,
-      status: request.status,
-      decidedBy: request.decidedBy,
-      decidedAt: null,
-      decisionComment: null,
-    },
-    { today, holidays },
-  );
-  return {
-    request,
-    result: decision.ok
-      ? { ok: true, outcome: decision.outcome, daysBack: decision.daysBack }
-      : { ok: false, formError: decision.formError ?? "not_found" },
-  };
-}
 
 type LeaveTypeColumns = Omit<LeaveTypeRow, "daysPerYear"> & { daysPerYear: string | null };
 

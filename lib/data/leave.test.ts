@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authorize } from "@/lib/auth/guard";
-import { getEndEarlyPreview, getHolidayRemoval, listPendingForApprover, listTeamNextLeave } from "@/lib/data/leave";
-import { employeeTarget, leaveRequestTarget } from "@/lib/auth/guard";
+import { getHolidayRemoval, listPendingForApprover, listTeamNextLeave } from "@/lib/data/leave";
+import { employeeTarget } from "@/lib/auth/guard";
 import type { CurrentUser } from "@/lib/types";
 
 // listPendingForApprover(grant, view): the requests a person sees in Approvals and on Home
@@ -321,59 +321,6 @@ describe("listTeamNextLeave", () => {
     if (!gate.ok) throw new Error("no grant");
     await expect(listTeamNextLeave(gate.grant, "2026-12-07")).rejects.toThrow();
     expect(fake.queries).toHaveLength(0);
-  });
-});
-
-// The confirm step of "End leave early" (006 Story 10 check 13; task T077): it says how many days
-// come back, using the same rule the change uses, before anything is written.
-describe("getEndEarlyPreview", () => {
-  const REQUEST_ID = "7b1d3f5a-9c2e-4d6f-8a0b-1c3e5a7b9d01";
-
-  async function endGrant() {
-    mocks.readSessionEmployeeId.mockResolvedValue(SARA_ID);
-    mocks.getSessionUser.mockResolvedValue({ ...priya, id: SARA_ID, role: "employee", managerId: ARJUN_ID, directReportCount: 0 });
-    mocks.getLeaveRequestFacts.mockResolvedValue({ requestId: REQUEST_ID, employeeId: SARA_ID, managerId: ARJUN_ID });
-    const target = await leaveRequestTarget(REQUEST_ID);
-    if (!target) throw new Error("no target");
-    const gate = await authorize("leave.end_early", target);
-    if (!gate.ok) throw new Error("no grant");
-    return gate.grant;
-  }
-
-  function queueRequest(overrides: Record<string, unknown>) {
-    fake.queueRows("from leave_requests r", [
-      {
-        employeeId: SARA_ID,
-        decidedBy: ARJUN_ID,
-        fullName: "Sara Khan",
-        typeName: "Annual",
-        startDate: "2026-11-30",
-        endDate: "2026-12-09",
-        halfDay: false,
-        reason: null,
-        status: "approved",
-        ...overrides,
-      },
-    ]);
-  }
-
-  it("leave in progress: shortened, with the days from today on", async () => {
-    const grant = await endGrant();
-    queueRequest({});
-
-    const preview = await getEndEarlyPreview(grant, "2026-12-04");
-
-    expect(preview?.result).toEqual({ ok: true, outcome: "shortened", daysBack: 4 });
-    expect(fake.queries.some((q) => /\b(insert|update|delete)\b/i.test(q.text))).toBe(false);
-  });
-
-  it("leave already over: the rule's refusal", async () => {
-    const grant = await endGrant();
-    queueRequest({ endDate: "2026-12-03" });
-
-    const preview = await getEndEarlyPreview(grant, "2026-12-04");
-
-    expect(preview?.result).toEqual({ ok: false, formError: "end_leave_over" });
   });
 });
 

@@ -7,6 +7,8 @@ import { formatDateWithWeekday } from "@/components/ui/format";
 
 /** /leave-settings */
 export const SETTINGS_TEXT = {
+  /** The default view's name beside Calendar (Story 11 check 33). */
+  listView: "List",
   title: "Leave settings",
   undo: "Undo",
   typesHeading: "Leave types",
@@ -25,7 +27,6 @@ export const SETTINGS_TEXT = {
   addHolidayButton: "Add holiday",
   holidayColumns: { date: "Date", name: "Name", note: "Note" },
   remove: "Remove",
-  removeLabel: (name: string) => `Remove ${name}`,
   holidaysCaption: (year: number) => `Holidays in ${year}`,
   noHolidays: (year: number) => `There are no holidays in ${year} yet.`,
   loadError: "We can't load the leave settings.",
@@ -50,6 +51,8 @@ export const TYPE_FORM_TEXT = {
   editTitle: (name: string) => `Edit ${name}`,
   name: "Name",
   daysPerYear: "Days per year (optional)",
+  /** The field's name in the line of problems under the buttons. */
+  daysPerYearName: "Days per year",
   daysPerYearHelp: "Leave this empty for no limit. Half days are allowed, like 7.5.",
   paidLegend: "Paid or unpaid",
   paid: LABELS.paid,
@@ -66,7 +69,6 @@ export const TYPE_FORM_TEXT = {
 export const ALLOCATION_TEXT = {
   back: "Back to Leave settings",
   title: "Set days for everyone",
-  intro: "This gives every current employee the same number of days of one leave type for one year. It replaces what they have now. It changes no request.",
   leaveType: "Leave type",
   chooseType: "Choose a leave type",
   year: "Year",
@@ -86,7 +88,6 @@ export const HOLIDAY_FORM_TEXT = {
   editNote: "Leave requests across this date are counted again with the new list.",
   addSubmit: "Add holiday",
   editSubmit: COMMON_TEXT.saveChanges,
-  cancel: COMMON_TEXT.cancel,
 };
 
 /** The remove holiday dialog */
@@ -95,5 +96,4 @@ export const REMOVE_HOLIDAY_TEXT = {
   text: (isoDate: string) =>
     `${formatDateWithWeekday(isoDate)} will count as a working day again. Leave requests across it will use one more day.`,
   submit: "Remove holiday",
-  cancel: COMMON_TEXT.cancel,
 };

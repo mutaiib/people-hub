@@ -13,12 +13,12 @@ type Props = {
   fullName: string;
   /** What sits beside the button: the row's "Reject" link. */
   children: React.ReactNode;
-  /** `secondary` when another button on the page is the main action. */
-  emphasis?: "primary" | "secondary";
+  /** On Approvals, the list to land back on after Approve: `approvals` or `approvals_all`. */
+  from?: "approvals" | "approvals_all";
 };
 
 /** "Approve" for one row, then "Reject" and "Approve with note". It posts at once; a refusal shows under all. */
-export function ApproveButton({ action, fullName, children, emphasis = "primary" }: Props) {
+export function ApproveButton({ action, fullName, children, from }: Props) {
   const [state, formAction] = useActionState(action, { values: {}, fieldErrors: {} });
 
   // The form holds only Approve. Reject and Approve with note open dialogs, and a dialog holds a
@@ -28,20 +28,18 @@ export function ApproveButton({ action, fullName, children, emphasis = "primary"
       {/* Approve first and main, Reject second, the note link last (006 Story 11 checks 2 and 8). */}
       <HStack gap={2} vAlign="center" hAlign="end" wrap="wrap">
         <form action={formAction}>
+          {from ? <input type="hidden" name="from" value={from} /> : null}
           <SubmitButton
             label={APPROVALS_TEXT.approve}
             pendingLabel={PENDING_TEXT.approve}
             accessibleName={APPROVALS_TEXT.approveLabel(fullName)}
-            variant={emphasis}
+            variant="primary"
             size="decision"
           />
         </form>
         {children}
       </HStack>
-      <ErrorSummary
-        messages={state.formError ? [messageText(state.formError, state.details)] : []}
-        answer={state}
-      />
+      <ErrorSummary message={state.formError ? messageText(state.formError, state.details) : undefined} answer={state} />
     </VStack>
   );
 }

@@ -1,7 +1,11 @@
 import { Text } from "@astryxdesign/core/Text";
+import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
-import { formatMonthShort, formatShortRange, formatWeekday } from "@/components/ui/format";
+import { dayLines } from "@/components/ui/day-lines";
+import { DayTip } from "@/components/ui/day-tip";
+import { formatDayMonth, formatMonthShort, formatShortRange, formatWeekday } from "@/components/ui/format";
 import { PersonAvatar } from "@/components/ui/person";
+import { CALENDAR_TEXT, STRIP_TEXT } from "@/components/ui/text";
 import { addDays } from "@/lib/domain/dates";
 
 /** One stretch of leave: approved or waiting. A strip reads nothing itself; the screen gives it rows. */
@@ -9,6 +13,8 @@ export type StripRow = {
   id: string;
   /** Shown in a week strip and said in the text alternative. Leave out for a person's own strip. */
   name?: string;
+  /** A person's own leave: the type, said in each day's tip ("Annual leave · approved"). */
+  typeName?: string;
   start: string;
   end: string;
   halfDay?: boolean;
@@ -30,14 +36,34 @@ type Props = {
   maxPerDay?: number;
 };
 
-const FILLED = "bg-[var(--color-accent)]";
+export const FILLED = "bg-[var(--color-accent)]";
 // Waiting is a dashed outline, so it differs from approved by its pattern as well as its fill.
-const OUTLINED = "border-2 border-dashed border-[var(--color-accent)] bg-transparent";
+export const OUTLINED = "border-2 border-dashed border-[var(--color-accent)] bg-transparent";
+/** The ring round today, in every strip and calendar. */
+export const TODAY_RING = "outline outline-2 outline-offset-1 outline-[var(--color-text-primary)]";
 
 function weekday(day: string): number {
   return new Date(`${day}T00:00:00Z`).getUTCDay();
 }
-const isWeekend = (day: string) => weekday(day) === 0 || weekday(day) === 6;
+const isWeekend = (day: string) => {
+  const d = weekday(day);
+  return d === 0 || d === 6;
+};
+
+/** The rows on one day. */
+const rowsOn = (rows: StripRow[], day: string) => rows.filter((row) => row.start <= day && row.end >= day);
+
+/** A day's tip: the date, then each stretch of leave on it with its status words. */
+function tipLines(rows: StripRow[], day: string, today: string): string[] {
+  return dayLines(day, today, {
+    weekend: isWeekend(day),
+    entries: rowsOn(rows, day).map((row) => ({
+      label: row.name ?? (row.typeName ? `${row.typeName} leave` : STRIP_TEXT.yourLeave),
+      halfDay: row.halfDay ?? false,
+      waiting: row.status === "waiting",
+    })),
+  });
+}
 
 /** The words a strip says, such as "Off Tue 22 – Thu 24 Dec, approved; Tue 5 Jan, waiting". */
 export function stripWords(rows: StripRow[], today: string): string {
@@ -75,17 +101,27 @@ export function StripKey({ showToday = true }: { showToday?: boolean }) {
 
 /** The state of one day: approved wins over waiting when both fall on it. */
 function stateOn(rows: StripRow[], day: string): "approved" | "waiting" | null {
-  const here = rows.filter((row) => row.start <= day && row.end >= day);
+  const here = rowsOn(rows, day);
   if (here.some((row) => row.status === "approved")) return "approved";
   return here.length > 0 ? "waiting" : null;
 }
 
-function Cell({ day, state, today }: { day: string; state: "approved" | "waiting" | null; today: string }) {
-  const mark = state === "approved" ? FILLED : state === "waiting" ? OUTLINED : isWeekend(day) ? "bg-[var(--color-border)] opacity-50" : "bg-[var(--color-border)]";
+function markOf(state: "approved" | "waiting" | null, day: string): string {
+  if (state === "approved") return `${FILLED} text-[var(--color-on-accent)]`;
+  if (state === "waiting") return OUTLINED;
+  return isWeekend(day) ? "bg-[var(--color-border)]/50" : "bg-[var(--color-border)]";
+}
+
+/**
+ * One day of a strip, with its tip. `showDate` draws the day of the month in it, where there is
+ * room; a smaller cell says the date in its tip only.
+ */
+function Cell({ day, rows, today, showDate, className }: { day: string; rows: StripRow[]; today: string; showDate: boolean; className: string }) {
+  const state = stateOn(rows, day);
   return (
-    <span
-      className={`block h-4 min-w-0 flex-1 rounded-[3px] ${mark} ${day === today ? "outline outline-2 outline-offset-1 outline-[var(--color-text-primary)]" : ""}`}
-    />
+    <DayTip lines={tipLines(rows, day, today)} isFocusable={state !== null} className={`${className} rounded-[3px] ${markOf(state, day)} ${day === today ? TODAY_RING : ""}`}>
+      {showDate ? <span className="text-sm leading-4 tabular-nums">{Number(day.slice(8))}</span> : null}
+    </DayTip>
   );
 }
 
@@ -96,10 +132,10 @@ function Cell({ day, state, today }: { day: string; state: "approved" | "waiting
  * and fits 390 px with no sideways scroll.
  */
 export function LeaveStrip({ mode, from, weeks = 4, today, rows, label, maxPerDay = 3 }: Props) {
-  const words = `${label}. ${stripWords(rows, today)}`;
   return (
     <VStack gap={2}>
-      <div role="img" aria-label={words}>
+      <div role="group" aria-label={label}>
+        <VisuallyHidden as="p">{stripWords(rows, today)}</VisuallyHidden>
         {mode === "week" ? (
           <WeekDays from={from} today={today} rows={rows} maxPerDay={maxPerDay} />
         ) : mode === "weeks" ? (
@@ -118,25 +154,30 @@ function WeekDays({ from, today, rows, maxPerDay }: { from: string; today: strin
   return (
     <div className="grid grid-cols-5 gap-1">
       {days.map((day) => {
-        const off = rows.filter((row) => row.start <= day && row.end >= day);
+        const off = rowsOn(rows, day);
         return (
-          <div key={day} className={`flex min-h-20 flex-col items-center gap-1 rounded-md py-1 ${day === today ? "outline outline-2 outline-[var(--color-text-primary)]" : ""}`}>
-            <Text type="supporting" weight={day === today ? "semibold" : undefined}>
-              {formatWeekday(day)}
+          <DayTip
+            key={day}
+            lines={tipLines(rows, day, today)}
+            isFocusable={off.length > 0}
+            className={`flex min-h-20 flex-col items-center gap-1 rounded-md py-1 ${day === today ? TODAY_RING : ""}`}
+          >
+            <Text type="supporting" hasTabularNumbers weight={day === today ? "semibold" : undefined}>
+              {`${formatWeekday(day)} ${Number(day.slice(8))}`}
             </Text>
             {off.slice(0, maxPerDay).map((row) => (
               <span key={row.id} className={`inline-flex rounded-full p-0.5 ${row.status === "approved" ? FILLED : OUTLINED}`}>
-                <span className="inline-flex rounded-full bg-white">
+                <span className="inline-flex rounded-full bg-[var(--color-background-card)]">
                   <PersonAvatar name={row.name ?? "?"} size="sm" />
                 </span>
               </span>
             ))}
             {off.length > maxPerDay ? (
               <Text type="supporting" hasTabularNumbers>
-                +{off.length - maxPerDay} more
+                {CALENDAR_TEXT.more(off.length - maxPerDay)}
               </Text>
             ) : null}
-          </div>
+          </DayTip>
         );
       })}
     </div>
@@ -152,13 +193,13 @@ function ComingWeeks({ from, weeks, today, rows }: { from: string; weeks: number
           <div key={first} className="flex items-center gap-2">
             <span className="w-20 shrink-0 whitespace-nowrap">
               <Text type="supporting" hasTabularNumbers>
-                {formatShortRange(first, first, false, today).replace(/^\w+ /, "")}
+                {formatDayMonth(first, today)}
               </Text>
             </span>
             <span className="flex min-w-0 flex-1 gap-0.5">
               {Array.from({ length: 7 }, (_, d) => {
                 const day = addDays(first, d);
-                return <Cell key={day} day={day} state={stateOn(rows, day)} today={today} />;
+                return <Cell key={day} day={day} rows={rows} today={today} showDate className="flex h-5 min-w-0 flex-1 items-center justify-center" />;
               })}
             </span>
           </div>
@@ -188,9 +229,7 @@ function YearMonths({ from, today, rows }: { from: string; today: string; rows: 
               ))}
               {Array.from({ length }, (_, d) => {
                 const day = `${year}-${mm}-${String(d + 1).padStart(2, "0")}`;
-                const state = stateOn(rows, day);
-                const mark = state === "approved" ? FILLED : state === "waiting" ? OUTLINED : isWeekend(day) ? "bg-[var(--color-border)] opacity-50" : "bg-[var(--color-border)]";
-                return <span key={day} className={`block aspect-square min-w-0 rounded-[3px] ${mark} ${day === today ? "outline outline-2 outline-offset-1 outline-[var(--color-text-primary)]" : ""}`} />;
+                return <Cell key={day} day={day} rows={rows} today={today} showDate={false} className="block aspect-square min-w-0" />;
               })}
             </span>
           </div>

@@ -6,6 +6,8 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
+import { AppIcon } from "@/components/ui/app-icon";
+import { UI_TEXT } from "@/components/ui/text";
 
 type ButtonVariant = "primary" | "secondary" | "destructive";
 
@@ -48,29 +50,91 @@ export function DecisionTarget({ children }: { children: React.ReactNode }) {
   return <span className="ph-decision inline-flex">{children}</span>;
 }
 
-type ActionsProps = {
+/** A problem in words, with the field it belongs to when there is one (`label` names it in the summary). */
+export type Problem = string | { message: string; fieldId: string; label?: string };
+
+/** The Cancel button and where it goes. Left out in a dialog (it has its own close button) and on a page that already has its own way back, such as My profile. */
+type CancelProps = { cancelLabel: string; cancelHref: string } | { cancelLabel?: undefined; cancelHref?: undefined };
+
+type ActionsProps = CancelProps & {
   submitLabel: string;
   /** Said to a screen reader while it sends. */
   pendingLabel?: string;
-  cancelLabel: string;
-  /** Left out when the form sits inside a page that already has its own way back, such as My profile. */
-  cancelHref?: string;
   /** `destructive` for a step that can't be undone, such as an exit. */
   variant?: Exclude<ButtonVariant, "secondary">;
   /** Turns the main button off. Give a `reason` so the person knows why. */
   isDisabled?: boolean;
   /** Why the main button is off, in words. Shown beside the buttons; the space is always kept. */
   reason?: string;
+  /** The problems after Send. They show under the buttons, in the space kept there, so nothing moves. */
+  problems?: Problem[];
+  /** Changes each time the form is checked or the action answers, so focus moves to the first field with a problem again. */
+  answer?: unknown;
 };
+
+/** Splits the problems into the fields to link to and the messages that belong to no field. */
+export function summarize(problems: Problem[]): { fields: { fieldId: string; label: string }[]; others: string[] } {
+  const fields: { fieldId: string; label: string }[] = [];
+  const others: string[] = [];
+  for (const problem of problems) {
+    if (typeof problem === "string") others.push(problem);
+    else if (!fields.some((field) => field.fieldId === problem.fieldId)) fields.push({ fieldId: problem.fieldId, label: problem.label ?? problem.message });
+  }
+  return { fields, others };
+}
+
+const focusable = '[aria-invalid="true"], input:not([type="hidden"]), textarea, button, [role="combobox"]';
+
+/**
+ * The control a person types in for a field. A picker posts from a hidden input, so the control is
+ * the element beside it (the Selector's trigger before it, the date input after it).
+ */
+function fieldControl(form: ParentNode, fieldId: string): HTMLElement | null {
+  const named = document.getElementById(fieldId) ?? form.querySelector<HTMLElement>(`[name="${CSS.escape(fieldId)}"]`);
+  if (!named || !(named instanceof HTMLInputElement && named.type === "hidden")) return named;
+  for (const sibling of [named.previousElementSibling, named.nextElementSibling]) {
+    if (!sibling) continue;
+    if (sibling.matches(focusable)) return sibling as HTMLElement;
+    const inner = sibling.querySelector<HTMLElement>(focusable);
+    if (inner) return inner;
+  }
+  return null;
+}
 
 /**
  * The button row at the end of every form, in one order: the main button first, then Cancel as a
  * secondary button. On a phone they stack and fill the width. The main button keeps its width while
- * it sends. It must sit inside the `<form>`.
+ * it sends. Under the buttons is a line whose space is always kept: why the main button is off, and
+ * after Send the problems ("2 fields need attention: Manager, Role"), each field a link to it. Focus
+ * moves to the first field with a problem, and a screen reader hears the line. It must sit inside the
+ * `<form>`.
  */
-export function FormActions({ submitLabel, pendingLabel, cancelLabel, cancelHref, variant = "primary", isDisabled = false, reason }: ActionsProps) {
+export function FormActions({
+  submitLabel,
+  pendingLabel,
+  cancelLabel,
+  cancelHref,
+  variant = "primary",
+  isDisabled = false,
+  reason,
+  problems = [],
+  answer,
+}: ActionsProps) {
   const id = useId();
+  const slot = useRef<HTMLDivElement>(null);
   const shown = isDisabled && reason ? reason : "";
+  const { fields, others } = summarize(problems);
+  const firstField = fields[0]?.fieldId;
+  const answerCount = useAnswerCount(answer);
+
+  // On Send with problems, focus goes to the first field that shows one, in the order of the form.
+  useEffect(() => {
+    if (!firstField) return;
+    const form = slot.current?.closest("form");
+    if (!form) return;
+    (form.querySelector<HTMLElement>('[aria-invalid="true"]') ?? fieldControl(form, firstField))?.focus();
+  }, [answer, firstField]);
+
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-3 [&>*]:w-full md:[&>*]:w-auto">
@@ -81,14 +145,69 @@ export function FormActions({ submitLabel, pendingLabel, cancelLabel, cancelHref
         )}
         {cancelHref ? <Button label={cancelLabel} href={cancelHref} variant="secondary" /> : null}
       </div>
-      {/* Always drawn, so the line appearing moves nothing. */}
-      <span className="block min-h-6">
+      {/* Always drawn, so a line appearing moves nothing above it. A screen reader hears each answer. */}
+      <div ref={slot} className="flex min-h-6 flex-col gap-1" aria-live="polite">
         <Text as="p" type="supporting" id={id}>
           {shown}
         </Text>
-      </span>
+        {fields.length > 0 || others.length > 0 ? (
+          <div key={answerCount} className="flex flex-col gap-1">
+            {fields.length > 0 ? (
+              <ProblemLine>
+                {UI_TEXT.fieldsNeedAttention(fields.length)}{" "}
+                {fields.map((field, index) => (
+                  <span key={field.fieldId}>
+                    {index > 0 ? ", " : null}
+                    <Link
+                      href={`#${field.fieldId}`}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        const form = slot.current?.closest("form");
+                        if (form) fieldControl(form, field.fieldId)?.focus();
+                      }}
+                    >
+                      {field.label}
+                    </Link>
+                  </span>
+                ))}
+              </ProblemLine>
+            ) : null}
+            {others.map((message) => (
+              <ProblemLine key={message}>{message}</ProblemLine>
+            ))}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
+}
+
+/** One line of problems: a warning icon, so it never reads by colour alone, then the words. */
+function ProblemLine({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-1.5">
+      <span className="mt-0.5 inline-flex shrink-0">
+        <AppIcon name="warning" size="sm" color="error" />
+      </span>
+      <Text as="p" type="supporting">
+        {children}
+      </Text>
+    </div>
+  );
+}
+
+/**
+ * Counts a form action's answers. Used as a key, so fields start again from the returned values and
+ * the problem line is put in again each time (a screen reader hears it again).
+ */
+export function useAnswerCount(answer: unknown): number {
+  const [seen, setSeen] = useState(answer);
+  const [count, setCount] = useState(0);
+  if (seen !== answer) {
+    setSeen(answer);
+    setCount(count + 1);
+  }
+  return count;
 }
 
 /**
@@ -118,68 +237,21 @@ export function useRequiredCheck(required: Record<string, string>) {
   return { errors, onSubmit };
 }
 
-/** A problem in words, with the id of the field it belongs to when there is one. */
-export type Problem = string | { message: string; fieldId: string };
-
-type SummaryProps = {
-  /** The problems, already in words. Nothing is drawn when there are none. */
-  messages: Problem[];
-  /** One line above the list when there is more than one problem. */
-  title?: string;
-  /** Changes each time the action answers, so focus moves here again. */
-  answer?: unknown;
-};
-
-function focusField(fieldId: string) {
-  const field = document.getElementById(fieldId) ?? document.querySelector<HTMLElement>(`[name="${fieldId}"]`);
-  field?.focus();
-}
-
 /**
- * One banner above a form that lists the problems. Focus moves here when it appears. A problem
- * that names its field is a link that moves focus to that field. A fixed gap keeps it off the
- * first label.
+ * A refusal when only the message is left: the action can't go ahead as it stands, so the form is
+ * gone or holds one button (Approve on a row). Focus moves here each time the action answers with
+ * it. A form whose fields can be fixed shows its problems under its buttons instead (`FormActions`).
  */
-export function ErrorSummary({ messages, title, answer }: SummaryProps) {
+export function ErrorSummary({ message, answer }: { message?: string; answer?: unknown }) {
   const summary = useRef<HTMLDivElement>(null);
-  const hasErrors = messages.length > 0;
   useEffect(() => {
-    if (hasErrors) summary.current?.focus();
-  }, [answer, hasErrors]);
+    if (message) summary.current?.focus();
+  }, [answer, message]);
 
-  if (!hasErrors) return null;
-  const text = (problem: Problem) => (typeof problem === "string" ? problem : problem.message);
-  const single = messages.length === 1 && !title;
+  if (!message) return null;
   return (
-    <div ref={summary} tabIndex={-1} className="mb-2">
-      <Banner
-        status="error"
-        role="alert"
-        title={single ? text(messages[0]) : (title ?? text(messages[0]))}
-        description={
-          single ? undefined : (
-            <ul className="m-0 pl-4">
-              {messages.map((problem) => (
-                <li key={text(problem)}>
-                  {typeof problem === "string" ? (
-                    problem
-                  ) : (
-                    <Link
-                      href={`#${problem.fieldId}`}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        focusField(problem.fieldId);
-                      }}
-                    >
-                      {problem.message}
-                    </Link>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )
-        }
-      />
+    <div ref={summary} tabIndex={-1}>
+      <Banner status="error" role="alert" title={message} />
     </div>
   );
 }

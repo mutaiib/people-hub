@@ -3,9 +3,9 @@
 import { useActionState, useState } from "react";
 import type { FormState } from "@/app/(app)/people/actions";
 import { VStack } from "@astryxdesign/core/VStack";
-import { FormErrors, useAttempt } from "@/components/people/employee-form";
+import { formProblems } from "@/components/people/employee-form";
 import { COMMON_TEXT, EXIT_TEXT, FIELD_TEXT, messageText } from "@/components/people/text";
-import { FormActions } from "@/components/ui/form";
+import { FormActions, useAnswerCount } from "@/components/ui/form";
 import { PersonPicker } from "@/components/ui/person-picker";
 import type { FieldName } from "@/lib/domain/employee-input";
 import type { Role } from "@/lib/types";
@@ -25,18 +25,19 @@ type Props = {
  */
 export function MoveReportsForm({ action, choices, count, cancelHref }: Props) {
   const [state, formAction] = useActionState(action, { values: {}, fieldErrors: {} });
-  const attempt = useAttempt(state);
+  const attempt = useAnswerCount(state);
 
   return (
     <form action={formAction} noValidate>
       <VStack gap={3} maxWidth={560}>
-        <FormErrors state={state} />
         <ManagerField key={attempt} state={state} choices={choices} />
         <FormActions
           submitLabel={EXIT_TEXT.moveSubmit(count)}
           pendingLabel="Moving…"
           cancelLabel={COMMON_TEXT.cancel}
           cancelHref={cancelHref}
+          problems={formProblems(state)}
+          answer={state}
         />
       </VStack>
     </form>

@@ -12,8 +12,6 @@ type Props = {
   href?: string;
   /** Names where `href` goes, spoken and shown as a tooltip: "Open My leave". Required with `href`. */
   linkLabel?: string;
-  /** The same link as one prop (older screens): `label` is `linkLabel`. */
-  seeAll?: { label: string; href: string };
   /** Text on the right when there is no link, such as the week. */
   aside?: string;
   /** Controls on the right, before "See all", such as a switch. */
@@ -22,31 +20,33 @@ type Props = {
 };
 
 /** A white card with a title, its count and a arrow link beside its title. The one frame of a part of a screen. */
-export function SectionCard({ title, count, href, linkLabel, seeAll, aside, tools, children }: Props) {
-  const link = href && linkLabel ? { href, label: linkLabel } : seeAll;
+export function SectionCard({ title, count, href, linkLabel, aside, tools, children }: Props) {
+  const link = href && linkLabel ? { href, label: linkLabel } : undefined;
   return (
     <Card padding={4}>
       <VStack gap={3}>
-        <HStack hAlign="between" vAlign="center" gap={3}>
+        {/* Controls sit in the header on wider screens and wrap to their own line on a phone. */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <HStack gap={1} vAlign="center">
-          <Text as="h2" size="lg" weight="semibold">
-            {title}
-            {count !== undefined ? (
-              <Text as="span" type="supporting" hasTabularNumbers>
-                {" · "}
-                {count}
-              </Text>
-            ) : null}
-          </Text>
-          {link ? <SeeAllLink href={link.href} label={link.label} /> : null}
+            <Text as="h2" size="lg" weight="semibold">
+              {title}
+              {count !== undefined ? (
+                <Text as="span" type="supporting" hasTabularNumbers>
+                  {" · "}
+                  {count}
+                </Text>
+              ) : null}
+            </Text>
+            {link ? <SeeAllLink href={link.href} label={link.label} /> : null}
           </HStack>
-          <HStack gap={3} vAlign="center">
-            {/* Controls sit in the header on wider screens and on their own line on a phone. */}
-            {tools ? <div className="hidden md:block">{tools}</div> : null}
-            {aside ? <Text type="supporting">{aside}</Text> : null}
-          </HStack>
-        </HStack>
-        {tools ? <div className="md:hidden">{tools}</div> : null}
+          {aside && !tools ? <Text type="supporting">{aside}</Text> : null}
+          {tools ? (
+            <div className="flex w-full min-w-0 items-center gap-3 md:w-auto">
+              {tools}
+              {aside ? <Text type="supporting">{aside}</Text> : null}
+            </div>
+          ) : null}
+        </div>
         {children}
       </VStack>
     </Card>

@@ -5,8 +5,8 @@ import type { DecisionState } from "@/app/(app)/approvals/actions";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { VStack } from "@astryxdesign/core/VStack";
-import { LeaveErrorSummary, useAttempt } from "@/components/leave/apply-form";
-import { FormActions } from "@/components/ui/form";
+import { leaveProblems } from "@/components/leave/apply-form";
+import { ErrorSummary, FormActions, useAnswerCount } from "@/components/ui/form";
 import { APPROVE_NOTE_TEXT, PENDING_TEXT, REJECT_TEXT, messageText } from "@/components/leave/text";
 
 type Props = {
@@ -28,15 +28,13 @@ type Props = {
  */
 export function RejectForm({ action, first, from, approve = false }: Props) {
   const [state, formAction] = useActionState(action, { values: {}, fieldErrors: {} });
-  const attempt = useAttempt(state);
+  const attempt = useAnswerCount(state);
 
-  // The request can't be decided as it stands, so the message is all that is left. The page already
-  // has the way back at the top.
+  // The request can't be decided as it stands, so the message is all that is left. The dialog's
+  // close button is the way back.
   if (state.formError) {
     return (
-      <VStack gap={4}>
-        <LeaveErrorSummary state={state} />
-      </VStack>
+      <ErrorSummary message={messageText(state.formError, state.details)} answer={state} />
     );
   }
 
@@ -44,13 +42,13 @@ export function RejectForm({ action, first, from, approve = false }: Props) {
     <form action={formAction} noValidate>
       <VStack gap={4}>
         <input type="hidden" name="from" value={from} />
-        <LeaveErrorSummary state={state} />
         <Comment key={attempt} state={state} first={first} approve={approve} />
         <FormActions
           submitLabel={approve ? APPROVE_NOTE_TEXT.submit : REJECT_TEXT.submit}
           pendingLabel={approve ? PENDING_TEXT.approve : PENDING_TEXT.reject}
           variant={approve ? "primary" : "destructive"}
-          cancelLabel={REJECT_TEXT.cancel}
+          problems={leaveProblems(state, { comment: approve ? APPROVE_NOTE_TEXT.note(first) : REJECT_TEXT.comment(first) })}
+          answer={state}
         />
       </VStack>
     </form>

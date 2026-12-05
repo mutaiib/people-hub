@@ -113,7 +113,7 @@ export function ApprovalsTable({
         }}
         rowAction={(row) => (
           <div className="md:flex md:justify-end">
-            <ApproveButton action={row.approve} fullName={row.fullName}>
+            <ApproveButton action={row.approve} fullName={row.fullName} from={from}>
               <RejectDialog request={row} from={from} />
               <ApproveNoteDialog request={row} from={from} />
             </ApproveButton>

@@ -198,6 +198,10 @@ describe("listDirectory: everyone, a page at a time (006 Story 11)", () => {
     [{ offset: 0, limit: 500 }, [50, 0]],
     [{ offset: 0, limit: 0 }, [50, 0]],
     [{ offset: Number.NaN, limit: Number.NaN }, [50, 0]],
+    // The CSV export reads up to 5000 in one read; never more, and a screen never more than 50.
+    [{ offset: 0, limit: 5000, isExport: true }, [5000, 0]],
+    [{ offset: 0, limit: 5001, isExport: true }, [50, 0]],
+    [{ offset: 0, limit: 5000 }, [50, 0]],
   ])("a window out of bounds (%j) is read safely", async (window, values) => {
     await listDirectory(await grantFor("employee.list"), NO_FILTER, window);
 

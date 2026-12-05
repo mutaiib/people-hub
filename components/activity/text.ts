@@ -134,13 +134,10 @@ export const ACTIVITY_TEXT = {
   help: "Every change made in PeopleHub, newest first.",
   filterLegend: "Filter the log",
   changes: "Changes",
-  applying: "Applying…",
-  actor: "Who did it",
   actorLabel: "Who did it",
   aboutLabel: "About this person",
   anyone: VOCAB.choose("a person"),
   // Who a change is about (006 Story 10 check 11; DA-2).
-  about: "About this person",
   anybody: VOCAB.choose("a person"),
   kind: "Kind of change",
   anyChange: VOCAB.choose("a kind"),

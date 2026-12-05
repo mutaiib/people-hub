@@ -104,7 +104,6 @@ export function CancelDialog({ request, from, forFirst }: { request: RequestFact
         <ConfirmForm
           action={cancelLeaveAction.bind(null, request.requestId)}
           submitLabel={CANCEL_TEXT.submit}
-          cancelLabel={CANCEL_TEXT.keep}
           from={from}
           pendingLabel={PENDING_TEXT.cancel}
         >
@@ -128,7 +127,6 @@ export function EndDialog({ request, from, forFirst }: { request: RequestFacts; 
         <ConfirmForm
           action={endLeaveEarlyAction.bind(null, request.requestId)}
           submitLabel={END_TEXT.submit}
-          cancelLabel={END_TEXT.keep}
           from={from}
         >
           <Text as="p">

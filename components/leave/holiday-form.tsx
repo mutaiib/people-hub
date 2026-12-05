@@ -6,10 +6,9 @@ import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
-import { useAttempt } from "@/components/leave/apply-form";
 import { useSettingsErrors } from "@/components/leave/settings-errors";
-import { FORM_TEXT } from "@/components/people/text";
-import { ErrorSummary, FormActions } from "@/components/ui/form";
+import { PENDING_TEXT } from "@/components/leave/text";
+import { FormActions, useAnswerCount } from "@/components/ui/form";
 import { HOLIDAY_FORM_TEXT } from "@/components/leave/settings-text";
 import { DateField } from "@/components/ui/date-field";
 import type { SettingsField } from "@/lib/domain/leave-settings";
@@ -36,21 +35,21 @@ export function HolidayForm({
     values: initial,
     fieldErrors: {},
   });
-  const attempt = useAttempt(state);
-  const { onSubmit, status, problems } = useSettingsErrors(state, { holidayDate: "holiday_date_required", name: "holiday_name_required" });
+  const attempt = useAnswerCount(state);
+  const { onSubmit, status, problems, answer } = useSettingsErrors(state, { holidayDate: "holiday_date_required", name: "holiday_name_required" }, { holidayDate: HOLIDAY_FORM_TEXT.date, name: HOLIDAY_FORM_TEXT.name });
 
   return (
     <form action={formAction} onSubmit={onSubmit} noValidate>
       <VStack gap={4} maxWidth={560}>
-        <ErrorSummary messages={problems} title={problems.length > 1 ? FORM_TEXT.checkFields : undefined} answer={state} />
         <Fields key={attempt} state={state} thisYear={thisYear} status={status} />
         {mode === "edit" ? (
           <Text as="p">{HOLIDAY_FORM_TEXT.editNote}</Text>
         ) : null}
         <FormActions
           submitLabel={mode === "add" ? HOLIDAY_FORM_TEXT.addSubmit : HOLIDAY_FORM_TEXT.editSubmit}
-          pendingLabel="Saving…"
-          cancelLabel={HOLIDAY_FORM_TEXT.cancel}
+          pendingLabel={PENDING_TEXT.save}
+          problems={problems}
+          answer={answer}
         />
       </VStack>
     </form>

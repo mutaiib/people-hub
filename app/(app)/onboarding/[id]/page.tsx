@@ -86,7 +86,7 @@ function readNotice(
       <Notice text={messageText(UNDO_REFUSALS.includes(why) ? why : "task_not_found", { fullName })} tone="neutral" />
     );
   }
-  return <Notice tone="success" />;
+  return null;
 }
 
 export default async function ChecklistPage({

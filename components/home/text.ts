@@ -1,20 +1,7 @@
 // Screen text for Home, word for word from specs/004-onboarding/contracts/routes.md, "Home".
-// Texts that phases 2 and 3 or Onboarding already hold are imported from there:
-// APPROVALS_TEXT, APPROVALS_NOTICES.approved, BALANCE_TEXT and waitingCount from
-// components/leave/text.ts; peopleCount and COMMON_TEXT.tryAgain from components/people/text.ts.
 
-import { APPROVALS_TEXT, MY_LEAVE_TEXT } from "@/components/leave/text";
 import { formatDate, formatRequestDates } from "@/components/ui/format";
-import { CHECKLIST_TEXT, ONBOARDING_TEXT } from "@/components/onboarding/text";
 import type { ChangeLine } from "@/lib/domain/whats-changed";
-
-export function seeAllApprovals(n: number): string {
-  return `See all ${n} in Approvals`;
-}
-
-export function onboardingCount(n: number): string {
-  return n === 1 ? "1 person is onboarding" : `${n} people are onboarding`;
-}
 
 /** Both dates are YYYY-MM-DD. */
 export function weekLine(start: string, end: string): string {
@@ -26,18 +13,11 @@ export const HOME_TEXT = {
     approvals: "Waiting for your approval",
     welcome: "Welcome",
     myTasks: "My tasks",
-    balances: "My leave",
-    requests: "My requests",
-    offWeek: "Off this week",
-    offMonth: "Who is off this month",
-    nextLeave: "My next leave",
+    myLeave: "My leave",
+    whosOff: "Who's off",
     onboarding: "Onboarding",
     changes: "What's changed",
   },
-  /** Still read by approvals-part (group B) until it moves to the arrow. */
-  seeAll: "See all",
-  /** Names where a card's arrow goes: "Open My leave". */
-  openPage: (page: string) => `Open ${page}`,
   openMyLeave: "Open My leave",
   openOnboarding: "Open Onboarding",
   partError: "Something went wrong",
@@ -54,40 +34,30 @@ export const FIGURES_TEXT = {
   withManagers: (n: number) => `${n} with managers`,
 };
 
-export const HOME_APPROVALS_TEXT = {
-  openApprovals: "Open Approvals",
-};
-
 export const MY_TASKS_TEXT = {
   columns: { task: "Task", for: "For", due: "Due" },
   you: "You",
-  overdueBadge: CHECKLIST_TEXT.overdueBadge,
   caption: "My tasks",
-  empty: "No tasks for you",
   emptySpan: "Nothing due",
   spans: { overdue: "Overdue", week: "This week", next: "Next week", month: "Month", later: "Later" },
-  emptyWhy: "",
   /** The main button of a new hire's Home: says what it opens; the task's name sits in the welcome card. */
   openTask: "Open next task",
 };
 
-export const HOME_LEAVE_TEXT = {
-  forYear: (year: number) => `For ${year}`,
-  caption: "My leave requests",
-  noRequests: MY_LEAVE_TEXT.noRequests,
-  seeAll: "See all my leave",
+/** Home's "My leave" card (Story 11 check 32). */
+export const MY_LEAVE_PART_TEXT = {
+  stripLabel: "Your leave, next four weeks",
+  nothingComing: "No leave coming up.",
 };
 
-export const OFF_WEEK_TEXT = {
-  columns: {
-    employee: APPROVALS_TEXT.columns.employee,
-    dates: APPROVALS_TEXT.columns.dates,
-  },
-  caption: "Off this week",
+/** Home's "Who's off" card (Story 11 check 32). */
+export const WHOS_OFF_TEXT = {
+  switchLabel: "Who's off, shown by",
+  week: "Week",
+  month: "Month",
   stripLabel: "Off this week",
-  emptyManager: "Nobody's off this week",
-  emptyHr: "Nobody's off this week",
-  emptyWhy: "",
+  nobodyThisWeek: "Nobody is off this week.",
+  nobodyThisMonth: "Nobody is off this month.",
 };
 
 /** A new hire's welcome on Home (006 Story 11 check 10). */
@@ -98,19 +68,8 @@ export const WELCOME_TEXT = {
   barLabel: "Your checklist",
 };
 
-export const NEXT_LEAVE_TEXT = {
-  label: "Your leave, next six weeks",
-};
-
-export const HOME_ONBOARDING_TEXT = {
-  open: "Open Onboarding",
-  empty: ONBOARDING_TEXT.emptyHr,
-  more: (n: number) => (n === 1 ? "1 more" : `${n} more`),
-};
-
 // "What's changed" (006 Story 9 check 3, task T060).
 export const WHATS_CHANGED_TEXT = {
-  empty: "Nothing new this week",
   /** "3 people added" when several of one kind happen the same day. */
   grouped: {
     person_added: (n: number) => `${n} people added`,
@@ -158,27 +117,3 @@ export function changeSentence(line: ChangeLine): string {
   }
 }
 
-/** Says how many are shown when the list is cut short; null when every line shows. */
-export function changesShown(shown: number, total: number): string | null {
-  return total > shown
-    ? `Showing the ${shown} newest of ${total} changes.`
-    : null;
-}
-
-const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-
-/** The month view on Home (006 Story 11 check 22). */
-export const MONTH_TEXT = {
-  heading: "Who is off this month",
-  previous: "Previous",
-  next: "Next",
-  today: "This month",
-  /** "December 2026" for a month key written YYYY-MM. */
-  title: (key: string) => `${MONTH_NAMES[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`,
-  more: (n: number) => `+${n} more`,
-  empty: "Nobody is off this month.",
-  weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
-  halfDay: "half day",
-  /** The words for a screen reader: one line for each day with someone off or a holiday. */
-  dayWords: (date: string, parts: string[]) => `${date}: ${parts.join(", ")}`,
-};

@@ -5,12 +5,10 @@ import { Button } from "@astryxdesign/core/Button";
 import { useToast } from "@astryxdesign/core/Toast";
 
 type Props = {
-  /** The message. Without it only the empty status region is drawn. */
+  /** The message. Without it nothing shows. */
   text?: string;
-  /** Kept so screens need no change: every message is a toast now, whatever the tone. */
+  /** Every message is a toast now, whatever the tone. Callers and the approval notice's tests still pass it. */
   tone: "success" | "neutral";
-  /** Kept for old callers; a toast takes no room in the page, so it does nothing. */
-  reserve?: boolean;
   /** One "Undo" button. It posts `fields` to `action`. */
   undo?: { label: string; action: (formData: FormData) => void | Promise<void>; fields: Record<string, string> };
 };
