@@ -127,6 +127,8 @@ export function AskPanel({
         break;
       case "fixed":
         add({ reply: result.text, next: result.next });
+        // Biscuit is tired after its small talk: the pet lies down (components/shell/pet.tsx).
+        if (result.isTired) window.dispatchEvent(new Event("ph-pet-tired"));
         startAgain();
         break;
       case "limited":

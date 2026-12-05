@@ -38,7 +38,7 @@ export async function askAction(question: string): Promise<AskResult> {
     const fallback = { status: "fixed" as const, text: smallTalkReply(talk, firstName) };
     const chatClient = getAssistantClient();
     if (chatClient === null) return fallback;
-    if (!chatLimiter.tryTake(gate.user.id, Date.now())) return { status: "fixed", text: TIRED_REPLY };
+    if (!chatLimiter.tryTake(gate.user.id, Date.now())) return { status: "fixed", text: TIRED_REPLY, isTired: true };
     const ownName = gate.user.fullName.trim().toLowerCase();
     const otherNames = (await listEmployeeNames(gate.grant)).filter((name) => name.trim().toLowerCase() !== ownName);
     const line = await smallTalkChat(chatClient, checked.question, firstName, otherNames);

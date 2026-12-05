@@ -30,7 +30,7 @@ export type NextStep = "apply" | "my_leave" | "approvals";
 // `next`: the links under the reply, outside its text; left out when there are none.
 export type AskResult =
   | { status: "answer"; text: string; sourceLine: string; next?: NextStep[] }
-  | { status: "fixed"; text: string; next?: NextStep[] }
+  | { status: "fixed"; text: string; next?: NextStep[]; /** Biscuit used up its small talk (006 check 39). */ isTired?: boolean }
   | { status: "invalid"; text: string }
   | { status: "limited"; text: string }
   | { status: "unavailable" }
