@@ -96,6 +96,10 @@ describe("taskHref: the new hire's own tasks link to where they are done", () =>
 });
 
 describe("Undo after Mark as done (006 Story 10 check 16)", () => {
+  it("names a reopened task in curly quotes, as the Activity log does (006 Story 12 check 17)", () => {
+    expect(NOTICE_TEXT.reopened("Welcome meeting and team introductions")).toBe("Reopened “Welcome meeting and team introductions”.");
+  });
+
   it("says the task reopened, and names a person who is Onboarding again", () => {
     expect(NOTICE_TEXT.undone()).toBe("Task reopened.");
     expect(NOTICE_TEXT.undone_onboarding("Kabir Das")).toBe("Task reopened. Kabir is Onboarding again.");

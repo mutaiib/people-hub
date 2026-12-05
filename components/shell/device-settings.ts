@@ -13,6 +13,14 @@ export const PET_HOME_EVENT = "ph-pet-home";
 /** Runs before the first paint (root layout): the same test as `isMotionOff`, reading storage. */
 export const MOTION_EARLY_SCRIPT = `try{if(localStorage.getItem("${MOTION_KEY}")==="off")document.documentElement.dataset.motion="off"}catch(e){}`;
 
+/**
+ * Runs before the first paint (root layout): marks <html> with the pet's kept nap and look
+ * (data-pet-away, data-pet-look), so a napping pet, or the default look before a kept one, never
+ * shows while the page loads (globals.css). Same keys and reading as pet-away.ts and pet-look.ts
+ * ("dog" is the pup); pet-early.test.ts runs it.
+ */
+export const PET_EARLY_SCRIPT = `try{var d=document.documentElement,a=localStorage.getItem("ph-pet-away"),l=localStorage.getItem("ph-pet");if(a==="1")d.dataset.petAway="1";if(l==="dog")l="pup";if(l)d.dataset.petLook=l}catch(e){}`;
+
 const REDUCED = "(prefers-reduced-motion: reduce)";
 
 /** True under reduced motion, or when "Play animations" is off on this device. */

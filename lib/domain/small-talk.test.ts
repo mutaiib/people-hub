@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { smallTalk, smallTalkReply } from "@/lib/domain/assistant";
+import { smallTalk, smallTalkReply, type PetVoice } from "@/lib/domain/assistant";
 
 describe("small talk (006 check 39)", () => {
   it("knows a bare greeting or thank-you", () => {
@@ -63,7 +63,49 @@ describe("small talk (006 check 39)", () => {
     expect(smallTalk(question)).toBeNull();
   });
   it("greets by first name, or without one", () => {
-    expect(smallTalkReply("hello", "Meera")).toBe("Hi Meera! I'm Biscuit. Ask me about your leave balances, company holidays or the leave policy.");
-    expect(smallTalkReply("thanks", "")).toBe("You're welcome! Ask me anything else about your leave, holidays or the leave policy.");
+    expect(smallTalkReply("hello", "Meera", PUP)).toBe("Hi Meera! I'm Biscuit. Ask me about your leave balances, company holidays or the leave policy.");
+    expect(smallTalkReply("thanks", "", PUP)).toBe("You're welcome! Ask me anything else about your leave, holidays or the leave policy.");
+  });
+});
+
+// 006 Story 12 check 37: the fixed lines use the chosen look's name and sound. The thank-you
+// names no one, so it stays the same for every look.
+const ORANGE: PetVoice = { name: "Orange", kind: "a small, gentle ginger cat", manner: "like a friendly kitten", sound: "Mew" };
+const PUP: PetVoice = { name: "Biscuit", kind: "a small, gentle, cheerful pup", manner: "like a friendly pup", sound: "Woof" };
+const HELPER: PetVoice = { name: "Biscuit", kind: "a small, cheerful helper", manner: "like a friendly helper", sound: null };
+
+describe("small talk in the chosen look's voice (006 Story 12 check 37)", () => {
+  it("as Orange: names Orange and says Mew, never Biscuit, Woof or pup", () => {
+    expect(smallTalkReply("hello", "Sara", ORANGE)).toBe("Hi Sara! I'm Orange. Ask me about your leave balances, company holidays or the leave policy.");
+    expect(smallTalkReply("chat", "Sara", ORANGE)).toBe("Mew, Sara! I'm Orange. I'm best at your leave balances, company holidays and the leave policy.");
+    expect(smallTalkReply("chat", "", ORANGE)).toBe("Mew! I'm Orange. I'm best at your leave balances, company holidays and the leave policy.");
+    for (const kind of ["hello", "thanks", "chat"] as const) {
+      expect(smallTalkReply(kind, "Sara", ORANGE)).not.toMatch(/biscuit|woof|pup|dog/i);
+    }
+  });
+  it("as Pup or Corgi: Biscuit and Woof, as before", () => {
+    expect(smallTalkReply("chat", "Meera", PUP)).toBe("Woof, Meera! I'm Biscuit. I'm best at your leave balances, company holidays and the leave policy.");
+    expect(smallTalkReply("chat", "", PUP)).toBe("Woof! I'm Biscuit. I'm best at your leave balances, company holidays and the leave policy.");
+  });
+  it("as Mochi or Orb: Biscuit, with no animal sound", () => {
+    expect(smallTalkReply("hello", "Meera", HELPER)).toBe("Hi Meera! I'm Biscuit. Ask me about your leave balances, company holidays or the leave policy.");
+    expect(smallTalkReply("chat", "Meera", HELPER)).toBe("Hi Meera! I'm Biscuit. I'm best at your leave balances, company holidays and the leave policy.");
+    expect(smallTalkReply("chat", "", HELPER)).toBe("Hi! I'm Biscuit. I'm best at your leave balances, company holidays and the leave policy.");
+  });
+  it("keeps the thank-you the same for every look", () => {
+    for (const voice of [ORANGE, PUP, HELPER]) {
+      expect(smallTalkReply("thanks", "Sara", voice)).toBe("You're welcome Sara! Ask me anything else about your leave, holidays or the leave policy.");
+    }
+  });
+  it("knows small talk to the cat", () => {
+    expect(smallTalk("good kitty")).toBe("chat");
+    expect(smallTalk("Good kitty!")).toBe("chat");
+    expect(smallTalk("meow")).toBe("chat");
+    expect(smallTalk("are you a cat?")).toBe("chat");
+    expect(smallTalk("bye Orange")).toBe("chat");
+    expect(smallTalk("Hi Orange!")).toBe("hello");
+    expect(smallTalk("thanks orange")).toBe("thanks");
+    expect(smallTalk("orange, what can you do?")).toBe("help");
+    expect(smallTalk("good kitty, how many sick days do I have?")).toBeNull();
   });
 });

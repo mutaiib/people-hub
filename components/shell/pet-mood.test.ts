@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   blinkDelay,
   initialPetState,
+  isDoubleBlink,
   isSuccessMessage,
   lookToward,
   nextPetDeadline,
@@ -111,11 +112,19 @@ describe("isSuccessMessage", () => {
   });
 });
 
+// Story 12 check 37 moved blinks from 3–6 s to 2–5 s: the research on lifelike blinking puts a
+// relaxed blink every 2 to 5 seconds, and the slower pace read as staring.
 describe("blinkDelay", () => {
-  it("is 3 to 6 seconds", () => {
-    expect(blinkDelay(0)).toBe(3_000);
-    expect(blinkDelay(0.999)).toBeLessThan(6_000);
-    expect(blinkDelay(0.5)).toBe(4_500);
+  it("is 2 to 5 seconds", () => {
+    expect(blinkDelay(0)).toBe(2_000);
+    expect(blinkDelay(0.999)).toBeLessThan(5_000);
+    expect(blinkDelay(0.5)).toBe(3_500);
+  });
+  it("makes about one blink in five a double blink", () => {
+    expect(isDoubleBlink(0)).toBe(true);
+    expect(isDoubleBlink(0.19)).toBe(true);
+    expect(isDoubleBlink(0.2)).toBe(false);
+    expect(isDoubleBlink(0.99)).toBe(false);
   });
 });
 

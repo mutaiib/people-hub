@@ -185,7 +185,8 @@ earlier the same day.
 10. Given a new hire opens Home, then it welcomes them and shows how far through their checklist
     they are ("5 of 8 done"). (OB-3, DA-1)
 11. Given the Activity log, then each change reads as one plain sentence, such as "Priya approved
-    Manish Sharma's half day on Mon 7 Dec". (DA-2)
+    Manish Sharma's half day on Mon 7 Dec". A change of manager alone (Move all, its Undo) says
+    where the person went: "Priya Nair moved Shreya Yadav to Meera Iyer's team" (owner, 6 Dec). (DA-2)
 12. Given any tab or switch that changes what a page shows, then the page address keeps it, so Back
     and links return to it.
 13. Given a phone, then every button and link is at least 24 px tall and wide, and Approve and Reject
@@ -383,6 +384,8 @@ earlier the same day.
 3. Given the chat is open, then it shows how many questions are left this hour, under the box. At
    zero the send button is disabled and the line says when asking opens again. (AI-1)
    The help reply of check 1 (no AI at all) and small talk don't count toward the 20 questions.
+   A question that ends in "Biscuit isn't available" or "out of credits" still shows the new count
+   under the box, so the line never stands still while the count runs down (v1.2.1).
 4. Given **My profile**, then a "This device" card holds settings kept only in this browser:
    Biscuit's look (Pup, Orb or Off), "Play animations" (on or off), and "Put Biscuit back in the
    corner". Off removes the pet from every page and adds **HR assistant** to the menu, which opens
@@ -409,11 +412,15 @@ earlier the same day.
    last date that fits. The summary never shows a negative number; over the balance, it says how
    many days they picked and how many they have. Types with no yearly limit are unaffected. The
    server check on Send is unchanged. (LV-2)
+   The hint over the dates keeps room for two lines at every width, so picking a date never moves
+   the Start and End fields (v1.2.1).
 10. Given a phone, then Biscuit is sized for it: a tap opens the chat, a drag moves him without
     scrolling the page or opening the chat, he never covers the bottom bar or a main button, his
     bubble fits on screen, and the chat fills the screen with the box above the keyboard.
     A quick swipe on him scrolls the page and a hold of about 0.3 s lifts him to drag; while the
     page scrolls he tucks half off the edge. The assistant page has no pet at any width.
+    Every page leaves room under its last row, so the row scrolls clear of him, and his hello
+    bubble hides while any dialog is open (v1.2.1).
 11. Given a phone, then each card shows one main fact and one main action at a glance. Extra
     detail moves behind "+ N more" or a link, and legends that only the desktop needs are dropped.
     Lists show a name and one quiet line per row; the rest is one tap away on the row's page. On
@@ -430,17 +437,24 @@ earlier the same day.
     first (003 FR-016). (LV-5)
 14. Company holidays show on every month calendar (Home, My leave, Approvals, a person's leave)
     with the holiday's name, and on Home's small month a grey bar with a key (Off, Waiting, Holiday).
+    On a phone, where a day's holiday is a grey bar, the month's holidays are named in a list under
+    the grid ("Fri 25 Dec · Christmas Day"). The Approvals calendar's key adds Holiday when the month
+    has one (v1.2.1).
 15. A month's count on one person's calendar counts only approved days as off: "3 days off · 2
     waiting". Waiting days use the dashed style (a light bar on Home), never colour alone.
+    A calendar of people counts the same way: "3 people off · 2 waiting", where only someone with
+    approved leave that month is off. The count is never cut off: on a narrow calendar it sits on
+    its own line under the month's name (v1.2.1).
 16. Following a next-step link in Biscuit's chat shrinks the chat back to Biscuit and keeps the
     conversation. Home's My tasks keeps its "For" and "Due" columns at fixed widths. My team shows
-    "Starts Mon 14 Dec" for someone whose join date is still ahead.
+    "Starts Mon 14 Dec" for someone whose join date is still ahead, on a phone too (v1.2.1).
 
 17. Given a done task on a checklist that isn't finished, then the person who marked it done, or
     HR, can reopen it with a quiet **Reopen** beside it, with no question asked. The notice says
     "Reopened “<task>”." and offers **Undo**. The reopen is logged ("Arjun Mehta reopened
     “Welcome meeting and team introductions” for Dev Malhotra"), and the progress count and Home's
     onboarding bars count it as open again. (OB-3; owner, 5 Dec 2026)
+    The notice uses the same curly quotes as the Activity log (v1.2.1).
 18. The public actions (the sign-in page, signing in, Switch user, Reset demo data, `/api/status`)
     each ask `can()` first, as a visitor who is not signed in; `can()` allows a visitor those five
     actions on no record, and nothing else. What anyone sees or may do is unchanged (Principle II).
@@ -480,7 +494,11 @@ earlier the same day.
 28. A disabled button's reason is a visible line next to it: Approve selected says "Tick one or more
     requests first" under it, and Download CSV says why there is nothing to download. In Apply's date picker,
     days already booked can't be picked and read "Your leave". The Approve and Reject dialogs show
-    the person's balance for that type ("Isha has 4 Casual days; 3 left after this").
+    the person's balance for that type.
+    The dialogs' days left are the ones the person's own balance shows, with waiting days (this
+    request's too) taken off: Approve says "Sara has 11 days of Annual left, with this request taken
+    off"; Reject says "Sara has 11 days of Annual left; 13 after this" and "Sara keeps these days"
+    (v1.2.1).
 29. A screen reader hears each control's own name: optional fields aren't announced as required,
     each holiday's Edit and Remove name the holiday, two requests from one person differ by their
     dates, the selected department chip is announced as pressed, and calendar days can be reached
@@ -511,6 +529,69 @@ earlier the same day.
     - Home: in a wide "Days left" card the rings spread across the card, as they do in the narrow one.
     - Home, Your requests: each request's status sits on the line with its leave type at every width.
     - Home, Coming holidays: the dates use even-width numbers, so they line up down the list.
+35. Loading feedback (owner, 5 Dec 2026): given someone picks a tab, a switch, a filter, a month or
+    a list page, then the choice shows as picked at once. If the new view takes longer than a blink
+    (about 0.1 s), the part it changes dims a little under a soft shimmer, like the loading shapes,
+    and screen readers hear it is busy; it clears when the new view arrives. Nothing changes size or
+    moves while it waits. With animations off or reduced motion, it only dims. A new page shows
+    loading shapes laid out like the page it opens, at every width.
+36. Quiet motion (owner, 5 Dec 2026), within check 6: on arriving at a page, its cards rise into
+    place once, one after another, quickly; a change of view on the same page doesn't replay it.
+    Notices slide in, counts in tabs and switches roll to the new number, rows and cards ease
+    their hover colour, and the confirms on a phone fade in with a short rise from the bottom, as the
+    other dialogs do. Picking a choice never shifts a label, even by a pixel. Every move is a fade or a slide,
+    and all of it is off with animations off or reduced motion.
+37. Biscuit's looks (owner, 5 Dec 2026: "make the pet better and cute, big eyes… different style";
+    the owner picks which ones ship). Given **My profile**, This device, then Biscuit's look offers
+    Orange, Pup, Corgi, Orb, Mochi and Off, as small tiles with each look's face; this adds three
+    looks to the two of Story 11 check 39. Orange is the default (owner, 6 Dec 2026), in place of
+    Pup: a device with no pick, with blocked storage or with a look no longer offered shows Orange,
+    and a device that already picked Pup or Orb keeps it. The owner's pick trims the list.
+    - **Corgi**: a chibi corgi, a huge round head on a tiny body, big sparkly eyes, ears that perk
+      and flop, a fluffy chest. **Mochi**: a soft pink rice cake with a two-leaf sprout, bean eyes
+      low on its face and nub hands; it squashes, stretches and wobbles. **Orange**: a ginger tabby
+      kitten with a cream muzzle and bib, whiskers and a curling tail, named after the owner's cat;
+      a hover gets a slow, trusting blink.
+    - Pup, Corgi, Mochi and Orange have soft fur at the edges (tufts at the cheeks and crown, fluffy
+      chests or a fuzzy top) and gentle shading; the orb stays glassy. Each reads clearly at phone
+      size.
+    - Every look follows the pointer, blinks every 2 to 5 seconds (now and then twice), glances
+      about a little at rest, breathes slowly, tilts and looks up and aside while an answer loads,
+      gives a small hop with three little stars when an answer arrives, naps, and has its own sad
+      (out of credits) and tired (small-talk limit) pose. The chat header's face matches the look
+      and blinks with it.
+    - As Orange (so by default), the pet's own words name it Orange instead of Biscuit: the hello
+      bubble ("Hi Sara! I'm Orange…"), the pet's button ("Ask Orange"), the chat header, the name
+      on its messages, its box ("Ask Orange about your leave…"), the zzz and This device's
+      buttons. The HR assistant page and the answers to questions keep the name Biscuit.
+    - Small talk (hello, thanks, chat) uses the chosen look's name and manner (owner, 6 Dec 2026):
+      as Orange, a gentle ginger kitten who says "Mew" and never "Woof" or pup; as Pup or Corgi,
+      Biscuit the pup, as before; as Mochi or Orb, and on the HR assistant page, Biscuit, a cheerful
+      helper with no animal sound. The chat sends the look with each message; the server takes only
+      a look on the list (anything else is Orange), and the look never changes who is asking, what
+      is read or what is allowed. Small talk also knows the cat ("good kitty", "meow", "hi Orange").
+    - The page keeps room below its last row for the tallest look, whatever the pick (Off too, so
+      a pick never moves the page), and on a computer a message (toast) stops short of the pet's
+      corner, so neither hides behind the other.
+    - Nothing moves with reduced motion or "Play animations" off, and no move shifts the page.
+38. Biscuit can nap out of the way (owner, 5 Dec 2026). Given the pet, then a double click or double
+    tap sends it to sleep off-screen: its eyes close and it sinks below the bottom edge. Only a small
+    "zzz" tab stays at the bottom edge under where it was, above a phone's tab bar or a form's
+    pinned button bar. The zzz is a button, "Wake Biscuit" ("Wake Orange" as Orange), that works
+    with the keyboard; it brings the pet back to the same spot with a little stretch. This device
+    has the same move as a button, "Let him nap" or "Wake him". The nap is kept on this device, like
+    the look. A double click no longer sends the pet to the corner; "Put Biscuit back in the
+    corner" on This device still does, and the zzz follows. While it naps nothing of it moves, and a
+    napping pet never shows while a page loads. With storage blocked the nap works until the page
+    is left. With reduced motion or "Play animations" off, the pet simply goes and comes back.
+39. Biscuit's chat lines up (owner, 6 Dec 2026): the name, each reply, its source line, its links and
+    the questions to tap share one left edge, and the asker's messages end where the box ends.
+    Questions to tap are one column of buttons of equal width with their words at the left, under a
+    reply or centred under "Try asking"; none looks picked until it has focus. A reply keeps the same
+    space to what follows it as one message to the next. Messages start under the header and fade
+    softly as they scroll under it, so none looks cut off. On a phone the header's line under the
+    name fits on one line ("Your leave, holidays and policy"). A message's time sits at the end of
+    its last line: on hover with a mouse, always on a touch screen.
 
 Throughout Story 12: prevent the mistake rather than refuse it. An action that commits several
 things, or is hard to undo, asks first or offers Undo, and a disabled button says why, next to it.

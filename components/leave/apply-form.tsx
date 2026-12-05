@@ -305,8 +305,9 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
                 width="100%"
               />
               {/* The days left and the last date that fits, over the dates so an open calendar never
-                  covers it. Its room is kept (two lines on a phone), so a new hint moves nothing. */}
-              <div className="-mt-2 mb-3 flex min-h-[2lh] items-start gap-1.5 sm:min-h-[1lh]">
+                  covers it. Two lines of room at every width (the longest hint wraps even on a
+                  computer), so a new hint never moves the dates (v1.2.1). */}
+              <div className="-mt-2 mb-3 flex min-h-[2lh] items-start gap-1.5">
                 <Text as="p" type="supporting" id={hintId} hasTabularNumbers>
                   <span key={hint} className="ph-summary-value">
                     {hint}

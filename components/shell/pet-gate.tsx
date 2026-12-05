@@ -12,5 +12,8 @@ import { readLook, subscribeLook } from "@/components/shell/pet-look";
 export function PetGate({ firstName }: { firstName: string }) {
   const isOff = useSyncExternalStore(subscribeLook, () => readLook() === "off", () => false);
   const isAssistantPage = usePathname() === "/assistant";
-  return isOff || isAssistantPage ? null : <Pet firstName={firstName} />;
+  if (isAssistantPage) return null;
+  // Off keeps the page's room under its last row (globals.css, .ph-pet-room), so turning the pet
+  // off on My profile moves nothing; the next page keeps it too, the same at every pick.
+  return isOff ? <span className="ph-pet-room" hidden /> : <Pet firstName={firstName} />;
 }

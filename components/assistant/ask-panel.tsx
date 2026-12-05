@@ -3,6 +3,7 @@
 import type { ChatResult } from "@/lib/domain/chat-result";
 
 import { InlineBanner } from "@/components/ui/banner";
+import type { PetLook } from "@/components/shell/pet-look";
 import { formatClockTime } from "@/components/ui/format";
 import { Button } from "@astryxdesign/core/Button";
 import {
@@ -21,6 +22,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { useEffect, useRef, useState } from "react";
 import {
   ASSISTANT_TEXT,
+  petPlaceholder,
   EXAMPLES,
   EXAMPLES_LABEL,
   NEXT_STEP_LINKS,
@@ -59,8 +61,6 @@ type Problem = "unavailable" | "no_access";
 
 /** Line breaks are kept, and a very long word wraps instead of widening the page. */
 const AS_TYPED = { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } as const;
-/** A long example wraps on a narrow screen instead of being cut off. */
-const WRAPPING_BUTTON = { height: "auto", whiteSpace: "normal" } as const;
 
 export function AskPanel({
   ask,
@@ -71,9 +71,11 @@ export function AskPanel({
   greeting,
   isBubble = false,
   onNavigate,
+  name = ASSISTANT_TEXT.petName,
+  look,
   frameClassName = "mx-auto flex h-[calc(100dvh-220px)] min-h-[420px] w-full max-w-[760px] flex-col",
 }: {
-  ask: (question: string) => Promise<ChatResult>;
+  ask: (question: string, look: PetLook) => Promise<ChatResult>;
   /** Reads how many questions are left this hour, for the line under the box (006 Story 12 check 3). */
   loadQuestionsLeft?: () => Promise<QuestionsLeft | null>;
   /** False while Biscuit's bubble is closed: the count is read again each time it opens. */
@@ -88,6 +90,10 @@ export function AskPanel({
   isBubble?: boolean;
   /** Told when a next-step link is followed: Biscuit then shrinks back to the corner and keeps the chat. */
   onNavigate?: () => void;
+  /** The pet's name on its messages and in its box: Orange as Orange (006 Story 12 check 37). */
+  name?: string;
+  /** The look the pet shows, sent with each question so small talk uses its voice (check 37). */
+  look: PetLook;
   /** The box around the chat: the page's height by default, the side panel's in the pet's panel. */
   frameClassName?: string;
 }) {
@@ -99,7 +105,7 @@ export function AskPanel({
   // The question being answered: shown as the asker's bubble straight away.
   const [asked, setAsked] = useState<string | null>(null);
   const box = useRef<ChatComposerInputHandle>(null);
-  const botName = ASSISTANT_TEXT.petName;
+  const botName = name;
   const lastSent = useRef("");
   // How many questions are left this hour: read when the chat opens, then from each reply.
   const [questionsLeft, setQuestionsLeft] = useState<QuestionsLeft | null>(null);
@@ -145,12 +151,14 @@ export function AskPanel({
     lastSent.current = checked.question;
     setQuestion("");
     const at = sentAt();
-    const result = await replyInTime(ask, checked.question);
+    const result = await replyInTime(() => ask(checked.question, look));
     setIsWaiting(false);
     onBusyChange?.(false);
     onResult?.(result.status);
     setAsked(null);
     if ("questionsLeft" in result && result.questionsLeft) setQuestionsLeft(result.questionsLeft);
+    // No reply in time: the server may still have taken the question, so the count is read again.
+    else if (result.status === "unavailable" && loadQuestionsLeft) loadQuestionsLeft().then((value) => value && setQuestionsLeft(value), () => {});
 
     const add = (entry: Omit<Entry, "question" | "at">) =>
       setVisit((entries) => [
@@ -207,25 +215,14 @@ export function AskPanel({
   }
 
   return (
-    <div className={frameClassName}>
+    <div className={`ph-ask ${frameClassName}`}>
       <ChatLayout
         density="compact"
         emptyState={
           <VStack gap={3} hAlign="center" padding={4}>
             {greeting ? <Text weight="semibold">{greeting}</Text> : null}
             <Text type="supporting">{ASSISTANT_TEXT.examplesHeading}</Text>
-            <HStack gap={2} wrap="wrap" hAlign="center">
-              {EXAMPLES.map((example) => (
-                <Button
-                  key={example}
-                  label={example}
-                  size="sm"
-                  style={WRAPPING_BUTTON}
-                  isDisabled={isOut}
-                  onClick={() => pickExample(example)}
-                />
-              ))}
-            </HStack>
+            <Suggestions examples={EXAMPLES} isDisabled={isOut} onPick={pickExample} />
           </VStack>
         }
         composer={
@@ -259,7 +256,7 @@ export function AskPanel({
                 <ChatComposerInput
                   handleRef={box}
                   label={ASSISTANT_TEXT.boxLabel}
-                  placeholder={isBubble ? ASSISTANT_TEXT.petPlaceholder : ASSISTANT_TEXT.boxLabel}
+                  placeholder={isBubble ? petPlaceholder(name) : ASSISTANT_TEXT.boxLabel}
                   value={question}
                   onChange={(value) =>
                     setQuestion(value.slice(0, QUESTION_MAX))
@@ -273,7 +270,7 @@ export function AskPanel({
             />
             {/* The line's height is kept from the start, so the count arriving moves nothing. */}
             {loadQuestionsLeft ? (
-              <div className="px-1" aria-live="polite">
+              <div className="px-4" aria-live="polite">
                 <Text type="supporting" display="block" hasTabularNumbers>
                   {questionsLeft ? questionsLeftText(questionsLeft) : "\u00a0"}
                 </Text>
@@ -283,12 +280,15 @@ export function AskPanel({
         }
       >
         {visit.length === 0 && asked === null ? null : (
-          <ChatMessageList density="compact" isStreaming={isWaiting}>
+          // Messages start at the top: a reply arriving adds below and moves nothing above (check 39).
+          <ChatMessageList density="compact" gap={3} align="top" isStreaming={isWaiting}>
             {visit.flatMap((entry, index) => [
               <ChatMessage key={`q${index}`} sender="user" className={isBubble ? "ph-msg ph-msg-user" : undefined}>
                 <ChatMessageBubble>
-                  <span style={AS_TYPED}>{entry.question}</span>
-                  {isBubble ? <MessageTime at={entry.at} /> : null}
+                  <span style={AS_TYPED}>
+                    {entry.question}
+                    {isBubble ? <MessageTime at={entry.at} /> : null}
+                  </span>
                 </ChatMessageBubble>
               </ChatMessage>,
               <ChatMessage
@@ -297,24 +297,14 @@ export function AskPanel({
                 className={isBubble ? "ph-msg ph-msg-bot" : undefined}
                 name={botName}
                 metadata={
-                  <VStack gap={2} className="min-h-16">
+                  // The same gap under the bubble as between two messages (check 39).
+                  <VStack gap={2} paddingBlockStart={3} className="ph-ask-meta min-h-16">
                     {entry.sourceLine ? <Text type="supporting">{entry.sourceLine}</Text> : null}
                     {/* Links the server chose from the kind of reply, never part of its text. */}
                     {/* Questions to tap, chosen by the server from the kind of reply (006 Story 12). */}
                     {entry.examples && entry.examples.length > 0 ? (
                       <div role="group" aria-label={EXAMPLES_LABEL}>
-                        <HStack gap={2} wrap="wrap">
-                          {entry.examples.map((example) => (
-                            <Button
-                              key={example}
-                              label={example}
-                              size="sm"
-                              style={WRAPPING_BUTTON}
-                              isDisabled={isOut}
-                              onClick={() => pickExample(example)}
-                            />
-                          ))}
-                        </HStack>
+                        <Suggestions examples={entry.examples} isDisabled={isOut} onPick={pickExample} />
                       </div>
                     ) : null}
                     {entry.next && entry.next.length > 0 ? (
@@ -338,8 +328,11 @@ export function AskPanel({
                 }
               >
                 <ChatMessageBubble>
-                  {isBubble ? <WordFade text={entry.reply} /> : <span style={AS_TYPED}>{entry.reply}</span>}
-                  {isBubble ? <MessageTime at={entry.at} /> : null}
+                  {isBubble ? (
+                    <WordFade text={entry.reply} end={<MessageTime at={entry.at} />} />
+                  ) : (
+                    <span style={AS_TYPED}>{entry.reply}</span>
+                  )}
                 </ChatMessageBubble>
               </ChatMessage>,
             ])}
@@ -371,12 +364,45 @@ export function AskPanel({
   );
 }
 
+/**
+ * Questions to tap, the same everywhere (check 39): one column of equal-width buttons with their
+ * words at the left. A long question wraps inside its button; the styles are `.ph-ask-chip`.
+ */
+function Suggestions({
+  examples,
+  isDisabled,
+  onPick,
+}: {
+  examples: readonly string[];
+  isDisabled: boolean;
+  onPick: (example: string) => void;
+}) {
+  return (
+    <VStack gap={2} className="ph-ask-suggestions">
+      {examples.map((example) => (
+        <Button
+          key={example}
+          label={example}
+          size="sm"
+          width="100%"
+          className="ph-ask-chip"
+          isDisabled={isDisabled}
+          onClick={() => onPick(example)}
+        />
+      ))}
+    </VStack>
+  );
+}
+
 /** The moment a question is sent (read in the send handler, never while rendering). */
 function sentAt(): number {
   return Date.now();
 }
 
-/** The time a message was sent, shown on hover in Biscuit's bubble. Seen only: the list reads the message. */
+/**
+ * The time a message was sent, shown on hover in Biscuit's bubble. Seen only: the list reads the
+ * message. It floats at the end of the last line, so a hidden time adds no empty line to the bubble.
+ */
 function MessageTime({ at }: { at: number }) {
   const text = formatClockTime(at);
   return (
@@ -390,7 +416,7 @@ function MessageTime({ at }: { at: number }) {
  * An answer fades in word by word in Biscuit's bubble. The words are all there at once, so the
  * live list reads the whole answer once; only their opacity moves, and not at all with reduced motion.
  */
-function WordFade({ text }: { text: string }) {
+function WordFade({ text, end }: { text: string; end?: React.ReactNode }) {
   const words = text.split(/(\s+)/);
   return (
     <span style={AS_TYPED}>
@@ -403,19 +429,17 @@ function WordFade({ text }: { text: string }) {
           </span>
         ),
       )}
+      {end}
     </span>
   );
 }
 
 /** The action's reply. A thrown error, or no reply in time, counts as "unavailable". */
-function replyInTime(
-  ask: (question: string) => Promise<ChatResult>,
-  question: string,
-): Promise<ChatResult> {
+function replyInTime(ask: () => Promise<ChatResult>): Promise<ChatResult> {
   return new Promise((resolve) => {
     const unavailable = () => resolve({ status: "unavailable" });
     const timer = setTimeout(unavailable, GIVE_UP_MS);
-    ask(question)
+    ask()
       .then(resolve, unavailable)
       .finally(() => clearTimeout(timer));
   });

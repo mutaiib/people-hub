@@ -1,6 +1,6 @@
 import { PageLoading } from "@/components/ui/states";
 
-// The shape of My profile: the details, then the contact form.
+// The shape of My profile: the head with the avatar, the details card, then This device.
 export default function Loading() {
-  return <PageLoading shape="form" />;
+  return <PageLoading shape="profile" />;
 }

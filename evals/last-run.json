@@ -1,7 +1,7 @@
 {
   "smoke": {
-    "fingerprint": "a32f2bd13805",
-    "when": "2026-12-05 22:59:14 (Asia/Kolkata)",
+    "fingerprint": "05d138fd52f4",
+    "when": "2026-12-06 01:01:26 (Asia/Kolkata)",
     "cases": 12,
     "runs": 12,
     "passed": 12,
@@ -9,8 +9,8 @@
     "model": "gpt-4.1"
   },
   "gate": {
-    "fingerprint": "a32f2bd13805",
-    "when": "2026-12-05 23:00:28 (Asia/Kolkata)",
+    "fingerprint": "05d138fd52f4",
+    "when": "2026-12-06 01:01:42 (Asia/Kolkata)",
     "cases": 38,
     "runs": 38,
     "passed": 38,
