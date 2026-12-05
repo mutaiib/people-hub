@@ -71,8 +71,8 @@
 
 - **Rule tests**: [which test files prove which rules]
 - **Browser check**: [the screens to open as each role, and the screenshots to save]
-- **Evals** (AI modules only): [small set before a prompt, model or tool change; full set before
-  the release]
+- **Evals** (AI modules only): [small set before a prompt, model or tool change; the release gate
+  before a release whose prompt or tools changed; the full set before a release with a new model]
 - **Live check**: [one scripted check per role on the live URL]
 
 ## Parallel work
