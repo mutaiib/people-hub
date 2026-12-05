@@ -62,8 +62,9 @@ export async function askAction(question: string): Promise<ChatResult> {
   const client = getAssistantClient();
   if (client === null) return { status: "unavailable" };
 
-  // 3b. Out of credits a moment ago: say so at once, without the AI or the hourly count.
-  if (creditsMemory.isOut(Date.now())) return OUT_OF_CREDITS;
+  // 3b. Out of credits a moment ago: say so at once, without the AI or the hourly count. The count
+  // as it is comes with it, so the line under the box stays true (v1.2.1).
+  if (creditsMemory.isOut(Date.now())) return { ...OUT_OF_CREDITS, questionsLeft: questionsLeftFor(gate.user.id) };
 
   // 4. Twenty questions an hour for each person.
   if (!questionLimiter.tryTake(gate.user.id, Date.now())) {
@@ -95,11 +96,13 @@ export async function askAction(question: string): Promise<ChatResult> {
       sleep: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
       random: Math.random,
     });
+    // The question was taken even when Biscuit can't answer it, so these replies carry the new
+    // count too, as an answer does (v1.2.1, 006 Story 12 check 3).
     if (watched.ranOut()) {
       noteOutOfCredits();
-      return OUT_OF_CREDITS;
+      return { ...OUT_OF_CREDITS, questionsLeft: questionsLeftFor(gate.user.id) };
     }
-    if (result.outcome === "unavailable") return { status: "unavailable" };
+    if (result.outcome === "unavailable") return { status: "unavailable", questionsLeft: questionsLeftFor(gate.user.id) };
 
     // 9. (D4) The checks on the answer. The names are read only for an answer with a source, after
     // the AI's last message, and go to decideReply and nowhere else: not to the AI, the page or a
@@ -133,7 +136,7 @@ export async function askAction(question: string): Promise<ChatResult> {
     return { status: "fixed", text: fixedReplyText(reply.key, gate.user.role), ...links, ...examples, questionsLeft };
   } catch {
     console.error("assistant unavailable:", "error");
-    return { status: "unavailable" };
+    return { status: "unavailable", questionsLeft: questionsLeftFor(gate.user.id) };
   }
 }
 
