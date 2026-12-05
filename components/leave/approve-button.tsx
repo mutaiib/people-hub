@@ -1,45 +1,72 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import type { DecisionState } from "@/app/(app)/approvals/actions";
+import { ButtonGroup } from "@astryxdesign/core/ButtonGroup";
+import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import { HStack } from "@astryxdesign/core/HStack";
 import { VStack } from "@astryxdesign/core/VStack";
-import { ErrorSummary, SubmitButton } from "@/components/ui/form";
-import { APPROVALS_TEXT, PENDING_TEXT, messageText } from "@/components/leave/text";
+import { AppIcon } from "@/components/ui/app-icon";
+import { DecisionTarget, ErrorSummary, SubmitButton } from "@/components/ui/form";
+import { ApproveNoteDialog, type RequestFacts } from "@/components/leave/request-dialogs";
+import { APPROVALS_TEXT, APPROVE_NOTE_TEXT, PENDING_TEXT, messageText } from "@/components/leave/text";
 
 type Props = {
   action: (previous: DecisionState, formData: FormData) => Promise<DecisionState>;
-  /** The requester's full name, for the screen reader label. */
-  fullName: string;
-  /** What sits beside the button: the row's "Reject" link. */
+  /** The request, for the "Approve with a note" dialog and the screen reader labels. */
+  request: RequestFacts;
+  /** Where the note dialog sends the person back to. */
+  noteFrom: "approvals" | "approvals_all" | "home" | "person";
+  /** What sits beside the button: the row's "Reject" dialog. */
   children: React.ReactNode;
   /** On Approvals, the list to land back on after Approve: `approvals` or `approvals_all`. */
   from?: "approvals" | "approvals_all";
 };
 
-/** "Approve" for one row, then "Reject" and "Approve with note". It posts at once; a refusal shows under all. */
-export function ApproveButton({ action, fullName, children, from }: Props) {
+/**
+ * "Approve" for one row as one split control: the main part approves at once, the attached arrow
+ * opens a menu with "Approve with a note". Reject sits beside it. A refusal shows under both.
+ */
+export function ApproveButton({ action, request, noteFrom, children, from }: Props) {
   const [state, formAction] = useActionState(action, { values: {}, fieldErrors: {} });
+  const [noteOpen, setNoteOpen] = useState(false);
+  const { fullName } = request;
 
-  // The form holds only Approve. Reject and Approve with note open dialogs, and a dialog holds a
-  // form of its own, so they sit beside this form, never inside it.
+  // The form holds only Approve. Reject and the note open dialogs, and a dialog holds a form of its
+  // own, so they sit beside this form, never inside it.
   return (
     <VStack gap={2}>
-      {/* Approve first and main, Reject second, the note link last (006 Story 11 checks 2 and 8). */}
       <HStack gap={2} vAlign="center" hAlign="end" wrap="wrap">
-        <form action={formAction}>
-          {from ? <input type="hidden" name="from" value={from} /> : null}
-          <SubmitButton
-            label={APPROVALS_TEXT.approve}
-            pendingLabel={PENDING_TEXT.approve}
-            accessibleName={APPROVALS_TEXT.approveLabel(fullName)}
-            variant="primary"
-            size="decision"
-          />
-        </form>
+        <DecisionTarget>
+          <ButtonGroup label={APPROVALS_TEXT.approve}>
+            <form action={formAction} className="flex">
+              {from ? <input type="hidden" name="from" value={from} /> : null}
+              <SubmitButton
+                label={APPROVALS_TEXT.approve}
+                pendingLabel={PENDING_TEXT.approve}
+                accessibleName={APPROVALS_TEXT.approveLabel(fullName)}
+                variant="primary"
+              />
+            </form>
+            <DropdownMenu
+              alignment="end"
+              renderTrigger={(props) => (
+                <IconButton
+                  {...props}
+                  label={APPROVE_NOTE_TEXT.moreLabel(fullName)}
+                  icon={<AppIcon name="chevronDown" />}
+                  variant="primary"
+                />
+              )}
+              items={[{ id: "note", label: APPROVE_NOTE_TEXT.link, onClick: () => setNoteOpen(true) }]}
+            />
+          </ButtonGroup>
+        </DecisionTarget>
         {children}
       </HStack>
       <ErrorSummary message={state.formError ? messageText(state.formError, state.details) : undefined} answer={state} />
+      <ApproveNoteDialog request={request} from={noteFrom} isOpen={noteOpen} onOpenChange={setNoteOpen} />
     </VStack>
   );
 }

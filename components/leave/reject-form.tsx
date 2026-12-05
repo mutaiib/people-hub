@@ -46,6 +46,8 @@ export function RejectForm({ action, first, from, approve = false }: Props) {
         <FormActions
           submitLabel={approve ? APPROVE_NOTE_TEXT.submit : REJECT_TEXT.submit}
           pendingLabel={approve ? PENDING_TEXT.approve : PENDING_TEXT.reject}
+          cancelLabel={approve ? APPROVE_NOTE_TEXT.cancel : REJECT_TEXT.cancel}
+          closesDialog
           variant={approve ? "primary" : "destructive"}
           problems={leaveProblems(state, { comment: approve ? APPROVE_NOTE_TEXT.note(first) : REJECT_TEXT.comment(first) })}
           answer={state}

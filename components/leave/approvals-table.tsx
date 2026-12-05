@@ -4,7 +4,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import type { DecisionState } from "@/app/(app)/approvals/actions";
 import { TickBox } from "@/components/leave/approval-batch";
 import { ApproveButton } from "@/components/leave/approve-button";
-import { ApproveNoteDialog, RejectDialog } from "@/components/leave/request-dialogs";
+import { RejectDialog } from "@/components/leave/request-dialogs";
 import { requestFacts } from "@/components/leave/request-facts";
 import { withFrom } from "@/components/ui/crumbs";
 import { PersonCell } from "@/components/ui/person";
@@ -115,9 +115,8 @@ export function ApprovalsTable({
         }}
         rowAction={(row) => (
           <div className="md:flex md:justify-end">
-            <ApproveButton action={row.approve} fullName={row.fullName} from={from}>
+            <ApproveButton action={row.approve} request={requestFacts(row)} noteFrom={from} from={from}>
               <RejectDialog request={requestFacts(row)} from={from} />
-              <ApproveNoteDialog request={requestFacts(row)} from={from} />
             </ApproveButton>
           </div>
         )}

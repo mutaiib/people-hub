@@ -177,6 +177,7 @@ export const APPLY_TEXT = {
 
 /** The "Cancel request" dialog (CancelDialog in components/leave/request-dialogs.tsx). */
 export const CANCEL_TEXT = {
+  keep: "Keep request",
   textFor: (first: string) => `The days go back to ${first}'s balance. You can't undo this.`,
   title: "Cancel this request?",
   text: "The days go back to your balance. You can't undo this.",
@@ -188,6 +189,7 @@ export const CANCEL_TEXT = {
  * set when HR ends someone else's leave.
  */
 export const END_TEXT = {
+  keep: "Keep leave",
   link: "End early",
   linkLabel: (typeName: string, dates: string) => `End ${typeName}, ${dates}, early`,
   title: "End this leave early?",
@@ -202,10 +204,13 @@ export const END_TEXT = {
 export const APPROVE_NOTE_TEXT = {
   link: "Approve with note",
   linkLabel: (fullName: string) => `Approve ${fullName}'s request with a note`,
+  /** The spoken name of the arrow beside Approve. */
+  moreLabel: (fullName: string) => `More approve options for ${fullName}`,
   title: (first: string) => `Approve ${first}'s request`,
   note: (first: string) => `Note for ${first}`,
   noteHelp: (first: string) => `Optional. ${first} will see it on My leave.`,
   submit: "Approve request",
+  cancel: "Cancel",
 };
 
 /** /approvals */
@@ -294,6 +299,7 @@ export function alsoOffText(people: { fullName: string; startDate: string; endDa
 
 /** The "Reject" dialog (RejectDialog in components/leave/request-dialogs.tsx). */
 export const REJECT_TEXT = {
+  cancel: "Cancel",
   title: (first: string) => `Reject ${first}'s request?`,
   summary: (typeName: string, dates: string, days: number) => `${typeName}, ${dates}, ${formatDays(days)}`,
   reason: (reason: string | null) => `Reason: ${reason ?? LABELS.noReason}`,
