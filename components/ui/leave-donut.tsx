@@ -57,6 +57,7 @@ export function LeaveDonut({ name, allocated, used, pending }: { name: string; a
           {parts.map((part) => (
             <circle
               key={part.kind}
+              className="ph-ring-fill"
               cx={SIZE / 2}
               cy={SIZE / 2}
               r={RADIUS}

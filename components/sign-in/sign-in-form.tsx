@@ -1,75 +1,159 @@
 "use client";
 
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Button } from "@astryxdesign/core/Button";
-import { Heading } from "@astryxdesign/core/Heading";
-import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { signIn } from "@/app/sign-in/actions";
 import { ROLE_LABELS } from "@/components/shell/person-badge";
 import { SIGN_IN_TEXT as TEXT, TRY_AS, TRY_AS_ROLE } from "@/components/sign-in/text";
-import { PersonAvatar } from "@/components/ui/person";
+import { initialsOf, tintOf } from "@/components/sign-in/sign-in-form.helpers";
 import type { Role } from "@/lib/types";
 
 export type SignInPerson = { id: string; fullName: string; role: Role; demoLoginNote: string | null; addedInApp: boolean };
 
+const CIRCLE = 48;
+const RING = 56;
+
 /**
- * One card for each person. A card is its own form that posts that person's `employeeId` to the
- * same `signIn` action; the server check is unchanged.
+ * A row of initials circles to choose from, one persona card, and one button. The form posts the
+ * chosen `employeeId` to the same `signIn` action; the server check is unchanged.
  */
 export function SignInForm({ people }: { people: SignInPerson[] }) {
-  const seeded = people.filter((person) => !person.addedInApp);
-  const added = people.filter((person) => person.addedInApp);
+  // Sample people first, then the ones added in the app.
+  const ordered = [...people.filter((p) => !p.addedInApp), ...people.filter((p) => p.addedInApp)];
+  const firstAdded = ordered.findIndex((p) => p.addedInApp);
+  const [index, setIndex] = useState(0);
+  const [ringAt, setRingAt] = useState<{ x: number; y: number } | null>(null);
+  const [glide, setGlide] = useState(false);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const radios = useRef<(HTMLButtonElement | null)[]>([]);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  const chosen = ordered[Math.min(index, ordered.length - 1)];
+
+  function place() {
+    const el = radios.current[index];
+    if (!el) return;
+    const x = el.offsetLeft - (RING - CIRCLE) / 2;
+    const y = el.offsetTop - (RING - CIRCLE) / 2;
+    setRingAt((old) => (old && old.x === x && old.y === y ? old : { x, y }));
+  }
+  useLayoutEffect(place);
+  useEffect(() => {
+    // Switch the glide on only after the first placement, so the ring does not fly in on load.
+    const frame = requestAnimationFrame(() => setGlide(true));
+    const row = rowRef.current;
+    const observer = typeof ResizeObserver === "undefined" || !row ? null : new ResizeObserver(place);
+    if (row) observer?.observe(row);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index]);
+
+  function move(to: number) {
+    const next = (to + ordered.length) % ordered.length;
+    setIndex(next);
+    radios.current[next]?.focus();
+  }
+
+  function onKeyDown(event: React.KeyboardEvent, at: number) {
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      event.preventDefault();
+      move(at + 1);
+    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      event.preventDefault();
+      move(at - 1);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      formRef.current?.requestSubmit();
+    }
+  }
+
+  if (!chosen) return null;
+  const line = chosen.addedInApp ? TRY_AS_ROLE[chosen.role] : (TRY_AS[chosen.fullName] ?? TRY_AS_ROLE[chosen.role]);
 
   return (
-    <VStack gap={5}>
-      <Group title={added.length > 0 ? TEXT.sampleHeading : undefined} people={seeded} />
-      {added.length > 0 ? <Group title={TEXT.addedHeading} people={added} /> : null}
-    </VStack>
+    <form ref={formRef} action={signIn}>
+      <input type="hidden" name="employeeId" value={chosen.id} />
+      <VStack gap={5}>
+        <div
+          ref={rowRef}
+          role="radiogroup"
+          aria-label={TEXT.chooser}
+          className="relative -ml-1 flex flex-wrap gap-x-2 gap-y-2"
+        >
+          {ringAt ? (
+            <span
+              aria-hidden
+              className={`pointer-events-none absolute left-0 top-0 rounded-full ${glide ? "ph-ring" : ""}`}
+              style={{
+                width: RING,
+                height: RING,
+                transform: `translate(${ringAt.x}px, ${ringAt.y}px)`,
+                boxShadow: "0 0 0 2px var(--color-accent)",
+              }}
+            />
+          ) : null}
+          {ordered.map((person, i) => (
+            <FragmentWithLabel key={person.id} label={i === firstAdded ? TEXT.addedHeading : undefined}>
+              <Button
+                ref={(el: HTMLButtonElement | null) => {
+                  radios.current[i] = el;
+                }}
+                type="button"
+                variant="ghost"
+                role="radio"
+                aria-checked={i === index}
+                aria-label={`${person.fullName}, ${ROLE_LABELS[person.role]}`}
+                label={`${person.fullName}, ${ROLE_LABELS[person.role]}`}
+                tabIndex={i === index ? 0 : -1}
+                onClick={() => setIndex(i)}
+                onKeyDown={(event: React.KeyboardEvent) => onKeyDown(event, i)}
+                style={{ position: "relative", margin: 4, flexShrink: 0, width: CIRCLE, minWidth: CIRCLE, height: CIRCLE, padding: 0, borderRadius: "50%", background: tintOf(person.fullName), color: "var(--color-text-primary)", fontWeight: 600 }}
+              >
+                <span aria-hidden>{initialsOf(person.fullName)}</span>
+              </Button>
+            </FragmentWithLabel>
+          ))}
+        </div>
+
+        <div className="flex h-[96px] flex-col gap-1 overflow-hidden rounded-lg border border-solid px-4 py-3" style={{ borderColor: "var(--color-border)", background: "var(--color-background-card)" }}>
+          <div key={chosen.id} className="ph-persona-in flex flex-col gap-1" aria-live="polite">
+            <Text weight="semibold">
+              {chosen.fullName} · {ROLE_LABELS[chosen.role]}
+            </Text>
+            <Text type="supporting">{line}</Text>
+          </div>
+        </div>
+
+        <ContinueButton firstName={chosen.fullName.split(" ")[0]} />
+      </VStack>
+    </form>
   );
 }
 
-function Group({ title, people }: { title?: string; people: SignInPerson[] }) {
-  if (people.length === 0) return null;
+/** Puts a small label on its own line before the circle it is given with. */
+function FragmentWithLabel({ label, children }: { label?: string; children: React.ReactNode }) {
   return (
-    <VStack gap={2}>
-      {title ? <Heading level={2}>{title}</Heading> : null}
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
-        {people.map((person) => (
-          <li key={person.id}>
-            <form action={signIn}>
-              <input type="hidden" name="employeeId" value={person.id} />
-              <PersonCard person={person} />
-            </form>
-          </li>
-        ))}
-      </ul>
-    </VStack>
+    <>
+      {label ? (
+        <div className="basis-full pt-2">
+          <Text type="supporting">{label}</Text>
+        </div>
+      ) : null}
+      {children}
+    </>
   );
 }
 
-// Inside the form, so it can tell when this card's form is being sent.
-function PersonCard({ person }: { person: SignInPerson }) {
+// Inside the form, so it can tell when the form is being sent.
+function ContinueButton({ firstName }: { firstName: string }) {
   const { pending } = useFormStatus();
-  const hint = person.addedInApp ? undefined : (TRY_AS[person.fullName] ?? TRY_AS_ROLE[person.role]);
   return (
-    <Button
-      type="submit"
-      variant="secondary"
-      width="100%"
-      isDisabled={pending}
-      label={TEXT.signInAs(person.fullName)}
-      style={{ height: "auto", minHeight: 56, justifyContent: "flex-start", textAlign: "left", whiteSpace: "normal", paddingBlock: 12 }}
-    >
-      <HStack gap={3} vAlign="center">
-        <PersonAvatar name={person.fullName} size="md" />
-        <VStack gap={0}>
-          <Text weight="semibold">{person.fullName}</Text>
-          <Text type="supporting">{ROLE_LABELS[person.role]}</Text>
-          {hint ? <Text type="supporting">{hint}</Text> : null}
-        </VStack>
-      </HStack>
-    </Button>
+    <Button type="submit" variant="primary" width="100%" isDisabled={pending} label={pending ? TEXT.signingIn : TEXT.continueAs(firstName)} />
   );
 }

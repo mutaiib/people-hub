@@ -18,7 +18,7 @@ body {
 }
 .ph-fade-in { animation: ph-fade-in 180ms ease-out both; }
 @media (prefers-reduced-motion: reduce) {
-  .ph-fade-in { animation: none; }
+  .ph-persona-in { animation: none; }
 }
 
 /* The shared switch (components/ui/switch.tsx): counts in tabular figures, items 32 px or more. */
@@ -99,3 +99,51 @@ form .astryx-field [data-variant="detached"][data-type] {
 .ph-tap-24 { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5rem; min-height: 1.5rem; }
 .ph-tap-24 button { min-width: 1.5rem; min-height: 1.5rem; }
 .ph-tap-btn button { min-height: 1.5rem; min-width: 1.5rem; }
+
+/* Sign-in chooser: the ring glides, the persona line fades. Both stop for reduced motion. */
+.ph-ring { transition: transform 180ms ease-out; }
+.ph-persona-in { animation: ph-persona-in 150ms ease-out; }
+@keyframes ph-persona-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .ph-ring { transition: none; }
+  .ph-persona-in { animation: none; }
+}
+
+/* Quiet motion (006 critique, Story 11 check 39). Short (120 to 200 ms), ease-out, no bounce, and
+   all of it off under reduced motion. Nothing here changes a size, so nothing on screen moves. */
+@keyframes ph-month-in {
+  from { opacity: 0; transform: translateX(calc(var(--ph-dir, 1) * 8px)); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ph-count-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ph-notice-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ph-dialog-in {
+  from { opacity: 0; scale: 0.98; }
+  to { opacity: 1; scale: 1; }
+}
+@keyframes ph-ring-fill {
+  from { stroke-dasharray: 0.01 999; }
+}
+@keyframes ph-bar-fill {
+  from { transform: translateX(-100%); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ph-month-in { animation: ph-month-in 160ms ease-out both; overflow-x: clip; }
+  .ph-count-in { animation: ph-count-in 150ms ease-out both; }
+  .ph-ring-fill { animation: ph-ring-fill 600ms ease-out both; }
+  .ph-banner-in { animation: ph-notice-in 160ms ease-out both; }
+  dialog[open] { animation: ph-dialog-in 160ms ease-out both; }
+
+  /* Buttons already press to 0.98 in Astryx (its :active rule), so nothing is added for them. */
+
+  /* Link rows and cards warm on hover. */
+  .astryx-table-row, .ph-profile-card > a { transition: background-color 120ms ease-out; }
+  .astryx-progress-bar-fill { animation: ph-bar-fill 400ms ease-out both; }
+}

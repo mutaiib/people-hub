@@ -17,8 +17,8 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const NOT_YET: string[] = [
   // Shows no screen: it only calls notFound() (MAP.md, "Native elements").
   "app/(app)/[...rest]/page.tsx",
-  // The sign-in page uses its own split layout (components/sign-in/sign-in-layout.tsx): a short,
-  // darkened picture band that the shared WelcomePage cannot give (006 Story 11 check 5, F14).
+  // The sign-in page uses its own split layout (components/sign-in/sign-in-layout.tsx): a picture
+  // panel (a short band on a phone) that the shared WelcomePage cannot give (006 Story 11 check 5, F14).
   "app/sign-in/page.tsx",
 ];
 

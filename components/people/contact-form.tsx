@@ -14,10 +14,12 @@ type Props = {
   initial: FormState["values"];
   /** The button's words. "Save changes" when not given. */
   submitLabel?: string;
+  /** Inside a dialog: a secondary Cancel closes it. */
+  inDialog?: boolean;
 };
 
 /** A person's own phone and emergency contact. The server checks every value. */
-export function ContactForm({ action, initial, submitLabel = COMMON_TEXT.saveChanges }: Props) {
+export function ContactForm({ action, initial, submitLabel = COMMON_TEXT.saveChanges, inDialog = false }: Props) {
   const [state, formAction] = useActionState(action, { values: initial, fieldErrors: {} });
   const attempt = useAnswerCount(state);
 
@@ -25,12 +27,11 @@ export function ContactForm({ action, initial, submitLabel = COMMON_TEXT.saveCha
     <form action={formAction} noValidate>
       <VStack gap={3} maxWidth={560}>
         <Fields key={attempt} state={state} />
-        <FormActions
-          submitLabel={submitLabel}
-          pendingLabel="Saving…"
-          problems={formProblems(state)}
-          answer={state}
-        />
+        {inDialog ? (
+          <FormActions submitLabel={submitLabel} pendingLabel="Saving…" problems={formProblems(state)} answer={state} cancelLabel={COMMON_TEXT.cancel} closesDialog />
+        ) : (
+          <FormActions submitLabel={submitLabel} pendingLabel="Saving…" problems={formProblems(state)} answer={state} />
+        )}
       </VStack>
     </form>
   );

@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { Heading } from "@astryxdesign/core/Heading";
-import { List, ListItem } from "@astryxdesign/core/List";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { signedOutName } from "@/lib/domain/sign-in";
 import { ResetConfirm } from "@/components/sign-in/reset-confirm";
 import { SignInForm } from "@/components/sign-in/sign-in-form";
-import { RESET_TEXT, SIGN_IN_TEXT, TRY_TEXT } from "@/components/sign-in/text";
+import { RESET_TEXT, SIGN_IN_TEXT } from "@/components/sign-in/text";
 import { ErrorSummary } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { SignInLayout } from "@/components/sign-in/sign-in-layout";
@@ -40,17 +39,6 @@ export default async function SignInPage({
         <ErrorSummary message={error === "cant_sign_in" ? SIGN_IN_TEXT.cantSignIn : undefined} />
 
         {people.length === 0 ? <EmptyList title={SIGN_IN_TEXT.empty} /> : <SignInForm people={people} />}
-
-        {people.length > 0 ? (
-          <VStack gap={2}>
-            <Heading level={2}>{TRY_TEXT.heading}</Heading>
-            <List listStyle="decimal" density="compact">
-              {TRY_TEXT.steps.map((text) => (
-                <ListItem key={text} label={text} />
-              ))}
-            </List>
-          </VStack>
-        ) : null}
 
         <section id="reset-demo" aria-label={RESET_TEXT.heading}>
           <ResetConfirm startOpen={step === "reset"} />

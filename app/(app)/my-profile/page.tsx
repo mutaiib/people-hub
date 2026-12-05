@@ -4,7 +4,9 @@ import { TextLink } from "@/components/ui/link";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { editOwnContactAction } from "@/app/(app)/people/actions";
 import { NoAccess } from "@/components/no-access";
-import { ContactForm } from "@/components/people/contact-form";
+import { HStack } from "@astryxdesign/core/HStack";
+import { VStack } from "@astryxdesign/core/VStack";
+import { ContactDialog } from "@/components/people/contact-dialog";
 import { COMMON_TEXT, MY_PROFILE_TEXT, PROFILE_TEXT, noticeText, firstName } from "@/components/people/text";
 import { formatDate } from "@/components/ui/format";
 import { companyToday } from "@/components/ui/today";
@@ -19,8 +21,9 @@ import { getContact, getProfile } from "@/lib/data/people";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-// My profile: /my-profile (006 Story 10 check 17; ER-3). The signed-in person's own details, and
-// their phone and emergency contact to edit right here. The menu's My profile link and the new
+// My profile: /my-profile (006 Story 10 check 17; ER-3; check 39). The signed-in person's details,
+// phone and emergency contact in one card; "Edit contact details" opens a dialog
+// (`?edit=contact` opens it at once). The menu's My profile link and the new
 // hire's contact task open it. The old contact page is gone (check 18). The save has the same guard
 // (employee.edit_own_contact, self only); for a new hire it also does the contact task (check 15).
 
@@ -43,7 +46,8 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Se
   const contactGate = await authorize("employee.edit_own_contact", target);
   const contact = contactGate.ok ? await getContact(contactGate.grant) : null;
 
-  const value = (await searchParams).notice;
+  const query = await searchParams;
+  const value = query.notice;
   const notice = CONTACT_NOTICES.find((key) => key === value);
 
   return (
@@ -54,31 +58,41 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Se
       help={`${person.jobTitle} · ${person.departmentName}`}
       notice={<Notice text={notice ? noticeText(notice, firstName(person.fullName)) : undefined} tone="success" />}
     >
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-        <SectionCard title={MY_PROFILE_TEXT.detailsHeading}>
-          <MetadataList>
-            <MetadataListItem label={MY_PROFILE_TEXT.name}>{person.fullName}</MetadataListItem>
-            <MetadataListItem label={PROFILE_TEXT.manager}>
-              {person.managerId ? (
-                <TextLink href={`/people/${person.managerId}`}>{person.managerName}</TextLink>
-              ) : (
-                COMMON_TEXT.noManager
-              )}
-            </MetadataListItem>
-            <MetadataListItem label={VOCAB.joined(person.joinDate, companyToday())}>{formatDate(person.joinDate)}</MetadataListItem>
-          </MetadataList>
-        </SectionCard>
-
-        {contact ? (
-          <SectionCard title={MY_PROFILE_TEXT.contactHeading}>
-            <ContactForm
-              action={editOwnContactAction.bind(null, target.employeeId)}
-              initial={{ phone: contact.phone ?? "", emergencyContact: contact.emergencyContact ?? "" }}
-              submitLabel={MY_PROFILE_TEXT.save}
-            />
-          </SectionCard>
-        ) : null}
-      </div>
+      <SectionCard title={MY_PROFILE_TEXT.detailsHeading}>
+        <VStack gap={4}>
+          <div className="grid grid-cols-1 gap-x-8 md:grid-cols-2">
+            <MetadataList>
+              <MetadataListItem label={MY_PROFILE_TEXT.name}>{person.fullName}</MetadataListItem>
+              <MetadataListItem label={PROFILE_TEXT.manager}>
+                {person.managerId ? (
+                  <TextLink href={`/people/${person.managerId}`}>{person.managerName}</TextLink>
+                ) : (
+                  COMMON_TEXT.noManager
+                )}
+              </MetadataListItem>
+              <MetadataListItem label={VOCAB.joined(person.joinDate, companyToday())}>{formatDate(person.joinDate)}</MetadataListItem>
+            </MetadataList>
+            {contact ? (
+              <MetadataList>
+                <MetadataListItem label={PROFILE_TEXT.phone}>{contact.phone ?? COMMON_TEXT.notAdded}</MetadataListItem>
+                <MetadataListItem label={PROFILE_TEXT.emergencyContact}>{contact.emergencyContact ?? COMMON_TEXT.notAdded}</MetadataListItem>
+              </MetadataList>
+            ) : null}
+          </div>
+          {contact ? (
+            <HStack>
+              <ContactDialog
+                title={MY_PROFILE_TEXT.editContact}
+                triggerLabel={MY_PROFILE_TEXT.editContact}
+                startOpen={query.edit === "contact"}
+                action={editOwnContactAction.bind(null, target.employeeId)}
+                initial={{ phone: contact.phone ?? "", emergencyContact: contact.emergencyContact ?? "" }}
+                submitLabel={MY_PROFILE_TEXT.save}
+              />
+            </HStack>
+          ) : null}
+        </VStack>
+      </SectionCard>
     </Page>
   );
 }

@@ -4,6 +4,7 @@ import { createContext, useContext, useId, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
+import { AnimatedCount } from "@/components/ui/animated-count";
 import { approveSelectedAction } from "@/app/(app)/approvals/actions";
 import { SELECT_TEXT } from "@/components/leave/text";
 
@@ -71,7 +72,11 @@ export function ApproveSelectedButton({ show }: { show?: "all" }) {
         className="min-w-[11.5rem] tabular-nums"
         isDisabled={count === 0}
         aria-describedby={count === 0 ? reasonId : undefined}
-      />
+      >
+        <span>
+          Approve selected (<AnimatedCount value={count} minWidth="1ch" />)
+        </span>
+      </Button>
       <VisuallyHidden id={reasonId}>{count === 0 ? SELECT_TEXT.offReason : ""}</VisuallyHidden>
     </form>
   );

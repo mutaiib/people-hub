@@ -309,6 +309,22 @@ earlier the same day.
     - The menu has no My profile item; the person's own card at the foot of the menu opens it.
     - Holidays: one list grouped by year, with Add holiday; no note, no view or year switch.
     - My team: the next leave fits one line ("Mon 14 Dec · waiting"); rows keep one height.
+39. Owner's last pass, 5 Dec 2026 evening: small interactions. Nothing moves on click, and every
+    motion stops when the person asks for reduced motion.
+    - Sign-in: picture on one side, chooser on the other (a short band on a phone). People show
+      as initials in a row; picking one shows their name, role and one line about them, with one
+      "Continue as <first name>" button. No people cards. That one line says what the person can
+      try, so it replaces the numbered list of Story 9 check 2.
+    - Onboarding list: Status (Overdue or On track) and Waiting on (who, and which task) are two
+      columns. The list shows 10 at a time with All | Overdue.
+    - Home cards that show a few rows end with "+ N more" when there are more. Who's off shows at
+      most five faces, then "+ N".
+    - Calendars: arrow buttons and Today; quick clicks add up and load once; the month title
+      changes at once and the title counts that month's days or people off.
+    - My profile: one Details card with name, manager, join date, phone and emergency contact;
+      "Edit contact details" opens a dialog (the new hire's contact task opens it at once).
+    - Counts change with a short fade; buttons, tabs, dialogs, notices, bars and donuts get short,
+      quiet motion.
 
 ## Rules
 

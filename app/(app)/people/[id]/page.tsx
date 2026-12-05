@@ -87,7 +87,7 @@ export default async function ProfilePage({
   // for the person themselves, else Leave. The rest are normal secondary buttons.
   const buttons: { label: string; href: string }[] = [
     editGate.ok && !isExited ? { label: PROFILE_TEXT.editButton, href: withFrom(`${profileHref}/edit`, from) } : null,
-    ownContactGate.ok ? { label: PROFILE_TEXT.editContactButton, href: "/my-profile" } : null,
+    ownContactGate.ok ? { label: PROFILE_TEXT.editContactButton, href: "/my-profile?edit=contact" } : null,
     // Leave is a link on every profile, where leave.view allows it (check 38); the leave page's breadcrumbs lead back.
     leaveGate.ok ? { label: PROFILE_LINK_TEXT.viewLeave, href: leaveGate.user.id === target.employeeId ? leaveHref : withFrom(leaveHref, from) } : null,
     onboardingGate.ok && person.status === "onboarding"

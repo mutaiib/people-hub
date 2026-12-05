@@ -163,7 +163,7 @@ export default async function ChecklistPage({
                 // (006 Story 10 check 15). The server refuses a mark too.
                 if (templateTaskKey(task) === "contact_details") {
                   return (
-                    <Link href="/my-profile" hasUnderline>
+                    <Link href="/my-profile?edit=contact" hasUnderline>
                       {CHECKLIST_TEXT.addContact}
                     </Link>
                   );

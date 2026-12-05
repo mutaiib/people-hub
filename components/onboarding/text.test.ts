@@ -7,6 +7,7 @@ import {
   taskHref,
   lateLine,
   waitingText,
+  waitingOnLine,
 } from "./text";
 
 describe("messageText", () => {
@@ -70,7 +71,7 @@ describe("waitingText: who must act on a stalled checklist", () => {
 describe("taskHref: the new hire's own tasks link to where they are done", () => {
   // By the template key (owner and place), never the title (006 Story 10 checks 10 and 17).
   it("links the contact task to My profile, where the contact form is", () => {
-    expect(taskHref({ owner: "new_hire", sortOrder: 6 })).toBe("/my-profile");
+    expect(taskHref({ owner: "new_hire", sortOrder: 6 })).toBe("/my-profile?edit=contact");
   });
 
   it("links the policy task to the HR assistant, which answers from the policy", () => {
@@ -109,5 +110,14 @@ describe("lateLine (006 Story 11)", () => {
   it("says who without a task, and nothing when nobody is late", () => {
     expect(lateLine(["it"], null, people)).toBe("Waiting for IT");
     expect(lateLine([], "x", people)).toBeNull();
+  });
+});
+
+describe("waitingOnLine", () => {
+  const people = { hireName: "Kabir Das", managerName: "Arjun Mehta" };
+  it("puts who and the task on one line", () => {
+    expect(waitingOnLine(["new_hire"], "Add contact details", people)).toBe("Kabir Das · Add contact details");
+    expect(waitingOnLine(["it"], null, people)).toBe("IT");
+    expect(waitingOnLine([], "x", people)).toBeNull();
   });
 });

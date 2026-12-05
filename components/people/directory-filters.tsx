@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { Button } from "@astryxdesign/core/Button";
@@ -41,6 +41,7 @@ const STATUS_OPTIONS = [
 export function DirectoryFilters({ departments, q, departmentId, status, isFiltered }: Props) {
   const router = useRouter();
   const [search, setSearch] = useState(q ?? "");
+  const [isSearching, startSearch] = useTransition();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   // The search the address holds because of this field, so a late answer never resets what was typed.
   const sent = useRef(q ?? "");
@@ -85,7 +86,7 @@ export function DirectoryFilters({ departments, q, departmentId, status, isFilte
     if (dept) params.set("department", dept);
     if (st) params.set("status", st);
     const url = params.size > 0 ? `/people?${params}` : "/people";
-    if (replace) router.replace(url, { scroll: false });
+    if (replace) startSearch(() => router.replace(url, { scroll: false }));
     else router.push(url, { scroll: false });
   };
 
@@ -150,6 +151,7 @@ export function DirectoryFilters({ departments, q, departmentId, status, isFilte
               startIcon="search"
               value={search}
               onChange={onSearch}
+              isLoading={isSearching}
               width="100%"
             />
           </div>
