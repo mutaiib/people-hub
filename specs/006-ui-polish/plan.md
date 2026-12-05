@@ -553,7 +553,7 @@ Each task writes its failing tests first, in the file it names, watches them fai
 
 ### Phase: Story 12, final polish (added 5 Dec 2026, owner)
 
-**Done when**: Story 12 checks 1 to 34 pass in the browser as each role at 1440 px and 390 px; tsc,
+**Done when**: Story 12 checks 1 to 34, 37 and 38 pass in the browser as each role at 1440 px and 390 px; tsc,
 vitest, lint and the production build pass; `npm run eval:smoke` passes if any prompt changed.
 
 - [x] T151 [Rule] [US12] Biscuit's help reply: a fixed "help" small-talk kind matched before the AI, with example questions to tap; the "not in sources" reply adds what Biscuit can help with (checks 1, 2). Tests first.
@@ -594,3 +594,4 @@ vitest, lint and the production build pass; `npm run eval:smoke` passes if any p
 - [x] T177 [US12] One pager with the total; one place for Leave settings' Add buttons; sample contact details; the contact task's form says both are needed (check 31). Wording (check 32).
 - [x] T178 [US12] Owner's pass: no scroll inside chat buttons, no empty line under filter rows, no hover grey on header rows, the role note written in like ink (check 33).
 - [x] T179 [US12] Design polish of Home and sign-in at 1440 and 390 px: persona card, Continue button, one row of people and band inset on sign-in; balanced wrapping; greeting row alignment; wide Days left rings; Your requests status line; holiday dates in even numbers (check 34).
+- [x] T201 [US12] Biscuit's new looks and nap (checks 37, 38): Corgi, Mochi and Orange as `components/shell/pet-art-corgi.tsx`, `pet-art-mochi.tsx`, `pet-art-orange.tsx`, chosen through `pet-art.tsx`; the look list and the pet's name (Orange) in `pet-look.ts`; soft fur outlines from `pet-fur.ts` (a static path, no filter); shared motion in the "Biscuit's new looks" part of `app/globals.css` and `pet-eye.tsx` (glances, breathing, double blinks at 2–5 s, eyes up while thinking, a cheer at an answer); the nap off-screen in `pet-away.ts` (localStorage `ph-pet-away`) and `pet.tsx`. No animation package: CSS transforms and opacity did everything asked, so nothing was added to the bundle. To ship only the owner's pick, remove the other values from `PetLook` and `PET_LOOKS` in `pet-look.ts`, their entries in `pet-art.tsx` and their files; `pet-look.test.ts` lists the values it reads.

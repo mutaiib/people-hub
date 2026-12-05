@@ -511,6 +511,35 @@ earlier the same day.
     - Home: in a wide "Days left" card the rings spread across the card, as they do in the narrow one.
     - Home, Your requests: each request's status sits on the line with its leave type at every width.
     - Home, Coming holidays: the dates use even-width numbers, so they line up down the list.
+37. Biscuit's looks (owner, 5 Dec 2026: "make the pet better and cute, big eyes… different style";
+    the owner picks which ones ship). Given **My profile**, This device, then Biscuit's look offers
+    Pup, Corgi, Orb, Mochi, Orange and Off; this adds three looks to the two of Story 11 check 39.
+    The owner's pick trims the list; a look kept on a device that is no longer offered shows Pup.
+    - **Corgi**: a chibi corgi, a huge round head on a tiny body, big sparkly eyes, ears that perk
+      and flop, a fluffy chest. **Mochi**: a soft pink rice cake with a two-leaf sprout, bean eyes
+      low on its face and nub hands; it squashes, stretches and wobbles. **Orange**: a ginger tabby
+      kitten with a cream muzzle and bib, whiskers and a curling tail, named after the owner's cat;
+      a hover gets a slow, trusting blink.
+    - Pup, Corgi, Mochi and Orange have soft fur at the edges (tufts at the cheeks and crown, fluffy
+      chests or a fuzzy top) and gentle shading; the orb stays glassy. Each reads clearly at phone
+      size.
+    - Every look follows the pointer, blinks every 2 to 5 seconds (now and then twice), glances
+      about a little at rest, breathes slowly, tilts and looks up and aside while an answer loads,
+      gives a small hop with three little stars when an answer arrives, naps, and has its own sad
+      (out of credits) and tired (small-talk limit) pose. The chat header's face matches the look
+      and blinks with it.
+    - As Orange, the screen names the pet Orange instead of Biscuit: the hello bubble ("Hi Sara!
+      I'm Orange…"), the pet's button ("Ask Orange"), the chat header, the zzz and This device.
+    - Nothing moves with reduced motion or "Play animations" off, and no move shifts the page.
+38. Biscuit can nap out of the way (owner, 5 Dec 2026). Given the pet, then a double click or double
+    tap sends it to sleep off-screen: its eyes close and it sinks below the bottom edge. Only a small
+    "zzz" tab stays at the bottom edge under where it was, above a phone's tab bar or a form's
+    pinned button bar. The zzz is a button, "Wake Biscuit" ("Wake Orange" as Orange), that works
+    with the keyboard; it brings the pet back to the same spot with a little stretch. This device
+    has the same move as a button, "Let him nap" or "Wake him". The nap is kept on this device, like
+    the look. A double click no longer sends the pet to the corner; "Put Biscuit back in the
+    corner" on This device still does. With reduced motion or "Play animations" off, the pet simply
+    goes and comes back.
 
 Throughout Story 12: prevent the mistake rather than refuse it. An action that commits several
 things, or is hard to undo, asks first or offers Undo, and a disabled button says why, next to it.
