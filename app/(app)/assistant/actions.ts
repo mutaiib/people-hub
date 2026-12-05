@@ -1,6 +1,6 @@
 "use server";
 
-// The HR assistant's actions (contracts/assistant.md §9 and §9b). A server action is an address
+// The HR assistant's actions (contracts/assistant.md §9 to §9d). A server action is an address
 // anyone can post to, so each asks the guard itself. Who is asking comes only from the guard, never
 // from the question. They redirect nowhere, revalidate nothing and write nothing.
 
@@ -19,7 +19,7 @@ import type { ChatResult } from "@/lib/domain/chat-result";
 import { checkQuestion, decideReply, nextSteps, smallTalk, smallTalkReply, type QuestionsLeft } from "@/lib/domain/assistant";
 import { todayInZone } from "@/lib/domain/dates";
 
-/** The AI account has run out of credits (owner, 5 Dec 2026; contracts/assistant.md §9b). */
+/** The AI account has run out of credits (owner, 5 Dec 2026; contracts/assistant.md §9d). */
 const OUT_OF_CREDITS = { status: "out_of_credits", text: outOfCreditsText, next: ["my_leave"] } as const satisfies ChatResult;
 
 /** One question from the signed-in person, answered only from their own sources. */
@@ -35,7 +35,7 @@ export async function askAction(question: string): Promise<ChatResult> {
   const checked = checkQuestion(question);
   if (!checked.ok) return { status: "invalid", text: questionErrorText(checked.error) };
 
-  // 2b. Only a greeting or a thank-you: PeopleHub answers itself, without the AI (006 check 39).
+  // 2b. Only a greeting or a thank-you (006 check 39; contracts/assistant.md §9a).
   // Small talk goes to the AI with its own tiny prompt and no data, five a person every ten minutes; then
   // Biscuit is tired. A failed or held-back line falls back to the fixed friendly one.
   const talk = smallTalk(checked.question);

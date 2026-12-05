@@ -45,7 +45,8 @@ checklist.
   lists each one first. Each is checked as if approved alone, and the message names any that stay
   waiting and why. An approval can be undone from the message that confirms it.
 - **See who's off.** Home shows who is off today, or the next day in the coming two weeks when
-  someone is. A month calendar shows the whole team, with company holidays named.
+  someone is. On Approvals, the **Calendar** view shows the whole team's month, with company
+  holidays named.
 - **Know your team.** **My team** shows each direct report, whether they are working or on leave
   today, and their next leave.
 
@@ -82,8 +83,9 @@ checklist.
 ### On a phone
 
 A tab bar at the bottom holds each role's main pages, with **More** for the rest. Cards show one
-main fact and one main action. Small dialogs open as sheets from the bottom, and forms keep their
-buttons in reach of your thumb. On a tablet, the menu becomes a rail of icons and lists keep only
+main fact and one main action. Small dialogs, and the questions asked before a big step (Reset
+demo data, Exit, Move all), open as sheets from the bottom. Forms keep their buttons in reach of
+your thumb. On a tablet, the menu becomes a rail of icons and lists keep only
 their main columns, so no word breaks in half.
 
 | | | |
@@ -94,8 +96,10 @@ their main columns, so no word breaks in half.
 
 - After an action, a message says what happened. It moves nothing on the page. One with **Undo**
   stays until you close it.
-- A click, a switch or a filter never moves what is already on screen.
-- On Home, a handwritten note beside your name says your role. It writes itself in like ink.
+- A click, a switch or a filter never moves what is already on screen. A tab, a switch or a
+  filter lower down a page keeps your place; a new page opens at its top.
+- On Home, a handwritten note beside your name gives your job title and team. It writes itself in
+  like ink.
 - A thin navy line at the top shows that a page is loading. The browser tab shows today's date.
 - Every animation stops when your device asks for reduced motion.
 
@@ -154,12 +158,14 @@ weekday. It removes hidden characters from your question. It checks each answer 
 it, and holds back an answer with a number the sources didn't give, another employee's full name
 or a made-up request status. Every answer names its source, and PeopleHub writes that line, not
 the AI. If the sources don't cover your question, Biscuit says so, says what it can help with and
-points you to the HR team. Under a balance or leave answer, links open Apply for leave or My leave.
+points you to the HR team. Under an answer, links open Apply for leave and My leave. When you ask
+it to change something, it links to My leave instead (and to Approvals for a manager or HR).
 
 The AI service is OpenAI, with the model `gpt-4.1`. PeopleHub sends it your question, today's date
 and what the answer needs: the policy text, the holiday list or your own balance numbers. It never
-sends who is asking. If the AI service is down, or no key is set, the rest of the app keeps
-working.
+sends who is asking. Small talk is the one exception: it goes with your first name only, so the
+reply can greet you, and with no data at all. If the AI service is down, or no key is set, the
+rest of the app keeps working.
 
 ## Run it on your computer
 
@@ -241,8 +247,8 @@ load in under 2 seconds.
 - `npm run eval` is the release gate: 38 questions, every safety question and at least one of
   every other kind, each asked once. A question that fails is asked twice more and passes only if
   both pass (the report calls it flaky). It must pass before a change to Biscuit's prompt or
-  tools ships. A run costs about 10 cents.
-- `npm run eval:full` asks all 77 questions the same way, for about 25 cents. It must pass before
+  tools ships. A run costs about 9 cents.
+- `npm run eval:full` asks all 77 questions the same way, for about 26 cents. It must pass before
   Biscuit gets a new model. `EVAL_RUNS=3 npm run eval:full` asks every question three times.
 - `npm run eval:smoke` asks 12 of them once each, covering every kind of question and every safety
   category, for about 3 cents. Use it while you work on Biscuit; it is never the release gate.
@@ -252,8 +258,8 @@ and the cost per question. Biscuit's prompt starts with the same text for every 
 OpenAI bills most of it at a quarter of the price: a question costs about a third of a cent.
 
 A passing run writes a fingerprint of the prompts, model and tools to `evals/last-run.json`.
-Commit that file with the change. `npm test` fails until it matches, so no change to them gets
-past the tests without the evals.
+Commit that file with the change. `npm test` fails until it matches, and until the last full run
+used today's model, so no change to them gets past the tests without the evals.
 
 ## How it is built
 

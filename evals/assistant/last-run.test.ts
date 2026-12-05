@@ -4,7 +4,7 @@ import { MODEL } from "@/lib/assistant/run";
 import { assistantFingerprint, LAST_RUN_FILE, readLastRun, STALE_MESSAGE, withRun, type LastRun } from "./last-run";
 
 // The guard (006 T162): the assistant's prompts, model and tools are tested against the fixed
-// eval set before each change. A passing smoke or full run records the fingerprint in
+// eval set before each change. A passing smoke, gate or full run records the fingerprint in
 // evals/last-run.json (committed). Change anything contracts/evals.md §7 lists (the prompts, a
 // tool, the model, the date rules, the answer checks, the retry rules, a case or a fixture), and
 // this test fails until the evals pass again on the new text.

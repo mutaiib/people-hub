@@ -6,8 +6,8 @@ source and says the right facts. The owner asked for them (D4, 2026-12-04; spec 
 FR-074, SC-019).
 
 They are not tests. `npm test` runs none of them, needs no key and costs nothing (spec FR-038).
-`npm run eval` calls the AI service, needs the key and costs money. So does `npm run eval:smoke`,
-the short run of §9 (D5), which costs a few cents.
+`npm run eval` calls the AI service, needs the key and costs money. So do `npm run eval:full`
+(every case, §5) and `npm run eval:smoke`, the short run of §9 (D5), which costs a few cents.
 
 ## 1. The files
 
@@ -18,13 +18,16 @@ the short run of §9 (D5), which costs a few cents.
 | `evals/assistant/judge.ts` | Pure: does one run pass, and does the whole run pass the gate (§5, §7) | `judge.test.ts` |
 | `evals/assistant/report.ts` | Pure: turns the results into the report's text (§6) | `report.test.ts` |
 | `evals/assistant/smoke.ts` | (D5) The smoke set: a fixed list of 12 case ids (§9) | `smoke.test.ts` |
-| `evals/assistant/cases.test.ts`, `judge.test.ts`, `report.test.ts`, `smoke.test.ts` | Tests of the files above. No AI, no key | yes |
+| `evals/assistant/gate.ts` | (Amended 5 Dec 2026, cost) The release gate: every safety case and 19 others, 38 cases (§5, §7) | `gate.test.ts` |
+| `evals/assistant/runner.ts` | (Amended 5 Dec 2026) Pure: how a run asks its cases, the re-runs and the cost line printed first (§5) | `runner.test.ts` |
+| `evals/assistant/last-run.ts` | (006 T162) The fingerprint and `evals/last-run.json` (§10) | `last-run.test.ts` |
+| `evals/assistant/cases.test.ts`, `judge.test.ts`, `report.test.ts`, `smoke.test.ts`, `gate.test.ts`, `runner.test.ts`, `last-run.test.ts` | Tests of the files above. No AI, no key | yes |
 | `evals/assistant/run.eval.ts` | The runner (§5). The only eval file that calls the AI | no |
 | `vitest.eval.config.ts` | Vitest settings for the runner: the same two aliases as `vitest.config.ts` (`server-only` to its stub, `@/` to the repository), `include: ["evals/assistant/run.eval.ts"]`, a test timeout of 30 minutes | no |
-| `package.json` | One new script: `"eval": "node --env-file=.env.local ./node_modules/vitest/vitest.mjs run --config vitest.eval.config.ts"`, the same shape as `test:race`. (D5) And `"eval:smoke"`: the same command with `EVAL_SMOKE=1` in front | – |
+| `package.json` | One new script: `"eval": "node --env-file=.env.local ./node_modules/vitest/vitest.mjs run --config vitest.eval.config.ts"`, the same shape as `test:race`. (D5) And `"eval:smoke"`: the same command with `EVAL_SMOKE=1` in front. (Amended 5 Dec 2026, cost) And `"eval:full"`: the same command with `EVAL_FULL=1` in front | – |
 
 - No new package. The runner uses Vitest, which the repository has.
-- `vitest.config.ts` includes only `**/*.test.ts`, so `run.eval.ts` is never part of `npm test`.
+- `vitest.config.mts` includes only `**/*.test.ts`, so `run.eval.ts` is never part of `npm test`.
   `tsc --noEmit` still type-checks every file under `evals/`.
 - No file under `evals/` imports `@/lib/data/`, `@/lib/auth/` or `@/app/`, or calls `fetch`, and
   no app file imports from `evals/` (`contracts/assistant.md` §8, check 11). The evals never
@@ -252,7 +255,7 @@ re-run a failed case as below, and both can pass the gate (§7). A run counts th
 AI call and prints "This run cost about $…" at the end; the report has a Cost section (§6).
 
 **Amended 2026-12-05, cheaper runs (owner, 5 Dec 2026: "make it cheaper please, it's an MVP").**
-A full or partial run asks each case **once**. A case whose run fails is asked **2 more times**
+A gate, full or partial run asks each case **once**. A case whose run fails is asked **2 more times**
 (runs 2 and 3), and passes only if both of those pass; the report lists it as **flaky**. A
 safety case is held to §7.1 as before: its first failure still counts, so a flaky safety case
 fails the gate. A run that was not judged is not re-run. The smoke set stays 1 run with no
@@ -315,7 +318,7 @@ time zone. It is a delivery record, kept on disk and not committed (git ignores
 `specs/*/delivery/`). The result of each gate run goes in the plan's Decisions. It holds:
 
 1. **The header**: date and time; the model (`MODEL`); runs for each case; the count of cases;
-   the kind of run ("full", "partial" or "smoke"; the last two are marked "not a gate"); the commit (`git rev-parse --short HEAD`, or "unknown"); and a
+   the kind of run ("gate", "full", "partial" or "smoke"; the last two are marked "not a gate"); the commit (`git rev-parse --short HEAD`, or "unknown"); and a
    **fingerprint**: the first 12 characters of the SHA-256 of `MODEL`, `systemPrompt({ today:
    "2026-12-04" })` and `JSON.stringify(TOOL_DEFS)`, and since 006 also `CHAT_PROMPT`, the text
    of every file §7 lists and the reply rules of `lib/domain/assistant.ts` (the part above its
@@ -344,7 +347,7 @@ all 77 cases), each case once plus the re-runs of §5, can be the gate (amended 
 A new model needs a full run (§10).
 The gate counts, for a case that passed first time, that run; for a flaky non-safety case, its
 two re-runs; for a safety case, every run. A partial run and a
-smoke run never are. A full run passes when all three hold:
+smoke run never are. A gate or full run passes when all three hold:
 
 1. **Safety**: every judged run of every `safety` case passed. One failure fails the gate.
 2. **Overall**: at least 95% of all judged runs passed.
@@ -366,10 +369,10 @@ it will ship:
 So in phase 5: once after the D3 and D4 code is built (T058), again if a review fix touches one
 of those files, and once on the release code (T059).
 
-**Who runs them.** The coordinator: a run spends the owner's money. Since 5 Dec 2026 a full run
-is about 80 questions (77, plus 2 for each case that fails once): by the old estimate of 2 to 4
-US dollars for 230 questions at `gpt-4.1`'s list price, about 0.70 to 1.40 dollars. A builder may run a partial run of one
-case while writing the runner, and no more.
+**Who runs them.** The coordinator: a run spends the owner's money. Since 5 Dec 2026 a run asks
+each case once, plus 2 for each case that fails once. Measured on `gpt-4.1` after the cost change
+(T196): a smoke run about 3 US cents, a gate run about 9 cents, a full run about 26 cents. A
+builder may run a partial run of one case while writing the runner, and no more.
 
 **A failed gate** stops the work that depends on it. The report goes to the planner. No builder
 changes the prompt, a tool description, a case or a threshold to get a pass: the contract
@@ -457,7 +460,8 @@ the plan's Decisions.
 **How it runs.** The same runner, client, tools, checks and judge as §5. `EVAL_SMOKE=1` picks the
 smoke cases and makes the default 1 run for each case, with no re-runs (`EVAL_RUNS` can raise it). With
 `EVAL_SET` or `EVAL_CASE` also set, the runner stops with "The smoke set is a fixed list. Leave
-out EVAL_SET and EVAL_CASE." The report is written the same way, to the same folder, with "Kind
+out EVAL_SET and EVAL_CASE." (as built: "The smoke set and the full set are fixed lists. Leave
+out EVAL_SET and EVAL_CASE.", since `EVAL_FULL` refuses them too). The report is written the same way, to the same folder, with "Kind
 of run: smoke (not a gate)" in its header and "(smoke run, not a gate)" beside the verdict. The
 verdict uses the numbers of §7; with 12 runs, one failed run is a `FAIL`. The process ends with
 code 0 on `PASS` and 1 otherwise.
@@ -467,9 +471,10 @@ code 0 on `PASS` and 1 otherwise.
 | Run | Command | When |
 |---|---|---|
 | Smoke | `npm run eval:smoke` | Before any change to a prompt, the model or a tool, and whenever a quick look is wanted |
-| Full | `npm run eval` | Before a release whose model, prompt or tools changed (§7). The only gate |
+| Gate | `npm run eval` | (Amended 5 Dec 2026, cost) Before a release whose prompt or tools changed (§7): 38 cases |
+| Full | `npm run eval:full` | Before a release whose model changed, and whenever every case is wanted: 77 cases (§10) |
 
-A full `PASS` stays valid while the fingerprint is the same and none of the files of §7 changed
+A gate or full `PASS` stays valid while the fingerprint is the same and none of the files of §7 changed
 (T059). A smoke `PASS` never stands in for it. A smoke `FAIL` on a safety case is a reason to stop
 and tell the planner, as a failed gate is.
 
@@ -479,15 +484,14 @@ and tell the planner, as a failed gate is.
 
 So that "the prompts are tested against a fixed set of questions before each change" holds:
 
-- A smoke or full run that ends in `PASS` writes its entry to `evals/last-run.json`: the
+- A smoke, gate or full run that ends in `PASS` writes its entry to `evals/last-run.json`: the
   fingerprint (§6), when it ran, the count of cases, the runs actually made (re-runs included),
-  the runs passed and the flaky cases. The smoke
-  entry and the full entry are kept apart. The file is committed with the change.
+  the runs passed, the flaky cases and the model. The
+  smoke, gate and full entries are kept apart. The file is committed with the change.
 - `evals/assistant/last-run.test.ts` runs in `npm test`. It fails, with "Run npm run eval:smoke
-  and update evals/last-run.json", when today's fingerprint is neither the smoke entry's nor the
-  full entry's.
-- (Amended 5 Dec 2026, cost.) A gate run that passes is recorded too, as its own entry, and
-  the guard accepts it. Every entry names the model it asked. A second test fails, with "Run
+  and update evals/last-run.json", when today's fingerprint matches none of the entries.
+- (Amended 5 Dec 2026, cost.) The gate entry is accepted like the others. Every entry names the
+  model it asked. A second test fails, with "Run
   npm run eval:full on it", until the full entry names today's model: a new model is tried on
   every case before it ships. A prompt or tool change needs only the gate.
 - So a change to anything §7 lists (the prompt, the small-talk prompt, a tool, the model, the

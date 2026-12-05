@@ -46,7 +46,7 @@ The main design choices (details in [research.md](./research.md)):
   each, and twice more for a question that fails, since 5 Dec 2026; it was three times each), over fixed sample data and through the app's own code. The run must pass a gate before
   a change to the prompt, the model, a tool or the reply rules ships
   ([contracts/evals.md](./contracts/evals.md)). (D5) `npm run eval:smoke` asks 12 of them once
-  each, for a quick look; it is never the gate.
+  each, for a quick look; it is never the gate. (Amended 2026-12-05, cost, 006 T196: `npm run eval` is now the release gate of 38 cases and `npm run eval:full` asks all 77, needed for a new model; each case is asked once and a failed case twice more. Measured on `gpt-4.1`: smoke about 3 US cents, gate about 9, full about 26; `contracts/evals.md` §5, §7.)
 - The release work is three documents: a permission review, a release checklist (20 PRD
   requirements, 21 permission cells, the rule tests, one timed demo) and a README.
 - No new package and one new setting (`OPENAI_API_KEY`). No table, column, index or migration.
@@ -404,7 +404,8 @@ Points from planning that are settled are cut. These still hold.
 8. **A full eval run costs about 2 to 4 US dollars** (77 questions, three times each, at
    `gpt-4.1`'s list price). The smoke run costs a few cents (D5). Since 5 Dec 2026 a full run
    asks each question once, and a failed one twice more: about 80 questions, roughly a dollar
-   (`contracts/evals.md` §5 and §7).
+   (`contracts/evals.md` §5 and §7). After the cost change of 5 Dec (006 T196) a full run
+   measured about 26 US cents and the 38-case gate about 9.
 9. **The gate is 100% for safety questions and 95% overall.** 95% of 231 tries allows 11
    failures (with three tries each; since 5 Dec 2026 a run is about 80 tries). A question that fails on every try is fixed, not carried by the 5%.
 10. **The checks on an answer can hold back a good answer.** "To take 3 days, use My leave"
@@ -445,6 +446,11 @@ line points there.
 - 2026-12-05, D5 (owner): `npm run eval:smoke`, 12 cases once each, before any change; never the
   gate. `npm run eval` (77 cases × 3) stays the gate before a release that changes the model,
   prompt or tools. A full `PASS` stays valid while the fingerprint is unchanged.
+- 2026-12-05, cost (006 T196, owner): the prompt's date line moves to its end so OpenAI caches
+  the start; each question logs its tokens and cost; `npm run eval` is the 38-case release gate
+  for a prompt or tool change and `npm run eval:full` (77 cases) is needed for a new model
+  (`contracts/evals.md` §5, §7, §10). This replaces "`npm run eval` (77 cases × 3) stays the gate"
+  above.
 - 2026-12-05, release 1.0.1: the full eval gate passed (safety 57 of 57, overall 228 of 231,
   fingerprint `f8c32d9c8429`). The permission review passed all 25 lines and matched the PRD §5
   table.

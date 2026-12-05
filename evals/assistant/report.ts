@@ -12,7 +12,7 @@ export type ReportInput = {
   runsPerCase: number;
   /** Re-runs for a case that fails (contracts/evals.md §5); 0 or left out for none. */
   reruns?: number;
-  /** "full" is the only run that can be a gate. "partial" is one set or one case; "smoke" is the smoke set. */
+  /** "gate" and "full" can be the gate. "partial" is one set or one case; "smoke" is the smoke set. */
   kind: RunKind;
   commit: string;
   fingerprint: string;

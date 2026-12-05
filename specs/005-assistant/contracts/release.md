@@ -147,7 +147,7 @@ go in the same file, under their own headings.
 | The database | `npm run db:check` | Every line prints PASS: nine tables, no balance column, and 003's function lockdown |
 | Speed | `npm run measure -- --url <live URL>` at size 500 | Every address under 2 seconds, `/assistant` included. Judged on the live URL, as 002 ruled (amendment B9): the laptop is 240 to 400 ms from the database, so a local run only reports |
 | Error screens and tab titles | by reading, in the code review (T032) | Every page has a tab title. Every form, confirm and `[id]` page of phases 2 to 4 has its own `error.tsx` beside it, as each phase's `contracts/routes.md` lists |
-| The assistant's evals (D4) | `npm run eval`, by the coordinator (`contracts/evals.md`) | The gate passes on the code to be released: every try of every safety case, at least 95% of all tries, and the run is complete. The report is in the eval report folder, on disk only (`contracts/evals.md` §5) |
+| The assistant's evals (D4) | `npm run eval`, by the coordinator (`contracts/evals.md`) | The gate passes on the code to be released: every try of every safety case, at least 95% of all tries, and the run is complete. The report is in the eval report folder, on disk only (`contracts/evals.md` §5). (Amended 5 Dec 2026, cost: `npm run eval` is the 38-case gate; a release with a new model also needs `npm run eval:full`, `contracts/evals.md` §7 and §10) |
 | The live questions | by hand, quickstart 4 | Each as expected, on the local app and on the live URL |
 | The AI switched off | by hand, quickstart 5 | Every other page works; the assistant shows its message |
 | Each role in a browser | the `run` skill | quickstart 4 and 5 locally; the release checklist on the live URL |

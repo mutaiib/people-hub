@@ -7,7 +7,7 @@ import { judgeRun, type EvalCase, type RunRecord, type Shown, type ToolCallRecor
 import type { RunKind } from "./report";
 
 // How a run asks its cases (contracts/evals.md §5; cheaper runs, owner, 5 Dec 2026). One question
-// is asked and judged the way the app does it (askOnce). A full or partial run asks each case once;
+// is asked and judged the way the app does it (askOnce). A gate, full or partial run asks each case once;
 // a case that fails is asked twice more and passes only if both pass ("flaky"). Tested with a fake
 // client in runner.test.ts, so none of this needs the AI.
 

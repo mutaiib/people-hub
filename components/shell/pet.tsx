@@ -40,7 +40,7 @@ const POSITION_KEY = PET_POS_KEY;
 const DRAG_PX = 6;
 /** A single click waits this long for a second one (a double click sends the pet home). */
 const DOUBLE_MS = 220;
-/** An idle yawn or sneeze comes every 8 to 15 seconds. */
+/** An idle yawn or sneeze comes every 10 to 18 seconds. */
 const IDLE_MIN_MS = 10_000;
 const IDLE_MAX_MS = 18_000;
 /** From this hour the blinks are slower and sleepier; before this one, a morning stretch. */

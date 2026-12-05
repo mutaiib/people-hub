@@ -13,8 +13,13 @@ Words in `<angle brackets>` are filled in.
 | `/assistant` | HR assistant (replaces the placeholder) | Any signed-in person | `authorize('section.view', assistant)` |
 
 - The guard refuses → "You don't have access to this" (`<NoAccess />`).
-- The menu entry doesn't change. Its phase text in `SECTIONS` stays but is no longer shown.
-- The page reads no data. It renders `<AskPanel />` and nothing else under the heading.
+- (Amended 5 Dec 2026, 006.) The menu lists "HR assistant" only when Biscuit is set to Off on this
+  device (My profile, This device). Otherwise Biscuit, the pet on every page, opens the same chat
+  in a bubble.
+- The page reads no data, with one exception from 006: the new hire's "Read the leave policy" task
+  opens `/assistant?topic=leave_policy`, which shows the policy above the chat, read with the
+  `assistant.read_policy` grant. Otherwise it renders `<AskPanel />` and nothing else under the
+  heading.
 
 ## Browser tab title
 
@@ -29,7 +34,7 @@ Next.js shows the nearest `error.tsx` above a page (002 T068).
 
 | Address | Its `error.tsx` | Text |
 |---|---|---|
-| `/assistant` | its own, `app/(app)/assistant/error.tsx` | "We can't load the HR assistant." |
+| `/assistant` | its own, `app/(app)/assistant/error.tsx` | "We can't load Biscuit." (006; it was "We can't load the HR assistant.") |
 
 - It is a `"use client"` file in the shape of `app/(app)/my-leave/error.tsx`. Its props are
   `error` and `retry`. "Try again" is `COMMON_TEXT.tryAgain` from `components/people/text.ts`.
@@ -41,32 +46,28 @@ Next.js shows the nearest `error.tsx` above a page (002 T068).
 
 ## HR assistant: `/assistant`
 
-Module 006 changed this screen. A suggested question is sent at once, and the question shows
-while the answer is worked out (006 spec, Story 11, check 7). Links to Apply for leave and My
-leave show under a balance or leave answer, outside its text (Story 10, check 12). Some words
-changed too, such as "Try asking" for "Examples". `components/assistant/text.ts` holds the
-current words. The fixed replies, messages and rules below still hold.
+Module 006 changed this screen, and these are its words as built (amended 5 Dec 2026). The same
+chat opens in Biscuit's bubble on every page; the bubble's differences are noted.
 
 - Heading 1: "HR assistant"
-- Intro, under the heading: "Ask about your leave balances, company holidays and the leave
-  policy."
-- Second line, in the secondary text style: "It can only see your own balances, and it can't
-  change anything. Each question is answered on its own, so ask the whole question each time."
-- The form:
-  - Label of the box: "Your question"
-  - Hint under the box: "Up to 500 characters."
-  - Button: "Ask"
-  - The box is a text area of 3 rows with `maxLength` 500. Enter adds a line; the button sends.
-- Under the form, the heading 2 "Examples" and three buttons, each of which puts its text in the
-  box and moves focus to the box. It does not send.
+- One line under the heading, in the secondary text style: "Biscuit answers from your leave,
+  holidays and the leave policy. It sees only your own data."
+- The chat, as Astryx chat parts (`ChatLayout`, `ChatComposer`):
+  - The box's label: "Your question". Its placeholder: "Your question" on the page, "Ask Biscuit
+    about your leave…" in the bubble. Up to 500 characters; it grows to 4 lines. Enter sends;
+    Shift+Enter starts a new line.
+  - The send button is an arrow. It is off while a reply is on its way and when no questions are
+    left.
+  - Under the box, a quiet line with the questions left (below). Its height is kept from the start.
+- Before the first question: the bubble's hello ("Hi <first name>! What would you like to know?"),
+  the line "Try asking" and three buttons. A tap sends that question at once.
   1. "How many sick days do I have left?"
   2. "Is 26 January a holiday?"
   3. "Do unused days carry over to next year?"
-- Above the form, once there is at least one question: the heading 2 "This visit" and the list
-  of questions and replies, oldest first. Each item shows:
-  - "You asked:" and the question, as text.
-  - The reply, as text, with line breaks kept.
-  - For an answer: the source line under it, in the secondary text style.
+- Each question shows at once as the person's message. The reply shows under it as Biscuit's,
+  with the source line under an answer, then any questions to tap and any links to Apply for leave
+  or My leave (006 Story 10 check 12), outside the reply's text. In the bubble, an answer fades in
+  word by word and each message shows its time on the 24-hour clock on hover.
 - The list is a region with `aria-live="polite"`, so a new reply is read out.
 - The list lives in the page's memory only. Leaving, reloading or switching user clears it.
 
@@ -143,12 +144,12 @@ A quiet line under the box, its height kept from the start so nothing moves when
 
 | State | What shows |
 |---|---|
-| Loading the page | A skeleton in the shape of the heading, the two lines and the form |
-| Empty (no question yet) | The intro, the second line, the form and the examples. No "This visit" heading |
-| Waiting for a reply | "Looking that up…" under the form (`role="status"`). The button is disabled and reads "Asking…". The box stays readable |
+| Loading the page | A skeleton in the shape of the page |
+| Empty (no question yet) | The line under the heading, "Try asking" and the three questions |
+| Waiting for a reply | The question as the person's message, then Biscuit's message "Looking that up…" with three dots (`role="status"`). The box and the send button are off |
 | The reply takes longer than 30 seconds in the browser | The `unavailable` message and "Try again" |
 | The action fails or the connection drops | The `unavailable` message and "Try again" |
-| The page itself fails | "We can't load the HR assistant." and a button "Try again" (`error.tsx`) |
+| The page itself fails | "We can't load Biscuit." and a button "Try again" (`error.tsx`) |
 
 ## Action
 
@@ -156,7 +157,8 @@ A quiet line under the box, its height kept from the start so nothing moves when
 
 | Action | From | Guard calls | Calls | Returns |
 |---|---|---|---|---|
-| `askAction(question)` | `/assistant` | `authorize('assistant.ask', none)`; then `authorize('assistant.read_policy', none)`, `authorize('assistant.read_holidays', none)`, `employeeTarget(user.id)`, `authorize('leave.view', target)` | `checkQuestion`, `getAssistantClient`, `questionLimiter.tryTake`, `makeToolRunner`, `runAssistant`, `buildReply` | An `AskResult` (`contracts/assistant.md` §9) |
+| `askAction(question)` | `/assistant` | `authorize('assistant.ask', none)`; then `authorize('assistant.read_policy', none)`, `authorize('assistant.read_holidays', none)`, `employeeTarget(user.id)`, `authorize('leave.view', target)` | `checkQuestion`, `smallTalk` (help and small talk, `contracts/assistant.md` §9a and §9b), `getAssistantClient`, `questionLimiter.tryTake`, `makeToolRunner`, `runAssistant`, `decideReply` (D4) | An `AskResult` (`contracts/assistant.md` §9) |
+| `questionsLeftAction()` (006) | the chat, when it opens | `authorize('assistant.ask', none)` | `questionLimiter.remaining`, `freesAt` | The questions left, or null (`contracts/assistant.md` §9c) |
 
 - The action takes the question and nothing else. It takes no person, no year and no history.
 - It never redirects and never calls `revalidatePath`. It changes nothing.
@@ -167,10 +169,11 @@ A quiet line under the box, its height kept from the start so nothing moves when
 ## Text file
 
 `components/assistant/text.ts` (no `"use client"`, no imports from `lib/data`, `lib/auth` or
-`lib/assistant`) exports every string above: the heading, the two lines, the label, the hint, the
-button texts, the three examples, "This visit", "You asked:", "Looking that up…", "Asking…",
+`lib/assistant`) exports every string above: `ASSISTANT_TEXT` (the heading, the line, the label,
+the placeholders, "Try asking", "Looking that up…", the error line, and Biscuit's and This
+device's words), the three examples, the help reply and its questions, `questionsLeftText`,
 `sourceName(key)`, `sourceLine(sources)`, `fixedReplyText(key, role)`, `questionErrorText(error)`,
-`limitedText`, `unavailableText`, `outOfCreditsText`, "Try again", and the `error.tsx` line. "Try again" is not
+`limitedText`, `unavailableText`, `outOfCreditsText`, the next-step links and "Try again". "Try again" is not
 typed again: it is `COMMON_TEXT.tryAgain` from `components/people/text.ts`, re-exported. The
 page's own "You don't have access to this" is `<NoAccess />`, as on every page. Its test checks
 `sourceLine` for one, two and three sources, `fixedReplyText` for every key and role, and that
