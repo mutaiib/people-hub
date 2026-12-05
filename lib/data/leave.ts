@@ -22,7 +22,13 @@ import { alsoOffFor, narrowApprovalList, type ApprovalView, type TeamLeave } fro
 import { countWorkingDays, yearOf } from "@/lib/domain/leave-days";
 import { decideEndEarly, type EndEarlyOutcome } from "@/lib/domain/leave-corrections";
 import type { LeaveMessageKey } from "@/lib/domain/leave-input";
-import type { HolidayRow, LeaveTypeRow } from "@/lib/domain/leave-settings";
+import {
+  decideRestoreHoliday,
+  type HolidayInput,
+  type HolidayRemoval,
+  type HolidayRow,
+  type LeaveTypeRow,
+} from "@/lib/domain/leave-settings";
 import { UUID_PATTERN } from "@/lib/domain/sign-in";
 import type { LeaveRequestStatus } from "@/lib/types";
 
@@ -400,6 +406,8 @@ type RequestSummary = {
   halfDay: boolean;
   reason: string | null;
   status: LeaveRequestStatus;
+  /** HR recorded it (it has a `leave.record` log row): its approval is never undone (LV-6). */
+  recorded: boolean;
   workingDays: number;
 };
 
@@ -436,7 +444,12 @@ const loadRequestSummary = cache(async (id: string): Promise<RequestSummary | nu
         r.end_date::text as "endDate",
         r.half_day as "halfDay",
         r.reason,
-        r.status
+        r.status,
+        exists (
+          select 1
+          from activity_log a
+          where a.action = 'leave.record' and a.entity_type = 'leave_request' and a.entity_id = r.id::text
+        ) as recorded
       from leave_requests r
       join employees e on e.id = r.employee_id
       join leave_types t on t.id = r.leave_type_id
@@ -576,6 +589,28 @@ const loadHoliday = cache(async (id: string): Promise<HolidayRow | null> => {
   `;
   return rows[0] ?? null;
 });
+
+/**
+ * The holiday the signed-in HR user removed on `holidayDate`, if Undo may still add it back (006
+ * spec R-2): their newest `holiday.delete` log row for that date, through decideRestoreHoliday.
+ * The notice offers Undo only when this is not null; restoreHoliday reads the row again, under the
+ * lock, before it adds anything. The same read as restoreHoliday's in leave-settings-changes.ts.
+ */
+export async function getHolidayRemoval(grant: Grant, holidayDate: string, now: string): Promise<HolidayInput | null> {
+  assertGrant(grant, "leave.configure");
+  const rows = await sql<HolidayRemoval[]>`
+    select
+      actor_id as "actorId",
+      to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "at",
+      before
+    from activity_log
+    where action = 'holiday.delete' and entity_type = 'holiday'
+      and actor_id = ${grant.user.id} and before ->> 'holiday_date' = ${holidayDate}
+    order by created_at desc, id desc
+    limit 1
+  `;
+  return decideRestoreHoliday(rows[0] ?? null, { actorId: grant.user.id, holidayDate, now });
+}
 
 /** One report's next leave on My team. */
 export type NextLeave = { employeeId: string; startDate: string; endDate: string; halfDay: boolean };

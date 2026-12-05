@@ -183,6 +183,21 @@ async function loadRequest(tx: WriteTx, requestId: string): Promise<RequestRow |
 type Requester = { status: EmployeeStatus; fullName: string };
 
 /**
+ * Did HR record this request (006 Story 10 check 6; LV-6)? Recorded leave is the request with a
+ * `leave.record` log row: there is no column for it, and that row is written in the same
+ * transaction as the insert.
+ */
+async function wasRecorded(tx: WriteTx, requestId: string): Promise<boolean> {
+  const rows = await tx<{ recorded: number }[]>`
+    select 1 as recorded
+    from activity_log
+    where action = 'leave.record' and entity_type = 'leave_request' and entity_id = ${requestId}
+    limit 1
+  `;
+  return rows.length > 0;
+}
+
+/**
  * The requester's status and full name, or null when there is no such person. Not exported:
  * callers pass the employee id of the request they loaded.
  */
@@ -370,6 +385,7 @@ export async function cancelLeave(grant: Grant, today: string): Promise<LeaveCha
  * task T071). The request is the grant's target. `today` is the company's date, from the caller.
  * The lock, the request, one update back to waiting and one `leave.undo_approve` log row, together
  * or not at all. The update holds only while the request is still approved by this same person.
+ * Leave HR recorded is never undone: whether it was recorded is read in the same transaction.
  * No balance check is needed: the days move from used back to pending, so nothing more is held.
  */
 export async function undoApproval(grant: Grant, today: string): Promise<LeaveChangeResult> {
@@ -378,8 +394,9 @@ export async function undoApproval(grant: Grant, today: string): Promise<LeaveCh
   return saveChange<LeaveChangeResult>(grant, async (tx) => {
     await lockLeave(tx);
     const request = await loadRequest(tx, requestId);
+    const recorded = await wasRecorded(tx, requestId);
 
-    const decision = decideUndoApprove(request, { deciderId: grant.user.id, today });
+    const decision = decideUndoApprove(request, { deciderId: grant.user.id, today, recorded });
     if (!decision.ok) return { outcome: "refused", result: decision };
     if (request === null || decision.set.status === undefined) {
       throw new Error("decideUndoApprove accepted a request that is not there, or set no status.");

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authorize } from "@/lib/auth/guard";
-import { getEndEarlyPreview, listPendingForApprover, listTeamNextLeave } from "@/lib/data/leave";
+import { getEndEarlyPreview, getHolidayRemoval, listPendingForApprover, listTeamNextLeave } from "@/lib/data/leave";
 import { employeeTarget, leaveRequestTarget } from "@/lib/auth/guard";
 import type { CurrentUser } from "@/lib/types";
 
@@ -274,5 +274,40 @@ describe("getEndEarlyPreview", () => {
     const preview = await getEndEarlyPreview(grant, "2026-12-04");
 
     expect(preview?.result).toEqual({ ok: false, formError: "end_leave_over" });
+  });
+});
+
+// getHolidayRemoval(grant, holidayDate, now): whether the Leave settings notice offers Undo after a
+// holiday was removed (006 spec R-2). Only the signed-in HR user's own recent `holiday.delete` row
+// for that date counts; the address gives only the date.
+describe("getHolidayRemoval", () => {
+  const NOW = "2026-12-04T10:00:00.000Z";
+
+  async function configureGrant() {
+    mocks.readSessionEmployeeId.mockResolvedValue(PRIYA_ID);
+    mocks.getSessionUser.mockResolvedValue(priya);
+    const result = await authorize("leave.configure", { kind: "none" });
+    if (!result.ok) throw new Error("Priya should be allowed leave.configure");
+    return result.grant;
+  }
+
+  it("reads Priya's own removal of that date and gives back its date and name", async () => {
+    const grant = await configureGrant();
+    fake.queueRows("from activity_log", [
+      { actorId: PRIYA_ID, at: "2026-12-04T09:59:00.000Z", before: { holiday_date: "2026-12-25", name: "Christmas Day" } },
+    ]);
+
+    await expect(getHolidayRemoval(grant, "2026-12-25", NOW)).resolves.toEqual({
+      holidayDate: "2026-12-25",
+      name: "Christmas Day",
+    });
+    const [read] = fake.queriesWith("from activity_log");
+    expect(read.text).toContain("action = 'holiday.delete'");
+    expect(read.values).toEqual([PRIYA_ID, "2026-12-25"]);
+  });
+
+  it("no removal of hers for that date (a hand-made address) → null, so no Undo", async () => {
+    const grant = await configureGrant();
+    await expect(getHolidayRemoval(grant, "2026-12-25", NOW)).resolves.toBeNull();
   });
 });

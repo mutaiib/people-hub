@@ -14,6 +14,7 @@ import {
   editHoliday,
   editLeaveType,
   removeHoliday,
+  restoreHoliday,
   setAllocationForEveryone,
 } from "@/lib/data/leave-settings-changes";
 import { isCalendarDate, todayInZone } from "@/lib/domain/dates";
@@ -168,22 +169,23 @@ export async function removeHolidayAction(holidayId: string, _previous: RemoveHo
   if (!result.ok) return { formError: result.formError };
 
   revalidatePath("/", "layout");
-  // The removed name and date go with the notice, so it can offer Undo (006 spec R-2).
-  const removed = `&name=${encodeURIComponent(holiday.name)}&date=${holiday.holidayDate}`;
-  redirect(`${holidaysAddress(holiday.holidayDate, "holiday_removed")}${removed}`);
+  // The removed date goes with the notice, so the page can look up the removal and offer Undo
+  // (006 spec R-2). The name is not sent: Undo takes it from the removal's log row.
+  redirect(`${holidaysAddress(holiday.holidayDate, "holiday_removed")}&date=${holiday.holidayDate}`);
 }
 
 /**
- * Undo after removing a holiday (006 spec R-2, Story 2 check 3): the same add as "Add holiday",
- * through the guard and addHoliday (which writes its own log row), with the removed name and date.
+ * Undo after removing a holiday (006 spec R-2, Story 2 check 3), through the guard and
+ * restoreHoliday. Only the posted date is read: restoreHoliday adds back the holiday this person
+ * removed on that date, as its log row holds it, and refuses when there is no such recent removal.
  */
 export async function undoRemoveHolidayAction(formData: FormData): Promise<void> {
   const gate = await authorize("leave.configure", { kind: "none" });
   if (!gate.ok) return redirect("/leave-settings?notice=holiday_restore_refused");
-  const values = readFields(formData, HOLIDAY_FIELDS);
-  const result = await addHoliday(gate.grant, values, companyToday());
-  // A refused add may hold a date that is not real: then the page shows this year.
-  const date = values.holidayDate ?? "";
+  const { holidayDate } = readFields(formData, ["holidayDate"]);
+  const date = holidayDate?.trim() ?? "";
+  const result = await restoreHoliday(gate.grant, date, companyToday(), new Date().toISOString());
+  // A refused undo may hold a date that is not real: then the page shows this year.
   const address = isCalendarDate(date) ? `${holidaysAddress(date)}&` : "/leave-settings?";
   if (!result.ok) return redirect(`${address}notice=holiday_restore_refused`);
 

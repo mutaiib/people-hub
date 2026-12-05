@@ -86,6 +86,7 @@ const HOLIDAYS_READ = "from holidays";
 const REQUEST_UPDATE = "update leave_requests";
 const REQUEST_INSERT = "insert into leave_requests";
 const LOG_INSERT = "insert into activity_log";
+const RECORD_LOG_READ = "from activity_log";
 
 function storedRequest(overrides: Record<string, unknown> = {}) {
   return {
@@ -161,11 +162,12 @@ describe("undoApproval: one transaction", () => {
 
     expect(result).toEqual({ ok: true, requestId: REQUEST_ID });
     const order = fake.queries.map((q) => q.text);
-    expect(order).toHaveLength(4);
+    expect(order).toHaveLength(5);
     expect(order[0]).toContain(LOCK);
     expect(order[1]).toContain(REQUESTS_READ);
-    expect(order[2]).toContain(REQUEST_UPDATE);
-    expect(order[3]).toContain(LOG_INSERT);
+    expect(order[2]).toContain(RECORD_LOG_READ);
+    expect(order[3]).toContain(REQUEST_UPDATE);
+    expect(order[4]).toContain(LOG_INSERT);
 
     const [update] = fake.queriesWith(REQUEST_UPDATE);
     expect(update.text).toBe(
@@ -199,6 +201,31 @@ describe("undoApproval: one transaction", () => {
     const result = await undoApproval(grant, TODAY);
 
     expect(result).toMatchObject({ ok: false, formError });
+    expect(writes()).toEqual([]);
+    expect(fake.transactions[0].state).toBe("rolled_back");
+  });
+
+  it("asks, in the same transaction, whether HR recorded this request (its leave.record log row)", async () => {
+    const grant = await requestGrant(arjun, "leave.undo_approve");
+    fake.queueRows(REQUESTS_READ, [storedRequest()]);
+
+    await undoApproval(grant, TODAY);
+
+    const [read] = fake.queriesWith(RECORD_LOG_READ);
+    expect(read.text).toContain("action = 'leave.record'");
+    expect(read.text).toContain("entity_type = 'leave_request'");
+    expect(read.values).toEqual([REQUEST_ID]);
+    expect(read.handle).toBe(fake.transactions[0].handle);
+  });
+
+  it("refused when HR recorded the leave, even for the HR user who recorded it: nothing written, rolled back", async () => {
+    const grant = await requestGrant(priya, "leave.undo_approve");
+    fake.queueRows(REQUESTS_READ, [storedRequest({ decidedBy: PRIYA_ID })]);
+    fake.queueRows(RECORD_LOG_READ, [{ recorded: 1 }]);
+
+    const result = await undoApproval(grant, TODAY);
+
+    expect(result).toMatchObject({ ok: false, formError: "undo_recorded_leave" });
     expect(writes()).toEqual([]);
     expect(fake.transactions[0].state).toBe("rolled_back");
   });

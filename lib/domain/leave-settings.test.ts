@@ -8,7 +8,9 @@ import {
   decideEditHoliday,
   decideEditLeaveType,
   decideRemoveHoliday,
+  decideRestoreHoliday,
   decideSetAllocation,
+  HOLIDAY_UNDO_MINUTES,
   makeCode,
   type HolidayRow,
   type LeaveTypeRow,
@@ -891,5 +893,52 @@ describe("decideRemoveHoliday", () => {
         after: null,
       },
     });
+  });
+});
+
+// Undo after removing a holiday (006 spec R-2). What comes back is read from the person's own
+// `holiday.delete` log row, never from the address: a hand-made address restores nothing.
+describe("decideRestoreHoliday", () => {
+  const NOW = "2026-12-04T10:00:00.000Z";
+  const ctx = { actorId: "priya", holidayDate: "2026-12-25", now: NOW };
+  const removal = {
+    actorId: "priya",
+    at: "2026-12-04T09:55:00.000Z",
+    before: { holiday_date: "2026-12-25", name: "Christmas Day" },
+  };
+
+  it("gives back the date and name from the log row", () => {
+    expect(decideRestoreHoliday(removal, ctx)).toEqual({ holidayDate: "2026-12-25", name: "Christmas Day" });
+  });
+
+  it("no log row → nothing to restore", () => {
+    expect(decideRestoreHoliday(null, ctx)).toBeNull();
+  });
+
+  it("someone else's removal → nothing to restore", () => {
+    expect(decideRestoreHoliday({ ...removal, actorId: "arjun" }, ctx)).toBeNull();
+  });
+
+  it("a removal of another date → nothing to restore", () => {
+    expect(decideRestoreHoliday(removal, { ...ctx, holidayDate: "2027-01-26" })).toBeNull();
+  });
+
+  it(`works up to ${HOLIDAY_UNDO_MINUTES} minutes after the removal, not after`, () => {
+    const minutesAgo = (m: number) => new Date(Date.parse(NOW) - m * 60_000).toISOString();
+    expect(decideRestoreHoliday({ ...removal, at: minutesAgo(HOLIDAY_UNDO_MINUTES) }, ctx)).not.toBeNull();
+    expect(decideRestoreHoliday({ ...removal, at: minutesAgo(HOLIDAY_UNDO_MINUTES + 1) }, ctx)).toBeNull();
+  });
+
+  it.each([
+    ["no before", null],
+    ["no name", { holiday_date: "2026-12-25" }],
+    ["a blank name", { holiday_date: "2026-12-25", name: " " }],
+    ["a name that is not text", { holiday_date: "2026-12-25", name: 7 }],
+  ])("a log row with %s → nothing to restore", (_name, before) => {
+    expect(decideRestoreHoliday({ ...removal, before }, ctx)).toBeNull();
+  });
+
+  it("a time that cannot be read → nothing to restore", () => {
+    expect(decideRestoreHoliday({ ...removal, at: "soon" }, ctx)).toBeNull();
   });
 });

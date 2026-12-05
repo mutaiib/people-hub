@@ -29,17 +29,20 @@ function firstWord(fullName: string): string {
  * wins:
  * 1. no such request: not_found;
  * 2. not approved now: not_approved;
- * 3. approved by someone else (HR too), or by nobody recorded: not_your_approval;
- * 4. the leave has started (`today` on or after the start): undo_leave_started.
+ * 3. HR recorded it (`ctx.recorded`, LV-6): undo_recorded_leave. Recorded leave is saved approved
+ *    with HR as the decider, and undoing it would make a waiting request the person never sent;
+ * 4. approved by someone else (HR too), or by nobody recorded: not_your_approval;
+ * 5. the leave has started (`today` on or after the start): undo_leave_started.
  * Any approval note (T078) goes with the approval. The `leave.undo_approve` log holds `status`,
  * `decided_by`, `decided_at` and `decision_comment`, before and after.
  */
 export function decideUndoApprove(
   request: RequestRow | null,
-  ctx: { deciderId: string; today: string },
+  ctx: { deciderId: string; today: string; recorded: boolean },
 ): LeaveRefusal | { ok: true; set: Partial<RequestRow>; log: LogEntry } {
   if (request === null) return { ok: false, fieldErrors: {}, formError: "not_found" };
   if (request.status !== "approved") return { ok: false, fieldErrors: {}, formError: "not_approved" };
+  if (ctx.recorded) return { ok: false, fieldErrors: {}, formError: "undo_recorded_leave" };
   if (request.decidedBy === null || request.decidedBy !== ctx.deciderId) {
     return { ok: false, fieldErrors: {}, formError: "not_your_approval" };
   }

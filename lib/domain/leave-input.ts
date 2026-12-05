@@ -36,6 +36,7 @@ export type LeaveMessageKey =
   | "not_approved"
   | "not_your_approval"
   | "undo_leave_started"
+  | "undo_recorded_leave"
   | "record_reason_required"
   | "record_overlap"
   | "record_over_balance"
