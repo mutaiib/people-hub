@@ -4,8 +4,9 @@
 // can post to, so it asks the guard itself. Who is asking comes only from the guard, never from
 // the question. It redirects nowhere, revalidates nothing and writes nothing.
 
-import { questionErrorText, fixedReplyText, limitedText, sourceLine } from "@/components/assistant/text";
+import { questionErrorText, fixedReplyText, limitedText, outOfCreditsText, sourceLine } from "@/components/assistant/text";
 import { getAssistantClient } from "@/lib/assistant/client";
+import { creditsMemory, watchCredits } from "@/lib/assistant/credits";
 import { questionLimiter } from "@/lib/assistant/limit";
 import { runAssistant } from "@/lib/assistant/run";
 import { makeToolRunner } from "@/lib/assistant/tools";
@@ -15,6 +16,9 @@ import { listEmployeeNames } from "@/lib/data/assistant";
 import { chatLimiter, smallTalkChat, TIRED_REPLY } from "@/lib/assistant/chat";
 import { checkQuestion, decideReply, nextSteps, smallTalk, smallTalkReply, type AskResult } from "@/lib/domain/assistant";
 import { todayInZone } from "@/lib/domain/dates";
+
+/** The AI account has run out of credits (owner, 5 Dec 2026; contracts/assistant.md §9b). */
+const OUT_OF_CREDITS = { status: "out_of_credits", text: outOfCreditsText, next: ["my_leave"] } as const satisfies AskResult;
 
 /** One question from the signed-in person, answered only from their own sources. */
 export async function askAction(question: string): Promise<AskResult> {
@@ -38,16 +42,23 @@ export async function askAction(question: string): Promise<AskResult> {
     const fallback = { status: "fixed" as const, text: smallTalkReply(talk, firstName) };
     const chatClient = getAssistantClient();
     if (chatClient === null) return fallback;
+    // Out of credits a moment ago: the friendly fixed line at once, without the AI (owner, 5 Dec 2026).
+    if (creditsMemory.isOut(Date.now())) return fallback;
     if (!chatLimiter.tryTake(gate.user.id, Date.now())) return { status: "fixed", text: TIRED_REPLY, isTired: true };
     const ownName = gate.user.fullName.trim().toLowerCase();
     const otherNames = (await listEmployeeNames(gate.grant)).filter((name) => name.trim().toLowerCase() !== ownName);
-    const line = await smallTalkChat(chatClient, checked.question, firstName, otherNames);
+    const watched = watchCredits(chatClient);
+    const line = await smallTalkChat(watched.client, checked.question, firstName, otherNames);
+    if (watched.ranOut()) noteOutOfCredits();
     return line === null ? fallback : { status: "fixed", text: line };
   }
 
   // 3. No key, no client: the rest of PeopleHub still works.
   const client = getAssistantClient();
   if (client === null) return { status: "unavailable" };
+
+  // 3b. Out of credits a moment ago: say so at once, without the AI or the hourly count.
+  if (creditsMemory.isOut(Date.now())) return OUT_OF_CREDITS;
 
   // 4. Twenty questions an hour for each person.
   if (!questionLimiter.tryTake(gate.user.id, Date.now())) return { status: "limited", text: limitedText };
@@ -67,8 +78,9 @@ export async function askAction(question: string): Promise<AskResult> {
   try {
     const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
     const runTool = makeToolRunner({ policy: policy.grant, holidays: holidays.grant, balances: balances.grant }, today);
+    const watched = watchCredits(client);
     const result = await runAssistant({
-      client,
+      client: watched.client,
       runTool,
       question: checked.question,
       today,
@@ -76,6 +88,10 @@ export async function askAction(question: string): Promise<AskResult> {
       sleep: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
       random: Math.random,
     });
+    if (watched.ranOut()) {
+      noteOutOfCredits();
+      return OUT_OF_CREDITS;
+    }
     if (result.outcome === "unavailable") return { status: "unavailable" };
 
     // 9. (D4) The checks on the answer. The names are read only for an answer with a source, after
@@ -108,4 +124,10 @@ export async function askAction(question: string): Promise<AskResult> {
     console.error("assistant unavailable:", "error");
     return { status: "unavailable" };
   }
+}
+
+/** Remembers it for five minutes, with one log line that names nothing else. */
+function noteOutOfCredits(): void {
+  creditsMemory.noteOut(Date.now());
+  console.error("assistant out of credits");
 }

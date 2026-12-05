@@ -135,6 +135,11 @@ export function AskPanel({
         add({ reply: result.text });
         startAgain();
         break;
+      case "out_of_credits":
+        // Biscuit has run out of credits (owner, 5 Dec 2026): its reply, and it looks sad (pet.tsx).
+        add({ reply: result.text, next: result.next });
+        startAgain();
+        break;
       case "invalid":
         setQuestion(checked.question);
         setBoxError(result.text);
