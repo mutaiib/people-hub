@@ -210,6 +210,30 @@ earlier the same day.
     Every picture also says its facts in words for screen readers, uses a word or icon besides
     colour, and follows the `dataviz` skill. Cards with nothing to show stay hidden (owner, 14:20).
     These are fixed views of this week and one's own leave, not a team calendar (PRD "After the MVP").
+17. Given the leave form, when the days asked for are more than the days left, then Send is off and
+    the message says how many days are left (the server already refuses it). (LV-2; owner, 5 Dec 2026)
+18. Given a small action (reject, approve with note, cancel a request, end leave early, remove a
+    holiday, edit my contact details), when someone starts it, then it opens in a dialog over the
+    page they are on, and closing it leaves them where they were. Its page address still works.
+    Exit and Add employee stay full pages. (Story 2 check 4; owner, 5 Dec 2026)
+19. Given HR's Home, then it no longer shows headcount by department; People keeps the department
+    counts as its filter. (DA-1; owner, 5 Dec 2026)
+20. Given the sample data, when anyone tries the demo, then no Home card, list or strip is empty for
+    the sample people: leave overlaps this week, several people are off on one day, every approver
+    (HR's own team too) has requests waiting, new hires are at different stages, and the Activity
+    log has history. Reset demo data restores this set. (§5 sign-in; owner, 5 Dec 2026)
+21. Given a "See all" link on a card, then it is an arrow icon (↗) with a spoken label that names
+    where it goes, and a 24 px target. (owner, 5 Dec 2026)
+22. Given a manager or HR on Home, then a month view shows who is off each day of their team, and a
+    day with more people than fit shows "+N more". It shows only leave the viewer may already see.
+    It is a view on Home, not a calendar section. (DA-1; owner, 5 Dec 2026)
+23. Given any card, row or list, then it has room around it: more padding and space between items,
+    set once in the shared parts. (§6; owner, 5 Dec 2026: "roomier and cozy")
+24. Given My leave, then it opens on the year strip, then balances as meters, then requests grouped
+    as coming, waiting and past. (LV-1; owner, 5 Dec 2026)
+25. Given any screen text, then it passes a `better-writing` review. (§6)
+26. Given the sign-in page, then its picture band is short with soft grain, and one click on a person's
+    card signs in as them. (§5 sign-in; owner, 5 Dec 2026)
 
 ## Rules
 
