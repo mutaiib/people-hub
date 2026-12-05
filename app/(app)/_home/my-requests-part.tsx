@@ -36,14 +36,14 @@ export async function MyRequestsPart({ grant, today, canApply }: { grant: Grant;
         <VStack gap={3}>
           <VStack as="ul" gap={4}>
             {coming.slice(0, SHOWN).map((r) => (
-              // The status sits beside the leave type on a phone and centred on the right from tablet
-              // width, so it is in the same place on every row (check 34).
+              // The status sits on the leave type's line at every width, so it is in the same place on
+              // every row (check 34).
               <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
                 <Text weight="semibold">{r.typeName}</Text>
-                <span className="col-start-2 row-start-1 justify-self-end md:row-span-2">
+                <span className="col-start-2 row-start-1 justify-self-end">
                   <StatusBadge kind="request" status={r.status} />
                 </span>
-                <span className="col-span-2 md:col-span-1">
+                <span className="col-span-2">
                   <Text type="supporting" hasTabularNumbers>{`${formatShortRange(r.startDate, r.endDate, r.halfDay, today)} · ${formatDays(r.workingDays)}`}</Text>
                 </span>
               </li>

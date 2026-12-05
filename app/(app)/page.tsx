@@ -192,7 +192,7 @@ export default async function HomePage({
               <OnboardingPart grant={onboarding.grant} today={today} />
             </Part>
           ) : null}
-          {/* On a phone the month card is dropped: Your requests already lists those days (Story 12 check 11). */}
+          {/* On a phone the month card is dropped; the Days left card carries the "See calendar" link (Story 12 check 11). */}
           {offWeek.ok ? leaveCard("both", "order-4") : leaveCard("calendar", "order-6 max-md:hidden")}
           {offWeek.ok || !applyGate?.ok ? null : (
             <Part heading={headings.holidays} isSelfFramed className="order-7 lg:order-none">

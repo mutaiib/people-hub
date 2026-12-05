@@ -86,7 +86,11 @@ export async function MyLeavePart({
   if (part === "days") {
     return (
       <SectionCard title={HOME_TEXT.headings.daysLeft} href="/my-leave" linkLabel={HOME_TEXT.openMyLeave}>
-        {donuts}
+        {/* The month card is dropped on a phone, so its link sits here (Story 12 check 11). */}
+        <VStack gap={6}>
+          {donuts}
+          {calendarLink}
+        </VStack>
       </SectionCard>
     );
   }

@@ -393,8 +393,11 @@ earlier the same day.
    once, never moves what is already on screen, and stays off when animations are off.
 7. Given a phone (390 px), then every main screen fits its content without long empty stretches,
    fixed bars don't cover content, and every control works with a thumb.
-   Small dialogs open as sheets from the bottom with Cancel and the main button side by side, and
-   More lists only the pages the tab bar lacks, plus My profile and Switch user.
+   Small dialogs, and the confirms (Reset demo data, Exit, Move all), open as sheets from the
+   bottom with Cancel and the main button side by side, and More lists only the pages the tab bar
+   lacks, plus My profile and Switch user. A tab, switch, filter or month arrow lower down a screen
+   changes what is shown and leaves the screen where it is: it never jumps back to the top (owner,
+   5 Dec). Turning a list's page starts the next page from its top.
 8. Given an approver ticks two or more requests and presses **Approve selected**, then a dialog
    lists each person, their dates and days, and asks "Approve N requests?" before anything is
    saved. After approving, the notice offers **Undo**, which undoes each one under the same rule as

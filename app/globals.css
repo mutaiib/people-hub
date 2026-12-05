@@ -94,6 +94,23 @@ button[data-date][data-ph-mark~="booked"]::after { border-radius: 1px; }
   dialog:has(.ph-action-dialog) > * { height: auto !important; max-height: none !important; }
   .ph-action-dialog .ph-button-row > * { flex: 1 1 0; min-width: 0; }
   .ph-action-dialog .ph-button-row button { width: 100%; }
+
+  /* The confirms (Reset demo data, Exit, Move all) are the same bottom sheet, with Cancel and the
+     main button side by side, the main one on the right (Story 12 check 7). Astryx stacks them with
+     the main one first in the page, so the row is reversed. */
+  dialog.astryx-alert-dialog {
+    --x-top: auto !important;
+    --x-bottom: 0px !important;
+    --x-insetInlineStart: 0px !important;
+    inset: auto 0 0 0 !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    margin: 0 !important;
+    border-radius: 1.25rem 1.25rem 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  dialog.astryx-alert-dialog :has(> button[data-autofocus]) { flex-direction: row-reverse !important; align-items: stretch !important; }
+  dialog.astryx-alert-dialog :has(> button[data-autofocus]) > button { flex: 1 1 0; min-width: 0; }
 }
 
 /* Home's My leave card shows the shared leave calendar small (006 Story 11 check 38): cells as short
