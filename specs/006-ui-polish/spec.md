@@ -156,13 +156,50 @@ As any user, every control behaves the way the question it asks does.
     requests, one per year, each counted against that year's days; both years must be this year or
     next (LV-2).
 
+### Story 11: Each role's main task works in one obvious move (P1) · §2, §6, ER-2, ER-3, LV-2, LV-5, OB-3, DA-1, DA-2, AI-1 · added 5 Dec 2026 (owner, from the full-screen critique in `.impeccable/critique/2026-12-05T08-58-21Z__app-app.md`)
+
+The owner lifted the 3 PM scope freeze for these checks. Checks 1, 4 and 8 replace decisions logged
+earlier the same day.
+
+1. Given anyone opens **People**, then it lists people A to Z, a page at a time, with each person's
+   manager. Typing in search narrows the list as you type, with no Enter needed. The department
+   counts stay as a filter. This replaces "People opens on department bars" (14:05). (ER-2)
+2. Given an approval row on Home or Approvals, then it says how many days the person will have left
+   after it. **Approve** is the main button and **Reject** the second, the same on every screen. (LV-5)
+3. Given Arjun has several requests waiting, when he ticks some and presses **Approve selected**,
+   then each one is checked and saved as if he had approved it alone. Any that can't be approved stay
+   waiting, and the notice names them and says why. (LV-5, PRD line added 5 Dec 2026)
+4. Given Arjun opens **My team**, then each report's next leave includes waiting requests, marked
+   "waiting". This replaces "waiting requests are not shown" (T073). (ER-3)
+5. Given the sign-in page, then each sample person shows as a card with their role and what to try.
+   One click signs in as them. The demo steps show open, not folded away. (§5 sign-in)
+6. Given Priya has no requests of her own waiting, when she opens Home or Approvals, then she sees how
+   many wait with managers, and one click shows them. (LV-5)
+7. Given the assistant, when someone taps a suggested question, then it is sent at once. Their
+   question shows straight away while the answer is worked out. (AI-1)
+8. Given an approval row, then the button that approves with a note reads **Approve with note**.
+   This replaces "Add a note" (13:51). (LV-5)
+9. Given the leave form, when the dates overlap one of your own requests, then Send is blocked and
+   the "days left after" line is hidden. The end date starts as the start date. The calendar marks
+   weekends, holidays and days already booked. (LV-2)
+10. Given a new hire opens Home, then it welcomes them and shows how far through their checklist
+    they are ("5 of 8 done"). (OB-3, DA-1)
+11. Given the Activity log, then each change reads as one plain sentence, such as "Priya approved
+    Manish Sharma's half day on Mon 7 Dec". (DA-2)
+12. Given any tab or switch that changes what a page shows, then the page address keeps it, so Back
+    and links return to it.
+13. Given a phone, then every button and link is at least 24 px tall and wide, and Approve and Reject
+    are at least 44 px tall. (§6, WCAG 2.5.8)
+14. Given a page someone may not open, then it says who the page is for. Given a person who doesn't
+    exist, then it says so and links back to People.
+
 ## Rules
 
 - **R-1**: No rule, permission, number or saved data changes. Every screen shows the same facts to
   exactly the same people. Only two things change where a user lands or what a notice offers:
   Add employee lands on the new hire's checklist, and removing a holiday offers Undo. Managers
   also get a **My team** menu page with the team facts their own profile already shows them
-  (Story 8, added 5 Dec 2026). HR's default approval list narrows to requests with no manager, and people added in the app join the sign-in list (Story 8, checks 6 and 7); who may approve does not change. Story 9 adds the features in its checks, each traced to a red PRD line of 5 Dec 2026; the new rules are the late-joiner days, the reset and what each Home's changes may show. Story 10 adds the owner-approved changes of 5 Dec 2026: undoing an approval, moving all reports before an exit, HR recording or cancelling leave for someone, choosing new hire or existing employee, and a manager picker over all active people. A control may hide or block only what the server already refuses, or a date range that would run backwards.
+  (Story 8, added 5 Dec 2026). HR's default approval list narrows to requests with no manager, and people added in the app join the sign-in list (Story 8, checks 6 and 7); who may approve does not change. Story 9 adds the features in its checks, each traced to a red PRD line of 5 Dec 2026; the new rules are the late-joiner days, the reset and what each Home's changes may show. Story 10 adds the owner-approved changes of 5 Dec 2026: undoing an approval, moving all reports before an exit, HR recording or cancelling leave for someone, choosing new hire or existing employee, and a manager picker over all active people. Story 11 (added 5 Dec 2026, owner) adds one feature, **Approve selected**: each request in it passes the same `can()` check, balance check and log row as a single approval, each in its own transaction. Its other checks change only what a screen shows of facts that person may already see. A control may hide or block only what the server already refuses, or a date range that would run backwards.
 - **R-2**: Undo is offered only where an existing action can put things back: removing a holiday
   (it comes back with the same name and date; the Activity log shows the removal and the add).
   Every other action that changes data keeps one clear confirm step. Added 5 Dec 2026 (code
@@ -188,7 +225,8 @@ Switch user · Not found, No access and Something went wrong.
 
 ## Left out
 
-- New features, screens, notifications, reports or a team calendar (PRD "After the MVP").
+- New features, screens, notifications, reports or a team calendar (PRD "After the MVP"), apart
+  from those Stories 8–11 name.
 - Changes to the assistant's answers, tools or prompt (its evals stay as they are).
 - Specific visual choices (colour, type, spacing, layout, a mascot): decided in the plan.
 
