@@ -152,6 +152,9 @@ As any user, every control behaves the way the question it asks does.
     message, then the task reopens, and a person it had made Active is Onboarding again (OB-3).
 17. Given anyone, when they open **My profile** from the menu, then they see their own details and
     edit their phone and emergency contact right there; the new hire's contact task opens it (ER-3).
+18. Given Sara applying from 29 December to 2 January, when she sends it, then it is saved as two
+    requests, one per year, each counted against that year's days; both years must be this year or
+    next (LV-2).
 
 ## Rules
 

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { sql } from "./db";
 import {
   assertGrant,
@@ -61,6 +62,23 @@ async function loadHolidayDates(years: ReadonlySet<number>): Promise<Set<string>
   return new Set(rows.map((row) => row.date));
 }
 
+/**
+ * Every holiday date. Read side by side with the reads that decide which years are needed, so a
+ * page waits for one round trip, not two. The holiday list is short: a company calendar.
+ */
+async function loadAllHolidayDates(): Promise<string[]> {
+  const rows = await sql<{ date: string }[]>`
+    select holiday_date::text as date
+    from holidays
+  `;
+  return rows.map((row) => row.date);
+}
+
+/** The dates that fall in these years: the same set loadHolidayDates(years) reads. */
+function holidayDatesIn(dates: readonly string[], years: ReadonlySet<number>): Set<string> {
+  return new Set(dates.filter((date) => years.has(yearOf(date))));
+}
+
 /** One person's join date as YYYY-MM-DD, or null: it cuts a late joiner's days (006 T057). */
 async function loadJoinDate(employeeId: string): Promise<string | null> {
   const rows = await sql<{ joinDate: string }[]>`
@@ -78,7 +96,7 @@ async function loadJoinDate(employeeId: string): Promise<string | null> {
 export async function getLeaveOverview(grant: Grant, year: number): Promise<LeaveOverview> {
   const id = grantedEmployeeId(grant, "leave.view");
   // numeric columns come back as text: they are turned into numbers here.
-  const [typeRows, allocationRows, requestRows, joinDate, approverRows] = await Promise.all([
+  const [typeRows, allocationRows, requestRows, joinDate, approverRows, holidayDates] = await Promise.all([
     sql<(Omit<LeaveType, "daysPerYear"> & { daysPerYear: string | null })[]>`
       select
         id,
@@ -123,6 +141,7 @@ export async function getLeaveOverview(grant: Grant, year: number): Promise<Leav
       join employees m on m.id = e.manager_id
       where e.id = ${id}
     `,
+    loadAllHolidayDates(),
   ]);
 
   // The holidays of the year shown and of every year the requests touch.
@@ -131,7 +150,7 @@ export async function getLeaveOverview(grant: Grant, year: number): Promise<Leav
     years.add(yearOf(request.startDate));
     years.add(yearOf(request.endDate));
   }
-  const holidays = await loadHolidayDates(years);
+  const holidays = holidayDatesIn(holidayDates, years);
 
   const leaveTypes = typeRows.map((row) => ({
     ...row,
@@ -397,30 +416,42 @@ export async function getRequestSummary(grant: Grant): Promise<RequestSummary | 
     "leave.end_early",
     "leave.approve",
   );
-  const rows = await sql<Omit<RequestSummary, "workingDays">[]>`
-    select
-      r.employee_id as "employeeId",
-      r.decided_by as "decidedBy",
-      e.full_name as "fullName",
-      t.name as "typeName",
-      r.start_date::text as "startDate",
-      r.end_date::text as "endDate",
-      r.half_day as "halfDay",
-      r.reason,
-      r.status
-    from leave_requests r
-    join employees e on e.id = r.employee_id
-    join leave_types t on t.id = r.leave_type_id
-    where r.id = ${requestId}
-  `;
+  return loadRequestSummary(requestId);
+}
+
+/**
+ * The summary read itself, once per page render: the tab title and the page body both need it, so
+ * React cache() shares one read. The request and the holidays are read side by side. Only
+ * getRequestSummary calls it, after checking the grant.
+ */
+const loadRequestSummary = cache(async (id: string): Promise<RequestSummary | null> => {
+  const [rows, holidayDates] = await Promise.all([
+    sql<Omit<RequestSummary, "workingDays">[]>`
+      select
+        r.employee_id as "employeeId",
+        r.decided_by as "decidedBy",
+        e.full_name as "fullName",
+        t.name as "typeName",
+        r.start_date::text as "startDate",
+        r.end_date::text as "endDate",
+        r.half_day as "halfDay",
+        r.reason,
+        r.status
+      from leave_requests r
+      join employees e on e.id = r.employee_id
+      join leave_types t on t.id = r.leave_type_id
+      where r.id = ${id}
+    `,
+    loadAllHolidayDates(),
+  ]);
   const request = rows[0];
   if (!request) return null;
-  const holidays = await loadHolidayDates(new Set([yearOf(request.startDate), yearOf(request.endDate)]));
+  const holidays = holidayDatesIn(holidayDates, new Set([yearOf(request.startDate), yearOf(request.endDate)]));
   return {
     ...request,
     workingDays: countWorkingDays(request.startDate, request.endDate, request.halfDay, holidays),
   };
-}
+});
 
 /**
  * The confirm step of "End leave early" (006 Story 10 check 13; task T077): the request, and what
@@ -491,6 +522,11 @@ export async function listLeaveTypes(grant: Grant): Promise<LeaveTypeRow[]> {
 export async function getLeaveType(grant: Grant, leaveTypeId: string): Promise<LeaveTypeRow | null> {
   assertGrant(grant, "leave.configure");
   if (!UUID_PATTERN.test(leaveTypeId)) return null;
+  return loadLeaveType(leaveTypeId);
+}
+
+/** One leave type by id, read once per page render (tab title and body). Only getLeaveType calls it. */
+const loadLeaveType = cache(async (id: string): Promise<LeaveTypeRow | null> => {
   const rows = await sql<LeaveTypeColumns[]>`
     select
       id,
@@ -501,10 +537,10 @@ export async function getLeaveType(grant: Grant, leaveTypeId: string): Promise<L
       is_active as "isActive",
       sort_order as "sortOrder"
     from leave_types
-    where id = ${leaveTypeId}
+    where id = ${id}
   `;
   return rows[0] ? toLeaveType(rows[0]) : null;
-}
+});
 
 /** The holidays of one year, by date. */
 export async function listHolidays(grant: Grant, year: number): Promise<HolidayRow[]> {
@@ -525,16 +561,21 @@ export async function listHolidays(grant: Grant, year: number): Promise<HolidayR
 export async function getHoliday(grant: Grant, holidayId: string): Promise<HolidayRow | null> {
   assertGrant(grant, "leave.configure");
   if (!UUID_PATTERN.test(holidayId)) return null;
+  return loadHoliday(holidayId);
+}
+
+/** One holiday by id, read once per page render (tab title and body). Only getHoliday calls it. */
+const loadHoliday = cache(async (id: string): Promise<HolidayRow | null> => {
   const rows = await sql<HolidayRow[]>`
     select
       id,
       holiday_date::text as "holidayDate",
       name
     from holidays
-    where id = ${holidayId}
+    where id = ${id}
   `;
   return rows[0] ?? null;
-}
+});
 
 /** One report's next leave on My team. */
 export type NextLeave = { employeeId: string; startDate: string; endDate: string; halfDay: boolean };

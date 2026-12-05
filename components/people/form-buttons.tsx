@@ -10,7 +10,7 @@ type Props = {
   pendingLabel: string;
   isPending: boolean;
   cancelLabel: string;
-  cancelHref: string;
+  cancelHref?: string;
   variant?: "primary" | "destructive";
 };
 
@@ -18,9 +18,11 @@ type Props = {
 export function FormButtons({ submitLabel, pendingLabel, isPending, cancelLabel, cancelHref, variant = "primary" }: Props) {
   return (
     <HStack gap={3} vAlign="center" hAlign="end" wrap="wrap">
-      <Link href={cancelHref} isStandalone hasUnderline>
-        {cancelLabel}
-      </Link>
+      {cancelHref ? (
+        <Link href={cancelHref} isStandalone hasUnderline>
+          {cancelLabel}
+        </Link>
+      ) : null}
       <Button
         label={isPending ? pendingLabel : submitLabel}
         type="submit"

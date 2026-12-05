@@ -1,6 +1,7 @@
-// The onboarding rules: overdue, progress, the order of open tasks, and marking a task done
-// (contracts/changes.md §1, "onboarding.ts"; research.md 4 and 5; spec FR-008, FR-012 to FR-016,
-// FR-021; OB-2, OB-3).
+// The onboarding rules: overdue, progress, the order of open tasks, marking a task done, the
+// contact-details task done by the contact form, and undoing a mark (contracts/changes.md §1,
+// "onboarding.ts"; research.md 4 and 5; spec FR-008, FR-012 to FR-016, FR-021; OB-2, OB-3; 006
+// Story 10 checks 15 and 16, OB-3 red line of 5 Dec 2026, which replaces FR-013's "no undo").
 // Pure: no database, clock or network. `today`, `now` and the doer are passed in by the caller.
 // Dates are `YYYY-MM-DD` text and are compared as text. No function here changes what it is given.
 
@@ -26,7 +27,33 @@ export type OnboardingMessageKey =
   | "task_already_done"
   | "hire_exited"
   | "hire_not_onboarding"
-  | "no_access";
+  | "no_access"
+  // Undo and the contact-details task (006 Story 10 checks 15 and 16; OB-3 red line of 5 Dec 2026).
+  | "contact_task"
+  | "task_not_done"
+  | "not_your_mark"
+  | "checklist_changed";
+
+/**
+ * The template tasks the app treats in a special way, by a stable key. The template has no key
+ * column, so the key is the task's owner and its place in the template (sort_order). Each checklist
+ * copy keeps both exactly as copied (Principle IV), so a reworded title never changes the key.
+ * lib/domain/onboarding.test.ts checks these against the sample data's template.
+ */
+export type TemplateTaskKey = "leave_policy" | "contact_details";
+
+const TEMPLATE_TASK_KEYS: Record<TemplateTaskKey, { owner: OnboardingOwner; sortOrder: number }> = {
+  leave_policy: { owner: "new_hire", sortOrder: 5 },
+  contact_details: { owner: "new_hire", sortOrder: 6 },
+};
+
+/** The key of a checklist or template task, or null for a task with none. Never reads the title. */
+export function templateTaskKey(task: { owner: OnboardingOwner; sortOrder: number }): TemplateTaskKey | null {
+  for (const [key, place] of Object.entries(TEMPLATE_TASK_KEYS) as [TemplateTaskKey, (typeof TEMPLATE_TASK_KEYS)[TemplateTaskKey]][]) {
+    if (task.owner === place.owner && task.sortOrder === place.sortOrder) return key;
+  }
+  return null;
+}
 
 /** One task of a new hire's checklist. Done when `doneBy` is set, open otherwise. */
 export type ChecklistRow = {
@@ -123,7 +150,7 @@ export type TaskRefusal = {
  * check who the doer is: the guard did (contracts/permissions.md).
  */
 export function decideCompleteTask(
-  task: { id: string; employeeId: string; doneBy: string | null } | null,
+  task: { id: string; employeeId: string; doneBy: string | null; owner: OnboardingOwner; sortOrder: number } | null,
   hire: { id: string; fullName: string; status: EmployeeStatus } | null,
   hireTasks: { id: string; doneBy: string | null }[],
   ctx: { doerId: string; now: string },
@@ -132,8 +159,11 @@ export function decideCompleteTask(
   | { ok: true; set: { doneBy: string; doneAt: string }; becomesActive: boolean; log: LogEntry } {
   // 1. Nothing to mark.
   if (task === null || hire === null) return { ok: false, formError: "task_not_found" };
-  // 2. Already done: no undo, no second mark (FR-013, FR-014).
+  // 2. Already done: no second mark (FR-014). Taking a mark back is decideUndoTask (006 Story 10
+  // check 16), not a mark.
   if (task.doneBy !== null) return { ok: false, formError: "task_already_done" };
+  // 2b. The contact-details task has no mark: saving the contact form does it (decideContactTask).
+  if (templateTaskKey(task) === "contact_details") return { ok: false, formError: "contact_task" };
   // 3. The new hire has left.
   if (hire.status === "exited") {
     return { ok: false, formError: "hire_exited", details: { fullName: hire.fullName } };
@@ -141,11 +171,22 @@ export function decideCompleteTask(
   // 4. Only an Onboarding person's task can be marked.
   if (hire.status !== "onboarding") return { ok: false, formError: "hire_not_onboarding" };
 
-  // 5. The change. The last open task makes the person Active in the same step (FR-015, FR-016).
-  const set = { doneBy: ctx.doerId, doneAt: ctx.now };
-  const becomesActive = hireTasks.every((t) => t.id === task.id || t.doneBy !== null);
+  // 5 and 6. The change and its log entry.
+  return { ok: true, ...markDone(task.id, hireTasks, ctx) };
+}
 
-  // 6. The log entry.
+/**
+ * One task marked done by the doer, now: the change and its log entry. The last open task makes
+ * the person Active in the same step (FR-015, FR-016).
+ */
+function markDone(
+  taskId: string,
+  hireTasks: { id: string; doneBy: string | null }[],
+  ctx: { doerId: string; now: string },
+): { set: { doneBy: string; doneAt: string }; becomesActive: boolean; log: LogEntry } {
+  const set = { doneBy: ctx.doerId, doneAt: ctx.now };
+  const becomesActive = hireTasks.every((t) => t.id === taskId || t.doneBy !== null);
+
   const before: Record<string, unknown> = { done_by: null, done_at: null };
   const after: Record<string, unknown> = { done_by: set.doneBy, done_at: set.doneAt };
   if (becomesActive) {
@@ -154,15 +195,116 @@ export function decideCompleteTask(
   }
 
   return {
-    ok: true,
     set,
     becomesActive,
     log: {
       action: "onboarding.complete_task",
       entityType: "onboarding_task",
-      entityId: task.id,
+      entityId: taskId,
       before,
       after,
     },
+  };
+}
+
+/** Text with something in it other than spaces. */
+function isFilled(value: string | null): boolean {
+  return value !== null && value.trim() !== "";
+}
+
+/**
+ * Saving one's own phone and emergency contact completes one's own open contact-details task (006
+ * Story 10 check 15; OB-3 red line of 5 Dec 2026). Called inside the contact save, with the contact
+ * as it is after the save and every task of the person's checklist. Null, so nothing changes on the
+ * checklist, unless: the doer is the person, the person is Onboarding, both fields hold something,
+ * and exactly one task has the contact_details key and it is open. The change and its log entry are
+ * those of a mark (onboarding.complete_task), so the last open task makes the person Active.
+ */
+export function decideContactTask(
+  person: { id: string; status: EmployeeStatus },
+  contact: { phone: string | null; emergencyContact: string | null },
+  tasks: { id: string; owner: OnboardingOwner; sortOrder: number; doneBy: string | null }[],
+  ctx: { doerId: string; now: string },
+): { taskId: string; set: { doneBy: string; doneAt: string }; becomesActive: boolean; log: LogEntry } | null {
+  if (ctx.doerId !== person.id) return null;
+  if (person.status !== "onboarding") return null;
+  if (!isFilled(contact.phone) || !isFilled(contact.emergencyContact)) return null;
+  const matches = tasks.filter((task) => templateTaskKey(task) === "contact_details");
+  // None, or a damaged checklist with two: change nothing rather than guess.
+  if (matches.length !== 1) return null;
+  const [task] = matches;
+  if (task.doneBy !== null) return null;
+  return { taskId: task.id, ...markDone(task.id, tasks, ctx) };
+}
+
+/** The newest activity_log row about any task of the new hire's checklist. */
+export type LatestChecklistChange = {
+  action: string;
+  entityId: string;
+  actorId: string;
+  after: Record<string, unknown> | null;
+};
+
+/**
+ * Undo a task marked done by mistake (006 Story 10 check 16; OB-3 red line of 5 Dec 2026), in
+ * order. Only the person who marked it, and only while that mark is still the latest change to the
+ * checklist, so nobody undoes over later work. The task reopens (who and when cleared); a person
+ * the mark made Active is Onboarding again. `latest` is the newest log row about any task of this
+ * checklist, read under the people lock. The guard checked that the doer may mark this task.
+ */
+export function decideUndoTask(
+  task: {
+    id: string;
+    employeeId: string;
+    owner: OnboardingOwner;
+    sortOrder: number;
+    doneBy: string | null;
+    doneAt: string | null;
+  } | null,
+  hire: { id: string; fullName: string; status: EmployeeStatus } | null,
+  latest: LatestChecklistChange | null,
+  ctx: { doerId: string },
+): TaskRefusal | { ok: true; returnsToOnboarding: boolean; log: LogEntry } {
+  // 1. Nothing to undo.
+  if (task === null || hire === null) return { ok: false, formError: "task_not_found" };
+  // 2. Not done.
+  if (task.doneBy === null) return { ok: false, formError: "task_not_done" };
+  // 3. The contact-details task is done by saving the contact form, and has no mark to take back.
+  if (templateTaskKey(task) === "contact_details") return { ok: false, formError: "contact_task" };
+  // 4. Only the person who marked it.
+  if (task.doneBy !== ctx.doerId) return { ok: false, formError: "not_your_mark" };
+  // 5. The new hire has left.
+  if (hire.status === "exited") {
+    return { ok: false, formError: "hire_exited", details: { fullName: hire.fullName } };
+  }
+  // 6. The mark must still be the latest change to the checklist.
+  if (
+    latest === null ||
+    latest.action !== "onboarding.complete_task" ||
+    latest.entityId !== task.id ||
+    latest.actorId !== ctx.doerId
+  ) {
+    return { ok: false, formError: "checklist_changed" };
+  }
+  // 7. An Active person returns to Onboarding only when this mark made them Active.
+  let returnsToOnboarding = false;
+  if (hire.status === "active") {
+    if (latest.after?.employee_status !== "active") {
+      return { ok: false, formError: "hire_not_onboarding", details: { fullName: hire.fullName } };
+    }
+    returnsToOnboarding = true;
+  }
+
+  // 8. The log entry.
+  const before: Record<string, unknown> = { done_by: task.doneBy, done_at: task.doneAt };
+  const after: Record<string, unknown> = { done_by: null, done_at: null };
+  if (returnsToOnboarding) {
+    before.employee_status = "active";
+    after.employee_status = "onboarding";
+  }
+  return {
+    ok: true,
+    returnsToOnboarding,
+    log: { action: "onboarding.undo_task", entityType: "onboarding_task", entityId: task.id, before, after },
   };
 }

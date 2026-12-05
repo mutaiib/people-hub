@@ -30,6 +30,7 @@ describe("What's changed: text", () => {
     ["approved", "Your leave for Mon 14 – Tue 15 Dec was approved."],
     ["rejected", "Your leave for Mon 14 – Tue 15 Dec was rejected."],
     ["cancelled", "Your leave for Mon 14 – Tue 15 Dec was cancelled."],
+    ["ended_early", "Your leave for Mon 14 – Tue 15 Dec was ended early."],
   ] as const)("says your leave was %s", (decision, sentence) => {
     expect(
       changeSentence({ ...base, kind: "leave_decided", decision, ...dates }),

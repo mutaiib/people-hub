@@ -1334,3 +1334,144 @@ describe("editOwnContact", () => {
     expect(fake.transactions[0].state).toBe("rolled_back");
   });
 });
+
+// 006 Story 10 check 15 (OB-3 red line of 5 Dec 2026): a new hire who saves their own phone and
+// emergency contact completes their own open contact-details task in the same transaction, with
+// its own log row. The task is found by its template key (owner new_hire, place 6), never by title.
+describe("editOwnContact: the new hire's contact-details task", () => {
+  const ASHA_ID = "4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f";
+  const NOW = "2026-12-05T06:00:00.000Z";
+  const CHECKLIST_READ = "from onboarding_tasks where employee_id = $1";
+  const TASK_UPDATE = "update onboarding_tasks";
+
+  /** Asha, onboarding, with no contact details yet. */
+  const ASHA_ROW: EmployeeRow = {
+    ...RAVI_ROW,
+    id: ASHA_ID,
+    full_name: "Asha Rao",
+    work_email: "asha@example.com",
+    status: "onboarding",
+    join_date: "2026-12-01",
+    phone: null,
+    emergency_contact: null,
+  };
+  const FILLED = { phone: "+91 90000 11111", emergencyContact: "Anil Rao, +91 90000 22222" };
+
+  /** Asha's 8 tasks, as the read names its columns; `done` are done by someone. */
+  function checklist(done: number[] = []) {
+    const owners = ["hr", "it", "it", "manager", "new_hire", "new_hire", "manager", "hr"];
+    return owners.map((owner, i) => ({
+      id: `00000000-0000-4000-8000-00000000000${i + 1}`,
+      owner,
+      sortOrder: i + 1,
+      doneBy: done.includes(i + 1) ? PRIYA_ID : null,
+    }));
+  }
+  const CONTACT_TASK_ID = "00000000-0000-4000-8000-000000000006";
+
+  it("both fields saved: the contact update, the task done by Asha now, and two log rows, in one transaction", async () => {
+    const grant = await ownGrant(ASHA_ROW);
+    fake.queueRows(CURRENT_ROW, [ASHA_ROW]);
+    fake.queueRows(CHECKLIST_READ, checklist([1, 2]));
+
+    const result = await editOwnContact(grant, FILLED, NOW);
+
+    expect(result).toEqual({ ok: true, employeeId: ASHA_ID, changed: true, contactTask: "done" });
+    const [checklistRead] = fake.queriesWith(CHECKLIST_READ);
+    expect(checklistRead.values).toEqual([ASHA_ID]);
+    const [taskUpdate] = fake.queriesWith(TASK_UPDATE);
+    expect(taskUpdate.values).toEqual([ASHA_ID, NOW, CONTACT_TASK_ID]);
+    expect(taskUpdate.text).toContain("done_by is null");
+    const logs = fake.queriesWith(LOG_INSERT);
+    expect(logs.map((q) => q.values.slice(0, 4))).toEqual([
+      [ASHA_ID, "employee.edit_own_contact", "employee", ASHA_ID],
+      [ASHA_ID, "onboarding.complete_task", "onboarding_task", CONTACT_TASK_ID],
+    ]);
+    expect(logs[1].values.slice(4)).toEqual([
+      { json: { done_by: null, done_at: null } },
+      { json: { done_by: ASHA_ID, done_at: NOW } },
+    ]);
+    // No status change: other tasks are open.
+    expect(fake.queriesWith(EMPLOYEE_UPDATE)).toHaveLength(1);
+    expect(fake.transactions).toHaveLength(1);
+    expect(fake.queries.every((q) => q.handle === fake.transactions[0].handle)).toBe(true);
+    expect(fake.transactions[0].state).toBe("committed");
+    // The lock first, then Asha, then her checklist.
+    expect(fake.queries.slice(0, 3).map((q) => q.text)).toEqual([
+      "select pg_advisory_xact_lock(7002)",
+      fake.queriesWith(CURRENT_ROW)[0].text,
+      checklistRead.text,
+    ]);
+  });
+
+  it("the last open task: Asha becomes Active in the same transaction, and the log says so", async () => {
+    const grant = await ownGrant(ASHA_ROW);
+    fake.queueRows(CURRENT_ROW, [ASHA_ROW]);
+    fake.queueRows(CHECKLIST_READ, checklist([1, 2, 3, 4, 5, 7, 8]));
+
+    const result = await editOwnContact(grant, FILLED, NOW);
+
+    expect(result).toEqual({ ok: true, employeeId: ASHA_ID, changed: true, contactTask: "all_done" });
+    const updates = fake.queriesWith(EMPLOYEE_UPDATE);
+    expect(updates).toHaveLength(2);
+    expect(updates[1].text).toContain("status = 'active'");
+    expect(updates[1].text).toContain("status = 'onboarding'");
+    expect(updates[1].values).toEqual([ASHA_ID]);
+    const logs = fake.queriesWith(LOG_INSERT);
+    expect(logs[1].values.slice(4)).toEqual([
+      { json: { done_by: null, done_at: null, employee_status: "onboarding" } },
+      { json: { done_by: ASHA_ID, done_at: NOW, employee_status: "active" } },
+    ]);
+  });
+
+  it("both already filled and nothing changed: Save still completes the open task, with its one log row", async () => {
+    const grant = await ownGrant({ ...ASHA_ROW, phone: FILLED.phone, emergency_contact: FILLED.emergencyContact });
+    fake.queueRows(CURRENT_ROW, [{ ...ASHA_ROW, phone: FILLED.phone, emergency_contact: FILLED.emergencyContact }]);
+    fake.queueRows(CHECKLIST_READ, checklist());
+
+    const result = await editOwnContact(grant, FILLED, NOW);
+
+    expect(result).toEqual({ ok: true, employeeId: ASHA_ID, changed: true, contactTask: "done" });
+    expect(fake.queriesWith(EMPLOYEE_UPDATE)).toHaveLength(0);
+    expect(fake.queriesWith(TASK_UPDATE)).toHaveLength(1);
+    expect(fake.queriesWith(LOG_INSERT).map((q) => q.values[1])).toEqual(["onboarding.complete_task"]);
+    expect(fake.transactions[0].state).toBe("committed");
+  });
+
+  it.each([
+    ["only the phone", { ...FILLED, emergencyContact: "" }, checklist()],
+    ["the contact task already done", FILLED, checklist([6])],
+    ["no contact task on the checklist", FILLED, checklist().filter((t) => t.sortOrder !== 6)],
+  ])("%s: the contact saves, the checklist does not change", async (_what, input, tasks) => {
+    const grant = await ownGrant(ASHA_ROW);
+    fake.queueRows(CURRENT_ROW, [ASHA_ROW]);
+    fake.queueRows(CHECKLIST_READ, tasks);
+
+    const result = await editOwnContact(grant, input, NOW);
+
+    expect(result).toEqual({ ok: true, employeeId: ASHA_ID, changed: true });
+    expect(fake.queriesWith(TASK_UPDATE)).toHaveLength(0);
+    expect(fake.queriesWith(LOG_INSERT).map((q) => q.values[1])).toEqual(["employee.edit_own_contact"]);
+  });
+
+  it("an Active person: their checklist is not read at all", async () => {
+    const grant = await ownGrant(RAVI_ROW);
+    fake.queueRows(CURRENT_ROW, [RAVI_ROW]);
+
+    await editOwnContact(grant, { phone: "+91 90000 11111", emergencyContact: "Anita Kumar" }, NOW);
+
+    expect(fake.queriesWith(CHECKLIST_READ)).toHaveLength(0);
+    expect(fake.queriesWith(TASK_UPDATE)).toHaveLength(0);
+  });
+
+  it("a refused input: nothing about the checklist is read or written", async () => {
+    const grant = await ownGrant(ASHA_ROW);
+    fake.queueRows(CURRENT_ROW, [ASHA_ROW]);
+
+    const result = await editOwnContact(grant, { ...FILLED, phone: "1".repeat(31) }, NOW);
+
+    expect(result).toMatchObject({ ok: false });
+    expect(fake.queriesWith(CHECKLIST_READ)).toHaveLength(0);
+    expect(writes()).toEqual([]);
+  });
+});

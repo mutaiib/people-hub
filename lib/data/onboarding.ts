@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { sql } from "./db";
 import { assertGrant, filterCompletable, filterNewHires, grantedEmployeeId, type Grant } from "@/lib/auth/guard";
 import {
@@ -125,7 +126,15 @@ type Checklist = { person: CheckedPerson; tasks: ChecklistTask[]; progress: Prog
 
 /** The granted person's checklist in its set order, on `today`. Null if there is no such person. */
 export async function getChecklist(grant: Grant, today: string): Promise<Checklist | null> {
-  const id = grantedEmployeeId(grant, "onboarding.view");
+  return loadChecklist(grantedEmployeeId(grant, "onboarding.view"), today);
+}
+
+/**
+ * The checklist read itself, once per page render: the tab title and the page body both need it,
+ * so React cache() shares one read between them. Only getChecklist calls it, after checking the
+ * grant.
+ */
+const loadChecklist = cache(async (id: string, today: string): Promise<Checklist | null> => {
   const [people, rows] = await Promise.all([
     sql<CheckedPerson[]>`
       select
@@ -167,7 +176,7 @@ export async function getChecklist(grant: Grant, today: string): Promise<Checkli
   }));
 
   return { person, tasks, progress: progress(tasks, today) };
-}
+});
 
 type OpenTaskRow = {
   taskId: string;

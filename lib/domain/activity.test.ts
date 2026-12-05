@@ -11,7 +11,7 @@ import { LOG_KINDS, parseLogFilters } from "@/lib/domain/activity";
 const ACTOR = "6f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f";
 
 describe("LOG_KINDS", () => {
-  it("has exactly the 19 logged actions, in the contract's order", () => {
+  it("has exactly the 20 logged actions, in the contract's order", () => {
     expect(LOG_KINDS).toEqual([
       "employee.create",
       "employee.edit",
@@ -32,13 +32,14 @@ describe("LOG_KINDS", () => {
       "holiday.edit",
       "holiday.delete",
       "onboarding.complete_task",
+      "onboarding.undo_task",
       "demo.reset",
     ]);
   });
 
   it("has no repeats", () => {
     expect(new Set(LOG_KINDS).size).toBe(LOG_KINDS.length);
-    expect(LOG_KINDS).toHaveLength(19);
+    expect(LOG_KINDS).toHaveLength(20);
   });
 });
 

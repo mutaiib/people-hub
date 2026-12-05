@@ -124,7 +124,7 @@ function tasksAreYours(n: number, onTheirChecklist: boolean): string {
 export function changeSentence(line: ChangeLine): string {
   switch (line.kind) {
     case "leave_decided":
-      return `Your leave for ${formatRequestDates(line.startDate, line.endDate, line.halfDay)} was ${line.decision}.`;
+      return `Your leave for ${formatRequestDates(line.startDate, line.endDate, line.halfDay)} was ${line.decision === "ended_early" ? "ended early" : line.decision}.`;
     case "your_checklist":
       return `Your checklist is ready. ${tasksAreYours(line.tasks, false)}`;
     case "checklist_done":

@@ -188,6 +188,63 @@ describe("decideApply: a good request", () => {
   });
 });
 
+// Leave across New Year (006 Story 10 check 18; LV-2 red line of 5 Dec 2026; task T083): sent as
+// one request, saved as one request per year. Each part has its own day count, overlap and balance
+// check against its own year, and its own log row. Either part failing refuses the whole.
+describe("decideApply: across New Year", () => {
+  const SPLIT = { ...ctx, secondId: "req-new-2" };
+
+  it("Tue 29 Dec 2026 to Sat 2 Jan 2027 → two pending rows, 29–31 Dec and 1–2 Jan, each with its log", () => {
+    const result = accepted(decideApply(form("annual", "2026-12-29", "2027-01-02", { reason: "Trip" }), snapshot(), SPLIT));
+    expect(result.row).toMatchObject({ id: "req-new", startDate: "2026-12-29", endDate: "2026-12-31", status: "pending", reason: "Trip" });
+    expect(result.next?.row).toMatchObject({ id: "req-new-2", startDate: "2027-01-01", endDate: "2027-01-02", status: "pending", reason: "Trip" });
+    expect(result.log).toMatchObject({ action: "leave.apply", entityId: "req-new", after: { start_date: "2026-12-29", end_date: "2026-12-31" } });
+    expect(result.next?.log).toMatchObject({ action: "leave.apply", entityId: "req-new-2", after: { start_date: "2027-01-01", end_date: "2027-01-02" } });
+  });
+
+  it("dates inside one year → one row and no second part", () => {
+    expect(accepted(decideApply(form("annual", "2026-12-07", "2026-12-08"), snapshot(), SPLIT)).next).toBeUndefined();
+  });
+
+  it("the 2027 part has no working day (1 Jan a holiday, then a weekend) → no_working_days for 2027, nothing saved", () => {
+    const snap = { ...snapshot(), holidays: new Set([...holidays, "2027-01-01"]) };
+    expect(refusal(decideApply(form("annual", "2026-12-30", "2027-01-03"), snap, SPLIT))).toEqual({
+      ok: false,
+      fieldErrors: { startDate: "no_working_days" },
+      details: { year: 2027, ...YEARS },
+    });
+  });
+
+  it("the 2027 part is over 2027's balance while 2026's part fits → over_balance for 2027", () => {
+    const allocations: Allocation[] = [
+      { leaveTypeId: "annual", year: 2026, days: 18 },
+      { leaveTypeId: "annual", year: 2027, days: 1 },
+    ];
+    // 2027 part: Fri 1, Mon 4, Tue 5 Jan = 3 days, against 1.
+    expect(refusal(decideApply(form("annual", "2026-12-30", "2027-01-05"), snapshot([], allocations), SPLIT))).toEqual({
+      ok: false,
+      fieldErrors: { leaveTypeId: "over_balance" },
+      details: { available: 1, needed: 3, typeName: "Annual", year: 2027, ...YEARS },
+    });
+  });
+
+  it("the 2026 part is over 2026's balance → over_balance for 2026", () => {
+    const used = earlier("u17", "annual", "2026-03-02", "2026-03-24", "approved"); // 17 days
+    // 2026 part: Wed 30, Thu 31 Dec = 2 days, against 1 left.
+    expect(refusal(decideApply(form("annual", "2026-12-30", "2027-01-01"), snapshot([used]), SPLIT))).toMatchObject({
+      fieldErrors: { leaveTypeId: "over_balance" },
+      details: { available: 1, needed: 2, year: 2026 },
+    });
+  });
+
+  it("an overlap in the 2027 part → overlap, nothing saved", () => {
+    const taken = earlier("o1", "sick", "2027-01-04", "2027-01-04", "approved");
+    expect(refusal(decideApply(form("annual", "2026-12-30", "2027-01-05"), snapshot([taken]), SPLIT)).fieldErrors).toEqual({
+      startDate: "overlap",
+    });
+  });
+});
+
 describe("decideApply: step 1, the form checks", () => {
   it("refuses an empty form with the three required keys together", () => {
     expect(refusal(decideApply({}, snapshot(), ctx))).toEqual({

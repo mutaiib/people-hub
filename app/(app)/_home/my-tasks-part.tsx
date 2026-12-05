@@ -47,7 +47,7 @@ export function MyTasksPart({ tasks }: { tasks: Task[] }) {
           if (key === "task") {
             return (
               // A new hire's own contact and policy tasks open where they are done (006 Story 10).
-              <Link href={(task.own && taskHref(task.title, task.employeeId)) || `/onboarding/${task.employeeId}`} isStandalone>
+              <Link href={(task.own && taskHref(task)) || `/onboarding/${task.employeeId}`} isStandalone>
                 {task.title}
               </Link>
             );

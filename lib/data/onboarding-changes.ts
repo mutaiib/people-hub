@@ -1,7 +1,12 @@
 import "server-only";
 import { grantedTaskId, type Grant } from "@/lib/auth/guard";
-import { decideCompleteTask, type TaskRefusal } from "@/lib/domain/onboarding";
-import type { EmployeeStatus } from "@/lib/types";
+import {
+  decideCompleteTask,
+  decideUndoTask,
+  type LatestChecklistChange,
+  type TaskRefusal,
+} from "@/lib/domain/onboarding";
+import type { EmployeeStatus, OnboardingOwner } from "@/lib/types";
 import { saveChange, type WriteTx } from "./write";
 
 // Marking one checklist task done (004 contracts/changes.md §2, "lib/data/onboarding-changes.ts";
@@ -17,6 +22,9 @@ import { saveChange, type WriteTx } from "./write";
 /** What completeTask returns (contracts/changes.md §2). */
 export type CompleteResult = { ok: true; becameActive: boolean } | TaskRefusal;
 
+/** What undoTask returns: whether the person is Onboarding again. */
+export type UndoResult = { ok: true; backToOnboarding: boolean } | TaskRefusal;
+
 /**
  * 002's people lock (research.md 5). This change can write employees.status, and 002's edit and
  * exit run under the same key, so a completion and an exit of the same person can't cross. Two
@@ -27,19 +35,34 @@ async function lockPeople(tx: WriteTx): Promise<void> {
   await tx`select pg_advisory_xact_lock(7002)`;
 }
 
-type TaskRow = { id: string; employeeId: string; doneBy: string | null };
+type TaskRow = {
+  id: string;
+  employeeId: string;
+  owner: OnboardingOwner;
+  sortOrder: number;
+  doneBy: string | null;
+  doneAt: string | null;
+};
 
-/** One checklist task by its id, or null when there is none or it is a template row. */
+/**
+ * One checklist task by its id, or null when there is none or it is a template row. The owner and
+ * the place give its template key (lib/domain/onboarding.ts templateTaskKey). done_at is ISO text.
+ */
 async function loadTask(tx: WriteTx, taskId: string): Promise<TaskRow | null> {
-  const rows = await tx<TaskRow[]>`
+  const rows = await tx<(Omit<TaskRow, "doneAt"> & { doneAt: Date | string | null })[]>`
     select
       id,
       employee_id as "employeeId",
-      done_by as "doneBy"
+      owner,
+      sort_order as "sortOrder",
+      done_by as "doneBy",
+      done_at as "doneAt"
     from onboarding_tasks
     where id = ${taskId} and employee_id is not null
   `;
-  return rows[0] ?? null;
+  const row = rows[0];
+  if (!row) return null;
+  return { ...row, doneAt: row.doneAt instanceof Date ? row.doneAt.toISOString() : row.doneAt };
 }
 
 type HireRow = { id: string; fullName: string; status: EmployeeStatus };
@@ -67,6 +90,23 @@ async function loadHireTasks(tx: WriteTx, employeeId: string): Promise<{ id: str
     where employee_id = ${employeeId}
   `;
   return [...rows];
+}
+
+/** The newest log row about any task of this person's checklist, or null when there is none. */
+async function loadLatestChange(tx: WriteTx, employeeId: string): Promise<LatestChecklistChange | null> {
+  const rows = await tx<LatestChecklistChange[]>`
+    select
+      action,
+      entity_id as "entityId",
+      actor_id as "actorId",
+      after
+    from activity_log
+    where entity_type = 'onboarding_task'
+      and entity_id in (select id::text from onboarding_tasks where employee_id = ${employeeId})
+    order by id desc
+    limit 1
+  `;
+  return rows[0] ?? null;
 }
 
 /**
@@ -126,6 +166,59 @@ export async function completeTask(grant: Grant, now: string): Promise<CompleteR
     return {
       outcome: "saved",
       result: { ok: true, becameActive: decision.becomesActive },
+      log: decision.log,
+    };
+  });
+}
+
+/**
+ * The signed-in person takes back their own mark on one task, straight after (006 Story 10 check
+ * 16; OB-3 red line of 5 Dec 2026). The task is the grant's target; the grant is the
+ * onboarding.complete_task one, so only someone who may mark the task may ask, and decideUndoTask
+ * lets only the one who marked it, while the mark is the latest change to the checklist. Under the
+ * people lock: one update that clears who and when, only while it is still this person's mark;
+ * for a mark that made the person Active, one update back to Onboarding, only while still Active;
+ * and one onboarding.undo_task log row, all together or not at all. A refusal writes nothing.
+ */
+export async function undoTask(grant: Grant): Promise<UndoResult> {
+  const taskId = grantedTaskId(grant, "onboarding.complete_task");
+
+  return saveChange<UndoResult>(grant, async (tx) => {
+    await lockPeople(tx);
+    const task = await loadTask(tx, taskId);
+    let hire: HireRow | null = null;
+    let latest: LatestChecklistChange | null = null;
+    if (task !== null) {
+      hire = await loadHire(tx, task.employeeId);
+      latest = await loadLatestChange(tx, task.employeeId);
+    }
+
+    const decision = decideUndoTask(task, hire, latest, { doerId: grant.user.id });
+    if (!decision.ok) return { outcome: "refused", result: decision };
+    if (task === null || hire === null) {
+      throw new Error("decideUndoTask accepted a task or a new hire that is not there.");
+    }
+
+    await tx`
+      update onboarding_tasks
+      set
+        done_by = null,
+        done_at = null
+      where id = ${task.id} and done_by = ${grant.user.id}
+    `;
+    if (decision.returnsToOnboarding) {
+      await tx`
+        update employees
+        set
+          status = 'onboarding',
+          updated_at = now()
+        where id = ${hire.id} and status = 'active'
+      `;
+    }
+
+    return {
+      outcome: "saved",
+      result: { ok: true, backToOnboarding: decision.returnsToOnboarding },
       log: decision.log,
     };
   });

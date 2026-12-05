@@ -25,9 +25,10 @@ const section = SECTIONS.find(({ id }) => id === "my_leave")!;
 
 export const metadata: Metadata = { title: section.label };
 
-/** The notice to show: one of the two known values, or nothing. "Sent" names who decides (006 T073). */
+/** The notice to show: one of the known values, or nothing. "Sent" names who decides (006 T073). */
 function readNotice(value: string | string[] | undefined, approverName: string | null): string | undefined {
   if (value === "applied") return MY_LEAVE_NOTICES.applied(approverName);
+  if (value === "ended") return MY_LEAVE_NOTICES.ended;
   return value === "cancelled" ? MY_LEAVE_NOTICES.cancelled : undefined;
 }
 

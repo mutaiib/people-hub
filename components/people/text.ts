@@ -103,7 +103,7 @@ export const PROFILE_TEXT = {
   loadError: "We can't load this profile.",
 };
 
-export const NOTICES = ["added", "saved", "exited", "contact_saved"] as const;
+export const NOTICES = ["added", "saved", "exited", "contact_saved", "contact_task_done", "contact_all_done", "contact_unchanged"] as const;
 
 export type Notice = (typeof NOTICES)[number];
 
@@ -114,6 +114,11 @@ export function noticeText(notice: Notice, first: string): string {
     saved: "Changes saved.",
     exited: `${first} has exited.`,
     contact_saved: "Contact details saved.",
+    // The save also did the new hire's own contact-details task (006 Story 10 check 15).
+    contact_task_done: "Contact details saved. Your onboarding task for them is done.",
+    contact_all_done: "Contact details saved. All your onboarding tasks are done, so your status is now Active.",
+    // A save with nothing changed still says what happened (006 Story 2 check 1; QA T081).
+    contact_unchanged: "Nothing changed, so there was nothing to save.",
   };
   return texts[notice];
 }
@@ -200,6 +205,15 @@ export const EXIT_TEXT = {
 export const CONTACT_TEXT = {
   title: "Edit my contact details",
   back: "Back to my profile",
+};
+
+/** My profile: /my-profile (006 Story 10 check 17; ER-3). The menu's My profile link opens it. */
+export const MY_PROFILE_TEXT = {
+  title: "My profile",
+  name: "Name",
+  jobTitle: "Job title",
+  contactHeading: "Your contact details",
+  save: "Save",
 };
 
 function hasReports({ first = "", count = 0 }: MessageNames): string {

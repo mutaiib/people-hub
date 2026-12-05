@@ -5,7 +5,13 @@
 // transaction.
 
 import type { LogEntry } from "@/lib/domain/change-log";
-import { decideApply, type LeaveRefusal, type LeaveSnapshot, type RequestRow } from "@/lib/domain/leave-decisions";
+import {
+  decideApply,
+  type AppliedPart,
+  type LeaveRefusal,
+  type LeaveSnapshot,
+  type RequestRow,
+} from "@/lib/domain/leave-decisions";
 import { addDays } from "@/lib/domain/dates";
 import { countWorkingDays, yearOf } from "@/lib/domain/leave-days";
 import type { EmployeeStatus } from "@/lib/types";
@@ -68,8 +74,8 @@ export function decideRecord(
   raw: RawInput,
   snapshot: LeaveSnapshot,
   person: { status: EmployeeStatus; fullName: string } | null,
-  ctx: { employeeId: string; deciderId: string; newId: string; today: string; now: string },
-): LeaveRefusal | { ok: true; row: RequestRow; log: LogEntry } {
+  ctx: { employeeId: string; deciderId: string; newId: string; today: string; now: string; secondId?: string },
+): LeaveRefusal | ({ ok: true; next?: AppliedPart } & AppliedPart) {
   const thisYear = yearOf(ctx.today);
   const years = { thisYear, nextYear: thisYear + 1 };
 
@@ -84,7 +90,12 @@ export function decideRecord(
   }
 
   const reasonMissing = (raw.reason ?? "").trim() === "";
-  const applied = decideApply(raw, snapshot, { employeeId: ctx.employeeId, newId: ctx.newId, today: ctx.today });
+  const applied = decideApply(raw, snapshot, {
+    employeeId: ctx.employeeId,
+    newId: ctx.newId,
+    today: ctx.today,
+    secondId: ctx.secondId,
+  });
 
   if (!applied.ok) {
     const fieldErrors = { ...applied.fieldErrors };
@@ -97,28 +108,32 @@ export function decideRecord(
     return { ok: false, fieldErrors: { reason: "record_reason_required" }, details: { firstName, ...years } };
   }
 
-  const row: RequestRow = { ...applied.row, status: "approved", decidedBy: ctx.deciderId, decidedAt: ctx.now };
-  return {
-    ok: true,
-    row,
-    log: {
-      action: "leave.record",
-      entityType: "leave_request",
-      entityId: row.id,
-      before: null,
-      after: {
-        employee_id: row.employeeId,
-        leave_type_id: row.leaveTypeId,
-        start_date: row.startDate,
-        end_date: row.endDate,
-        half_day: row.halfDay,
-        reason: row.reason,
-        status: row.status,
-        decided_by: row.decidedBy,
-        decided_at: row.decidedAt,
+  // Each part (one per year across New Year, T083) is approved by HR, now, with its own log.
+  const approve = (part: AppliedPart): AppliedPart => {
+    const row: RequestRow = { ...part.row, status: "approved", decidedBy: ctx.deciderId, decidedAt: ctx.now };
+    return {
+      row,
+      log: {
+        action: "leave.record",
+        entityType: "leave_request",
+        entityId: row.id,
+        before: null,
+        after: {
+          employee_id: row.employeeId,
+          leave_type_id: row.leaveTypeId,
+          start_date: row.startDate,
+          end_date: row.endDate,
+          half_day: row.halfDay,
+          reason: row.reason,
+          status: row.status,
+          decided_by: row.decidedBy,
+          decided_at: row.decidedAt,
+        },
       },
-    },
+    };
   };
+  const first = approve(applied);
+  return applied.next ? { ok: true, ...first, next: approve(applied.next) } : { ok: true, ...first };
 }
 
 /** What ending leave early did: shortened to end yesterday, or cancelled as a whole. */

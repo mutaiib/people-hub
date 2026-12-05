@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { sql } from "./db";
 import { assertGrant, grantedEmployeeId, type Grant } from "@/lib/auth/guard";
 import type { EmployeeStatus, Role } from "@/lib/types";
@@ -120,8 +121,17 @@ type Profile = ProfileFields & { directReports: DirectReport[] };
  * No phone or emergency contact: getContact reads those, with its own grant.
  */
 export async function getProfile(grant: Grant): Promise<Profile | null> {
-  const id = grantedEmployeeId(grant, "employee.view");
-  const rows = await sql<ProfileFields[]>`
+  return loadProfile(grantedEmployeeId(grant, "employee.view"));
+}
+
+/**
+ * The profile read itself, once per page render: the tab title and the page body both need it, so
+ * React cache() shares one read between them. Its two queries run side by side. Only getProfile
+ * calls it, after checking the grant.
+ */
+const loadProfile = cache(async (id: string): Promise<Profile | null> => {
+  const [rows, directReports] = await Promise.all([
+    sql<ProfileFields[]>`
     select
       e.id,
       e.full_name as "fullName",
@@ -138,10 +148,8 @@ export async function getProfile(grant: Grant): Promise<Profile | null> {
     join departments d on d.id = e.department_id
     left join employees m on m.id = e.manager_id
     where e.id = ${id}
-  `;
-  const person = rows[0];
-  if (!person) return null;
-  const directReports = await sql<DirectReport[]>`
+  `,
+    sql<DirectReport[]>`
     select
       id,
       full_name as "fullName",
@@ -151,9 +159,12 @@ export async function getProfile(grant: Grant): Promise<Profile | null> {
     where manager_id = ${id}
       and status <> 'exited'
     order by full_name, work_email
-  `;
+  `,
+  ]);
+  const person = rows[0];
+  if (!person) return null;
   return { ...person, directReports };
-}
+});
 
 type Contact = { phone: string | null; emergencyContact: string | null };
 

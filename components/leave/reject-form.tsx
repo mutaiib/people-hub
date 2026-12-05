@@ -7,17 +7,25 @@ import { TextArea } from "@astryxdesign/core/TextArea";
 import { VStack } from "@astryxdesign/core/VStack";
 import { LeaveErrorSummary, useAttempt } from "@/components/leave/apply-form";
 import { FormButtons, SubmitButton } from "@/components/leave/form-buttons";
-import { PENDING_TEXT, REJECT_TEXT, messageText } from "@/components/leave/text";
+import { APPROVE_NOTE_TEXT, PENDING_TEXT, REJECT_TEXT, messageText } from "@/components/leave/text";
 
 type Props = {
   action: (previous: DecisionState, formData: FormData) => Promise<DecisionState>;
   /** The requester's first name. */
   first: string;
   cancelHref: string;
+  /**
+   * Approve with an optional note instead (006 Story 10 check 14): the same one field, not required,
+   * and the primary button approves.
+   */
+  approve?: boolean;
 };
 
-/** The comment a rejection needs. The server checks it, and whether the request can still be decided. */
-export function RejectForm({ action, first, cancelHref }: Props) {
+/**
+ * The comment a rejection needs, or the optional note with an approval. The server checks it, and
+ * whether the request can still be decided.
+ */
+export function RejectForm({ action, first, cancelHref, approve = false }: Props) {
   const [state, formAction] = useActionState(action, { values: {}, fieldErrors: {} });
   const attempt = useAttempt(state);
 
@@ -35,26 +43,32 @@ export function RejectForm({ action, first, cancelHref }: Props) {
     <form action={formAction} noValidate>
       <VStack gap={4} maxWidth={560}>
         <LeaveErrorSummary state={state} />
-        <Comment key={attempt} state={state} first={first} />
+        <Comment key={attempt} state={state} first={first} approve={approve} />
         <FormButtons
           cancelLabel={REJECT_TEXT.cancel}
           cancelHref={cancelHref}
-          submit={<SubmitButton label={REJECT_TEXT.submit} pendingLabel={PENDING_TEXT.reject} variant="destructive" />}
+          submit={
+            <SubmitButton
+              label={approve ? APPROVE_NOTE_TEXT.submit : REJECT_TEXT.submit}
+              pendingLabel={approve ? PENDING_TEXT.approve : PENDING_TEXT.reject}
+              variant={approve ? "primary" : "destructive"}
+            />
+          }
         />
       </VStack>
     </form>
   );
 }
 
-function Comment({ state, first }: { state: DecisionState; first: string }) {
+function Comment({ state, first, approve }: { state: DecisionState; first: string; approve: boolean }) {
   const [comment, setComment] = useState(state.values.comment ?? "");
   const key = state.fieldErrors.comment;
 
   return (
-    <FormLayout defaultOptionality="required">
+    <FormLayout defaultOptionality={approve ? "optional" : "required"}>
       <TextArea
-        label={REJECT_TEXT.comment(first)}
-        description={REJECT_TEXT.commentHelp(first)}
+        label={approve ? APPROVE_NOTE_TEXT.note(first) : REJECT_TEXT.comment(first)}
+        description={approve ? APPROVE_NOTE_TEXT.noteHelp(first) : REJECT_TEXT.commentHelp(first)}
         htmlName="comment"
         value={comment}
         onChange={setComment}

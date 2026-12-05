@@ -85,6 +85,8 @@ type ChangeRow = {
   managerBefore: string | null;
   managerAfter: string | null;
   statusAfter: string | null;
+  requestStatusAfter: string | null;
+  entityId: string;
   personId: string;
   personName: string;
   personManagerId: string | null;
@@ -119,6 +121,8 @@ export async function listChanges(
       a.before ->> 'manager_id' as "managerBefore",
       a.after ->> 'manager_id' as "managerAfter",
       a.after ->> 'employee_status' as "statusAfter",
+      a.after ->> 'status' as "requestStatusAfter",
+      a.entity_id as "entityId",
       p.id as "personId",
       p.full_name as "personName",
       p.manager_id as "personManagerId",
@@ -171,6 +175,8 @@ export async function listChanges(
     managerBefore: row.managerBefore,
     managerAfter: row.managerAfter,
     statusAfter: row.statusAfter,
+    requestStatusAfter: row.requestStatusAfter,
+    entityId: row.entityId,
     person: { id: row.personId, fullName: row.personName, managerId: row.personManagerId, status: row.personStatus },
     request:
       row.startDate === null || row.endDate === null || row.requestStatus === null

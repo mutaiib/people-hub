@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Notice } from "@/components/ui/notice";
 import { Avatar } from "@astryxdesign/core/Avatar";
+import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
-import { completeTaskAction } from "@/app/(app)/onboarding/actions";
+import { completeTaskAction, undoTaskAction } from "@/app/(app)/onboarding/actions";
 import { NoAccess } from "@/components/no-access";
 import { Checklist } from "@/components/onboarding/checklist";
 import { CompleteButton } from "@/components/onboarding/complete-button";
-import { CHECKLIST_TEXT, NOTICE_TEXT, TAB_TITLES, joinLine, taskHref } from "@/components/onboarding/text";
+import { CHECKLIST_TEXT, NOTICE_TEXT, TAB_TITLES, joinLine, messageText, taskHref } from "@/components/onboarding/text";
 import { COMMON_TEXT } from "@/components/people/text";
 import { Page } from "@/components/ui/page";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -16,6 +16,7 @@ import { authorize, employeeTarget, filterCompletable } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { getChecklist } from "@/lib/data/onboarding";
 import { todayInZone } from "@/lib/domain/dates";
+import { templateTaskKey, type OnboardingMessageKey } from "@/lib/domain/onboarding";
 
 type Params = Promise<{ id: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -37,9 +38,55 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return { title: own ? TAB_TITLES.myChecklist : TAB_TITLES.checklist(checklist.person.fullName) };
 }
 
-/** The notice to show: one of the known values, or nothing. "added" comes from Add employee (006 Story 1). */
-function readNotice(value: string | string[] | undefined, fullName: string): string | undefined {
-  return value === "done" || value === "all_done" || value === "added" ? NOTICE_TEXT[value](fullName) : undefined;
+/** The refusals an Undo can come back with, so `why` from the address is never shown as it is. */
+const UNDO_REFUSALS: readonly OnboardingMessageKey[] = [
+  "task_not_found",
+  "no_access",
+  "task_not_done",
+  "contact_task",
+  "not_your_mark",
+  "hire_exited",
+  "hire_not_onboarding",
+  "checklist_changed",
+];
+
+function one(value: string | string[] | undefined): string {
+  return typeof value === "string" ? value : "";
+}
+
+/**
+ * The notice to show: one of the known values, or nothing. "added" comes from Add employee (006
+ * Story 1). After "done" or "all_done", Undo shows when `undoTaskId` is given (006 Story 10 check 16).
+ */
+function readNotice(
+  params: Record<string, string | string[] | undefined>,
+  fullName: string,
+  undoTaskId: string | null,
+): React.ReactNode {
+  const value = params.notice;
+  if (value === "done" || value === "all_done") {
+    return (
+      <Notice
+        text={NOTICE_TEXT[value](fullName)}
+        tone="success"
+        undo={
+          undoTaskId
+            ? { label: NOTICE_TEXT.undo, action: undoTaskAction, fields: { task: undoTaskId } }
+            : undefined
+        }
+      />
+    );
+  }
+  if (value === "added") return <Notice text={NOTICE_TEXT.added(fullName)} tone="success" />;
+  if (value === "undone") return <Notice text={NOTICE_TEXT.undone()} tone="neutral" />;
+  if (value === "undone_onboarding") return <Notice text={NOTICE_TEXT.undone_onboarding(fullName)} tone="neutral" />;
+  if (value === "undo_refused") {
+    const why = one(params.why) as OnboardingMessageKey;
+    return (
+      <Notice text={messageText(UNDO_REFUSALS.includes(why) ? why : "task_not_found", { fullName })} tone="neutral" />
+    );
+  }
+  return <Notice tone="success" />;
 }
 
 export default async function ChecklistPage({
@@ -64,7 +111,15 @@ export default async function ChecklistPage({
   const own = target.employeeId === viewGate.user.id;
   const title = own ? TAB_TITLES.myChecklist : TAB_TITLES.checklist(person.fullName);
   const sectionGate = await authorize("section.view", { kind: "section", section: "onboarding" });
-  const notice = readNotice((await searchParams).notice, person.fullName);
+  // Undo shows only for the task just marked, done by the person looking. The action asks the
+  // guard and the rule again, including whether the mark is still the latest change.
+  const query = await searchParams;
+  const justMarked = tasks.find((task) => task.taskId === one(query.task));
+  const undoTaskId =
+    justMarked && justMarked.doneBy === viewGate.user.id && templateTaskKey(justMarked) !== "contact_details"
+      ? justMarked.taskId
+      : null;
+  const notice = readNotice(query, person.fullName, undoTaskId);
 
   let statusLine: string | undefined;
   if (person.status === "exited") statusLine = CHECKLIST_TEXT.exitedLine(person.fullName);
@@ -83,15 +138,7 @@ export default async function ChecklistPage({
         label: sectionGate.ok ? CHECKLIST_TEXT.backToOnboarding : CHECKLIST_TEXT.backToHome,
         href: sectionGate.ok ? "/onboarding" : "/",
       }}
-      notice={
-        <>
-          {/* Always on the page, so a screen reader hears a notice that arrives without a new page. */}
-          <VisuallyHidden as="div" role="status">
-            {notice}
-          </VisuallyHidden>
-          <Notice tone="success" text={notice ?? undefined} />
-        </>
-      }
+      notice={notice}
       media={<Avatar name={person.fullName} size={60} tooltip={false} alt="" />}
       titleAside={<StatusBadge kind="employee" status={person.status} />}
       help={joinLine(person.joinDate, today)}
@@ -106,13 +153,22 @@ export default async function ChecklistPage({
         }
         timeZone={timeZone}
         // The new hire's own contact and policy tasks link to where they are done (006 Story 10).
-        taskHref={own ? (task) => taskHref(task.title, target.employeeId) : undefined}
+        taskHref={own ? (task) => taskHref(task) : undefined}
         renderAction={
           completable
-            ? (task) =>
-                task.doneBy === null && completable.has(task.taskId) ? (
-                  <CompleteButton action={completeTaskAction.bind(null, task.taskId)} title={task.title} />
-                ) : null
+            ? (task) => {
+                if (task.doneBy !== null || !completable.has(task.taskId)) return null;
+                // The contact-details task has no Mark as done: saving the contact form does it
+                // (006 Story 10 check 15). The server refuses a mark too.
+                if (templateTaskKey(task) === "contact_details") {
+                  return (
+                    <Link href="/my-profile" hasUnderline>
+                      {CHECKLIST_TEXT.addContact}
+                    </Link>
+                  );
+                }
+                return <CompleteButton action={completeTaskAction.bind(null, task.taskId)} title={task.title} />;
+              }
             : undefined
         }
       />

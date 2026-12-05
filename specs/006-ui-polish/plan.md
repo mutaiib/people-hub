@@ -308,13 +308,13 @@ the spec in `specs/006-ui-polish/delivery/parking-lot.md`.
 - [x] T047 [P] [US8] `components/ui/` gets one date field (Astryx DateInput, `presentation="adaptive-bottom-sheet"`, week starts Monday, the app's date format) and one person picker (Astryx Selector with `hasSearch`). Every date field and every list of people in the app uses them; the consistency test fails on a raw `DateInput` or an unsearchable person list
 - [x] T048 [US8] Leave form: start and end bound together (end can't be before start; picking a start fills an empty end); half day offered only when start and end are the same day, and cleared when they differ; the working-day count follows. Matches `leave-input.ts` (`half_day_two_dates`), which does not change
 - [x] T049 [US8] Sweep every other form (employee add and edit, exit, holiday add and edit, leave type add and edit, allocations, activity log filters, checklist) for the same kind of problem: fields that only apply to one choice, ranges that can run backwards, a person who can't be chosen (yourself as your own manager), dates the server refuses. Fix each on the screen only, and list each fix in the delivery log
-- [ ] T050 [US8] Browser check of T046 to T049 as each role at 1440 and 390, with screenshots in `shots/controls/`
+- [x] T050 [US8] Browser check of T046 to T049 as each role at 1440 and 390, with screenshots in `shots/controls/`
 
 - [x] T051 [P] [Rule] [US8] Write failing tests: HR's pending list by default holds only requests whose requester has no manager; with "all" it holds every pending request HR may decide; a manager's list is unchanged; `can()` is unchanged
 - [x] T052 [Rule] [US8] Implement T051 in the approvals data read, Home's approvals part and `/approvals` (a "See all waiting requests" link, and back); counts and empty states say which list it is
 - [x] T053 [P] [Rule] [US8] Write failing tests: the sign-in list holds the seeded people in their order, then people added in the app (not exited); signing in as an added person gives a session for exactly that person; seeded people who were never on the list stay off it
 - [x] T054 [Rule] [US8] Implement T053 and show the added people on the sign-in page under their own heading
-- [ ] T055 [US8] Browser check: Priya's Home and Approvals (default and "see all"), Arjun's unchanged; Priya adds a hire, signs out, signs in as the hire and sees "Open my first task"; 1440 and 390
+- [x] T055 [US8] Browser check: Priya's Home and Approvals (default and "see all"), Arjun's unchanged; Priya adds a hire, signs out, signs in as the hire and sees "Open my first task"; 1440 and 390
 
 ### Story 9: Anyone can try it and it holds together (P1) · added 5 Dec 2026 (owner)
 
@@ -327,7 +327,7 @@ the spec in `specs/006-ui-polish/delivery/parking-lot.md`.
 - [x] T062 [US9] Sign-in page: what each person can try, in the order of the PRD §9 demo
 - [x] T063 [P] [US9] `/people` CSV download for HR through the guard: the same people (filters applied) and fields as the screen
 - [x] T064 [P] [US9] Exit screen says first what happens to waiting and approved leave and open tasks, as the app does today
-- [ ] T065 [US9] Browser check of Story 9 as each role at 1440 and 390, with screenshots in `shots/story9/`
+- [x] T065 [US9] Browser check of Story 9 as each role at 1440 and 390, with screenshots in `shots/story9/`
 
 ### Story 10: Every workflow reaches its end (P1) · added 5 Dec 2026 (owner)
 
@@ -339,21 +339,22 @@ People group (one builder, Opus):
 - [x] T070 [US10] Activity log filter "About this person"; profiles link to their history (DA-2)
 
 Leave group (one builder, Opus, after T056–T059):
-- [ ] T071 [Rule] [US10] Tests then code: undo an approval from its notice (back to waiting, balance restored, one transaction with its log row; only the approver who decided, only while the leave hasn't started) (LV-5)
-- [ ] T072 [Rule] [US10] Tests then code: HR records leave for someone (approved at once, reason required, same day-count and overlap rules) and cancels anyone's leave; one transaction with its log row (LV-6, §5)
-- [ ] T073 [US10] Notices and lists say who decides ("Sent to Arjun Mehta", "Waiting for Arjun Mehta"); approval notice names the dates; My team shows each report's next leave; approval rows say who else on the team is off then (LV-5)
-- [ ] T074 [US10] Leave form: balance of the dates' year, warn before Send on short days and overlaps, name skipped holidays (LV-2, LV-4); approve and reject on a person's leave page (LV-5)
-- [ ] T075 [US10] Assistant: links under balance and leave answers (apply, my leave), outside the answer text; run `npm run eval:smoke` (AI-3)
-- [ ] T077 [Rule] [US10] Tests then code: end leave early (start ≤ today ≤ end): the end becomes yesterday, or the request is cancelled when today is its first day; days from today on return; the person or HR (same guard as cancel); one transaction with its log row; fully ended leave refused (LV-6)
-- [ ] T078 [US10] Optional approval note (tests for the write and its log row first): "Add a note" beside Approve, kept one click without it; shown to the employee on My leave like a rejection comment (LV-5)
-- [ ] T079 [Rule] [US10] Tests then code: saving one's own phone and emergency contact completes one's own open contact-details task in the same transaction, with its log row; that task has no Mark as done; it is found by its template key, not its title (OB-3)
-- [ ] T080 [Rule] [US10] Tests then code: Undo a task marked done, from the "marked done" notice, only by the person who marked it and only while it is still the latest change to that checklist: the task reopens, a person it made Active returns to Onboarding, one transaction with its log rows (OB-3)
-- [ ] T082 [US10] My profile: `/my-profile` (or the signed-in person's own profile) with their details and an inline "Your contact details" form (phone, emergency contact) using the existing contact action and its guard; the menu's My profile link and the new hire's contact task open it; saving there completes the task (T079) (ER-3)
-- [ ] T076 [US10] Browser check of Story 10 as each role at 1440 and 390, screenshots in `shots/story10/`
+- [x] T071 [Rule] [US10] Tests then code: undo an approval from its notice (back to waiting, balance restored, one transaction with its log row; only the approver who decided, only while the leave hasn't started) (LV-5)
+- [x] T072 [Rule] [US10] Tests then code: HR records leave for someone (approved at once, reason required, same day-count and overlap rules) and cancels anyone's leave; one transaction with its log row (LV-6, §5)
+- [x] T073 [US10] Notices and lists say who decides ("Sent to Arjun Mehta", "Waiting for Arjun Mehta"); approval notice names the dates; My team shows each report's next leave; approval rows say who else on the team is off then (LV-5)
+- [x] T074 [US10] Leave form: balance of the dates' year, warn before Send on short days and overlaps, name skipped holidays (LV-2, LV-4); approve and reject on a person's leave page (LV-5)
+- [x] T075 [US10] Assistant: links under balance and leave answers (apply, my leave), outside the answer text; run `npm run eval:smoke` (AI-3)
+- [x] T077 [Rule] [US10] Tests then code: end leave early (start ≤ today ≤ end): the end becomes yesterday, or the request is cancelled when today is its first day; days from today on return; the person or HR (same guard as cancel); one transaction with its log row; fully ended leave refused (LV-6)
+- [x] T078 [US10] Optional approval note (tests for the write and its log row first): "Add a note" beside Approve, kept one click without it; shown to the employee on My leave like a rejection comment (LV-5)
+- [x] T079 [Rule] [US10] Tests then code: saving one's own phone and emergency contact completes one's own open contact-details task in the same transaction, with its log row; that task has no Mark as done; it is found by its template key, not its title (OB-3)
+- [x] T080 [Rule] [US10] Tests then code: Undo a task marked done, from the "marked done" notice, only by the person who marked it and only while it is still the latest change to that checklist: the task reopens, a person it made Active returns to Onboarding, one transaction with its log rows (OB-3)
+- [x] T082 [US10] My profile: `/my-profile` (or the signed-in person's own profile) with their details and an inline "Your contact details" form (phone, emergency contact) using the existing contact action and its guard; the menu's My profile link and the new hire's contact task open it; saving there completes the task (T079) (ER-3)
+- [x] T083 [Rule] [US10] Tests then code: a request across New Year is split at save into one request per year in one transaction (each with its day count, overlap and balance check against its own year, one log row each); refused if either part fails or has no working days; the form says "This will be sent as 2 requests, one for each year" (LV-2)
+- [x] T076 [US10] Browser check of Story 10 as each role at 1440 and 390, screenshots in `shots/story10/`
 
 ### QA pass (added 5 Dec 2026, owner: edge cases belong to QA)
 
-- [ ] T081 Browser QA as every role at 1440 and 390 on the production build, trying edge cases on purpose: mistakes and Undo, ticks without the work, today / past / year-end dates, half days, holidays, double submit, back button, opening each page by URL as the wrong role, exited people, two people acting on the same request. Each finding is fixed within the rules and logged (one line); findings that would change what a rule allows go to the owner as one list. Results and screenshots in `specs/006-ui-polish/delivery/qa.md` and `shots/qa/`
+- [x] T081 Browser QA as every role at 1440 and 390 on the production build, trying edge cases on purpose: mistakes and Undo, ticks without the work, today / past / year-end dates, half days, holidays, double submit, back button, opening each page by URL as the wrong role, exited people, two people acting on the same request. Each finding is fixed within the rules and logged (one line); findings that would change what a rule allows go to the owner as one list. Results and screenshots in `specs/006-ui-polish/delivery/qa.md` and `shots/qa/`
 
 ### Finish
 

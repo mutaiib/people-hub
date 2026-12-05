@@ -1,10 +1,10 @@
 import { VStack } from "@astryxdesign/core/VStack";
 import { Text } from "@astryxdesign/core/Text";
 import { Button } from "@astryxdesign/core/Button";
-import { LABELS, REQUEST_TABLE_TEXT } from "@/components/leave/text";
+import { END_TEXT, LABELS, REQUEST_TABLE_TEXT } from "@/components/leave/text";
 import { DataList } from "@/components/ui/data-list";
 import { DateText } from "@/components/ui/date-text";
-import { formatDays } from "@/components/ui/format";
+import { formatDays, formatRequestDates } from "@/components/ui/format";
 import { EmptyList } from "@/components/ui/states";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { companyToday } from "@/components/ui/today";
@@ -105,6 +105,15 @@ export function RequestTable(props: Props) {
                     size="sm"
                   />
                 ) : null}
+                {props.showCancel && isInProgress(request, props.today) ? (
+                  <Button
+                    label={END_TEXT.link}
+                    aria-label={END_TEXT.linkLabel(request.typeName, formatRequestDates(request.startDate, request.endDate, request.halfDay))}
+                    href={`/my-leave/requests/${request.id}/end`}
+                    variant="secondary"
+                    size="sm"
+                  />
+                ) : null}
                 {rowAction?.(request)}
               </div>
             )
@@ -117,9 +126,9 @@ export function RequestTable(props: Props) {
 // A Cancelled request that names a decider was approved first: a rejected one can't be cancelled.
 function decisionText({ status, decidedByName, decisionComment }: Row): string {
   if (!decidedByName || status === "pending") return "";
-  if (status === "rejected")
-    return REQUEST_TABLE_TEXT.rejectedBy(decidedByName, decisionComment ?? "");
-  return REQUEST_TABLE_TEXT.approvedBy(decidedByName);
+  if (status === "rejected") return REQUEST_TABLE_TEXT.rejectedBy(decidedByName, decisionComment ?? "");
+  // An approval note (006 Story 10 check 14) shows as a rejection comment does.
+  return REQUEST_TABLE_TEXT.approvedBy(decidedByName, status === "approved" ? decisionComment : null);
 }
 
 /** Whether the link shows. The cancel page and its action ask the guard and the rule again. */
@@ -142,4 +151,9 @@ function TypeAndReason({
       <Text type="supporting">{reason}</Text>
     </VStack>
   );
+}
+
+/** Approved leave that has started and not ended (006 Story 10 check 13). The rule decides again. */
+export function isInProgress({ status, startDate, endDate }: Pick<Row, "status" | "startDate" | "endDate">, today: string): boolean {
+  return status === "approved" && startDate <= today && today <= endDate;
 }

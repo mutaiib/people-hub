@@ -5,7 +5,7 @@
 import { LABELS, firstName } from "@/components/leave/text";
 import { formatDate } from "@/components/ui/format";
 import { COMMON_TEXT, STATUS_LABELS } from "@/components/people/text";
-import type { OnboardingMessageKey } from "@/lib/domain/onboarding";
+import { templateTaskKey, type OnboardingMessageKey, type TemplateTaskKey } from "@/lib/domain/onboarding";
 import type { EmployeeStatus, OnboardingOwner } from "@/lib/types";
 
 const OWNER_LABELS: Record<OnboardingOwner, string> = {
@@ -77,17 +77,19 @@ export function waitingText(
 }
 
 /**
- * Where a new hire does one of their own tasks (006 Story 10 check 10; ER-3): the contact task on
- * their contact form, the policy task in the HR assistant, which answers from the policy. Matched
- * on the template's titles (lib/seed/generate.ts); any other task has no link.
+ * Where a new hire does one of their own tasks (006 Story 10 checks 10 and 17; ER-3): the contact
+ * task on My profile, where the contact form is, the policy task in the HR assistant, which answers
+ * from the policy. Found by the template key (owner and place), never by title; any other task has
+ * no link.
  */
-const TASK_LINKS: Record<string, (hireId: string) => string> = {
-  "Add your phone number and emergency contact": (hireId) => `/people/${hireId}/contact`,
-  "Read the leave policy": () => "/assistant",
+const TASK_LINKS: Record<TemplateTaskKey, string> = {
+  contact_details: "/my-profile",
+  leave_policy: "/assistant",
 };
 
-export function taskHref(title: string, hireId: string): string | undefined {
-  return Object.hasOwn(TASK_LINKS, title) ? TASK_LINKS[title](hireId) : undefined;
+export function taskHref(task: { owner: OnboardingOwner; sortOrder: number }): string | undefined {
+  const key = templateTaskKey(task);
+  return key === null ? undefined : TASK_LINKS[key];
 }
 
 /** Browser tab titles (the root layout adds " · PeopleHub"). They are also the headings. */
@@ -130,6 +132,8 @@ export const CHECKLIST_TEXT = {
   doneBadge: "Done",
   markDone: "Mark as done",
   saving: "Saving…",
+  /** In place of Mark as done on the new hire's own contact-details task (006 Story 10 check 15). */
+  addContact: "Add your contact details",
   markDoneLabel: (title: string) => `Mark ${title} as done`,
   noTasksOnboarding: "No tasks yet.",
   noChecklist: (fullName: string) => `${firstName(fullName)} has no onboarding checklist.`,
@@ -146,6 +150,10 @@ export const NOTICE_TEXT = {
   done: () => "Task marked as done.",
   all_done: (fullName: string) => `All tasks are done. ${firstName(fullName)} is now Active.`,
   added: (fullName: string) => `${fullName} is added. Here is their onboarding checklist.`,
+  // Undo after Mark as done (006 Story 10 check 16).
+  undone: () => "Task reopened.",
+  undone_onboarding: (fullName: string) => `Task reopened. ${firstName(fullName)} is Onboarding again.`,
+  undo: "Undo",
 };
 
 type MessageDetails = { fullName?: string };
@@ -156,6 +164,10 @@ const MESSAGES: Record<OnboardingMessageKey, (d: MessageDetails) => string> = {
   hire_exited: (d) => `${nameOr(d)} has left the company. Their checklist can't change.`,
   hire_not_onboarding: (d) => `${nameOr(d)} is not onboarding. Their checklist can't change.`,
   no_access: () => "You don't have access to this",
+  contact_task: () => "This task is done by saving a phone number and emergency contact on My profile.",
+  task_not_done: () => "This task is not done, so there is nothing to undo.",
+  not_your_mark: () => "Only the person who marked this task done can undo it.",
+  checklist_changed: () => "The checklist has changed since this task was marked done, so it can't be undone.",
 };
 
 /** The first name, or "This person" when the refusal carries no name. */

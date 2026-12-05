@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authorize, employeeTarget, leaveRequestTarget } from "@/lib/auth/guard";
-import { approveLeave, cancelLeave, endLeaveEarly, recordLeave, undoApproval } from "@/lib/data/leave-changes";
+import { applyForLeave, approveLeave, cancelLeave, endLeaveEarly, recordLeave, undoApproval } from "@/lib/data/leave-changes";
 import type { Action, CurrentUser, EmployeeStatus } from "@/lib/types";
 
 // Two corrections to leave, and HR's cancel (006 Story 10 checks 1 and 6; PRD LV-5, LV-6 and §5 red
@@ -487,5 +487,34 @@ describe("approveLeave: an optional note", () => {
 
     expect(result).toMatchObject({ ok: false, fieldErrors: { comment: "note_too_long" } });
     expect(writes()).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// applyForLeave across New Year (006 Story 10 check 18; LV-2 red line of 5 Dec 2026; task T083)
+// ---------------------------------------------------------------------------------------------
+
+describe("applyForLeave: across New Year", () => {
+  it("one transaction: two inserts, one per year, and two leave.apply log rows", async () => {
+    const grant = await personGrant({ ...arjun, id: SARA_ID, role: "employee", managerId: ARJUN_ID, directReportCount: 0 }, "leave.apply");
+    fake.queueRows(TYPES_READ, LEAVE_TYPE_ROWS);
+    fake.queueRows(ALLOCATIONS_READ, ALLOCATION_ROWS);
+
+    const result = await applyForLeave(
+      grant,
+      { leaveTypeId: ANNUAL_ID, startDate: "2026-12-29", endDate: "2027-01-02", reason: "Trip" },
+      TODAY,
+    );
+
+    expect(result).toMatchObject({ ok: true });
+    const inserts = fake.queriesWith(REQUEST_INSERT);
+    expect(inserts).toHaveLength(2);
+    expect(inserts[0].values.slice(3, 5)).toEqual(["2026-12-29", "2026-12-31"]);
+    expect(inserts[1].values.slice(3, 5)).toEqual(["2027-01-01", "2027-01-02"]);
+    const logs = fake.queriesWith(LOG_INSERT);
+    expect(logs.map((log) => log.values[1])).toEqual(["leave.apply", "leave.apply"]);
+    expect(logs.map((log) => log.values[3])).toEqual([inserts[0].values[0], inserts[1].values[0]]);
+    expect(new Set(fake.queries.map((q) => q.handle)).size).toBe(1);
+    expect(fake.transactions[0].state).toBe("committed");
   });
 });

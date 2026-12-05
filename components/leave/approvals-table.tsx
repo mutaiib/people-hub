@@ -1,7 +1,7 @@
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import type { DecisionState } from "@/app/(app)/approvals/actions";
-import { ApproveButton, RejectButton } from "@/components/leave/approve-button";
+import { ApproveButton, NoteButton, RejectButton } from "@/components/leave/approve-button";
 import { PersonCell } from "@/components/ui/person";
 import { RequestDates } from "@/components/leave/request-dates";
 import { APPROVALS_TEXT, LABELS, waitingCount } from "@/components/leave/text";
@@ -112,6 +112,7 @@ export function ApprovalsTable({
         rowAction={(row) => (
           <div className="md:flex md:justify-end">
             <ApproveButton action={row.approve} fullName={row.fullName}>
+              <NoteButton requestId={row.requestId} fullName={row.fullName} />
               <RejectButton requestId={row.requestId} fullName={row.fullName} />
             </ApproveButton>
           </div>
