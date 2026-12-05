@@ -203,7 +203,7 @@ earlier the same day.
       days filled and waiting days outlined.
     - Manager: "Off this week" as a Mon–Fri strip naming who is off each day; each approval row has
       a small meter of days left after it.
-    - HR Admin: the same week strip for the company, headcount by department (kept), each new
+    - HR Admin: the same week strip for the company, each new
       hire's checklist as a progress bar, and how many requests wait with managers.
     - New hire: their checklist as a progress bar ("5 of 8 done") with the next task named.
     - My leave: the year as one strip showing the person's own requests.
