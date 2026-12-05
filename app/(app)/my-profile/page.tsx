@@ -19,6 +19,8 @@ import { PetLookSetting } from "@/components/shell/pet-look-setting";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { authorize, employeeTarget, requireUser } from "@/lib/auth/guard";
 import { getContact, getProfile } from "@/lib/data/people";
+import { getChecklist } from "@/lib/data/onboarding";
+import { templateTaskKey } from "@/lib/domain/onboarding";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -49,6 +51,12 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Se
 
   const contactGate = await authorize("employee.edit_own_contact", target);
   const contact = contactGate.ok ? await getContact(contactGate.grant) : null;
+
+  // A new hire whose own task is to add these: the form says both are needed to finish it (006
+  // Story 12 check 22). Read under the guard's onboarding.view, as the checklist itself.
+  const checklistGate = person.status === "onboarding" ? await authorize("onboarding.view", target) : null;
+  const checklist = checklistGate?.ok ? await getChecklist(checklistGate.grant, companyToday()) : null;
+  const forTask = checklist?.tasks.some((task) => templateTaskKey(task) === "contact_details" && task.doneBy === null) ?? false;
 
   const query = await searchParams;
   const value = query.notice;
@@ -93,6 +101,7 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Se
                 action={editOwnContactAction.bind(null, target.employeeId)}
                 initial={{ phone: contact.phone ?? "", emergencyContact: contact.emergencyContact ?? "" }}
                 submitLabel={MY_PROFILE_TEXT.save}
+                forTask={forTask}
               />
             </HStack>
           ) : null}

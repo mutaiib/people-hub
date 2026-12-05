@@ -281,6 +281,13 @@ export const EXIT_TEXT = {
   },
 };
 
+/** The contact form when the new hire's own task is to add these (006 Story 12 check 22). */
+export const CONTACT_TASK_TEXT = {
+  intro: "Add both to finish your task \u201cAdd your phone number and emergency contact\u201d.",
+  phoneNeeded: "Add your phone number to finish your task",
+  emergencyNeeded: "Add an emergency contact to finish your task",
+};
+
 /** My profile: /my-profile (006 Story 10 check 17; ER-3). The menu's My profile link opens it. */
 export const MY_PROFILE_TEXT = {
   detailsHeading: "Details",
