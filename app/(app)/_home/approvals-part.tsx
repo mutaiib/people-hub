@@ -6,6 +6,7 @@ import { AppIcon } from "@/components/ui/app-icon";
 import { PersonAvatar } from "@/components/ui/person";
 import { TextLink } from "@/components/ui/link";
 import { HOME_TEXT } from "@/components/home/text";
+import { MoreRow } from "@/app/(app)/_home/more-row";
 import { SectionCard } from "@/components/ui/section-card";
 import { ApproveButton } from "@/components/leave/approve-button";
 import { RejectDialog } from "@/components/leave/request-dialogs";
@@ -74,6 +75,7 @@ export async function ApprovalsPart({ grant }: { grant: Grant }) {
           })}
         </ul>
       )}
+      {waiting.length > SHOWN ? <MoreRow href={href} count={waiting.length - SHOWN} /> : null}
     </SectionCard>
   );
 }

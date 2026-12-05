@@ -7,6 +7,7 @@ import {
   taskHref,
   lateLine,
   waitingText,
+  waitingOnLine,
 } from "./text";
 
 describe("messageText", () => {
@@ -109,5 +110,14 @@ describe("lateLine (006 Story 11)", () => {
   it("says who without a task, and nothing when nobody is late", () => {
     expect(lateLine(["it"], null, people)).toBe("Waiting for IT");
     expect(lateLine([], "x", people)).toBeNull();
+  });
+});
+
+describe("waitingOnLine", () => {
+  const people = { hireName: "Kabir Das", managerName: "Arjun Mehta" };
+  it("puts who and the task on one line", () => {
+    expect(waitingOnLine(["new_hire"], "Add contact details", people)).toBe("Kabir Das · Add contact details");
+    expect(waitingOnLine(["it"], null, people)).toBe("IT");
+    expect(waitingOnLine([], "x", people)).toBeNull();
   });
 });

@@ -35,6 +35,15 @@ export function joinLine(joinDate: string, today: string): string {
  */
 export function waitingText(
   owners: readonly OnboardingOwner[],
+  people: { hireName: string; managerName: string | null },
+): string | null {
+  const list = waitingWho(owners, people);
+  return list === null ? null : `Waiting for ${list}`;
+}
+
+/** The who part alone: "Kabir Das, Arjun Mehta and IT". Null when nobody is late. */
+export function waitingWho(
+  owners: readonly OnboardingOwner[],
   { hireName, managerName }: { hireName: string; managerName: string | null },
 ): string | null {
   const names = owners.map((owner) => {
@@ -44,8 +53,18 @@ export function waitingText(
   });
   const unique = [...new Set(names)];
   if (unique.length === 0) return null;
-  const list = unique.length === 1 ? unique[0] : `${unique.slice(0, -1).join(", ")} and ${unique.at(-1)}`;
-  return `Waiting for ${list}`;
+  return unique.length === 1 ? unique[0] : `${unique.slice(0, -1).join(", ")} and ${unique.at(-1)}`;
+}
+
+/** The "Waiting on" column on one line: "Kabir Das · Add contact details" (who, then the late task). */
+export function waitingOnLine(
+  owners: readonly OnboardingOwner[],
+  taskTitle: string | null,
+  people: { hireName: string; managerName: string | null },
+): string | null {
+  const who = waitingWho(owners, people);
+  if (who === null) return null;
+  return taskTitle ? `${who} \u00b7 ${taskTitle}` : who;
 }
 
 /** "Waiting for Kabir Das: Add contact details": who must act, and on which late task. */
@@ -93,11 +112,19 @@ export const ONBOARDING_TEXT = {
     startDate: "Start date",
     progress: "Progress",
     overdue: "Status",
+    waitingOn: "Waiting on",
     nextTask: "Next task",
   },
   noManager: COMMON_TEXT.noManager,
   noTasks: "No tasks",
   onTrack: "On track",
+  showLabel: "Hires shown",
+  showAll: "All",
+  showOverdue: "Overdue",
+  pagesLabel: "Pages of new hires",
+  newer: "Newer",
+  older: "Older",
+  emptyOverdue: "Nobody is overdue.",
   emptyHr: "Nobody is onboarding.",
   emptyManager: "Nobody on your team is onboarding.",
 };

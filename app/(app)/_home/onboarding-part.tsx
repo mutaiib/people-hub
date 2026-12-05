@@ -4,6 +4,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { HOME_TEXT } from "@/components/home/text";
 import { TextLink } from "@/components/ui/link";
 import { doneOfText } from "@/components/onboarding/text";
+import { MoreRow } from "@/app/(app)/_home/more-row";
 import { SectionCard } from "@/components/ui/section-card";
 import { PersonAvatar } from "@/components/ui/person";
 import type { Grant } from "@/lib/auth/guard";
@@ -58,6 +59,7 @@ export async function OnboardingPart({ grant, today }: { grant: Grant; today: st
           </li>
         ))}
       </VStack>
+      {sorted.length > SHOWN ? <MoreRow href="/onboarding" count={sorted.length - SHOWN} /> : null}
     </SectionCard>
   );
 }

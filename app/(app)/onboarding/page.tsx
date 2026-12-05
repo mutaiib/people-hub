@@ -6,6 +6,8 @@ import { Checklist } from "@/components/onboarding/checklist";
 import { CompleteButton } from "@/components/onboarding/complete-button";
 import { NewHiresTable } from "@/components/onboarding/new-hires-table";
 import { CHECKLIST_TEXT, ONBOARDING_TEXT, TAB_TITLES } from "@/components/onboarding/text";
+import { NewHiresPager } from "@/components/onboarding/new-hires-pager";
+import { Switch } from "@/components/ui/switch";
 import { Heading } from "@astryxdesign/core/Heading";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Page } from "@/components/ui/page";
@@ -21,7 +23,15 @@ const section = SECTIONS.find(({ id }) => id === "onboarding")!;
 
 export const metadata: Metadata = { title: section.label };
 
-export default async function OnboardingPage() {
+/** New hires per page. */
+const PAGE_SIZE = 10;
+
+export default async function OnboardingPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
   const gate = await authorize("section.view", { kind: "section", section: "onboarding" });
   if (!gate.ok) return <NoAccess />;
 
@@ -55,6 +65,16 @@ export default async function OnboardingPage() {
     );
   }
 
+  // Plain view logic on the rows already read: the switch, then the page (a page past the last goes to the last).
+  const show = params.show === "overdue" ? "overdue" : "all";
+  const all = newHires ?? [];
+  const overdueCount = all.filter((row) => row.progress.overdue > 0).length;
+  const filtered = show === "overdue" ? all.filter((row) => row.progress.overdue > 0) : all;
+  const requested = Number.parseInt(typeof params.page === "string" ? params.page : "1", 10);
+  const lastPage = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const page = Math.min(Math.max(Number.isFinite(requested) ? requested : 1, 1), lastPage);
+  const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
   return (
     <Page
       title={ONBOARDING_TEXT.title}
@@ -87,10 +107,33 @@ export default async function OnboardingPage() {
       {newHires ? (
         <VStack gap={3}>
           {own ? <Heading level={2}>{`${ONBOARDING_TEXT.newHiresHeading} · ${newHires.length}`}</Heading> : null}
+          {newHires.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Switch
+                label={ONBOARDING_TEXT.showLabel}
+                param="show"
+                defaultValue="all"
+                value={show}
+                size="sm"
+                resets={["page"]}
+                choices={[
+                  { value: "all", label: ONBOARDING_TEXT.showAll },
+                  { value: "overdue", label: ONBOARDING_TEXT.showOverdue, count: overdueCount },
+                ]}
+              />
+              <NewHiresPager page={page} pageSize={PAGE_SIZE} totalItems={filtered.length} />
+            </div>
+          ) : null}
           <NewHiresTable
-            rows={newHires}
+            rows={visible}
             showManager={user.role === "hr_admin"}
-            emptyText={user.role === "hr_admin" ? ONBOARDING_TEXT.emptyHr : ONBOARDING_TEXT.emptyManager}
+            emptyText={
+              newHires.length > 0
+                ? ONBOARDING_TEXT.emptyOverdue
+                : user.role === "hr_admin"
+                  ? ONBOARDING_TEXT.emptyHr
+                  : ONBOARDING_TEXT.emptyManager
+            }
           />
         </VStack>
       ) : null}

@@ -11,7 +11,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { VStack } from "@astryxdesign/core/VStack";
 import { VOCAB } from "@/components/ui/text";
-import { ONBOARDING_TEXT, doneOfText, lateLine } from "@/components/onboarding/text";
+import { ONBOARDING_TEXT, doneOfText, waitingOnLine } from "@/components/onboarding/text";
 import type { Progress } from "@/lib/domain/onboarding";
 import type { OnboardingOwner } from "@/lib/types";
 
@@ -44,11 +44,12 @@ export function NewHiresTable({ rows, showManager, emptyText }: Props) {
       inCard
       caption={ONBOARDING_TEXT.caption}
       columns={[
-        { key: "name", label: columns.newHire, isMain: true, width: "23%" },
-        { key: "join", label: columns.startDate, width: "15%" },
-        ...(showManager ? [{ key: "manager", label: columns.manager, width: "17%" }] : []),
-        { key: "progress", label: columns.progress, width: "23%" },
-        { key: "status", label: columns.overdue, width: "22%" },
+        { key: "name", label: columns.newHire, isMain: true, width: showManager ? "16%" : "19%" },
+        { key: "join", label: columns.startDate, width: showManager ? "16%" : "16%" },
+        ...(showManager ? [{ key: "manager", label: columns.manager, width: "15%" }] : []),
+        { key: "progress", label: columns.progress, width: showManager ? "17%" : "20%" },
+        { key: "status", label: columns.overdue, width: showManager ? "10%" : "11%" },
+        { key: "waiting", label: columns.waitingOn, width: showManager ? "26%" : "34%" },
       ]}
       rows={rows}
       rowKey={(row) => row.employeeId}
@@ -62,7 +63,7 @@ export function NewHiresTable({ rows, showManager, emptyText }: Props) {
               </HStack>
             );
           case "join":
-            return `${VOCAB.joined(row.joinDate, today)} ${formatShortDate(row.joinDate, today)}`;
+            return <span className="whitespace-nowrap">{`${VOCAB.joined(row.joinDate, today)} ${formatShortDate(row.joinDate, today)}`}</span>;
           case "manager":
             return row.managerName ?? ONBOARDING_TEXT.noManager;
           case "progress":
@@ -78,24 +79,28 @@ export function NewHiresTable({ rows, showManager, emptyText }: Props) {
                 </Text>
               </HStack>
             );
+          case "status":
+            return row.progress.overdue === 0 ? (
+              <Text type="supporting">{ONBOARDING_TEXT.onTrack}</Text>
+            ) : (
+              <StatusBadge kind="task" status="overdue" />
+            );
           default:
-            return <StatusCell row={row} />;
+            return <WaitingCell row={row} />;
         }
       }}
     />
   );
 }
 
-/** One signal of lateness: the badge, and who must act on which task (006 Story 11; OB-2). "On track" when nothing is late. */
-function StatusCell({ row }: { row: Row }) {
-  if (row.progress.overdue === 0) return <Text type="supporting">{ONBOARDING_TEXT.onTrack}</Text>;
-  const line = lateLine(row.waitingOn, row.progress.nextTask?.title ?? null, { hireName: row.fullName, managerName: row.managerName });
+/** Who must act on which overdue task, on one line (006 Story 11; OB-2). Nothing when on track. */
+function WaitingCell({ row }: { row: Row }) {
+  if (row.progress.overdue === 0) return null;
+  const line = waitingOnLine(row.waitingOn, row.progress.nextTask?.title ?? null, { hireName: row.fullName, managerName: row.managerName });
+  if (!line) return null;
   return (
-    <VStack gap={1}>
-      <HStack>
-        <StatusBadge kind="task" status="overdue" />
-      </HStack>
-      {line ? <Text type="supporting">{line}</Text> : null}
-    </VStack>
+    <span className="block min-w-0 truncate" title={line}>
+      <Text type="supporting">{line}</Text>
+    </span>
   );
 }

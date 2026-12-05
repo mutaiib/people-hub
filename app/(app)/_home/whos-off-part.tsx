@@ -10,6 +10,9 @@ import { SectionCard } from "@/components/ui/section-card";
 import type { Grant } from "@/lib/auth/guard";
 import { addDays } from "@/lib/domain/dates";
 
+/** Faces and names shown; the rest are a "+ N" chip with their names in its title. */
+const SHOWN = 5;
+
 /**
  * Home, "Who's off" (Story 11 check 38), for managers and HR: a face and a name for each person off
  * today, "(half day)" where it applies. When nobody is off today, the card shows the next day within
@@ -31,7 +34,7 @@ export async function WhosOffPart({ grant, today }: { grant: Grant; today: strin
         <Text type="supporting">{WHOS_OFF_TEXT.noOne}</Text>
       ) : (
         <VStack as="ul" gap={2}>
-          {people.map((row) => (
+          {people.slice(0, SHOWN).map((row) => (
             <li key={row.employeeId}>
               <HStack gap={3} vAlign="center">
                 <PersonAvatar name={row.fullName} size="stack" />
@@ -44,6 +47,11 @@ export async function WhosOffPart({ grant, today }: { grant: Grant; today: strin
           ))}
         </VStack>
       )}
+      {people.length > SHOWN ? (
+        <span className="mt-2 inline-block" title={people.slice(SHOWN).map((p) => p.fullName).join(", ")}>
+          <Text type="supporting" hasTabularNumbers>{`+ ${people.length - SHOWN}`}</Text>
+        </span>
+      ) : null}
     </SectionCard>
   );
 }
