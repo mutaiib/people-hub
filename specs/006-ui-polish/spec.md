@@ -333,12 +333,12 @@ earlier the same day.
       opening tree (Astryx TreeList) with avatar, name and job title, each a link to the profile;
       the same people the List shows. A profile shows a Reporting line card: manager above, the
       person, direct reports below. The work email stays on one line.
-    - The HR assistant has a pet (AI-1 red line): our own small yellow dog, in the menu above the
-      name card (a 48 px round button at the bottom-right on a phone). It is a button, "Ask the HR
-      assistant", that opens the assistant in a side panel with the same server check. Its head and
-      eyes follow the pointer; it blinks, wags over buttons and links, naps when idle, perks up at a
-      message and hops at a success. It never covers content or moves the layout, and it stays still
-      when motion is turned off.
+    - The HR assistant has a pet (AI-1 red line): our own small yellow dog at the bottom-right of
+      every page. It is a button, "Ask the HR assistant", that opens the assistant in a chat bubble
+      beside it (a sheet on a phone), with the same server check. It turns its head and eyes toward
+      the pointer, perks up when the pointer comes near, greets the person once per visit, blinks,
+      wags over buttons and links, naps when idle, perks up at a message and hops at a success. It
+      never covers the last row or moves the layout, and it stays still when motion is turned off.
     - A thin navy line at the top of the page shows that a page is loading. Quick loads show
       nothing.
     - Counts change with a short fade; buttons, tabs, dialogs, notices, bars and donuts get short,
