@@ -151,10 +151,12 @@ export async function listActivity(
 /** Everyone who appears in the log as the person who did something, by name. */
 export async function listLogActors(grant: Grant): Promise<{ id: string; fullName: string }[]> {
   assertGrant(grant, "activity_log.view");
+  // A semi-join: each person is checked for one log row, instead of joining every log row and then
+  // removing the repeats. The same people, in the same order.
   const found = await sql<{ id: string; fullName: string }[]>`
-    select distinct e.id, e.full_name as "fullName"
-    from activity_log a
-    join employees e on e.id = a.actor_id
+    select e.id, e.full_name as "fullName"
+    from employees e
+    where exists (select 1 from activity_log a where a.actor_id = e.id)
     order by e.full_name
   `;
   return [...found];
