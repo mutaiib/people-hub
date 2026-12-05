@@ -45,8 +45,15 @@ export const MY_TASKS_TEXT = {
 };
 
 /** Home's "My leave" card (Story 11 check 32). */
+/** "5 left of 6 · 1 waiting": the words beside a meter on Home's My leave card. */
+export function meterWords(card: { allocated: number | null; used: number; pending: number }): string {
+  const allocated = card.allocated ?? 0;
+  const left = Math.max(0, allocated - card.used - card.pending);
+  const base = `${left} left of ${allocated}`;
+  return card.pending > 0 ? `${base} · ${card.pending} waiting` : base;
+}
+
 export const MY_LEAVE_PART_TEXT = {
-  stripLabel: "Your leave, next four weeks",
   nothingComing: "No leave coming up.",
 };
 
@@ -55,7 +62,8 @@ export const WHOS_OFF_TEXT = {
   switchLabel: "Who's off, shown by",
   week: "Week",
   month: "Month",
-  stripLabel: "Off this week",
+  noOne: "No one off",
+  halfDay: "(half day)",
   nobodyThisWeek: "Nobody is off this week.",
   nobodyThisMonth: "Nobody is off this month.",
 };

@@ -4,7 +4,6 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { withFrom } from "@/components/ui/crumbs";
 import { PersonAvatar } from "@/components/ui/person";
 import { TextLink } from "@/components/ui/link";
-import { ListRows } from "@/components/ui/list-row";
 import { approveFromHomeAction } from "@/app/(app)/actions";
 import { HOME_TEXT } from "@/components/home/text";
 import { SectionCard } from "@/components/ui/section-card";
@@ -40,33 +39,34 @@ export async function ApprovalsPart({ grant }: { grant: Grant }) {
       {waiting.length === 0 ? (
         <EmptyList title={APPROVALS_TEXT.empty} />
       ) : (
-        <ListRows
-          rows={waiting.slice(0, SHOWN).map((row) => {
+        <ul>
+          {waiting.slice(0, SHOWN).map((row, index) => {
             const when = [formatDays(row.workingDays), formatRelativeDay(row.startDate, today), row.leftAfter === null ? LABELS.noLimit : APPROVALS_TEXT.leftAfter(row.leftAfter)].filter(Boolean).join(" · ");
-            return {
-              key: row.requestId,
-              start: <PersonAvatar name={row.fullName} size="md" />,
-              middle: (
-                <VStack gap={0}>
-                  <HStack gap={2} wrap="wrap" vAlign="center">
-                    <span className="whitespace-nowrap">
-                      <TextLink href={withFrom(`/people/${row.employeeId}`, "home")}>{row.fullName}</TextLink>
-                    </span>
-                    <Text hasTabularNumbers>{`${row.typeName} · ${formatShortRange(row.startDate, row.endDate, row.halfDay, today)}`}</Text>
-                  </HStack>
-                  <Text as="p" type="supporting" hasTabularNumbers>
-                    {row.reason ? `${row.reason} · ${when}` : when}
-                  </Text>
-                </VStack>
-              ),
-              end: (
-                <ApproveButton action={approveFromHomeAction.bind(null, row.requestId)} request={requestFacts(row)} noteFrom="home">
-                  <RejectDialog request={requestFacts(row)} from="home" />
-                </ApproveButton>
-              ),
-            };
+            return (
+              <li key={row.requestId} className={`flex flex-col gap-3 py-3 md:flex-row md:items-center md:justify-between ${index > 0 ? "border-t border-[var(--color-border-subtle,#e4e8f1)]" : ""}`}>
+                <div className="flex min-w-0 items-start gap-3 md:items-center">
+                  <PersonAvatar name={row.fullName} size="md" />
+                  <VStack gap={0}>
+                    <HStack gap={3} wrap="wrap" vAlign="center">
+                      <span className="whitespace-nowrap">
+                        <TextLink href={withFrom(`/people/${row.employeeId}`, "home")}>{row.fullName}</TextLink>
+                      </span>
+                      <Text hasTabularNumbers>{`${row.typeName} · ${formatShortRange(row.startDate, row.endDate, row.halfDay, today)}`}</Text>
+                    </HStack>
+                    <Text as="p" type="supporting" hasTabularNumbers>
+                      {row.reason ? `${row.reason} · ${when}` : when}
+                    </Text>
+                  </VStack>
+                </div>
+                <div className="shrink-0 md:ml-auto">
+                  <ApproveButton action={approveFromHomeAction.bind(null, row.requestId)} request={requestFacts(row)} noteFrom="home">
+                    <RejectDialog request={requestFacts(row)} from="home" />
+                  </ApproveButton>
+                </div>
+              </li>
+            );
           })}
-        />
+        </ul>
       )}
     </SectionCard>
   );

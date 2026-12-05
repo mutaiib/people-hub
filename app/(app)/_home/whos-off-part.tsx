@@ -2,14 +2,18 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { loadOffMonth, loadOffWeek } from "@/app/(app)/_home/reads";
 import { HOME_TEXT, WHOS_OFF_TEXT, weekLine } from "@/components/home/text";
-import { formatShortRange } from "@/components/ui/format";
+import { formatShortDate } from "@/components/ui/format";
+import { PersonAvatar } from "@/components/ui/person";
+import { addDays } from "@/lib/domain/dates";
 import { calendarMonth, calendarNav } from "@/components/ui/calendar-nav";
 import { LeaveCalendar } from "@/components/ui/leave-calendar";
-import { LeaveStrip, type StripRow } from "@/components/ui/leave-strip";
 import { TextLink } from "@/components/ui/link";
 import { SectionCard } from "@/components/ui/section-card";
 import { Switch } from "@/components/ui/switch";
 import type { Grant } from "@/lib/auth/guard";
+
+/** Avatars shown in a day's stack; more show as "+N". */
+const MAX_AVATARS = 5;
 
 export type OffView = "week" | "month";
 
@@ -80,46 +84,54 @@ export async function WhosOffPart({
     );
   }
 
-  const stripRows: StripRow[] = rows.map((row) => ({
-    // One row per request, and a person has no two approved requests that start together.
-    id: `${row.employeeId} ${row.startDate}`,
-    name: row.fullName,
-    start: row.startDate,
-    end: row.endDate,
-    halfDay: row.halfDay,
-    status: "approved",
+  // One row per working day: who is off that day (Story 11 check 37).
+  const days = Array.from({ length: 5 }, (_, i) => addDays(week.start, i)).map((date) => ({
+    date,
+    people: rows.filter((row) => row.startDate <= date && row.endDate >= date),
   }));
-  // The names, grouped by their dates, so a date shows once (Story 11 check 32).
-  const groups = new Map<string, typeof rows>();
-  for (const row of rows) {
-    const when = formatShortRange(row.startDate, row.endDate, row.halfDay, today);
-    groups.set(when, [...(groups.get(when) ?? []), row]);
-  }
 
   return (
     <SectionCard title={HOME_TEXT.headings.whosOff} tools={switcher} aside={weekLine(week.start, week.end)}>
       {rows.length === 0 ? (
         <Text type="supporting">{WHOS_OFF_TEXT.nobodyThisWeek}</Text>
       ) : (
-        <VStack gap={4}>
-          <LeaveStrip mode="week" from={week.start} today={today} rows={stripRows} label={WHOS_OFF_TEXT.stripLabel} />
-          <VStack as="ul" gap={2}>
-            {[...groups].map(([when, people]) => (
-              <li key={when}>
-                <Text type="supporting" hasTabularNumbers>
-                  {when}
+        <VStack as="ul" gap={3}>
+          {days.map(({ date, people }) => (
+            <li key={date} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="w-24 shrink-0">
+                <Text weight={date === today ? "bold" : "medium"} hasTabularNumbers>
+                  {formatShortDate(date, today).replace(/ \w{3}( \d{4})?$/, "")}
                 </Text>
-                <p>
-                  {people.map((row, i) => (
-                    <span key={`${row.employeeId} ${row.startDate}`}>
-                      {i > 0 ? ", " : null}
-                      <TextLink href={`/people/${row.employeeId}`}>{row.fullName}</TextLink>
-                    </span>
-                  ))}
-                </p>
-              </li>
-            ))}
-          </VStack>
+              </span>
+              {people.length === 0 ? (
+                <Text type="supporting">{WHOS_OFF_TEXT.noOne}</Text>
+              ) : (
+                <>
+                  <span className="flex w-28 shrink-0 items-center">
+                    {people.slice(0, MAX_AVATARS).map((row, i) => (
+                      <span key={row.employeeId} className={`inline-flex rounded-full bg-white ring-2 ring-white ${i > 0 ? "-ml-1.5" : ""}`}>
+                        <PersonAvatar name={row.fullName} size="sm" />
+                      </span>
+                    ))}
+                    {people.length > MAX_AVATARS ? (
+                      <span className="ml-1">
+                        <Text type="supporting">{`+${people.length - MAX_AVATARS}`}</Text>
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    {people.map((row, i) => (
+                      <span key={`${row.employeeId} ${row.startDate}`}>
+                        {i > 0 ? ", " : null}
+                        <TextLink href={`/people/${row.employeeId}?from=home`}>{row.fullName}</TextLink>
+                        {row.halfDay ? <Text type="supporting">{` ${WHOS_OFF_TEXT.halfDay}`}</Text> : null}
+                      </span>
+                    ))}
+                  </span>
+                </>
+              )}
+            </li>
+          ))}
         </VStack>
       )}
     </SectionCard>
