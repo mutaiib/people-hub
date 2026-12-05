@@ -8,6 +8,7 @@ import { LeaveCalendar } from "@/components/ui/leave-calendar";
 import { Switch } from "@/components/ui/switch";
 import type { Grant } from "@/lib/auth/guard";
 import type { Month } from "@/lib/domain/off-month";
+import { PendingRegion } from "@/components/ui/view-change";
 
 /**
  * The Calendar tab of My leave (006 Story 11 check 38). Mine shows the person's own requests.
@@ -45,6 +46,7 @@ export async function CalendarTab({
             defaultValue="mine"
             value={team ? "team" : "mine"}
             size="sm"
+            region="calendar-who"
             choices={[
               { value: "mine", label: MY_LEAVE_TEXT.calendarMine },
               { value: "team", label: MY_LEAVE_TEXT.calendarTeam },
@@ -52,6 +54,8 @@ export async function CalendarTab({
           />
         </div>
       ) : null}
+      {/* Mine | Team drives the calendar under it: it dims while the other loads (check 35). */}
+      <PendingRegion region="calendar-who">
       {team ? (
         <LeaveCalendar
           month={team.month}
@@ -69,6 +73,7 @@ export async function CalendarTab({
       ) : (
         <LeaveCalendar month={month} days={requestDays(requests, month, holidays)} today={today} nav={nav} />
       )}
+      </PendingRegion>
     </VStack>
   );
 }

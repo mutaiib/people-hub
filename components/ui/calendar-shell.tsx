@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -9,6 +9,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { monthHref, shiftMonthKey } from "@/components/ui/calendar-nav";
 import { CALENDAR_TEXT } from "@/components/ui/text";
 import type { CalendarNav } from "@/components/ui/leave-calendar";
+import { PendingRegion, useViewChange } from "@/components/ui/view-change";
 
 /** Quick clicks add up: the address changes once, this long after the last click. */
 const SETTLE_MS = 200;
@@ -22,7 +23,9 @@ const SETTLE_MS = 200;
  */
 export function CalendarShell({ aside, nav, month, children }: { title?: string; aside?: string; nav: CalendarNav; month: string; children: React.ReactNode }) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  // Each calendar dims only its own grid while a month loads (check 35).
+  const region = `calendar-${useId()}`;
+  const { go } = useViewChange(region);
   const [target, setTarget] = useState(month);
   const [slide, setSlide] = useState<{ month: string; dir: 1 | -1 } | null>(null);
   const wanted = useRef<string | null>(null);
@@ -69,10 +72,10 @@ export function CalendarShell({ aside, nav, month, children }: { title?: string;
         // Already asked for (or shown): its answer, when it comes, settles the title.
         if (key === lastAsked.current) return;
         lastAsked.current = key;
-        startTransition(() => router.replace(href, { scroll: false }));
+        go(href, { replace: true, scroll: false });
       }, SETTLE_MS);
     },
-    [base, target, router],
+    [base, target, go],
   );
 
   const canPrevious = base ? monthHref(base, shiftMonthKey(target, -1)) !== undefined : false;
@@ -119,11 +122,11 @@ export function CalendarShell({ aside, nav, month, children }: { title?: string;
           <Button label={CALENDAR_TEXT.today} onClick={() => todayKey && goTo(todayKey)} isDisabled={!base || target === todayKey} variant="secondary" size="sm" />
         </div>
       </div>
-      <div aria-busy={isPending || undefined} className={`transition-opacity ${isPending ? "opacity-50" : ""}`}>
+      <PendingRegion region={region}>
         <div key={month} className={animate ? (slide.dir === 1 ? "ph-month-in [--ph-dir:1]" : "ph-month-in [--ph-dir:-1]") : undefined}>
           {children}
         </div>
-      </div>
+      </PendingRegion>
     </div>
   );
 }

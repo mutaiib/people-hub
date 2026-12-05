@@ -511,6 +511,18 @@ earlier the same day.
     - Home: in a wide "Days left" card the rings spread across the card, as they do in the narrow one.
     - Home, Your requests: each request's status sits on the line with its leave type at every width.
     - Home, Coming holidays: the dates use even-width numbers, so they line up down the list.
+35. Loading feedback (owner, 5 Dec 2026): given someone picks a tab, a switch, a filter, a month or
+    a list page, then the choice shows as picked at once. If the new view takes longer than a blink
+    (about 0.1 s), the part it changes dims a little under a soft shimmer, like the loading shapes,
+    and screen readers hear it is busy; it clears when the new view arrives. Nothing changes size or
+    moves while it waits. With animations off or reduced motion, it only dims. A new page shows
+    loading shapes laid out like the page it opens, at every width.
+36. Quiet motion (owner, 5 Dec 2026), within check 6: on arriving at a page, its cards rise into
+    place once, one after another, quickly; a change of view on the same page doesn't replay it.
+    Notices slide in, counts in tabs and switches roll to the new number, rows and cards ease
+    their hover colour, and the confirms on a phone fade in with a short rise from the bottom, as the
+    other dialogs do. Picking a choice never shifts a label, even by a pixel. Every move is a fade or a slide,
+    and all of it is off with animations off or reduced motion.
 
 Throughout Story 12: prevent the mistake rather than refuse it. An action that commits several
 things, or is hard to undo, asks first or offers Undo, and a disabled button says why, next to it.

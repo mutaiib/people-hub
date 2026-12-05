@@ -21,6 +21,7 @@ import { authorize } from "@/lib/auth/guard";
 import { listHolidaysInMonth, listPendingForApprover } from "@/lib/data/leave";
 import { narrowApprovalList, pendingCounts, readApprovalView } from "@/lib/domain/approval-list";
 import { SECTIONS } from "@/lib/domain/sections";
+import { PendingRegion } from "@/components/ui/view-change";
 
 // Approvals: /approvals (contracts/routes.md, "Approvals"). HR sees the requests that are hers to
 // decide; /approvals?show=all shows her every waiting request (006 Story 8 check 6, LV-5).
@@ -112,7 +113,8 @@ export default async function ApprovalsPage({
           ) : null}
           <ViewSwitch defaultLabel={APPROVALS_TEXT.listView} value={shownAs} />
         </div>
-        {shownAs === "calendar" ? calendar : table}
+        {/* Both switches drive the list or calendar under them: it dims while the new view loads (check 35). */}
+        <PendingRegion>{shownAs === "calendar" ? calendar : table}</PendingRegion>
       </ApprovalBatch>
     </Page>
   );

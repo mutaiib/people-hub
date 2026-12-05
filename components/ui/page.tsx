@@ -8,6 +8,9 @@ import { Breadcrumbs, BreadcrumbItem } from "@astryxdesign/core/Breadcrumbs";
 import { AppIcon } from "@/components/ui/app-icon";
 import { PageTabs, type PageTab } from "@/components/ui/page-tabs";
 import type { Crumb } from "@/components/ui/crumbs";
+import { Arrival } from "@/components/ui/arrival";
+import { PendingRegion } from "@/components/ui/view-change";
+import { TABS_REGION } from "@/components/ui/view-pending";
 
 type Props = {
   title: string;
@@ -52,6 +55,8 @@ export function Page({
 }: Props) {
   return (
     <div className={`ph-fade-in w-full p-4 md:p-8 ${WIDTHS[width]}`}>
+      {/* The cards rise in once when the page arrives (Story 12 check 36). */}
+      <Arrival />
       <VStack gap={6}>
         {breadcrumbs ? <Crumbs crumbs={breadcrumbs} /> : null}
         {back ? <BackLink label={back.label} href={back.href} /> : null}
@@ -79,10 +84,15 @@ export function Page({
         </HStack>
         </VStack>
         {tabs ? <PageTabs label={tabs.label} value={tabs.value} tabs={tabs.items} /> : null}
-        {width === "form" ? <Card padding={5}>{children}</Card> : children}
+        {/* Under tabs, the panel dims while another tab loads (Story 12 check 35). */}
+        {tabs ? <PendingRegion region={TABS_REGION}>{body(width, children)}</PendingRegion> : body(width, children)}
       </VStack>
     </div>
   );
+}
+
+function body(width: Props["width"], children: React.ReactNode) {
+  return width === "form" ? <Card padding={5}>{children}</Card> : children;
 }
 
 /** The way back above a drill-down page's title: an arrow and where it goes. */
