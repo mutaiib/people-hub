@@ -1438,3 +1438,9 @@ form .astryx-field-status span:has(> .astryx-field-status-icon) { height: 1rem !
 @media (prefers-reduced-motion: no-preference) {
   .astryx-button[data-variant="secondary"]:not(.ph-pet) { transition: background-color 150ms ease-out, box-shadow 150ms ease-out; }
 }
+
+/* Room under every page for Biscuit, so the last row, a pager or a calendar corner can scroll out
+   from behind the pup (006 review, 5 Dec). Phones already end above the tab bar. */
+@media (min-width: 768px) {
+  #astryx-app-shell-main { padding-bottom: 7rem; }
+}

@@ -299,7 +299,7 @@ earlier the same day.
     - Home: no What's changed (DA-1 red line). My tasks has This week | Next week; overdue tasks
       show in This week, marked. My leave shows days left per type as small donut charts and a
       small month calendar of the person's own leave. Who's off shows one day: today, or when no
-      one is off today, the next day in the coming 7 that has someone off, with that day in its
+      one is off today, the next day in the coming 14 that has someone off, with that day in its
       title ("No one off this week" when none has); its link opens the calendar on My leave, where
       managers and HR switch Mine | Team. Onboarding is one line per new hire (name, progress,
       "3 of 8"), at most three. HR with no requests of her own sees how many wait with managers.
