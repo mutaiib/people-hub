@@ -133,8 +133,17 @@ function sentenceText(row: LogRow, names: LogNames, timeZone: string, who: strin
   switch (row.action) {
     case "employee.create":
       return `${who} added ${about}`;
-    case "employee.edit":
+    case "employee.edit": {
+      // A change of manager alone (Move all, its Undo) says where the person went (006 T200).
+      const keys = Object.keys(row.after ?? {});
+      if (keys.length === 1 && keys[0] === "manager_id") {
+        const to = row.after?.manager_id;
+        if (to === null) return `${who} left ${about} with no manager`;
+        const manager = typeof to === "string" ? find(names.employees, to) : undefined;
+        if (manager) return `${who} moved ${about} to ${manager}\u2019s team`;
+      }
       return `${who} edited ${about}\u2019s details`;
+    }
     case "employee.exit": {
       // "Priya Nair exited Rahul Verma (Resigned), last day Fri 4 Dec" (006 Story 11 check 36). An
       // exit saved before the reason was asked has no reason; one with no date keeps the old words.
