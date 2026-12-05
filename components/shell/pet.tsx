@@ -306,7 +306,7 @@ export function Pet({ firstName }: { firstName: string }) {
 
   // "Put Biscuit back in the corner" on My profile: the place is already cleared; go home now.
   useEffect(() => {
-    const onHome = () => place(HOME, stillRef.current ? "jump" : "spring");
+    const onHome = () => place(HOME, stillRef.current || spot.current?.dataset.away ? "jump" : "spring");
     window.addEventListener(PET_HOME_EVENT, onHome);
     return () => window.removeEventListener(PET_HOME_EVENT, onHome);
   }, [place]);
@@ -385,7 +385,7 @@ export function Pet({ firstName }: { firstName: string }) {
 
   // Now and then, while nothing else is going on: a yawn or a sneeze.
   useEffect(() => {
-    if (isStill || isHidden) return;
+    if (isStill || isHidden || isAway) return;
     let timer = 0;
     const next = () => {
       timer = window.setTimeout(() => {
@@ -410,7 +410,7 @@ export function Pet({ firstName }: { firstName: string }) {
     };
     next();
     return () => window.clearTimeout(timer);
-  }, [isStill, isHidden]);
+  }, [isStill, isHidden, isAway]);
 
   // Hello once a visit: a springy pop-in and a small bubble that fades after 4 seconds.
   useEffect(() => {
@@ -436,7 +436,7 @@ export function Pet({ firstName }: { firstName: string }) {
 
   // Pointer, hover, keys and messages. None of it runs under reduced motion or on a hidden page.
   useEffect(() => {
-    if (isStill || isHidden) return;
+    if (isStill || isHidden || isAway) return;
     const dog = orb.current;
     if (!dog) return;
     dispatch({ type: "key", now: Date.now() });
@@ -530,21 +530,21 @@ export function Pet({ firstName }: { firstName: string }) {
       window.removeEventListener("pointerover", onOver);
       window.removeEventListener("keydown", onKey);
     };
-  }, [isStill, isHidden, kick]);
+  }, [isStill, isHidden, isAway, kick]);
 
   // One timer for the next change the mood makes by itself (nap, end of a wag or hop).
   useEffect(() => {
-    if (isStill || isHidden) return;
+    if (isStill || isHidden || isAway) return;
     const now = Date.now();
     const deadline = nextPetDeadline(state, now);
     if (deadline === null) return;
     const timer = window.setTimeout(() => dispatch({ type: "tick", now: Date.now() }), Math.max(0, deadline - now));
     return () => window.clearTimeout(timer);
-  }, [state, isStill, isHidden]);
+  }, [state, isStill, isHidden, isAway]);
 
   // A blink every 2 to 5 seconds, now and then a double blink; the header's face blinks too.
   useEffect(() => {
-    if (isStill || isHidden) return;
+    if (isStill || isHidden || isAway) return;
     let timer = 0;
     let second = 0;
     const blink = () => {
@@ -579,7 +579,7 @@ export function Pet({ firstName }: { firstName: string }) {
       window.clearTimeout(back);
       if (dog) delete dog.dataset.glance;
     };
-  }, [isStill, isHidden]);
+  }, [isStill, isHidden, isAway]);
 
   // Sad (out of credits, owner 5 Dec 2026): ears down, a small frown, until the next question or a minute.
   const sadTimer = useRef(0);
@@ -826,17 +826,15 @@ export function Pet({ firstName }: { firstName: string }) {
   function hide() {
     endHover();
     window.clearTimeout(pendingOpen.current);
-    // Focus follows only a keyboard user; a mouse or a finger leaves it where it was.
-    focusAfterMove.current = Boolean(orb.current?.matches(":focus-visible"));
-    // Sink just past the bottom edge from wherever it sits, so the move is all on screen.
-    const box = spot.current?.getBoundingClientRect();
-    if (box) spot.current?.style.setProperty("--pet-drop", `${Math.round(window.innerHeight - box.top + 24)}px`);
+    // Focus on the pet goes with it to the zzz (keyboard, mouse, touch or screen reader alike), so
+    // it never drops to the page.
+    focusAfterMove.current = document.activeElement === orb.current;
     saveAway(true);
   }
 
   /** The zzz: it pops back to the same spot with a little stretch. */
   function wake() {
-    focusAfterMove.current = Boolean(zzz.current?.matches(":focus-visible"));
+    focusAfterMove.current = document.activeElement === zzz.current;
     wokeAt.current = Date.now();
     saveAway(false);
   }
@@ -936,19 +934,33 @@ export function Pet({ firstName }: { firstName: string }) {
 
   // Napping off-screen: the zzz sits on the bottom edge under where the pet was. Focus follows the
   // move, so a keyboard user lands on the zzz, and back on the pet when it wakes.
+  // It also measures how far the pet sinks: just past the bottom edge from wherever it sits, so the
+  // move is all on screen, whether the nap came from a double click, from My profile or from a
+  // reload (and so does the wake).
   useLayoutEffect(() => {
     const button = zzz.current;
     const element = spot.current;
     if (!isAway || !button || !element) return;
     const fit = () => {
+      // Where the pet sits, without the nap's own slide.
+      const kept = element.style.translate;
+      element.style.translate = "none";
       const box = element.getBoundingClientRect();
+      element.style.translate = kept;
+      element.style.setProperty("--pet-drop", `${Math.round(window.innerHeight - box.top + 24)}px`);
       const width = button.offsetWidth || 56;
       const left = Math.max(8, Math.min(window.innerWidth - width - 8, box.left + box.width / 2 - width / 2));
       button.style.left = `${left}px`;
     };
     fit();
+    // "Put back in the corner" while napping: the pet's place changes, so the zzz follows.
+    const onHome = () => window.requestAnimationFrame(fit);
     window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
+    window.addEventListener(PET_HOME_EVENT, onHome);
+    return () => {
+      window.removeEventListener("resize", fit);
+      window.removeEventListener(PET_HOME_EVENT, onHome);
+    };
   }, [isAway]);
   useEffect(() => {
     if (!focusAfterMove.current) return;
