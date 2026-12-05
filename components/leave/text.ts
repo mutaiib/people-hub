@@ -205,7 +205,7 @@ export const APPROVE_TEXT = {
   title: (first: string) => `Approve ${first}'s request?`,
   /** The form marks it optional: "Note for Sara (optional)". */
   note: (first: string) => `Note for ${first}`,
-  noteHelp: (first: string) => `${first} will see it on My leave.`,
+  noteHelp: (first: string) => `Optional. ${first} will see it on My leave.`,
   submit: "Approve",
   cancel: "Cancel",
 };
