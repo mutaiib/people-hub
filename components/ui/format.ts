@@ -4,6 +4,12 @@
 import { DEFAULT_COMPANY_TIME_ZONE, isCalendarDate, todayInZone } from "@/lib/domain/dates";
 
 /**
+ * The app's locale: dates are written day first ("3 December 2026", 03/12/2026), and a typed date is
+ * read the same way (006 Story 12 check 21).
+ */
+export const DATE_LOCALE = "en-GB";
+
+/**
  * A calendar date written YYYY-MM-DD, shown as "3 December 2026". Text that is not a real date, as
  * a refused join date can be, comes back as it is: it never throws and never shows another date.
  */
@@ -27,6 +33,17 @@ export function formatRequestDates(start: string, end: string, halfDay: boolean,
   return formatShortRange(start, end, false, today);
 }
 
+/**
+ * Dates that stay whole on a line: each date's words are joined by no-break spaces, so a range can
+ * break only at its dash ("Thu 14 –" / "Fri 15 Jan 2027"), never inside a date (006 Story 12 check 26).
+ */
+export function wholeDates(dates: string): string {
+  return dates
+    .split(" \u2013 ")
+    .map((part) => part.replaceAll(" ", "\u00a0"))
+    .join(" \u2013 ");
+}
+
 /** A number of days without the word: "18", "0.5". */
 export function formatNumber(n: number): string {
   return String(n);
@@ -39,7 +56,7 @@ export function formatDays(n: number): string {
 /** "4 December 2026, 14:05": the moment in `timeZone`, on a 24-hour clock. */
 export function formatDateTime(iso: string, timeZone: string): string {
   const moment = new Date(iso);
-  const time = new Intl.DateTimeFormat("en-GB", {
+  const time = new Intl.DateTimeFormat(DATE_LOCALE, {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
@@ -49,10 +66,15 @@ export function formatDateTime(iso: string, timeZone: string): string {
   return `${formatDate(todayInZone(timeZone, moment))}, ${time}`;
 }
 
+/** "15:40": a moment as the clock in `timeZone` shows it, on a 24-hour clock, like formatDateTime. */
+export function formatTimeOfDay(epochMs: number, timeZone: string): string {
+  return new Intl.DateTimeFormat(DATE_LOCALE, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(epochMs));
+}
+
 // The design's short dates (006 look): "Wed 23 – Thu 24 Dec", with the year only when it is not this year.
 
 // One formatter for each part of a calendar date, made once: building one costs far more than using it.
-const utcPart = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" });
+const utcPart = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(DATE_LOCALE, { ...options, timeZone: "UTC" });
 const WEEKDAY_SHORT = utcPart({ weekday: "short" });
 const WEEKDAY_LONG = utcPart({ weekday: "long" });
 const DAY = utcPart({ day: "numeric" });
@@ -119,7 +141,7 @@ export function formatDateLine(isoDate: string): string {
 
 /** "Good morning", "Good afternoon" or "Good evening" for the hour now in the company's time zone. */
 export function greeting(now: Date, timeZone: string): string {
-  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone }).format(now));
+  const hour = Number(new Intl.DateTimeFormat(DATE_LOCALE, { hour: "numeric", hourCycle: "h23", timeZone }).format(now));
   if (hour < 12) return "Good morning";
   if (hour < 17) return "Good afternoon";
   return "Good evening";
@@ -131,7 +153,10 @@ export function formatWeekday(isoDate: string): string {
   return WEEKDAY_SHORT.format(new Date(`${isoDate}T00:00:00Z`));
 }
 
-/** A clock time, such as "6:45 pm", in the viewer's own time: the time on Biscuit's chat messages. */
+/**
+ * A clock time, such as "18:45", in the viewer's own time: the time on Biscuit's chat messages. A
+ * 24-hour clock in the app's locale, like every other time in the app (owner's pass, 5 Dec 2026).
+ */
 export function formatClockTime(epochMs: number): string {
-  return new Date(epochMs).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return new Date(epochMs).toLocaleTimeString(DATE_LOCALE, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 }

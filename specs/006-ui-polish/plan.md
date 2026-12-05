@@ -21,7 +21,9 @@ builders move the other screens side by side. A change to a shared part then sho
   guard, `can()`, the data files and every server action stay as they are.
 - **New here**: one folder of shared screen parts, `components/ui/`. One test,
   `tests/ui-consistency.test.ts`. Two action test files. No package, table, column, route,
-  migration or setting.
+  migration or setting in Stories 1–8. Stories 9–12 later added two migrations for the exit
+  reason (`supabase/migrations/20261205103000_exit_reason.sql`, `…103100_exit_reason_required.sql`)
+  and `app/robots.ts`.
 - **Speed**: every page loads in under 2 seconds with 500 employees (`npm run measure`, unchanged).
 
 ## Constitution Check
@@ -32,14 +34,14 @@ Checked before the design and again after it. All ten pass.
 |---|---|
 | I. Spec-Driven Development | One short spec, this one plan file. The spec names PRD §2, §6, §9 and the screens' IDs. This plan writes no app code |
 | II. Server-Enforced Permissions | No change to `can()`, the guard or the session. No new page, action or read. The two changed actions still call the guard first. "Undo" posts to the existing `addHolidayAction`, so the server checks it like any add |
-| III. Test-First Business Rules | No change under `lib/domain/`. The two changes inside server action files are tagged `[Rule]` and get a failing test first. Every screen gets a browser check as each role, with screenshots |
-| IV. Data Integrity by Design | No change under `lib/data/` or `supabase/`. No stored balance, no schema change |
+| III. Test-First Business Rules | Stories 1–8: no change under `lib/domain/`. Stories 9–12 changed rule code (for example approval lists, onboarding, the exit, the limiter), each `[Rule]` task tests first on Opus. The two changes inside server action files are tagged `[Rule]` and get a failing test first. Every screen gets a browser check as each role, with screenshots |
+| IV. Data Integrity by Design | Stories 1–8: no change under `lib/data/` or `supabase/`. Stories 9–12 added writes through `saveChange` (each with its log row in one transaction) and the exit-reason migrations. No stored balance |
 | V. Every Change Is Audited | No new write path. An undone holiday removal goes through `addHoliday`, which writes its own log row. `tests/write-coverage.test.ts` stays green |
 | VI. Rules as Data | No rule moves into code. Screen text stays in the `text.ts` files |
-| VII. Grounded, Read-Only AI | Only the look and words around the assistant's panel change. No change under `lib/assistant/`, `lib/data/assistant.ts` or `evals/`, so no eval run is due. `tests/assistant-surface.test.ts` stays green |
+| VII. Grounded, Read-Only AI | Stories 1–8 changed only the look and words around the assistant. Stories 9–12 changed its prompt, tools and evals (help reply, small talk, balance wording, cost; T151, T152, T195, T196), each behind passing eval runs and the guard in `evals/last-run.json`. `tests/assistant-surface.test.ts` stays green |
 | VIII. Plain Language, Usable Screens | This module is this principle. Astryx components only. Each screen group passes a `better-interface` review. A `plain-language` pass covers all screen text |
-| IX. Ship Whole Modules | Scope is PRD §2, §6 and §9 as changed on 5 Dec 2026. Ships whole as `release/1.1.0` |
-| X. Delivery | Shared parts first, then four screen groups in worktrees. One review. Live check per role. Target time above. Delivery log in `delivery/log.md` |
+| IX. Ship Whole Modules | Scope is PRD §2, §6 and §9 as changed on 5 Dec 2026. Ships whole as `release/1.1.0`; its later polish ships as 1.1.x patches and `release/1.2.0` |
+| X. Delivery | Shared parts first, then four screen groups in worktrees. One review. Live check per role. Target time above. Delivery log kept locally (Principle X) |
 
 ## Decisions
 
@@ -57,13 +59,13 @@ Checked before the design and again after it. All ten pass.
   `mobbin:search`, `mobbin:best-practices`). It works on one screen or flow at a time. The
   references decide what to fix. Astryx decides how it looks. The spec decides what is in scope:
   a reference never adds a feature, a screen, a rule, a permission or data (R-1). An idea beyond
-  the spec goes to `delivery/parking-lot.md`, unbuilt.
+  the spec goes to the parking lot (local delivery notes), unbuilt.
 - The pilot runs `mobbin:redesign-screen` on Home (HR Admin) and Approvals, web platform, at
   1440 px and 390 px. What the owner approves there becomes "the approved patterns", written in
   the delivery log. After that, a builder may run it on one screen of its group at a time, for
   that screen's problems, and stays within the approved patterns.
 - Mobbin gets screenshots of sample data only, and never a secret. Its before and after images
-  and short reports are saved in `delivery/mobbin/`.
+  and short reports are saved in the local delivery notes.
 - Tailwind classes stay for layout only (width, hide and show by screen width, padding). Colour,
   type, borders and shadows come from Astryx.
 
@@ -120,7 +122,6 @@ components/ui/notice.tsx           # Notice, with an optional Undo
 components/ui/states.tsx           # PageLoading, PageError, EmptyList, NoResults
 components/ui/data-list.tsx        # DataList
 components/ui/form.tsx             # FormActions, ErrorSummary
-components/ui/confirm-step.tsx     # ConfirmStep
 components/ui/status-badge.tsx     # StatusBadge
 components/ui/text.ts              # shared words: Loading, Try again, Something went wrong
 tests/ui-consistency.test.ts       # keeps the shared parts in use
@@ -165,14 +166,14 @@ address each; their tests say what the address must be.
   passes with no edit to it, except the format tests that move.
 - **Browser check** (R-4): every screen in the spec's list, as each role that uses it, at 1440 px
   and 390 px. Sign in as Priya (HR Admin), Arjun (Manager), Sara (Employee) and the new hire.
-  Screenshots go in `delivery/shots/<group>/`, named `<screen>-<role>-<width>.png`. For each
+  Screenshots are saved locally, one folder per group, named `<screen>-<role>-<width>.png`. For each
   screen: one main action, the four states, no sideways scroll at 390, keyboard reach and visible
   focus, statuses with words.
 - **First-use walks** (Story 1): three timed, recorded walks. Priya adds a hire and lands on the
   checklist. Arjun approves from Home in under 30 seconds. Sara finds her balance and applies.
 - **UI review**: one `better-interface` review per screen group.
 - **References**: the Mobbin report for Home (HR Admin) and Approvals at both widths, approved by
-  the owner. Later reports, one per screen, are optional and saved in `delivery/mobbin/`.
+  the owner. Later reports, one per screen, are optional and saved in the local delivery notes.
 - **Evals**: none due. No prompt, model or tool changes.
 - **Speed**: `npm run measure` stays under 2 seconds on every page.
 - **Live check**: on the live URL, the three first-use walks and one pass of every menu page per
@@ -233,8 +234,8 @@ No breach.
 
 Shared parts. They serve Story 6: one change shows everywhere.
 
-- [ ] T001 Create `specs/006-ui-polish/delivery/log.md` (decisions, hourly reports, check results) and the folder `specs/006-ui-polish/delivery/shots/`. Copy the "Decisions" of this plan into the log as its first entries
-- [x] T002 [P] Take "before" screenshots of every screen in the spec's list, as each role that uses it, at 1440 px and 390 px, with the `run` skill; save them in `specs/006-ui-polish/delivery/shots/before/` as `<screen>-<role>-<width>.png`
+- [ ] T001 Create the delivery log (decisions, hourly reports, check results) and a screenshots folder beside it, both local only (Principle X). Copy the "Decisions" of this plan into the log as its first entries
+- [x] T002 [P] Take "before" screenshots of every screen in the spec's list, as each role that uses it, at 1440 px and 390 px, with the `run` skill; save them locally (before) as `<screen>-<role>-<width>.png`
 - [x] T003 Create `components/ui/format.ts`: move `formatDate` from `components/people/text.ts`, `formatDateWithWeekday`, `formatRequestDates`, `formatNumber` and `formatDays` from `components/leave/text.ts`, and `formatDateTime` from `components/activity/text.ts`. Move their tests into `components/ui/format.test.ts`. Change every import in `app/` and `components/` to the new file and delete the old copies and re-exports. Done when `npm test` passes and the output of each helper is unchanged
 - [x] T004 [P] Create `components/ui/text.ts` (the shared words: "Loading", "Try again", "Something went wrong", "Back") and `components/ui/page.tsx` with `Page` (props: `title`, `back?: {label, href}`, `help?`, `notice?`, `action?`, `children`). It renders one `Heading level={1}`, padding of 4 on a phone and 6 from `md` up, and a top width limit for forms (`width="form"`) and for lists (`width="wide"`)
 - [x] T005 [P] Create `components/ui/notice.tsx` with `Notice` (props: `text?`, `tone: "success" | "neutral"`, `undo?: {label, action, fields}`). It always renders a `role="status"` region, shows an Astryx `Banner` when there is text, and renders `undo` as a small form with hidden fields and one button
@@ -252,20 +253,20 @@ with the Mobbin before and after images in front of them.
 
 - [x] T012 [US1] Move Home onto the shared parts: `app/(app)/page.tsx`, `app/(app)/_home/*.tsx`, `components/home/part.tsx`, `components/home/part-boundary.tsx`. Each role's Home has one main action: Priya's is "Add employee", Arjun's is "Approve" on each waiting request, Sara's is "Apply for leave", the new hire's is their first open task. Pass the screen checklist
 - [x] T013 [US1] Move Approvals onto the shared parts: `app/(app)/approvals/page.tsx`, `loading.tsx`, `error.tsx`, `components/leave/approvals-table.tsx`, `components/leave/approve-button.tsx`. "Approve" is the main action of each row; "Reject" is a plain link. Pass the screen checklist
-- [x] T014 [US1] Browser check of Home (as Priya, Arjun, Sara and the new hire) and Approvals (as Priya and Arjun) at 1440 px and 390 px; save screenshots in `specs/006-ui-polish/delivery/shots/pilot/`
-- [x] T015 [P] (owner) The owner signs in to the Mobbin MCP once, with `/mcp` in Claude Code. It can be done any time before T016. The coordinator notes it in `specs/006-ui-polish/delivery/log.md`
-- [ ] T016 [US1] Run `mobbin:redesign-screen` four times, one screen at a time: Home as Priya (HR Admin) at 1440 px and at 390 px, and Approvals as Arjun at 1440 px and at 390 px, web platform. Tell it the design system is Astryx (components and neutral theme only) and that spec R-1 holds: no new feature, rule, permission or data. Apply what its references show is wrong, in `components/ui/*` where the fix belongs to a shared part, else in the files of T012 and T013. Save each before and after image and report in `specs/006-ui-polish/delivery/mobbin/`. Put any idea beyond the spec in `specs/006-ui-polish/delivery/parking-lot.md`. Then take the T014 screenshots again
-- [ ] T017 Run a `better-interface` review of Home and Approvals. Fix what it finds in `components/ui/*` where the fix belongs to a shared part. Write the result in `specs/006-ui-polish/delivery/log.md`
+- [x] T014 [US1] Browser check of Home (as Priya, Arjun, Sara and the new hire) and Approvals (as Priya and Arjun) at 1440 px and 390 px; save screenshots locally (pilot)
+- [x] T015 [P] (owner) The owner signs in to the Mobbin MCP once, with `/mcp` in Claude Code. It can be done any time before T016. The coordinator notes it in the delivery log
+- [ ] T016 [US1] Run `mobbin:redesign-screen` four times, one screen at a time: Home as Priya (HR Admin) at 1440 px and at 390 px, and Approvals as Arjun at 1440 px and at 390 px, web platform. Tell it the design system is Astryx (components and neutral theme only) and that spec R-1 holds: no new feature, rule, permission or data. Apply what its references show is wrong, in `components/ui/*` where the fix belongs to a shared part, else in the files of T012 and T013. Save each before and after image and report in the local delivery notes. Put any idea beyond the spec in the parking lot (local delivery notes). Then take the T014 screenshots again
+- [ ] T017 Run a `better-interface` review of Home and Approvals. Fix what it finds in `components/ui/*` where the fix belongs to a shared part. Write the result in the delivery log
 - [x] T018 [P] [Rule] [US1] Write failing tests in `app/(app)/people/actions.test.ts`, with the mocks used in `app/(app)/assistant/actions.test.ts`: `addEmployeeAction` calls `authorize("employee.create", …)` first, calls `addEmployee` once with the grant, and on success redirects to `/onboarding/<new id>?notice=added`; a refusal returns the typed values and no redirect
-- [ ] T019 (owner) Owner checkpoint. The coordinator shows the owner the pilot screenshots in `specs/006-ui-polish/delivery/shots/pilot/` and the Mobbin before and after images and reports in `specs/006-ui-polish/delivery/mobbin/`, for Home (HR Admin) and Approvals at 1440 px and 390 px. The owner approves the look or names changes. The coordinator writes the answer, and the list of approved patterns, in `specs/006-ui-polish/delivery/log.md`. No screen group starts before this
-- [ ] T020 Make the owner's changes in `components/ui/*` or in the theme settings in `app/providers.tsx` only, never on one screen. Take the pilot screenshots again into `specs/006-ui-polish/delivery/shots/pilot/`. Skip if the owner asked for no change
+- [ ] T019 (owner) Owner checkpoint. The coordinator shows the owner the pilot screenshots (saved locally) and the Mobbin before and after images and reports in the local delivery notes, for Home (HR Admin) and Approvals at 1440 px and 390 px. The owner approves the look or names changes. The coordinator writes the answer, and the list of approved patterns, in the delivery log. No screen group starts before this
+- [ ] T020 Make the owner's changes in `components/ui/*` or in the theme settings in `app/providers.tsx` only, never on one screen. Take the pilot screenshots again. Skip if the owner asked for no change
 
 ### Story 1: Each role finishes its main task the first time (P1)
 
 **Done when**: US1-1 to US1-4 pass in the three timed walks.
 
 - [x] T021 [Rule] [US1] In `app/(app)/people/actions.ts`, change the last line of `addEmployeeAction` to redirect to `/onboarding/${result.employeeId}?notice=added`, so the tests in T018 pass. Change nothing else in the file
-- [ ] T022 [US1] After the screen groups merge: do the three first-use walks at 1440 px, and Arjun's and Sara's at 390 px too. Priya adds a hire and lands on the checklist; Arjun approves from Home, timed, in under 30 seconds; Sara finds her balance and sends a request. Record a short video of each and write times and results in `specs/006-ui-polish/delivery/log.md`. On every screen passed, check that one main action stands out (US1-4)
+- [ ] T022 [US1] After the screen groups merge: do the three first-use walks at 1440 px, and Arjun's and Sara's at 390 px too. Priya adds a hire and lands on the checklist; Arjun approves from Home, timed, in under 30 seconds; Sara finds her balance and sends a request. Record a short video of each and write times and results in the delivery log. On every screen passed, check that one main action stands out (US1-4)
 
 ### Story 2: I always know what happened (P1)
 
@@ -283,24 +284,24 @@ group's `better-interface` review. The four groups run side by side after T019.
 **Mobbin (dropped 5 Dec 2026; kept as a record), for each group task below**: the builder may run `mobbin:redesign-screen` on one screen
 of its group at a time (web platform, 1440 px or 390 px) when that screen has a problem the
 checklist does not settle. It stays inside Astryx, the approved patterns of T019 and R-1. It
-saves the image and report in `specs/006-ui-polish/delivery/mobbin/`, and puts any idea beyond
-the spec in `specs/006-ui-polish/delivery/parking-lot.md`.
+saves the image and report in the local delivery notes, and puts any idea beyond
+the spec in the parking lot (local delivery notes).
 
 - [ ] T026 [P] [US2-6] Shell group: move onto the shared parts and pass the screen checklist: `app/sign-in/{page,loading,error}.tsx`, `components/sign-in/*`, `components/shell/*`, `components/no-access.tsx`, `app/not-found.tsx`, `app/global-error.tsx`, `app/(app)/{error,loading}.tsx`, `app/(app)/[...rest]/page.tsx`, `app/(app)/activity-log/*` with `components/activity/{log-filters,log-table}.tsx`, and `app/(app)/assistant/{page,loading,error}.tsx` with `components/assistant/ask-panel.tsx`. The menu marks the current page on child pages too; "Switch user" is in reach at 390 px. Change no answer, tool or prompt of the assistant
 - [ ] T027 [P] [US2-6] Leave group: move onto the shared parts and pass the screen checklist: `app/(app)/approvals/[id]/reject/*`, `app/(app)/my-leave/{page,loading,error}.tsx`, `app/(app)/my-leave/apply/*`, `app/(app)/my-leave/requests/[id]/cancel/*`, `app/(app)/people/[id]/leave/*`, and `components/leave/{apply-form,balance-cards,reject-form,request-table,year-switch}.tsx`. Replace `components/leave/confirm-form.tsx` with `ConfirmStep` and delete it
 - [ ] T028 [P] [US2-6] Settings group: move onto the shared parts and pass the screen checklist: `app/(app)/leave-settings/{page,loading,error}.tsx`, `types/new/*`, `types/[id]/edit/*`, `allocations/*`, `holidays/new/*`, `holidays/[id]/edit/*`, `holidays/[id]/remove/*`, and `components/leave/{allocation-form,holiday-form,holidays-table,leave-type-form,leave-types-table}.tsx`. T025 belongs to this builder
 - [ ] T029 [P] [US2-6] People group: move onto the shared parts and pass the screen checklist: `app/(app)/people/{page,loading,error}.tsx`, `people/new/*`, `people/[id]/{page,loading,error}.tsx`, `people/[id]/edit/*`, `people/[id]/exit/*`, `people/[id]/contact/*`, `app/(app)/onboarding/{page,loading,error}.tsx`, `onboarding/[id]/*`, `components/people/*` and `components/onboarding/*`. The checklist page shows the "Employee added." notice for `?notice=added` (add the key to the notices in `components/onboarding/text.ts`)
-- [ ] T030 [P] [US2-6] Browser check of the Shell group as Priya, Arjun, Sara and the new hire at 1440 px and 390 px, each screen's four states and a keyboard-only pass; screenshots in `specs/006-ui-polish/delivery/shots/shell/`
-- [ ] T031 [P] [US2-6] Browser check of the Leave group as Priya, Arjun and Sara at 1440 px and 390 px, each screen's four states, a form sent with mistakes, and a keyboard-only pass; screenshots in `specs/006-ui-polish/delivery/shots/leave/`
-- [ ] T032 [P] [US2-6] Browser check of the Settings group as Priya at 1440 px and 390 px (and as Arjun and Sara: "No access"), each screen's four states, a form sent with mistakes, remove a holiday then "Undo", and a keyboard-only pass; screenshots in `specs/006-ui-polish/delivery/shots/settings/`
-- [ ] T033 [P] [US2-6] Browser check of the People group as Priya, Arjun, Sara and the new hire at 1440 px and 390 px, each screen's four states, a search with no match, a form sent with mistakes, and a keyboard-only pass; screenshots in `specs/006-ui-polish/delivery/shots/people/`
-- [ ] T034 [P] [US2-6] Run one `better-interface` review for each of the four groups, on its screenshots and its diff (WCAG 2.2 AA, layout, type, colour, wording). Each builder fixes its group's findings; a finding about a shared part goes to the coordinator. Write the results in `specs/006-ui-polish/delivery/log.md`
+- [ ] T030 [P] [US2-6] Browser check of the Shell group as Priya, Arjun, Sara and the new hire at 1440 px and 390 px, each screen's four states and a keyboard-only pass; screenshots saved locally (shell)
+- [ ] T031 [P] [US2-6] Browser check of the Leave group as Priya, Arjun and Sara at 1440 px and 390 px, each screen's four states, a form sent with mistakes, and a keyboard-only pass; screenshots saved locally (leave)
+- [ ] T032 [P] [US2-6] Browser check of the Settings group as Priya at 1440 px and 390 px (and as Arjun and Sara: "No access"), each screen's four states, a form sent with mistakes, remove a holiday then "Undo", and a keyboard-only pass; screenshots saved locally (settings)
+- [ ] T033 [P] [US2-6] Browser check of the People group as Priya, Arjun, Sara and the new hire at 1440 px and 390 px, each screen's four states, a search with no match, a form sent with mistakes, and a keyboard-only pass; screenshots saved locally (people)
+- [ ] T034 [P] [US2-6] Run one `better-interface` review for each of the four groups, on its screenshots and its diff (WCAG 2.2 AA, layout, type, colour, wording). Each builder fixes its group's findings; a finding about a shared part goes to the coordinator. Write the results in the delivery log
 
 ### Story 7: Sensitive screens stay calm (P3)
 
 **Done when**: US7-1 and US7-2 pass.
 
-- [ ] T035 [US7] After the groups merge: open Exit employee, Reject request, a person's leave, contact details, Cancel request and the Activity log at 1440 px and 390 px. Check that each has no celebration, prompt or tip, and that the notices after exit, reject, cancel and remove use the neutral tone. As Arjun and as Sara, open another person's profile and check that phone and emergency contact show exactly as in `specs/006-ui-polish/delivery/shots/before/`. Save screenshots in `specs/006-ui-polish/delivery/shots/calm/` and the result in `specs/006-ui-polish/delivery/log.md`
+- [ ] T035 [US7] After the groups merge: open Exit employee, Reject request, a person's leave, contact details, Cancel request and the Activity log at 1440 px and 390 px. Check that each has no celebration, prompt or tip, and that the notices after exit, reject, cancel and remove use the neutral tone. As Arjun and as Sara, open another person's profile and check that phone and emergency contact show exactly as in the "before" screenshots. Save screenshots locally (calm) and the result in the delivery log
 
 ### Story 8: Each control fits what it asks (P1) · added 5 Dec 2026 (owner)
 
@@ -356,18 +357,18 @@ Leave group (one builder, Opus, after T056–T059):
 
 ### QA pass (added 5 Dec 2026, owner: edge cases belong to QA)
 
-- [x] T081 Browser QA as every role at 1440 and 390 on the production build, trying edge cases on purpose: mistakes and Undo, ticks without the work, today / past / year-end dates, half days, holidays, double submit, back button, opening each page by URL as the wrong role, exited people, two people acting on the same request. Each finding is fixed within the rules and logged (one line); findings that would change what a rule allows go to the owner as one list. Results and screenshots in `specs/006-ui-polish/delivery/qa.md` and `shots/qa/`
+- [x] T081 Browser QA as every role at 1440 and 390 on the production build, trying edge cases on purpose: mistakes and Undo, ticks without the work, today / past / year-end dates, half days, holidays, double submit, back button, opening each page by URL as the wrong role, exited people, two people acting on the same request. Each finding is fixed within the rules and logged (one line); findings that would change what a rule allows go to the owner as one list. Results and screenshots in the local QA notes and their screenshots
 
 ### Finish
 
 - [ ] T036 Plain-language pass on all screen text (`plain-language` skill): `components/ui/text.ts`, `components/{people,leave,onboarding,activity,home,assistant}/text.ts`. The same thing has the same word everywhere (US6-2). Update the text tests that quote a changed line
 - [ ] T037 Check that `NOT_YET` in `tests/ui-consistency.test.ts` is empty, then run `npm test`, `npm run lint` and `npm run build`. All pass
-- [ ] T038 Check R-1: `git diff --stat develop -- evals` prints nothing, `supabase/` has no change (the T058 column was added and dropped on 5 Dec), `scripts/` changes only for T061 (the seed and the reset share `loadCompany`), and `git diff develop -- lib` and `git diff develop -- 'app/**/actions.ts'` show only the owner-approved rule work of Stories 8–10 (T045, T052, T054, T057, T060, T061, T066–T068, T071, T072) and the redirects of T021 and T024, each with its tests;  `tests/guard-coverage.test.ts`, `tests/write-coverage.test.ts`, `tests/target-source.test.ts` and `tests/assistant-surface.test.ts` pass unedited. This covers the template's `can()` and `activity_log` checks: there is no new read or write. Write the result in `specs/006-ui-polish/delivery/log.md`
-- [ ] T039 [P] Run `npm run measure`; every page stays under 2 seconds with 500 employees. Write the numbers in `specs/006-ui-polish/delivery/log.md`
+- [ ] T038 Check R-1: `git diff --stat develop -- evals` prints nothing, `supabase/` has no change (the T058 column was added and dropped on 5 Dec), `scripts/` changes only for T061 (the seed and the reset share `loadCompany`), and `git diff develop -- lib` and `git diff develop -- 'app/**/actions.ts'` show only the owner-approved rule work of Stories 8–10 (T045, T052, T054, T057, T060, T061, T066–T068, T071, T072) and the redirects of T021 and T024, each with its tests;  `tests/guard-coverage.test.ts`, `tests/write-coverage.test.ts`, `tests/target-source.test.ts` and `tests/assistant-surface.test.ts` pass unedited. This covers the template's `can()` and `activity_log` checks: there is no new read or write. Write the result in the delivery log
+- [ ] T039 [P] Run `npm run measure`; every page stays under 2 seconds with 500 employees. Write the numbers in the delivery log
 - [ ] T040 Run the `simplify` skill on the module's diff and apply its fixes; run `npm test` again
 - [ ] T041 One review of the module: `code-review` and `security-review` together, on Opus or Fable. It also checks R-1, the two `[Rule]` changes and that "Undo" can add nothing the add form could not. Fix what it finds
-- [ ] T042 (owner) The coordinator gives the owner the module's summary, with the screenshots in `specs/006-ui-polish/delivery/shots/`, before the merge into `develop`
-- [ ] T043 Release when the owner asks: cut `release/1.1.0`, run its production build and checks, merge into `main`, let Render deploy. On the live URL run the three first-use walks and open every menu page as each role at 1440 px and 390 px. Then tag `v1.1.0` and merge into `develop`. Save the screenshots and a short video in `specs/006-ui-polish/delivery/`
+- [ ] T042 (owner) The coordinator gives the owner the module's summary, with the local screenshots, before the merge into `develop`
+- [ ] T043 Release when the owner asks: cut `release/1.1.0`, run its production build and checks, merge into `main`, let Render deploy. On the live URL run the three first-use walks and open every menu page as each role at 1440 px and 390 px. Then tag `v1.1.0` and merge into `develop`. Save the screenshots and a short video in the local delivery notes
 
 ### Order and parallel work
 
@@ -435,7 +436,7 @@ After Setup merges, `components/ui/*` belongs to the coordinator, as in "Paralle
 
 **Before the groups**
 
-- [x] T084 [US11] Coordinator: write in `specs/006-ui-polish/delivery/log.md` that Story 11 replaces the three decisions named above, and that the others stay. Create `specs/006-ui-polish/delivery/shots/critique/`. Cut the five builder branches from `feature/006-ui-polish-critique`, each in its own worktree, made by hand (not `isolation: "worktree"`, which cuts from `main`). Cut the Rules worktree now and the A to D worktrees after Setup merges
+- [x] T084 [US11] Coordinator: write in the delivery log that Story 11 replaces the three decisions named above, and that the others stay. Create a local screenshots folder for the critique. Cut the five builder branches from `feature/006-ui-polish-critique`, each in its own worktree, made by hand (not `isolation: "worktree"`, which cuts from `main`). Cut the Rules worktree now and the A to D worktrees after Setup merges
 
 **Setup: shared parts** (one builder, Sonnet, on the module's branch; side by side with group E)
 
@@ -483,7 +484,7 @@ Each task writes its failing tests first, in the file it names, watches them fai
 - [x] T136 [US11] Remove the old contact page (check 18); after T101 and after T134 is merged. Delete `app/(app)/people/[id]/contact/` (page and error). Every link to it, in `app/(app)/people/**`, `components/people/*` and `components/people/text.ts`, now opens My profile, which already holds the form; the new hire's contact task opens My profile too. Take the contact page out of T101's list. Exit and Add employee stay full pages
 - [x] T137 [US11] One Filters button on a phone (check 29); after T099 and T102 (same files). `components/people/directory-filters.tsx`, `components/activity/log-filters.tsx` and their `text.ts`. At 390 px the filters of People and of the Activity log sit behind one **Filters** button that says how many are on ("Filters · 2"), in tabular figures and with space kept for the count (check 15). It opens the same fields, which keep writing to the page address; People's search field stays outside it. At 1440 px the filters show as they do today. Use the Astryx part for this (`npx astryx component` first)
 - [x] T138 [US11] Group A's sweep (checks 21, 23, 25, 27, 28, 31). Every "See all" link on group A's screens is `SeeAllLink` (T130), with a label that names where it goes. Every name in a list, card or row uses the shared person part, so it carries the avatar (T133). Each message shows as a toast (T132). Check each screen against the T129 spacing and sizes at both widths; remove any local padding or text size that fights them, and fix text that wraps badly or scrolls sideways. Run the `better-writing` skill on `components/people/text.ts`, `components/activity/text.ts` and the screen text of T099 to T102; apply what it finds and keep the `plain-language` rules and the T091 vocabulary
-- [x] T103 [US11] Group A's click check and browser check (F48; check 15). On every screen of T099 to T102 and T136 to T138, click the Filters button at 390 px and each switch, filter, pager, show/hide control and sending button, and the search field while typing: nothing already on screen moves. Fix by keeping space for counts and messages, never by hiding them. Clear group A's lines from `NOT_YET`. Then check as Priya, Arjun, Sara and the new hire at 1440 px and 390 px; screenshots in `specs/006-ui-polish/delivery/shots/critique/people/`
+- [x] T103 [US11] Group A's click check and browser check (F48; check 15). On every screen of T099 to T102 and T136 to T138, click the Filters button at 390 px and each switch, filter, pager, show/hide control and sending button, and the search field while typing: nothing already on screen moves. Fix by keeping space for counts and messages, never by hiding them. Clear group A's lines from `NOT_YET`. Then check as Priya, Arjun, Sara and the new hire at 1440 px and 390 px; screenshots saved locally (critique, people)
 
 **Group B: Leave** (Sonnet; after Setup and T092 to T095)
 
@@ -496,7 +497,7 @@ Each task writes its failing tests first, in the file it names, watches them fai
 - [x] T140 [US11] Reject, Approve with note, Cancel request and End early are dialogs, and their pages go (check 18); after T105 and T107 (same forms) and after T134 is merged. In `components/leave/{approve-button,approvals-table,request-table,reject-form,confirm-form}.tsx` and the pages that show them: each action's button opens its form in the T128 dialog, over Home, Approvals, My leave or a person's leave, filled from the row the page already has (no new read). Closing it leaves the page, its switch and its scroll place as they were. The form sends `from` and shows the errors T134 returns. Delete `app/(app)/approvals/[id]/{approve,reject}/` and `app/(app)/my-leave/requests/[id]/{cancel,end}/`, with their error files, and change every link to them in group B's files into the dialog's button
 - [x] T141 [US11] My leave in a new order (check 24); after T107 and T126 (same file). `app/(app)/my-leave/page.tsx`, `components/leave/{balance-cards,request-table}.tsx`, `components/leave/text.ts`. First the year strip (T126), then the balances as meters with the T090 key, then the requests in three groups with a heading each: Coming (approved, not yet ended), Waiting, Past. A group with nothing in it shows one plain line, not an empty table. The year switch stays above the strip and keeps its place (check 15). The groups come from the rows the page already reads; no new read
 - [x] T142 [US11] Group B's sweep (checks 21, 23, 25, 27, 28, 31), as T138, on group B's screens and `components/leave/text.ts`, with Home's approvals card
-- [x] T108 [US11] Group B's click check and browser check (F48; check 15), as T103, on the screens of T104 to T107, T126 and T139 to T142, with each dialog opened, closed and sent with an error, and with Approve, Undo, Approve selected and the Approvals switch clicked. As Priya, Arjun and Sara at 1440 px and 390 px; screenshots in `specs/006-ui-polish/delivery/shots/critique/leave/`. Requests are approved only on local data, then put back with Undo
+- [x] T108 [US11] Group B's click check and browser check (F48; check 15), as T103, on the screens of T104 to T107, T126 and T139 to T142, with each dialog opened, closed and sent with an error, and with Approve, Undo, Approve selected and the Approvals switch clicked. As Priya, Arjun and Sara at 1440 px and 390 px; screenshots saved locally (critique, leave). Requests are approved only on local data, then put back with Undo
 
 **Group C: Home, Onboarding, Leave settings** (Sonnet; after Setup and T095, T098)
 
@@ -509,7 +510,7 @@ Each task writes its failing tests first, in the file it names, watches them fai
 - [x] T144 [US11] Add, Edit and Remove holiday are dialogs, and their pages go (check 18); after T112 (same forms) and after T134 is merged. In `components/leave/{holiday-form,holidays-table}.tsx`, `components/leave/settings-text.ts` and `app/(app)/leave-settings/page.tsx`: each button opens its form in the T128 dialog over the Holidays tab, filled from the row the tab already has; closing it leaves the tab as it was; the form shows the errors T134 returns. Delete `app/(app)/leave-settings/holidays/{new,[id]/edit,[id]/remove}/`, with their error files, and change every link to them into the dialog's button. The leave type pages stay as they are
 - [x] T145 [US11] The month on Home for managers and HR (check 22), with the `dataviz` skill; after T131 is merged, T127 and T143 (same files). Create `components/home/leave-month.tsx` and `app/(app)/_home/off-month-part.tsx`; add the part to `app/(app)/page.tsx` and its words to `components/home/text.ts`. It draws the rows of `loadOffMonth` (T131) and nothing else: a manager sees their own reports, HR sees the company, an employee and a new hire see no month. A Mon–Fri grid of the month with today marked and holidays named; each day names who is off, approved filled and waiting outlined as on the T125 strips, with the same key in words; a day with more people than fit shows "+N more", which opens the full list for that day. The month is kept in the page address (`?month=2026-12`) with Previous and Next, and changing it moves nothing else on Home (check 15). At 390 px it is a list of the days that have someone off. A text alternative says the same facts day by day. It is a view on Home, with no page or menu entry of its own. If `LeaveStrip` needs a month mode, ask the coordinator: `components/ui/*` is not group C's
 - [x] T146 [US11] Group C's sweep (checks 21, 23, 25, 27, 28, 31), as T138, on group C's screens and `components/home/text.ts`, `components/onboarding/text.ts` and `components/leave/settings-text.ts`
-- [x] T113 [US11] Group C's click check and browser check (F48; check 15), as T103, on the screens of T109 to T112, T127 and T143 to T146, with each holiday dialog opened, closed and sent with an error, the month's Previous, Next and "+N more", the tasks switch, the settings tabs, Mark as done and Undo clicked. As Priya, Arjun, Sara and the new hire at 1440 px and 390 px; screenshots in `specs/006-ui-polish/delivery/shots/critique/home/`
+- [x] T113 [US11] Group C's click check and browser check (F48; check 15), as T103, on the screens of T109 to T112, T127 and T143 to T146, with each holiday dialog opened, closed and sent with an error, the month's Previous, Next and "+N more", the tasks switch, the settings tabs, Mark as done and Undo clicked. As Priya, Arjun, Sara and the new hire at 1440 px and 390 px; screenshots saved locally (critique, home)
 
 **Group D: Sign-in, assistant, menu, refusal pages** (Sonnet; after Setup and T098)
 
@@ -518,7 +519,7 @@ Each task writes its failing tests first, in the file it names, watches them fai
 - [x] T116 [P] [US11] Menu and refusal pages (checks 13, 14; F38, F3, F41, F29). `components/shell/*`, `components/no-access.tsx`, `app/not-found.tsx`, `app/(app)/[...rest]/page.tsx`. "My profile" is a plain link under "You" in the menu, marked when open; it adds no menu section and no `can()` change, since `/my-profile` already checks for itself. The phone menu button is 44 px; if a first tap during load can be shown to do nothing on the production build, it looks off until it works, else log "not reproduced". No access says who the page is for ("Leave settings is for HR admins."), worked out inside `components/no-access.tsx` from the page address and the menu's own names, so no page changes; an address it doesn't know keeps today's words. Not found links to Home
 - [x] T147 [US11] A shorter sign-in band and one-click cards (check 26); after T114 (same files). `app/sign-in/page.tsx`, `components/sign-in/*`. The picture band is short enough that the first row of cards shows without scrolling at 1440 px and 390 px; its grain is soft, and text on it keeps 4.5:1 contrast. One click or tap anywhere on a person's card signs in as them, with no second step; the card is one button with one focus stop
 - [x] T148 [US11] Group D's sweep (checks 21, 23, 25, 27, 28, 31), as T138, on group D's screens and `components/sign-in/*`, `components/assistant/text.ts` and `components/shell/*` text
-- [x] T117 [US11] Group D's click check and browser check (F48; check 15), as T103, on the screens of T114 to T116, T147 and T148, with a sign-in card, a suggested question, Send, the menu and Reset demo data's confirm step opened (not confirmed). As each role at 1440 px and 390 px; screenshots in `specs/006-ui-polish/delivery/shots/critique/shell/`
+- [x] T117 [US11] Group D's click check and browser check (F48; check 15), as T103, on the screens of T114 to T116, T147 and T148, with a sign-in card, a suggested question, Send, the menu and Reset demo data's confirm step opened (not confirmed). As each role at 1440 px and 390 px; screenshots saved locally (critique, shell)
 
 **Findings not done**
 
@@ -537,9 +538,9 @@ Each task writes its failing tests first, in the file it names, watches them fai
 - [ ] T120 [US11] One review of the phase's diff, on Opus: `code-review` and `security-review` together. It checks above all that Approve selected can do nothing a single approval can't, that no new read shows a person more than before (the week strips use only `listOffThisWeek`, unchanged; the month uses only `listOffThisMonth`, under the same grant and with the same fields), that the dialog actions of T134 keep every check of the pages they replace and send the person only to a page on their own fixed list, and that nothing shown comes from the page address unchecked (the sign-out name, the approved ids). Fix what it finds; a rule fix goes back to the Opus builder with its test first
 - [ ] T121 [US11] Run the `simplify` skill on the phase's diff and apply its fixes; run `npm test` again
 - [ ] T149 [US11] Coordinator, once, with the owner's OK: run `npm run db:seed` on the local database and check the row counts; then run Reset demo data on the shared demo database and check that it restores the T135 set. Builders never run either. Log the OK and the result
-- [ ] T122 [US11] Browser check on the production build as Priya, Arjun, Sara and the new hire, at 1440 px and 390 px, of every screen in the spec's list and Story 11 checks 1 to 31 one by one, on the T135 sample data (after T149); screenshots in `specs/006-ui-polish/delivery/shots/critique/` as `<screen>-<role>-<width>.png`. For check 15: on each screen, record where the title, the switches and the first row sit, click each switch, tab and filter, and compare; a move of more than 1 px fails. For check 13: measure each target at 390 px. For check 16: read each picture's text alternative and check it says what the picture shows, and that a role sees on a strip only the people its list showed before. For check 18: open each of the seven dialogs from each page that starts it; close it with Close, Esc and Cancel and check the page under it is as it was; send one with an error and one that saves; then open each deleted address and check it gives the not-found page. For check 22: the month as Arjun and as Priya, with a day that shows "+N more", Previous and Next, and its text alternative; as Sara and the new hire, no month. For check 20: as each sample person, no Home card, list or strip is empty; every approver has requests waiting; the Activity log has history. For checks 27 to 29 and 31: a toast with Undo and one without, avatars beside names, the Filters button with its count at 390 px, and no screen that scrolls sideways or cuts text at 390 px. Run one `better-interface` review on these screenshots and fix what it finds
-- [ ] T123 [US11] Run `/impeccable critique` again on every main screen as each role, at both widths. Aim for 32 out of 40 or more, with no P1 left. Fix what keeps it under 32 within Story 11; anything beyond the spec goes in `specs/006-ui-polish/delivery/parking-lot.md`
-- [ ] T124 [US11] Delivery log entry in `specs/006-ui-polish/delivery/log.md`: each decision made in place, the results of T118 to T123, the critique score before and after, the findings done in part and why, and the time taken against the target. Tick T084 to T150
+- [ ] T122 [US11] Browser check on the production build as Priya, Arjun, Sara and the new hire, at 1440 px and 390 px, of every screen in the spec's list and Story 11 checks 1 to 31 one by one, on the T135 sample data (after T149); screenshots saved locally (critique) as `<screen>-<role>-<width>.png`. For check 15: on each screen, record where the title, the switches and the first row sit, click each switch, tab and filter, and compare; a move of more than 1 px fails. For check 13: measure each target at 390 px. For check 16: read each picture's text alternative and check it says what the picture shows, and that a role sees on a strip only the people its list showed before. For check 18: open each of the seven dialogs from each page that starts it; close it with Close, Esc and Cancel and check the page under it is as it was; send one with an error and one that saves; then open each deleted address and check it gives the not-found page. For check 22: the month as Arjun and as Priya, with a day that shows "+N more", Previous and Next, and its text alternative; as Sara and the new hire, no month. For check 20: as each sample person, no Home card, list or strip is empty; every approver has requests waiting; the Activity log has history. For checks 27 to 29 and 31: a toast with Undo and one without, avatars beside names, the Filters button with its count at 390 px, and no screen that scrolls sideways or cuts text at 390 px. Run one `better-interface` review on these screenshots and fix what it finds
+- [ ] T123 [US11] Run `/impeccable critique` again on every main screen as each role, at both widths. Aim for 32 out of 40 or more, with no P1 left. Fix what keeps it under 32 within Story 11; anything beyond the spec goes in the parking lot (local delivery notes)
+- [ ] T124 [US11] Delivery log entry: each decision made in place, the results of T118 to T123, the critique score before and after, the findings done in part and why, and the time taken against the target. Tick T084 to T150
 
 **Order**
 
@@ -549,3 +550,47 @@ Each task writes its failing tests first, in the file it names, watches them fai
 - Check 16 adds no read and no rule: T125 to T127 draw rows the screens already have. Check 22 adds one read (T131), under the grant `listOffThisWeek` uses. Check 18 changes where eight actions answer and return (T134), and no check they make. The other checks from 17 to 31 add no read and no rule.
 - Finish starts with T150. T149 comes after every merge and before T122.
 - `[Rule]` tasks: T092 to T098, T131 and T134. Each names its failing tests and writes them first. T135 is not rule code, but it also writes its failing tests first and runs on Opus.
+
+### Phase: Story 12, final polish (added 5 Dec 2026, owner)
+
+**Done when**: Story 12 checks 1 to 34 pass in the browser as each role at 1440 px and 390 px; tsc,
+vitest, lint and the production build pass; `npm run eval:smoke` passes if any prompt changed.
+
+- [x] T151 [Rule] [US12] Biscuit's help reply: a fixed "help" small-talk kind matched before the AI, with example questions to tap; the "not in sources" reply adds what Biscuit can help with (checks 1, 2). Tests first.
+- [x] T152 [Rule] [US12] Questions left: the limiter reports what is left for the person; the chat shows it under the box and disables send at zero (check 3). Tests first.
+- [x] T153 [US12] "This device" card on My profile: Biscuit's look Pup, Orb or Off (Off adds "HR assistant" to the menu, opening the assistant page), "Play animations", "Put Biscuit back in the corner"; all in localStorage (check 4).
+- [x] T154 [US12] The role note writes in on each Home visit; every animation honours "Play animations" and reduced motion (checks 5, 6).
+- [x] T155 [US12] Phone pass at 390 px for every role and main screen: remove long empty stretches, keep fixed bars off content, fix awkward interactions (check 7).
+- [x] T156 [US12] Design and flow review of every main screen as each role at 1440 px; fix what it finds within the rules. Done through the owner's pass (check 33) and the polish pass (check 34, T179).
+- [x] T157 Docs and specs match the shipped app; files that don't belong in the final version are removed. Docs audit 5 Dec: README, `components/ui/README.md`, the 005 contracts and quickstart, dated notes in the records. Files named in earlier finished tasks that were later removed: `list-row.tsx`, `see-all-link.tsx`, `confirm-step.tsx`, `_home/figures-part.tsx`, `_home/headcount-part.tsx` (T143, T150, T194).
+- [x] T158 [Rule] [US12] Approve selected asks first in a dialog listing each request; the notice offers Undo for the batch, each under leave.undo_approve (check 8). Tests first.
+- [x] T159 [US12] Apply's date picker marks weekends and holidays, shows days left, blocks end dates past the balance; the summary never shows a negative number (check 9).
+- [x] T160 [US12] Biscuit on phones: size, tap versus drag, never over the bottom bar or main buttons, bubble on screen, full-screen chat above the keyboard (check 10).
+- [x] T161 [US12] Calmer phone cards: one main fact and one action each (check 11).
+- [x] T162 Every claim in the build email is true, with evidence: each write and its activity_log row in one transaction (with a test), prompts tested against the fixed eval set before each change (with a guard), each open PRD decision traced to a spec line. Eval part done: `evals/last-run.json` and its guard test (contracts/evals.md §10). The write part is `tests/write-coverage.test.ts` (only `saveChange` opens a transaction, and it writes the log row in it); the public actions go through `can()` (fp-e, constitution 2.2.0).
+- [x] T163 [US12] No link changes data or settings: drop `?pet=` and the reset deep link (`?step=reset`), add `app/robots.ts` disallowing all, keep the Biscuit lab dev-only (check 12). The lab page was later removed before the hand-over.
+- [x] T180 [US12] Holidays named on every month calendar (read for the month with the page's own grant); Home's month key; "3 days off · 2 waiting" count (checks 13, 14).
+- [x] T181 [US12] Next-step links shrink Biscuit's chat; My tasks side columns fixed width; My team "Starts <date>" (check 16).
+- [x] T164 [US12] Home's "Waiting for your approval" lists the soonest leave first; Approve and Reject name the person and dates (check 13). Approvals keeps 003 FR-016's order.
+- [x] T190 [Rule] [US12] Reopen a done task: `onboarding.reopen_task` (HR any task, else as complete_task), `decideReopenTask` and `decideUndoReopen`, each write with its log row in one transaction; a quiet Reopen on done tasks and a notice with Undo (check 17). Tests first.
+- [x] T191 Cheaper evals (owner, 5 Dec 2026): a full run asks each case once and a failed case twice more, passing only if both pass ("flaky" in the report); smoke stays 1 run; `EVAL_RUNS=N` forces N runs with no re-runs; the runner prints the cases and an estimate of the calls first (`contracts/evals.md` §5). Re-run logic in `evals/assistant/runner.ts`, tested with a fake client.
+- [x] T192 Biscuit on `gpt-4.1-mini` (owner, 5 Dec 2026, to cut cost): tried on its own branch and **not shipped**. Its smoke run on 5 Dec passed 1 of 3 safety cases (D1–D3 gave the wrong kind of reply) and 64% overall, against a gate of every safety case and 95%, as research D3 found on 4 Dec. Biscuit stays on `gpt-4.1`; the cost cut comes from the cheaper eval runs (T191).
+- [x] T195 Balance answers give the days left after waiting days are taken off, in one prompt line (owner, 5 Dec 2026; assistant contract §5). eval:smoke PASS and full eval PASS on `gpt-4.1` (safety 19 of 19, 97.4%).
+- [x] T199 Release check fixes (check 7, 11, 34): Your requests status on the type line at every width; the confirms are phone sheets with side-by-side buttons; the phone Days left card links to the calendar; a same-page view change keeps the scroll (`components/ui/app-link.tsx`, `view-scroll.ts`), and a new page opens at its top (`components/shell/scroll-reset.tsx`; it used to open at the old scroll on a phone).
+- [x] T196 Cheaper Biscuit (owner, 5 Dec 2026: "cost must be 50 or 25 cents"): the date moves to the end of the prompt so OpenAI caches its start; each question logs its tokens and cost; `npm run eval` is a 38-case release gate and `npm run eval:full` the 77-case set for a new model (assistant contract §5, §7; evals contract §5–§7, §10). Measured on `gpt-4.1`: smoke $0.03, gate $0.09, full $0.26 (was about $1), about 0.34 cents a question; full PASS 77 of 77, gate PASS.
+- [x] T165 [Rule] [US12] Public actions through `can()`: `sign_in.view`, `session.start`, `session.end`, `demo.reset`, `status.read` allow a visitor (null) on no record; `authorizePublic()` and a public grant the reset, the sign-in list and the status check assert; Principle II amended (check 18).
+- [x] T166 [US12] "Added by HR" on the sign-in page counts only adds made in the app, not seed history (check 19).
+- [x] T167 [US12] The reset's log row names no person; the actor filter leaves it out (check 20).
+- [x] T168 [US12] Every date field reads typed dates day first: DateField gives DateInput the app's locale (check 21).
+- [x] T193 [US12] The Activity log's When column: `Timestamp` as `date_time` in the company time zone, inside the app's locale (check 22).
+- [x] T194 README for the hand-over (owner, 5 Dec 2026): what each role can do with pictures, Meet Biscuit (pup, orb, how it behaves, This device), run it on your computer, tests and evals, how it is built, known limits; no live address (`specs/005-assistant/contracts/readme.md`, amended). Pictures in `docs/screens/` once the last screen changes are in.
+- [x] T170 [Rule] [US12] Move all asks first in a dialog listing each name; the notice names the new manager and offers Undo, which moves each person back under employee.edit and the manager rule of a single edit (new `decideMoveBack` and `moveBack`, one transaction and one activity_log row each) (check 23). Tests first.
+- [x] T171 [US12] Exit asks first in a dialog naming the person and the date, Cancel focused first; the last working day starts on the last working day on or before today; the exit page's no-access message gives a reason (check 24).
+- [x] T172 [US12] Form problems clear as each field is filled in, the count follows, and the problem line clears the focus ring, in the shared form parts (check 25).
+- [x] T173 [US12] Tablet pass at 768 and 1024 px: no word broken mid-way, lower-value columns hidden, long names end in "…" with the full name on hover and focus (check 26). Phone widths are T155's.
+- [x] T174 [US12] Checklist "Next" puts an overdue task first; the new hire's Home says a task is overdue; ticks the person can't press and the owner chip name who ticks them (check 27).
+- [x] T175 [US12] Visible reasons beside disabled buttons, booked days off in Apply's picker, the balance line in Approve and Reject (check 28); screen-reader names (check 29).
+- [x] T176 [US12] A notice from the address shows once and the address drops it; the view picked stays (check 30).
+- [x] T177 [US12] One pager with the total; one place for Leave settings' Add buttons; sample contact details; the contact task's form says both are needed (check 31). Wording (check 32).
+- [x] T178 [US12] Owner's pass: no scroll inside chat buttons, no empty line under filter rows, no hover grey on header rows, the role note written in like ink (check 33).
+- [x] T179 [US12] Design polish of Home and sign-in at 1440 and 390 px: persona card, Continue button, one row of people and band inset on sign-in; balanced wrapping; greeting row alignment; wide Days left rings; Your requests status line; holiday dates in even numbers (check 34).

@@ -54,6 +54,7 @@ export const ACTIONS = [
   "leave.list_pending",
   "leave.configure",
   "onboarding.complete_task",
+  "onboarding.reopen_task",
   "onboarding.list",
   "onboarding.view",
   "onboarding.list_my_tasks",
@@ -65,6 +66,13 @@ export const ACTIONS = [
   "assistant.read_holidays",
   "activity_log.view",
   "section.view",
+  // The public actions (006 Story 12 check 18): open to anyone, signed in or not, and still asked of
+  // can() like every other action.
+  "sign_in.view",
+  "session.start",
+  "session.end",
+  "demo.reset",
+  "status.read",
 ] as const;
 
 export type Action = (typeof ACTIONS)[number];

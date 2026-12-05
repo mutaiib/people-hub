@@ -3,6 +3,9 @@ import {
   asksNewHireOrWorking,
   decideCompleteTask,
   decideContactTask,
+  decideReopenTask,
+  offersReopen,
+  decideUndoReopen,
   decideUndoTask,
   isOverdue,
   progress,
@@ -699,5 +702,171 @@ describe("decideUndoTask", () => {
       formError: "hire_not_onboarding",
       details: { fullName: "Kabir Das" },
     });
+  });
+});
+
+// Reopen a done task (006 Story 12 check 17; owner, 5 Dec 2026): the person who marked it, or an
+// HR Admin, at any time until the checklist is finished. Logged; the status never changes.
+describe("decideReopenTask", () => {
+  const HIRE_ID = "00000000-0000-4000-8000-0000000000a1";
+  const MARKER_ID = "00000000-0000-4000-8000-0000000000b2";
+  const OTHER_ID = "00000000-0000-4000-8000-0000000000b3";
+  const T1 = "00000000-0000-4000-8000-0000000000c1";
+  const DONE_AT_ISO = "2026-12-01T09:30:00.000Z";
+
+  const doneTask = (overrides: Partial<{ doneBy: string | null; doneAt: string | null; owner: "hr" | "new_hire" | "manager"; sortOrder: number }> = {}) => ({
+    id: T1,
+    employeeId: HIRE_ID,
+    owner: "manager" as const,
+    sortOrder: 2,
+    doneBy: MARKER_ID,
+    doneAt: DONE_AT_ISO,
+    ...overrides,
+  });
+  const hire = (status: EmployeeStatus = "onboarding") => ({ id: HIRE_ID, fullName: "Dev Malhotra", status });
+  const LOG = {
+    action: "onboarding.reopen_task",
+    entityType: "onboarding_task",
+    entityId: T1,
+    before: { done_by: MARKER_ID, done_at: DONE_AT_ISO },
+    after: { done_by: null, done_at: null },
+  };
+
+  it("the person who marked it reopens it: who and when are cleared, and the log holds both sides", () => {
+    expect(decideReopenTask(doneTask(), hire(), { doerId: MARKER_ID, doerIsHr: false })).toEqual({ ok: true, log: LOG });
+  });
+
+  it("an HR Admin reopens a task someone else marked, at any time", () => {
+    expect(decideReopenTask(doneTask(), hire(), { doerId: OTHER_ID, doerIsHr: true })).toEqual({ ok: true, log: LOG });
+  });
+
+  it("anyone else may not", () => {
+    expect(decideReopenTask(doneTask(), hire(), { doerId: OTHER_ID, doerIsHr: false })).toEqual({ ok: false, formError: "reopen_not_allowed" });
+  });
+
+  it("no task or no new hire → task_not_found", () => {
+    expect(decideReopenTask(null, hire(), { doerId: MARKER_ID, doerIsHr: true })).toEqual({ ok: false, formError: "task_not_found" });
+    expect(decideReopenTask(doneTask(), null, { doerId: MARKER_ID, doerIsHr: true })).toEqual({ ok: false, formError: "task_not_found" });
+  });
+
+  it("an open task → task_open", () => {
+    expect(decideReopenTask(doneTask({ doneBy: null, doneAt: null }), hire(), { doerId: MARKER_ID, doerIsHr: true })).toEqual({ ok: false, formError: "task_open" });
+  });
+
+  it("the contact-details task is done by its form → contact_task, even for HR", () => {
+    expect(decideReopenTask(doneTask({ owner: "new_hire", sortOrder: 6 }), hire(), { doerId: OTHER_ID, doerIsHr: true })).toEqual({ ok: false, formError: "contact_task" });
+  });
+
+  it("an Exited new hire → hire_exited, with their name", () => {
+    expect(decideReopenTask(doneTask(), hire("exited"), { doerId: MARKER_ID, doerIsHr: true })).toEqual({
+      ok: false,
+      formError: "hire_exited",
+      details: { fullName: "Dev Malhotra" },
+    });
+  });
+
+  it("a finished checklist (the person is Active) → checklist_finished, even for HR", () => {
+    expect(decideReopenTask(doneTask(), hire("active"), { doerId: MARKER_ID, doerIsHr: true })).toEqual({ ok: false, formError: "checklist_finished" });
+  });
+
+  it("who may comes before the status: someone else on an Active checklist → reopen_not_allowed", () => {
+    expect(decideReopenTask(doneTask(), hire("active"), { doerId: OTHER_ID, doerIsHr: false })).toEqual({ ok: false, formError: "reopen_not_allowed" });
+  });
+});
+
+describe("decideUndoReopen", () => {
+  const HIRE_ID = "00000000-0000-4000-8000-0000000000a1";
+  const MARKER_ID = "00000000-0000-4000-8000-0000000000b2";
+  const REOPENER_ID = "00000000-0000-4000-8000-0000000000b3";
+  const T1 = "00000000-0000-4000-8000-0000000000c1";
+  const T2 = "00000000-0000-4000-8000-0000000000c2";
+  const DONE_AT_ISO = "2026-12-01T09:30:00.000Z";
+  const CTX = { doerId: REOPENER_ID };
+
+  const openTask = (overrides: Partial<{ doneBy: string | null; doneAt: string | null }> = {}) => ({
+    id: T1,
+    employeeId: HIRE_ID,
+    owner: "manager" as const,
+    sortOrder: 2,
+    doneBy: null,
+    doneAt: null,
+    ...overrides,
+  });
+  const hire = (status: EmployeeStatus = "onboarding") => ({ id: HIRE_ID, fullName: "Dev Malhotra", status });
+  /** The latest log row about this checklist: by default, this doer's reopen of T1. */
+  const latest = (overrides: Partial<{ action: string; entityId: string; actorId: string; before: Record<string, unknown> | null }> = {}) => ({
+    action: "onboarding.reopen_task",
+    entityId: T1,
+    actorId: REOPENER_ID,
+    before: { done_by: MARKER_ID, done_at: DONE_AT_ISO } as Record<string, unknown> | null,
+    after: { done_by: null, done_at: null } as Record<string, unknown> | null,
+    ...overrides,
+  });
+
+  it("puts the mark back as it was: the same person and moment, and logs both sides", () => {
+    expect(decideUndoReopen(openTask(), hire(), latest(), CTX)).toEqual({
+      ok: true,
+      set: { doneBy: MARKER_ID, doneAt: DONE_AT_ISO },
+      log: {
+        action: "onboarding.undo_reopen",
+        entityType: "onboarding_task",
+        entityId: T1,
+        before: { done_by: null, done_at: null },
+        after: { done_by: MARKER_ID, done_at: DONE_AT_ISO },
+      },
+    });
+  });
+
+  it("no task or no new hire → task_not_found", () => {
+    expect(decideUndoReopen(null, hire(), latest(), CTX)).toEqual({ ok: false, formError: "task_not_found" });
+    expect(decideUndoReopen(openTask(), null, latest(), CTX)).toEqual({ ok: false, formError: "task_not_found" });
+  });
+
+  it("the task is done again → task_already_done", () => {
+    expect(decideUndoReopen(openTask({ doneBy: MARKER_ID, doneAt: DONE_AT_ISO }), hire(), latest(), CTX)).toEqual({ ok: false, formError: "task_already_done" });
+  });
+
+  it("an Exited new hire → hire_exited", () => {
+    expect(decideUndoReopen(openTask(), hire("exited"), latest(), CTX)).toEqual({ ok: false, formError: "hire_exited", details: { fullName: "Dev Malhotra" } });
+  });
+
+  it.each([
+    ["no log row", null],
+    ["a later mark of another task", { action: "onboarding.complete_task", entityId: T2, actorId: REOPENER_ID }],
+    ["a reopen of another task", { action: "onboarding.reopen_task", entityId: T2, actorId: REOPENER_ID }],
+    ["someone else's reopen", { action: "onboarding.reopen_task", entityId: T1, actorId: MARKER_ID }],
+  ] as const)("%s as the latest change → reopen_changed", (_name, row) => {
+    const change = row === null ? null : latest(row);
+    expect(decideUndoReopen(openTask(), hire(), change, CTX)).toEqual({ ok: false, formError: "reopen_changed" });
+  });
+
+  it("a reopen row with no mark in its before → reopen_changed", () => {
+    expect(decideUndoReopen(openTask(), hire(), latest({ before: { done_by: null, done_at: null } }), CTX)).toEqual({ ok: false, formError: "reopen_changed" });
+    expect(decideUndoReopen(openTask(), hire(), latest({ before: null }), CTX)).toEqual({ ok: false, formError: "reopen_changed" });
+  });
+
+  it("the person is not Onboarding → hire_not_onboarding", () => {
+    expect(decideUndoReopen(openTask(), hire("active"), latest(), CTX)).toEqual({ ok: false, formError: "hire_not_onboarding", details: { fullName: "Dev Malhotra" } });
+  });
+});
+
+// Where the Reopen button shows (006 Story 12 check 17): the screen hides only what decideReopenTask refuses.
+describe("offersReopen", () => {
+  const ME = "00000000-0000-4000-8000-0000000000b2";
+  const OTHER = "00000000-0000-4000-8000-0000000000b3";
+  const task = (doneBy: string | null, sortOrder = 2) => ({ owner: "manager" as const, sortOrder, doneBy });
+
+  it("my own mark, on a checklist in progress → yes", () => {
+    expect(offersReopen(task(ME), "onboarding", { id: ME, isHr: false })).toBe(true);
+  });
+  it("someone else's mark → only for HR", () => {
+    expect(offersReopen(task(OTHER), "onboarding", { id: ME, isHr: false })).toBe(false);
+    expect(offersReopen(task(OTHER), "onboarding", { id: ME, isHr: true })).toBe(true);
+  });
+  it("an open task, a finished or left checklist, or the contact-details task → no", () => {
+    expect(offersReopen(task(null), "onboarding", { id: ME, isHr: true })).toBe(false);
+    expect(offersReopen(task(ME), "active", { id: ME, isHr: true })).toBe(false);
+    expect(offersReopen(task(ME), "exited", { id: ME, isHr: true })).toBe(false);
+    expect(offersReopen({ owner: "new_hire", sortOrder: 6, doneBy: ME }, "onboarding", { id: ME, isHr: true })).toBe(false);
   });
 });

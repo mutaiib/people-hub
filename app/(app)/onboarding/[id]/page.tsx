@@ -3,20 +3,21 @@ import { notFound } from "next/navigation";
 import { one, readNotice } from "@/app/(app)/onboarding/checklist-notice";
 import { PersonAvatar } from "@/components/ui/person";
 import { Text } from "@astryxdesign/core/Text";
-import { completeTaskAction } from "@/app/(app)/onboarding/actions";
+import { completeTaskAction, reopenTaskAction } from "@/app/(app)/onboarding/actions";
 import { NoAccess } from "@/components/no-access";
 import { Checklist } from "@/components/onboarding/checklist";
 import { CompleteButton } from "@/components/onboarding/complete-button";
+import { ReopenButton } from "@/components/onboarding/reopen-button";
 import { CHECKLIST_TEXT, TAB_TITLES, joinLine, taskHref } from "@/components/onboarding/text";
 import { COMMON_TEXT } from "@/components/people/text";
 import { Page } from "@/components/ui/page";
 import { readFrom, rootCrumb, trail } from "@/components/ui/crumbs";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { authorize, employeeTarget, filterCompletable } from "@/lib/auth/guard";
+import { authorize, employeeTarget, filterCompletable, filterReopenable } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { getChecklist } from "@/lib/data/onboarding";
 import { todayInZone } from "@/lib/domain/dates";
-import { templateTaskKey } from "@/lib/domain/onboarding";
+import { offersReopen, templateTaskKey } from "@/lib/domain/onboarding";
 
 type Params = Promise<{ id: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -68,7 +69,15 @@ export default async function ChecklistPage({
     justMarked && justMarked.doneBy === viewGate.user.id && templateTaskKey(justMarked) !== "contact_details"
       ? justMarked.taskId
       : null;
-  const notice = readNotice(query, person.fullName, undoTaskId);
+  // After a reopen the notice names the task and offers Undo while it is still open (Story 12 check 17).
+  const reopenedTask = one(query.notice) === "reopened" && justMarked && justMarked.doneBy === null ? justMarked : null;
+  const notice = readNotice(
+    query,
+    person.fullName,
+    undoTaskId,
+    reopenedTask ? { taskId: reopenedTask.taskId, title: reopenedTask.title } : null,
+    justMarked?.title,
+  );
 
   let statusLine: string | undefined;
   if (person.status === "exited") statusLine = CHECKLIST_TEXT.exitedLine(person.fullName);
@@ -79,6 +88,14 @@ export default async function ChecklistPage({
     person.status === "onboarding"
       ? new Set(filterCompletable(viewGate.user, tasks).map((task) => task.taskId))
       : undefined;
+
+  // The done tasks with a quiet "Reopen" (006 Story 12 check 17): the person who marked it, or HR,
+  // while the checklist is in progress. The action asks the guard and the rule again.
+  const reopenable = new Set(
+    filterReopenable(viewGate.user, tasks)
+      .filter((task) => offersReopen(task, person.status, { id: viewGate.user.id, isHr: viewGate.user.role === "hr_admin" }))
+      .map((task) => task.taskId),
+  );
 
   return (
     <Page
@@ -102,8 +119,12 @@ export default async function ChecklistPage({
         }
         timeZone={timeZone}
         celebrate={one(query.notice) === "all_done"}
+        people={{ newHire: person.fullName, manager: person.managerName, isOwn: own }}
         // The new hire's own contact and policy tasks link to where they are done (006 Story 10).
         taskHref={own ? (task) => taskHref(task) : undefined}
+        renderDoneAction={(task) =>
+          reopenable.has(task.taskId) ? <ReopenButton action={reopenTaskAction} taskId={task.taskId} title={task.title} /> : null
+        }
         renderAction={
           completable
             ? (task) => {

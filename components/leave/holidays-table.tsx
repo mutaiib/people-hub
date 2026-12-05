@@ -76,6 +76,32 @@ export function HolidaysTable({ holidays, thisYear, today }: Props) {
 /** One table of holidays: date, name with its words, and Edit and Remove. */
 function HolidayList({ year, rows, thisYear, today }: { year: number; rows: Holiday[]; thisYear: number; today: string }) {
   const { holidayColumns: columns } = SETTINGS_TEXT;
+  const renderName = (holiday: Holiday) => {
+    const words = [holiday.holidayDate < today ? SETTINGS_TEXT.past : null, isWeekend(holiday.holidayDate) ? SETTINGS_TEXT.weekend : null].filter(
+      (word): word is string => word !== null,
+    );
+    return (
+      <>
+        {holiday.name}
+        {words.length > 0 ? <Text type="supporting">{` · ${words.join(" · ")}`}</Text> : null}
+      </>
+    );
+  };
+  const actions = (holiday: Holiday) => (
+    <HStack gap={2}>
+      <ActionDialog title={HOLIDAY_FORM_TEXT.editTitle(holiday.name)} trigger={{ label: SETTINGS_TEXT.edit, variant: "ghost", size: "sm", accessibleName: SETTINGS_TEXT.editNamed(holiday.name) }}>
+        <HolidayForm
+          mode="edit"
+          action={editHolidayAction.bind(null, holiday.id)}
+          initial={{ holidayDate: holiday.holidayDate, name: holiday.name }}
+          thisYear={thisYear}
+        />
+      </ActionDialog>
+      <ActionDialog title={REMOVE_HOLIDAY_TEXT.title(holiday.name)} trigger={{ label: SETTINGS_TEXT.remove, variant: "ghost", size: "sm", accessibleName: SETTINGS_TEXT.removeNamed(holiday.name) }}>
+        <RemoveHolidayForm action={removeHolidayAction.bind(null, holiday.id)} holidayDate={holiday.holidayDate} />
+      </ActionDialog>
+    </HStack>
+  );
   return (
     <DataList
       inCard
@@ -88,33 +114,10 @@ function HolidayList({ year, rows, thisYear, today }: { year: number; rows: Holi
       actionWidth="10rem"
       rows={rows}
       rowKey={(holiday) => holiday.id}
-      renderCell={(holiday, key) => {
-        if (key === "date") return formatDateWithWeekday(holiday.holidayDate);
-        const words = [holiday.holidayDate < today ? SETTINGS_TEXT.past : null, isWeekend(holiday.holidayDate) ? SETTINGS_TEXT.weekend : null].filter(
-          (word): word is string => word !== null,
-        );
-        return (
-          <>
-            {holiday.name}
-            {words.length > 0 ? <Text type="supporting">{` · ${words.join(" · ")}`}</Text> : null}
-          </>
-        );
-      }}
-      rowAction={(holiday) => (
-        <HStack gap={2}>
-          <ActionDialog title={HOLIDAY_FORM_TEXT.editTitle(holiday.name)} trigger={{ label: SETTINGS_TEXT.edit, variant: "ghost", size: "sm" }}>
-            <HolidayForm
-              mode="edit"
-              action={editHolidayAction.bind(null, holiday.id)}
-              initial={{ holidayDate: holiday.holidayDate, name: holiday.name }}
-              thisYear={thisYear}
-            />
-          </ActionDialog>
-          <ActionDialog title={REMOVE_HOLIDAY_TEXT.title(holiday.name)} trigger={{ label: SETTINGS_TEXT.remove, variant: "ghost", size: "sm" }}>
-            <RemoveHolidayForm action={removeHolidayAction.bind(null, holiday.id)} holidayDate={holiday.holidayDate} />
-          </ActionDialog>
-        </HStack>
-      )}
+      renderCell={(holiday, key) => (key === "date" ? formatDateWithWeekday(holiday.holidayDate) : renderName(holiday))}
+      rowAction={actions}
+      // On a phone: the date with Edit and Remove at its right, then the name (Story 12 check 11).
+      phone={{ line: (holiday) => renderName(holiday), end: actions, action: null }}
     />
   );
 }

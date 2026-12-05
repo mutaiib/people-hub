@@ -1,3 +1,4 @@
+import { addDays } from "@/lib/domain/dates";
 import { describe, expect, it } from "vitest";
 import { LOG_KINDS } from "@/lib/domain/activity";
 import { weekOf } from "@/lib/domain/home";
@@ -96,6 +97,20 @@ describe("generateCompany, size 150", () => {
 
   it("has Kabir still onboarding", () => {
     expect(person(company150(), "Kabir Das").status).toBe("onboarding");
+  });
+
+  it("gives every sample person a phone and an emergency contact, except a new hire whose task to add them is open (Story 12 check 31)", () => {
+    const company = company150();
+    const kabir = person(company, "Kabir Das");
+    expect(kabir.phone).toBeNull();
+    expect(kabir.emergency_contact).toBeNull();
+    for (const name of ["Priya Nair", "Arjun Mehta", "Sara Khan", "Vikram Rao", "Meera Iyer"]) {
+      expect(person(company, name).phone).toMatch(/^\+91 9\d{4} \d{5}$/);
+      expect(person(company, name).emergency_contact).toMatch(/\((spouse|parent|sibling)\), \+91 9\d{4} \d{5}$/);
+    }
+    const open = company.onboarding_tasks.filter((t) => t.title.startsWith("Add your phone") && t.employee_id && t.done_by === null);
+    for (const task of open) expect(company.employees.find((e) => e.id === task.employee_id)?.phone).toBeNull();
+    expect(company.employees.filter((e) => e.phone === null)).toHaveLength(open.length);
   });
 
   it("gives no Exited person any reports or a place on the sign-in list", () => {
@@ -348,6 +363,10 @@ describe.each(TODAYS)("the sample data fills every screen, today %s (%s)", (_wha
     expect(
       most(offPerDay(company, month.start, month.end, ["approved", "pending"], reportOf("Arjun Mehta"))),
     ).toBeGreaterThanOrEqual(MORE_THAN_FIT);
+  });
+
+  it("(b) has someone on Arjun's team off in the next two weeks, so his Who's off is never empty (owner, 5 Dec 2026)", () => {
+    expect(most(offPerDay(company, today, addDays(today, 13), ["approved"], reportOf("Arjun Mehta")))).toBeGreaterThanOrEqual(1);
   });
 
   it("(b) shows Meera's and Vikram's teams off this week too", () => {

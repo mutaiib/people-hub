@@ -37,7 +37,8 @@ export async function OnboardingPart({ grant, today }: { grant: Grant; today: st
         {shown.map((row) => (
           <li key={row.employeeId} className="flex items-center gap-3">
             <PersonAvatar name={row.fullName} size="stack" />
-            <span className="w-32 min-w-0 shrink-0 truncate">
+            {/* A long name ends in "…" and shows whole on hover (006 Story 12 check 26). */}
+            <span className="w-32 min-w-0 shrink-0 truncate" title={row.fullName}>
               <TextLink href={`/onboarding/${row.employeeId}`}>{row.fullName}</TextLink>
             </span>
             {row.progress.total === 0 ? (
@@ -46,8 +47,9 @@ export async function OnboardingPart({ grant, today }: { grant: Grant; today: st
                 <Text type="supporting">{ONBOARDING_TEXT.noTasks}</Text>
               </span>
             ) : (
-            <div className="min-w-0 flex-1" role="img" aria-label={doneOfText(row.progress.done, row.progress.total)}>
-              <div aria-hidden="true" className="[&_*]:!h-1.5">
+            // The bar gives way in a narrow card, so it never runs over "5 of 8" (check 26).
+            <div className="min-w-0 flex-1 overflow-hidden" role="img" aria-label={doneOfText(row.progress.done, row.progress.total)}>
+              <div aria-hidden="true" className="[&_*]:!h-1.5 [&_*]:!min-w-0">
                 <ProgressBar
                   label={doneOfText(row.progress.done, row.progress.total)}
                   isLabelHidden

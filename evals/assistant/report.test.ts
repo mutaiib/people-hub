@@ -134,4 +134,41 @@ describe("reportText", () => {
     expect(smoke).toContain("(smoke run, not a gate)");
     expect(smoke).not.toContain("partial");
   });
+
+  it("with re-runs (owner, 5 Dec 2026): says so, lists the flaky case and judges on the counted runs", () => {
+    const failedRun = results[1] as Extract<RunRecord, { judged: true }>;
+    const rerun = (run: number): RunRecord => ({ ...failedRun, run, pass: true, reasons: [], heldBack: null });
+    const withReruns = reportText({
+      ...input,
+      reruns: 2,
+      results: [...results, rerun(2), rerun(3)],
+      counted: [results[0], rerun(2), rerun(3), results[2]],
+      flaky: ["F1"],
+    });
+    expect(withReruns).toContain("Runs for each case: 1, and 2 more for a case that fails");
+    expect(withReruns).toContain("## Flaky cases\n\n- F1: failed once, passed both re-runs");
+    expect(withReruns).toContain("Overall: 100.0% (3 of 3 judged runs");
+    // The failed first run is still shown in full.
+    expect(withReruns).toContain("### F1, run 1");
+    expect(report).not.toContain("Flaky cases");
+  });
+});
+
+describe("the cost lines (amended 5 Dec 2026, cost)", () => {
+  it("give the run's cost, the cost of a question and the cached share", async () => {
+    const { costLines } = await import("./report");
+    const usage = { calls: 4, input: 8000, cached: 6000, output: 400 };
+    // 2000 fresh at $2, 6000 cached at $0.50, 400 out at $8 per million: $0.0102.
+    expect(costLines(usage, "gpt-4.1", 2)).toEqual([
+      "- Cost at list prices: $0.01 for 2 questions, about 0.51 cents a question",
+      "- Tokens sent: 8000, of which cached: 6000 (75%)",
+      "- Tokens back: 400",
+      "- AI calls: 4",
+    ]);
+  });
+
+  it("say unknown for a model with no price", async () => {
+    const { costLines } = await import("./report");
+    expect(costLines({ calls: 1, input: 1, cached: 0, output: 1 }, "other", 1)[0]).toBe("- Cost at list prices: unknown for 1 questions, about unknown a question");
+  });
 });

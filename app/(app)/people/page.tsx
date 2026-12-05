@@ -1,3 +1,4 @@
+import { Text } from "@astryxdesign/core/Text";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
@@ -54,7 +55,20 @@ export default async function PeoplePage({
     // The org chart has no search, filters or pages: everyone who has not left, under their manager.
     const chart = await listOrgChart(listGate.grant);
     return (
-      <Page title={DIRECTORY_TEXT.title} help={ORG_TEXT.help} action={addGate.ok ? <Button label={DIRECTORY_TEXT.addButton} href="/people/new" variant="primary" /> : undefined}>
+      <Page
+        title={DIRECTORY_TEXT.title}
+        help={ORG_TEXT.help}
+        // The same two buttons as the list, in the same place, so switching views moves nothing. The
+        // chart has no filters, so the CSV holds everyone; /people/export asks the guard again.
+        action={
+          addGate.ok ? (
+            <HStack gap={2} vAlign="center" wrap="wrap">
+              <Button label={DIRECTORY_TEXT.downloadCsv} href="/people/export" variant="secondary" />
+              <Button label={DIRECTORY_TEXT.addButton} href="/people/new" variant="primary" />
+            </HStack>
+          ) : undefined
+        }
+      >
         <VStack gap={3}>
           {/* The switch keeps the place it has on the list: the right end of the top row. */}
           <div className="flex items-start md:justify-end">
@@ -105,7 +119,15 @@ export default async function PeoplePage({
       help={directoryHelp(total, query.isFiltered)}
       action={
         <HStack gap={2} vAlign="center" wrap="wrap">
-          {addGate.ok ? <Button label={DIRECTORY_TEXT.downloadCsv} href={exportHref} variant="secondary" isDisabled={total === 0} /> : null}
+          {/* Why Download CSV is off, beside it (Story 12 check 28). */}
+          {addGate.ok && total === 0 ? (
+            <Text as="span" type="supporting" id="csv-off-reason">
+              {DIRECTORY_TEXT.csvOffReason}
+            </Text>
+          ) : null}
+          {addGate.ok ? (
+            <Button label={DIRECTORY_TEXT.downloadCsv} href={exportHref} variant="secondary" isDisabled={total === 0} aria-describedby={total === 0 ? "csv-off-reason" : undefined} />
+          ) : null}
           {addGate.ok ? <Button label={DIRECTORY_TEXT.addButton} href="/people/new" variant="primary" /> : null}
         </HStack>
       }
@@ -126,7 +148,8 @@ export default async function PeoplePage({
             isFiltered={query.isFiltered && rows.length > 0}
           />
           <DirectoryTable rows={rows} searched={query.q} today={companyToday()} />
-          {total > 0 ? <DirectoryPager page={window.page} pageSize={window.pageSize} totalItems={total} /> : null}
+          {/* No pager when the list fits on the smallest page: there is nothing to page or resize. */}
+          {total > PAGE_SIZES[0] || window.page > 1 ? <DirectoryPager page={window.page} pageSize={window.pageSize} totalItems={total} /> : null}
         </VStack>
       ) : (
         <PeopleEmpty title={DIRECTORY_TEXT.empty} />

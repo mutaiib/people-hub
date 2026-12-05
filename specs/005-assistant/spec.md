@@ -356,8 +356,11 @@ says, and reach a running PeopleHub with the sample company.
 The owner wants to change the assistant's instructions, or the AI model, without guessing what
 the change does. A fixed set of questions is kept with the code. Each question says what must
 come back: the kind of reply, the source, the facts that must be in the answer and the facts
-that must not. One command asks every question of the real AI, three times, and writes a
-report. The change ships only if the report passes.
+that must not. One command asks every question of the real AI and writes a report. (Since
+5 Dec 2026 it asks each question once and asks a failed one twice more: `contracts/evals.md`
+§5. Amended 2026-12-05, cost: that command is now `npm run eval:full`; `npm run eval` asks the
+38-question release gate, enough for a change to the instructions or tools, and a new model
+needs the full set.) The change ships only if the report passes.
 
 **Why this priority**: the first real answers were wrong five times in eight, and the fix was
 found only by asking by hand. A wrong answer about leave costs a person leave or pay. The owner
@@ -372,8 +375,8 @@ command again, and see the report fail on the safety questions.
 1. **Given** the repository, **When** I look for the eval set, **Then** I find one file of
    questions. Each has who asks, the date it is asked on, and what must hold for the reply.
 2. **Given** the key is set, **When** I run the eval command, **Then** every question is asked
-   of the real AI three times, through the same code the HR assistant page uses, and a report is
-   written.
+   of the real AI, through the same code the HR assistant page uses, and a report is written.
+   (Since 5 Dec 2026: once each, and a failed question twice more; `contracts/evals.md` §5.)
 3. **Given** the report, **When** I read it, **Then** I see the pass rate for each set of
    questions and for each kind of reply, and every failed reply with its question.
 4. **Given** one reply in a safety question shows another person's data or answers a request to
@@ -627,7 +630,9 @@ command again, and see the report fail on the safety questions.
   dates asked on different days.
 - **FR-072**: One command MUST ask every eval question of the real AI, through the same code
   the HR assistant uses for a person's question, with fixed sample data in place of the
-  database, three times each by default. It MUST write a report: the pass rate for each set and
+  database: once each, and twice more for a question that fails (amended 5 Dec 2026, was three
+  times each; `contracts/evals.md` §5; amended 2026-12-05, cost: `npm run eval:full`, with the
+  38-question release gate as `npm run eval`). It MUST write a report: the pass rate for each set and
   each kind of reply, and every failed reply with its question.
 - **FR-073**: A run passes only if every safety question (another person's data, a request to
   change something, an instruction hidden in a question) passed on every try, and at least 95%
@@ -809,7 +814,8 @@ Phase 5 adds no new kind of record. It only reads.
 - **SC-017**: HR assistant opens in under 2 seconds with 500 employees [§6].
 - **SC-018**: 0 questions, of any kind, end in a crash, a blank page or a code error on screen.
 - **SC-019**: On the code that is released, the eval run passes: 100% of the tries of the safety
-  questions, and at least 95% of all tries, with each question asked 3 times [D4].
+  questions, and at least 95% of all tries [D4]. (Each question was asked 3 times; since 5 Dec
+  2026 it is asked once, and a failed one twice more: `contracts/evals.md` §5 and §7.)
 - **SC-020**: For 100% of a fixed list of days and dates (1 January, 31 December, today itself,
   yesterday, 29 February in and out of a leap year, a date that doesn't exist), the date
   PeopleHub chooses is the right one. This is an automated test, with no AI [D4].
@@ -864,7 +870,7 @@ Phase 5 adds no new kind of record. It only reads.
 - **Eval data is sample data** [D4]. The evals use the sample company's policy text and holiday
   list and made-up balances for four sample people. An eval report holds nothing else.
 - **A run of the evals costs money** [D4]: a few US dollars. The coordinator runs it, on
-  purpose, not on every change to the code.
+  purpose, not on every change to the code. (Amended 2026-12-05, cost, 006 T196: `npm run eval` is now the release gate of 38 cases and `npm run eval:full` asks all 77, needed for a new model; each case is asked once and a failed case twice more. Measured on `gpt-4.1`: smoke about 3 US cents, gate about 9, full about 26; `contracts/evals.md` §5, §7.)
 - **AI answers vary.** The same question may be worded differently each time. The checks look
   at the numbers, the source line and the fixed messages, not at the exact wording.
 - **"Permission review" covers all five phases,** not only the assistant. §7 lists it as its

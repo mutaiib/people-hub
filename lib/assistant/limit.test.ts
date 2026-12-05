@@ -63,6 +63,59 @@ describe("createLimiter", () => {
   });
 });
 
+// 006 Story 12 check 3: what is left for one person, and when the oldest take leaves the window.
+describe("remaining and freesAt", () => {
+  it("a new user has all of max left and nothing to wait for", () => {
+    const limiter = twentyAnHour();
+
+    expect(limiter.remaining("a", START)).toBe(20);
+    expect(limiter.freesAt("a", START)).toBeNull();
+  });
+
+  it("counts down with each take, and only for that user", () => {
+    const limiter = twentyAnHour();
+    takes(limiter, "a", START, 2);
+
+    expect(limiter.remaining("a", START)).toBe(18);
+    expect(limiter.remaining("b", START)).toBe(20);
+  });
+
+  it("is 0 after max takes, and a refused take changes nothing", () => {
+    const limiter = twentyAnHour();
+    takes(limiter, "a", START, 21);
+
+    expect(limiter.remaining("a", START)).toBe(0);
+  });
+
+  it("does not take one itself", () => {
+    const limiter = createLimiter({ max: 1, windowMs: HOUR });
+    limiter.remaining("a", START);
+    limiter.freesAt("a", START);
+
+    expect(limiter.tryTake("a", START)).toBe(true);
+  });
+
+  it("freesAt is when the oldest take in the window leaves it", () => {
+    const limiter = twentyAnHour();
+    limiter.tryTake("a", START);
+    takes(limiter, "a", START + 5000, 19);
+
+    expect(limiter.freesAt("a", START + 6000)).toBe(START + HOUR);
+    // One millisecond before, still 0 left; at that moment, one is back.
+    expect(limiter.remaining("a", START + HOUR - 1)).toBe(0);
+    expect(limiter.remaining("a", START + HOUR)).toBe(1);
+    expect(limiter.freesAt("a", START + HOUR)).toBe(START + 5000 + HOUR);
+  });
+
+  it("everything is back once the window has passed", () => {
+    const limiter = twentyAnHour();
+    takes(limiter, "a", START, 20);
+
+    expect(limiter.remaining("a", START + HOUR)).toBe(20);
+    expect(limiter.freesAt("a", START + HOUR)).toBeNull();
+  });
+});
+
 describe("questionLimiter", () => {
   it("allows 20 questions an hour", () => {
     expect(takes(questionLimiter, "limit-test", START, 21)).toEqual([...Array(20).fill(true), false]);

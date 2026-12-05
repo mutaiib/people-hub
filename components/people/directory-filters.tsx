@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { Button } from "@astryxdesign/core/Button";
+import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Selector } from "@astryxdesign/core/Selector";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -176,6 +177,8 @@ export function DirectoryFilters({ departments, q, departmentId, status, isFilte
             <Token
               label={`${DIRECTORY_TEXT.allPeople} \u00b7 ${total}`}
               color={departmentId === null ? "blue" : "default"}
+              // The chosen chip is announced as pressed, not by colour alone (Story 12 check 29).
+              aria-pressed={departmentId === null}
               onClick={() => go({ department: "" }, false)}
             />
           </span>
@@ -184,6 +187,7 @@ export function DirectoryFilters({ departments, q, departmentId, status, isFilte
               <Token
                 label={`${name} \u00b7 ${count}`}
                 color={departmentId === id ? "blue" : "default"}
+                aria-pressed={departmentId === id}
                 onClick={() => go({ department: id }, false)}
               />
             </span>
@@ -191,8 +195,16 @@ export function DirectoryFilters({ departments, q, departmentId, status, isFilte
         </HStack>
       </div>
 
-      <BottomSheet isOpen={isSheetOpen} onOpenChange={setIsSheetOpen} label={DIRECTORY_TEXT.filtersSheet} padding={4}>
+      {/* As tall as its fields, with its title and Clear filters at the top (phone review, 5 Dec). */}
+      <BottomSheet isOpen={isSheetOpen} onOpenChange={setIsSheetOpen} label={DIRECTORY_TEXT.filtersSheet} padding={4} height="hug">
         <VStack gap={4}>
+          <HStack hAlign="between" vAlign="center" gap={2}>
+            <Heading level={2}>{DIRECTORY_TEXT.filtersSheet}</Heading>
+            {/* Keeps its place when there is nothing to clear, so the title never moves. */}
+            <span className={filtersOn > 0 ? "" : "invisible"}>
+              <Button label={DIRECTORY_TEXT.clearFilters} href={search.trim() ? `/people?q=${encodeURIComponent(search.trim())}` : "/people"} variant="ghost" size="sm" />
+            </span>
+          </HStack>
           {departmentSelector}
           {statusSelector("100%")}
           <Button label={DIRECTORY_TEXT.filtersDone} variant="primary" onClick={() => setIsSheetOpen(false)} />

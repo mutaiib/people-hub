@@ -32,7 +32,7 @@
 ## Notes
 
 - The five clarify questions were answered on 2026-12-04 (Q1 A, Q2 A, Q3 A, Q4 A, Q5 A; the owner
-  delegated them to the coordinator, see `delivery/log.md`). The answers are in the spec's
+  delegated them to the coordinator, as the delivery log records). The answers are in the spec's
   Clarifications section. No markers remain.
 - The spec names "the one server-side permission check" and "the one shared way of saving"
   (FR-030, FR-036), and says the last task and the status change happen together (FR-015). These

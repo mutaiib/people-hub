@@ -2,16 +2,17 @@
 
 import { createContext, useContext, useId, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
+import { Text } from "@astryxdesign/core/Text";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { AnimatedCount } from "@/components/ui/animated-count";
-import { approveSelectedAction } from "@/app/(app)/approvals/actions";
+import { ApproveDialog, ApproveSelectedDialog } from "@/components/leave/request-dialogs";
+import type { RequestFacts } from "@/components/leave/request-facts";
 import { SELECT_TEXT } from "@/components/leave/text";
 
-// Approve selected (006 Story 11 checks 3 and 38). The tick column's header ticks every row; the
-// action column's header holds "Approve selected (n)". They share one list of ticked requests. Each
-// ticked id is posted as `request`; the server checks every one on its own, as if it had been
-// approved alone. Nothing here decides who may approve what.
+// Approve selected (006 Story 11 checks 3 and 38; Story 12 check 8). The tick column's header ticks
+// every row on the page; the action column's header holds "Approve selected (n)", which asks first.
+// They share one list of ticked requests. Each ticked id is posted as `request`; the server checks
+// every one on its own, as if it had been approved alone. Nothing here decides who may approve what.
 
 type Batch = { ids: string[]; ticked: string[]; toggle: (id: string, on: boolean) => void; setAll: (on: boolean) => void };
 const BatchContext = createContext<Batch | null>(null);
@@ -36,12 +37,12 @@ export function SelectAll() {
 }
 
 /** The tick box of one row. */
-export function TickBox({ requestId, fullName }: { requestId: string; fullName: string }) {
+export function TickBox({ requestId, fullName, dates }: { requestId: string; fullName: string; /** "Mon 21 Dec": two requests from one person differ by their dates (Story 12 check 29). */ dates: string }) {
   const batch = useContext(BatchContext);
   if (!batch) return null;
   return (
     <CheckboxInput
-      label={SELECT_TEXT.tickLabel(fullName)}
+      label={SELECT_TEXT.tickLabel(fullName, dates)}
       isLabelHidden
       value={batch.ticked.includes(requestId)}
       onChange={(on) => batch.toggle(requestId, on)}
@@ -51,33 +52,53 @@ export function TickBox({ requestId, fullName }: { requestId: string; fullName: 
 
 /**
  * The action column's header: "Approve selected (n)", off until a box is ticked, with the reason
- * for a screen reader. It keeps room for two digits, so ticking moves nothing (check 15).
+ * for a screen reader. It keeps room for two digits, so ticking moves nothing (check 15). It never
+ * saves on its own (006 Story 12 check 8): one ticked opens the same confirm as that row's Approve;
+ * two or more open "Approve N requests?", which lists each one first.
  */
-export function ApproveSelectedButton({ show }: { show?: "all" }) {
+export function ApproveSelectedButton({ requests, show }: { requests: RequestFacts[]; show?: "all" }) {
   const batch = useContext(BatchContext);
   const reasonId = useId();
+  const [isOpen, setIsOpen] = useState(false);
+  // What the confirm lists: frozen when it opens, so a row leaving behind it changes nothing in it.
+  const [chosen, setChosen] = useState<RequestFacts[]>([]);
   if (!batch) return null;
   const count = batch.ticked.length;
+  const open = () => {
+    // In the order of the list on the page.
+    setChosen(requests.filter((request) => batch.ticked.includes(request.requestId)));
+    setIsOpen(true);
+  };
+  const opened = { isOpen, onOpenChange: setIsOpen };
   return (
-    <form action={approveSelectedAction}>
-      {show ? <input type="hidden" name="show" value={show} /> : null}
-      {batch.ticked.map((id) => (
-        <input key={id} type="hidden" name="request" value={id} />
-      ))}
+    <span className="inline-flex flex-col-reverse items-end gap-1">
+      {/* Why it is off, just under it (Story 12 check 28). Its line is kept when the button is on,
+          so nothing moves, and it stays inside the column at every width (check 26). */}
+      <span id={reasonId} className={`ph-off-reason ${count === 0 ? "" : "invisible"}`} aria-hidden={count === 0 ? undefined : true}>
+        <Text as="span" type="supporting">
+          {SELECT_TEXT.offReason}
+        </Text>
+      </span>
       <Button
-        type="submit"
+        type="button"
         label={SELECT_TEXT.approveSelected(count)}
         variant="secondary"
         size="sm"
-        className="min-w-[11.5rem] tabular-nums"
+        className="min-w-[12.5rem] tabular-nums"
         isDisabled={count === 0}
         aria-describedby={count === 0 ? reasonId : undefined}
+        aria-haspopup="dialog"
+        onClick={open}
       >
         <span>
           Approve selected (<AnimatedCount value={count} minWidth="1ch" />)
         </span>
       </Button>
-      <VisuallyHidden id={reasonId}>{count === 0 ? SELECT_TEXT.offReason : ""}</VisuallyHidden>
-    </form>
+      {chosen.length === 1 ? (
+        <ApproveDialog request={chosen[0]} from={show === "all" ? "approvals_all" : "approvals"} opened={opened} />
+      ) : chosen.length > 1 ? (
+        <ApproveSelectedDialog requests={chosen} show={show} opened={opened} />
+      ) : null}
+    </span>
   );
 }

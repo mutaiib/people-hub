@@ -1,13 +1,16 @@
 import { HStack } from "@astryxdesign/core/HStack";
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { Divider } from "@astryxdesign/core/Divider";
-import { SideNav, SideNavHeading } from "@astryxdesign/core/SideNav";
+import { SideNavHeading } from "@astryxdesign/core/SideNav";
+import { SideRail } from "@/components/shell/side-rail";
 import { VStack } from "@astryxdesign/core/VStack";
+import { ScrollReset } from "@/components/shell/scroll-reset";
 import { TopLoader } from "@/components/shell/top-loader";
+import { barSections } from "@/components/shell/bar-sections";
 import { BottomNav } from "@/components/shell/bottom-nav";
 import { Menu, type MenuGroup } from "@/components/shell/menu";
 import { PersonBadge } from "@/components/shell/person-badge";
-import { Pet } from "@/components/shell/pet";
+import { PetGate } from "@/components/shell/pet-gate";
 import type { Section } from "@/lib/domain/sections";
 import type { SectionId } from "@/lib/types";
 import type { Role } from "@/lib/types";
@@ -22,7 +25,8 @@ type Props = {
 };
 
 const TOP: SectionId[] = ["home"];
-// The assistant is reached from Biscuit, the pet at the bottom-right, not the menu (check 39).
+// The assistant is reached from Biscuit, the pet at the bottom-right. With Biscuit off on this
+// device (My profile), the menu gets an HR assistant item instead (Story 12 check 4).
 const YOU: SectionId[] = ["my_leave"];
 const TEAM: SectionId[] = ["approvals", "my_team", "people", "onboarding"];
 const ADMIN: SectionId[] = ["leave_settings", "activity_log"];
@@ -55,7 +59,7 @@ export function Shell({
   return (
     <AppShell
       sideNav={
-        <SideNav
+        <SideRail
           header={
             <div className="ph-brand-band">
               <SideNavHeading heading="PeopleHub" />
@@ -70,14 +74,19 @@ export function Shell({
             </VStack>
           }
         >
-          <Menu groups={groupSections(sections, role)} />
-        </SideNav>
+          <Menu
+            groups={groupSections(sections, role)}
+            assistant={sections.find((section) => section.id === "assistant")}
+            barIds={barSections(sections, role).map((section) => section.id)}
+          />
+        </SideRail>
       }
     >
       <TopLoader />
+      <ScrollReset />
       {children}
       <BottomNav sections={sections} role={role} />
-      {hasPet ? <Pet firstName={fullName.trim().split(/\s+/)[0] ?? ""} /> : null}
+      {hasPet ? <PetGate firstName={fullName.trim().split(/\s+/)[0] ?? ""} /> : null}
     </AppShell>
   );
 }

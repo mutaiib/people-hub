@@ -21,7 +21,7 @@ export function BalanceCards({ cards }: { cards: Balance[] }) {
   if (cards.length === 0) return <Text as="p">{BALANCE_TEXT.noTypes}</Text>;
 
   return (
-    <Grid columns={{ minWidth: 260 }} gap={4}>
+    <Grid columns={{ minWidth: 260 }} gap={4} className="ph-balance-grid">
       {cards.map((card) => {
         return (
           <Card key={card.leaveTypeId} padding={5}>

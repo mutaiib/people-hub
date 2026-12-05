@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { authorizePublic } from "@/lib/auth/guard";
 import { resetSampleData } from "@/lib/data/write";
 import { resetActorId, resetLogEntry } from "@/lib/domain/demo-reset";
 import { generateCompany, TABLES } from "@/lib/seed/generate";
@@ -22,6 +23,10 @@ const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const company = generateCompany({ size: 150, today: "2026-12-05" });
 // The reset is handed a maker, so it builds the company only once it knows a reset may go ahead.
 const make = () => company;
+// The grant the sign-in action gets from can() for Reset demo data (006 Story 12 check 18).
+const gate = await authorizePublic("demo.reset");
+if (!gate.ok) throw new Error("demo.reset should be open to anyone");
+const GRANT = gate.grant;
 
 const LOCK = "pg_advisory_xact_lock";
 const LAST_RESET = "from activity_log";
@@ -45,11 +50,20 @@ beforeEach(() => {
   fake.reset();
 });
 
+describe("resetSampleData: the grant", () => {
+  it("a grant for another public action throws before any query", async () => {
+    const other = await authorizePublic("status.read");
+    if (!other.ok) throw new Error("status.read should be open to anyone");
+    await expect(resetSampleData(other.grant, make)).rejects.toThrow('A grant for "status.read" was used where only [demo.reset] is allowed.');
+    expect(fake.queries).toHaveLength(0);
+  });
+});
+
 describe("resetSampleData", () => {
   it("with no reset before: puts the data back and writes one log row, all in one transaction", async () => {
     fake.queueRows(LAST_RESET, [{ seconds: null }]);
 
-    await expect(resetSampleData(make)).resolves.toEqual({ outcome: "done" });
+    await expect(resetSampleData(GRANT, make)).resolves.toEqual({ outcome: "done" });
 
     expect(fake.transactions).toHaveLength(1);
     expect(fake.transactions[0].state).toBe("committed");
@@ -61,7 +75,7 @@ describe("resetSampleData", () => {
 
   it("reads the last reset, then takes the lock and reads it again, then empties the tables, then writes the log row", async () => {
     fake.queueRows(LAST_RESET, [{ seconds: null }]);
-    await resetSampleData(make);
+    await resetSampleData(GRANT, make);
 
     // The first read is a quick check on the shared client, before any lock or transaction.
     expect(at(LAST_RESET)).toBe(0);
@@ -76,7 +90,7 @@ describe("resetSampleData", () => {
 
   it("asks the database's own clock how long since the last demo.reset row", async () => {
     fake.queueRows(LAST_RESET, [{ seconds: null }]);
-    await resetSampleData(make);
+    await resetSampleData(GRANT, make);
 
     const [query] = fake.queriesWith(LAST_RESET);
     expect(query.text).toContain("clock_timestamp()");
@@ -86,7 +100,7 @@ describe("resetSampleData", () => {
 
   it("empties all nine tables and loads every row the seed generator made", async () => {
     fake.queueRows(LAST_RESET, [{ seconds: null }]);
-    await resetSampleData(make);
+    await resetSampleData(GRANT, make);
 
     const [truncate] = fake.queriesWith(TRUNCATE);
     expect(truncate.text).toContain("restart identity cascade");
@@ -116,7 +130,7 @@ describe("resetSampleData", () => {
 
   it("writes the log row with the sample HR Admin as the actor and the reset's entry", async () => {
     fake.queueRows(LAST_RESET, [{ seconds: "75.5" }]);
-    await resetSampleData(make);
+    await resetSampleData(GRANT, make);
 
     const [log] = fake.queriesWith(LOG_INSERT);
     const entry = resetLogEntry(company);
@@ -137,7 +151,7 @@ describe("resetSampleData", () => {
   ])("refuses %s seconds after the last reset: says to wait %s, and changes nothing", async (seconds, wait) => {
     fake.queueRows(LAST_RESET, [{ seconds }]);
 
-    await expect(resetSampleData(make)).resolves.toEqual({ outcome: "too_soon", waitSeconds: wait });
+    await expect(resetSampleData(GRANT, make)).resolves.toEqual({ outcome: "too_soon", waitSeconds: wait });
 
     expect(fake.queriesWith(TRUNCATE)).toEqual([]);
     expect(fake.queriesWith("insert into")).toEqual([]);
@@ -148,7 +162,7 @@ describe("resetSampleData", () => {
     fake.queueRows(LAST_RESET, [{ seconds: 10 }]);
     const maker = vi.fn(make);
 
-    await expect(resetSampleData(maker)).resolves.toEqual({ outcome: "too_soon", waitSeconds: 50 });
+    await expect(resetSampleData(GRANT, maker)).resolves.toEqual({ outcome: "too_soon", waitSeconds: 50 });
 
     expect(maker).not.toHaveBeenCalled();
     expect(fake.queriesWith(LOCK)).toEqual([]);
@@ -160,7 +174,7 @@ describe("resetSampleData", () => {
     fake.queueRows(LAST_RESET, [{ seconds: null }]);
     fake.queueRows(LAST_RESET, [{ seconds: 2 }]);
 
-    await expect(resetSampleData(make)).resolves.toEqual({ outcome: "too_soon", waitSeconds: 58 });
+    await expect(resetSampleData(GRANT, make)).resolves.toEqual({ outcome: "too_soon", waitSeconds: 58 });
 
     expect(fake.queriesWith(LOCK)).toHaveLength(1);
     expect(fake.queriesWith(TRUNCATE)).toEqual([]);
@@ -170,7 +184,7 @@ describe("resetSampleData", () => {
   it("makes the company once, only after the first read allows it", async () => {
     fake.queueRows(LAST_RESET, [{ seconds: null }]);
     const maker = vi.fn(make);
-    await resetSampleData(maker);
+    await resetSampleData(GRANT, maker);
     expect(maker).toHaveBeenCalledTimes(1);
     expect(fake.queriesWith(TRUNCATE)).toHaveLength(1);
   });
@@ -178,7 +192,7 @@ describe("resetSampleData", () => {
   it("a maker that throws (the sample data failed its checks): no lock, no transaction, the error goes on", async () => {
     fake.queueRows(LAST_RESET, [{ seconds: null }]);
     await expect(
-      resetSampleData(() => {
+      resetSampleData(GRANT, () => {
         throw new Error("bad sample");
       }),
     ).rejects.toThrow("bad sample");
@@ -188,7 +202,7 @@ describe("resetSampleData", () => {
 
   it("allows a reset 60 seconds after the last one", async () => {
     fake.queueRows(LAST_RESET, [{ seconds: "60.000" }]);
-    await expect(resetSampleData(make)).resolves.toEqual({ outcome: "done" });
+    await expect(resetSampleData(GRANT, make)).resolves.toEqual({ outcome: "done" });
     expect(fake.queriesWith(TRUNCATE)).toHaveLength(1);
   });
 
@@ -196,7 +210,7 @@ describe("resetSampleData", () => {
     fake.queueRows(LAST_RESET, [{ seconds: null }]);
     fake.failOn("insert into leave_requests");
 
-    await expect(resetSampleData(make)).rejects.toThrow();
+    await expect(resetSampleData(GRANT, make)).rejects.toThrow();
 
     expect(fake.transactions).toHaveLength(1);
     expect(fake.transactions[0].state).toBe("rolled_back");
@@ -207,7 +221,7 @@ describe("resetSampleData", () => {
     fake.queueRows(LAST_RESET, [{ seconds: null }]);
     fake.failOn(LOG_INSERT);
 
-    await expect(resetSampleData(make)).rejects.toThrow();
+    await expect(resetSampleData(GRANT, make)).rejects.toThrow();
     expect(fake.transactions[0].state).toBe("rolled_back");
   });
 });

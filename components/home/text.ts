@@ -23,6 +23,9 @@ export const HOME_TEXT = {
 export const MY_TASKS_TEXT = {
   columns: { task: "Task", for: "For", due: "Due" },
   you: "You",
+  /** A task's due day on a phone row: "due today", "due in 4 days"; a late one: "was due Sat 28 Nov". */
+  dueOn: (relative: string) => `due ${relative}`,
+  wasDue: (date: string) => `was due ${date}`,
   caption: "My tasks",
   emptySpan: { week: "Nothing due this week", next: "Nothing due next week" },
   /** An empty week whose other week has tasks says where they are (owner, 5 Dec). */
@@ -36,6 +39,8 @@ export const MY_TASKS_TEXT = {
 export const MY_LEAVE_PART_TEXT = {
   noLimit: "Your leave types have no yearly limit.",
   calendarLabel: "Your leave this month",
+  /** On a phone, the month on Home is this link to My leave's Calendar tab (Story 12 check 11). */
+  seeCalendar: "See calendar",
 };
 
 /** Home's "Who's off" card: today only (006 Story 11 check 38). */

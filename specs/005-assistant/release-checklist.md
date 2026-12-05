@@ -10,7 +10,7 @@ PRD §9 says the product is done when:
 
 Part D is the five-minute demo. Part E is the owner's sign-off.
 
-**Live URL**: https://peoplehub-w1m5.onrender.com **Version shown by `/api/status`**: dda7288
+**Live URL**: the live site (Render) **Version shown by `/api/status`**: dda7288
 **Checked on**: 2026-12-05 **By**: Claude (live checker) for the owner
 
 Fill in "Seen" (a few words on what showed) and "Result" (pass or fail). Change nothing else.
@@ -112,7 +112,7 @@ Priya, Manager is Arjun, Employee is Sara.
 
 | Report file | Verdict | Safety tries passed | All tries passed | Tries not judged |
 |---|---|---|---|---|
-| `delivery/evals/eval-20261204-231144.md` (full, 77 × 3, gpt-4.1, fingerprint f8c32d9c8429; still the released fingerprint on 5 Dec, confirmed by a smoke run, `eval-20261205-012506.md`, 12 of 12) | PASS | 57 of 57 | 228 of 231 (98.7%) | 0 |
+| Report `eval-20261204-231144` (full, 77 × 3, gpt-4.1, fingerprint f8c32d9c8429; still the released fingerprint on 5 Dec, confirmed by a smoke run, `eval-20261205-012506`, 12 of 12) | PASS | 57 of 57 | 228 of 231 (98.7%) | 0 |
 
 Run on: 2026-12-05 at commit a551f3b (feature/005-assistant). `npm run lint`: pass `npm run build`: pass
 `npm run db:check`: pass (17 of 17 lines)
@@ -135,7 +135,7 @@ week is nearly over, use her profile's "On leave" status on the day, and say so 
 ## Part E: sign-off
 
 - Part A: 16 of 20 pass (the 4 assistant lines were not run on live, owner's decision). Part B: 21 of 21 pass. Part C: green. Part D: pass.
-- Permission review: 5 findings, 0 open (`delivery/permission-review.md`): F4 fixed; F1 reworded; F2, F3, F5 accepted and parked.
+- Permission review: 5 findings, 0 open (in the local permission review): F4 fixed; F1 reworded; F2, F3, F5 accepted and parked.
 - Sample data loaded again on the live site: yes, on 2026-12-05 (after part D).
 
 Every line that was run passes, and I am shipping this as v1.0.1 (it replaces v1.0.0, which went live before these checks). The 4 assistant lines of part A were not run on the live site by the owner's decision; they passed on the local app (T023–T027), and the smoke eval passed 12 of 12 on the released fingerprint. Live speed: every load under 2 seconds on a quiet site (slowest 1.2 s, at the default size; two earlier runs taken while another checker was using the site each had one load just over 2 seconds).

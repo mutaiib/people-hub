@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { askAction } from "@/app/(app)/assistant/actions";
+import { askAction, questionsLeftAction } from "@/app/(app)/assistant/actions";
 import { AskPanel } from "@/components/assistant/ask-panel";
 import { ASSISTANT_TEXT } from "@/components/assistant/text";
 import { Page } from "@/components/ui/page";
@@ -45,7 +45,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
             </div>
           </SectionCard>
         ) : null}
-        <AskPanel ask={askAction} />
+        <AskPanel ask={askAction} loadQuestionsLeft={questionsLeftAction} />
       </div>
     </Page>
   );

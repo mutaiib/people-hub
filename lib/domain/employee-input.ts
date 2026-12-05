@@ -37,6 +37,8 @@ export type MessageKey =
   | "move_same_manager"
   | "move_to_report"
   | "move_no_reports"
+  // The Undo after Move all, for someone moved again since (006 Story 12 check 23).
+  | "move_back_changed"
   // New hire or already working here, for a join date more than 30 days ago (006 Story 10, OB-1).
   | "start_as_required"
   // Why and when someone leaves, on the exit page (006 Story 11 check 36; ER-1 red line of 5 Dec 2026).

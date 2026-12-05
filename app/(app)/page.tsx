@@ -15,7 +15,7 @@ import { HOME_TEXT, MY_TASKS_TEXT } from "@/components/home/text";
 import { MyRequestsPart } from "@/app/(app)/_home/my-requests-part";
 import { HolidaysPart } from "@/app/(app)/_home/holidays-part";
 import { WhosOffPart } from "@/app/(app)/_home/whos-off-part";
-import { DIRECTORY_TEXT, firstName } from "@/components/people/text";
+import { DIRECTORY_TEXT, firstName, titleWithDepartment } from "@/components/people/text";
 import { MY_LEAVE_NOTICES, MY_LEAVE_TEXT } from "@/components/leave/text";
 import { NoAccess } from "@/components/no-access";
 import { Notice } from "@/components/ui/notice";
@@ -114,7 +114,8 @@ export default async function HomePage({
       <Button
         label={MY_LEAVE_TEXT.applyButton}
         href="/my-leave/apply"
-        variant={approvals.ok ? "secondary" : "primary"}
+        // A new hire's main step is the Welcome card's next task, so Apply steps back (phone review, 5 Dec).
+        variant={approvals.ok || welcomeTask ? "secondary" : "primary"}
       />
     );
   }
@@ -129,7 +130,7 @@ export default async function HomePage({
   const notice = approval ?? <Notice text={leaveNotice} tone="success" />;
   // The handwritten note beside the greeting: the person's job title and team (owner, 5 Dec).
   const self = selfView?.ok ? await getProfile(selfView.grant) : null;
-  const note = self ? `${self.jobTitle} · ${self.departmentName}` : null;
+  const note = self ? titleWithDepartment(self.jobTitle, self.departmentName) : null;
 
   const { headings } = HOME_TEXT;
 
@@ -191,7 +192,8 @@ export default async function HomePage({
               <OnboardingPart grant={onboarding.grant} today={today} />
             </Part>
           ) : null}
-          {offWeek.ok ? leaveCard("both", "order-4") : leaveCard("calendar", "order-6")}
+          {/* On a phone the month card is dropped; the Days left card carries the "See calendar" link (Story 12 check 11). */}
+          {offWeek.ok ? leaveCard("both", "order-4") : leaveCard("calendar", "order-6 max-md:hidden")}
           {offWeek.ok || !applyGate?.ok ? null : (
             <Part heading={headings.holidays} isSelfFramed className="order-7 lg:order-none">
               <HolidaysPart grant={applyGate.grant} today={today} />

@@ -3,6 +3,7 @@ import {
   decideAdd,
   decideEdit,
   decideExit,
+  decideMoveBack,
   decideMoveReports,
   decideOwnContact,
   type EmployeeRow,
@@ -1044,5 +1045,101 @@ describe("decideMoveReports", () => {
       ok: false,
       fieldErrors: { managerId: "move_manager_required" },
     });
+  });
+});
+
+// decideMoveBack(current, raw, people): the Undo after Move all, for one person (006 Story 12
+// check 23). It puts them back under the manager they had, under the same manager rule as a single
+// edit, with one employee.edit log entry. Uses the edit company, where Kiran and Lina report to Meera:
+// read as "Kiran was moved from Arjun to Meera, and Undo puts Kiran back under Arjun".
+
+describe("decideMoveBack", () => {
+  const kiran = row("kiran");
+
+  it("puts the person back under the manager they had, with one log entry", () => {
+    expect(decideMoveBack(kiran, { managerId: "arjun", fromManagerId: "meera" }, editPeople)).toEqual({
+      ok: true,
+      set: { manager_id: "arjun" },
+      log: {
+        action: "employee.edit",
+        entityType: "employee",
+        entityId: "kiran",
+        before: { manager_id: "meera" },
+        after: { manager_id: "arjun" },
+      },
+    });
+  });
+
+  it("makes an Employee they go back to a Manager, as a single edit does", () => {
+    const decision = decideMoveBack(kiran, { managerId: "sara", fromManagerId: "meera" }, editPeople);
+
+    expect(decision).toMatchObject({ ok: true, set: { manager_id: "sara" } });
+    if (!decision.ok) return;
+    expect(decision.promotion).toMatchObject({ id: "sara", set: { role: "manager" } });
+  });
+
+  it("refuses when there is no such person: not_found", () => {
+    expect(decideMoveBack(null, { managerId: "arjun", fromManagerId: "meera" }, editPeople)).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "not_found",
+    });
+  });
+
+  it("refuses someone who has exited since: exited_read_only", () => {
+    expect(decideMoveBack(row("omar"), { managerId: "arjun", fromManagerId: "meera" }, editPeople)).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "exited_read_only",
+      names: { exited_read_only: { first: "Omar Ali" } },
+    });
+  });
+
+  it("refuses someone whose manager has changed since the move: move_back_changed", () => {
+    expect(decideMoveBack(kiran, { managerId: "arjun", fromManagerId: "tara" }, editPeople)).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "move_back_changed",
+      names: { move_back_changed: { first: "Kiran Rao" } },
+    });
+  });
+
+  it.each([
+    ["nothing posted", {}],
+    ["no manager to go back to", { fromManagerId: "meera" }],
+    ["No manager", { managerId: "none", fromManagerId: "meera" }],
+  ])("refuses %s: not_found", (_what, raw) => {
+    expect(decideMoveBack(kiran, raw, editPeople)).toEqual({ ok: false, fieldErrors: {}, formError: "not_found" });
+  });
+
+  it("refuses a manager who has exited since (the person left): manager_not_allowed", () => {
+    expect(decideMoveBack(kiran, { managerId: "ravi", fromManagerId: "meera" }, editPeople)).toEqual({
+      ok: false,
+      fieldErrors: { managerId: "manager_not_allowed" },
+    });
+  });
+
+  it("refuses a manager below the person, which would make a loop: manager_loop", () => {
+    // Zoe reports to Lina, so putting Lina under Zoe would be a loop.
+    expect(decideMoveBack(row("lina"), { managerId: "zoe", fromManagerId: "meera" }, editPeople)).toEqual({
+      ok: false,
+      fieldErrors: { managerId: "manager_loop" },
+      names: { manager_loop: { first: "Zoe Fernandes", last: "Lina Das" } },
+    });
+  });
+
+  it("refuses the person themselves: manager_self", () => {
+    expect(decideMoveBack(kiran, { managerId: "kiran", fromManagerId: "meera" }, editPeople)).toEqual({
+      ok: false,
+      fieldErrors: { managerId: "manager_self" },
+    });
+  });
+
+  it("never changes the row it is given", () => {
+    const copy = { ...kiran };
+
+    decideMoveBack(kiran, { managerId: "arjun", fromManagerId: "meera" }, editPeople);
+
+    expect(kiran).toEqual(copy);
   });
 });

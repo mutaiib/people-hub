@@ -31,12 +31,12 @@ export function PersonBadge({ fullName, role, profileHref }: { fullName: string;
   const [isPending, startTransition] = useTransition();
 
   return (
-    <HStack gap={1} vAlign="center" className="w-full">
+    <HStack gap={1} vAlign="center" className="ph-badge w-full">
       <div className="ph-profile-card min-w-0 flex-1">
         <Button label={profileLabel(fullName)} href={profileHref} variant="ghost" size="lg">
           <HStack gap={2} vAlign="center">
             <PersonAvatar name={fullName} size="sm" />
-            <VStack gap={0}>
+            <VStack gap={0} className="ph-badge-words">
               <Text weight="semibold">{fullName}</Text>
               <Text type="supporting">{ROLE_LABELS[role]}</Text>
             </VStack>

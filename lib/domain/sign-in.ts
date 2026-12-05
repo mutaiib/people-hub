@@ -37,6 +37,7 @@ export function checkSignIn(
 /**
  * A person the sign-in query found: on the seeded list (`demoLoginOrder`), or added in the app
  * (`addedAt`: when their `employee.create` activity-log row was written, as UTC ISO text).
+ * `createdAt` is when their own record was written, in the same form.
  */
 export type SignInCandidate = {
   id: string;
@@ -44,7 +45,17 @@ export type SignInCandidate = {
   status: EmployeeStatus;
   demoLoginOrder: number | null;
   addedAt: string | null;
+  createdAt: string | null;
 };
+
+/**
+ * Added in the app (006 Story 12 check 19): the add's log row was written with the person, in one
+ * transaction, so no earlier than their record. The seed's history rows are dated before the seed
+ * loaded the person, so a seeded new hire never counts.
+ */
+function addedInApp(row: SignInCandidate): boolean {
+  return row.addedAt !== null && row.createdAt !== null && row.addedAt >= row.createdAt;
+}
 
 /**
  * The sign-in list (006 Story 8 check 7; PRD §5 sign-in, line added 5 Dec 2026): the seeded people
@@ -60,7 +71,7 @@ export function arrangeSignInList<T extends SignInCandidate>(
     .filter((row) => row.demoLoginOrder !== null)
     .sort((a, b) => (a.demoLoginOrder ?? 0) - (b.demoLoginOrder ?? 0));
   const added = present
-    .filter((row) => row.demoLoginOrder === null && row.addedAt !== null)
+    .filter((row) => row.demoLoginOrder === null && addedInApp(row))
     .sort((a, b) => {
       // Same-format UTC ISO text sorts the same as the moments it names.
       const [timeA, timeB] = [a.addedAt ?? "", b.addedAt ?? ""];

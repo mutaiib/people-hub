@@ -373,11 +373,155 @@ earlier the same day.
     - Counts change with a short fade; buttons, tabs, dialogs, notices, bars and donuts get short,
       quiet motion.
 
+### Story 12: Final polish before the hand-over (P1) · §2, §6, AI-1, AI-3 · added 5 Dec 2026 (owner, after sending the build email)
+
+1. Given anyone asks Biscuit what it can do ("what else can you do?", "help", "what can I ask?"),
+   then Biscuit answers at once, without the AI, with what it can help with and two or three example
+   questions to tap. It never answers that question with "I can't answer that". (AI-1)
+2. Given a question Biscuit can't answer from its sources, then the reply also says what it can
+   help with, so the person knows what to ask next. (AI-3)
+3. Given the chat is open, then it shows how many questions are left this hour, under the box. At
+   zero the send button is disabled and the line says when asking opens again. (AI-1)
+   The help reply of check 1 (no AI at all) and small talk don't count toward the 20 questions.
+4. Given **My profile**, then a "This device" card holds settings kept only in this browser:
+   Biscuit's look (Pup, Orb or Off), "Play animations" (on or off), and "Put Biscuit back in the
+   corner". Off removes the pet from every page and adds **HR assistant** to the menu, which opens
+   the assistant page, so help is still one click away. Nothing here is saved to the account.
+5. Given someone opens Home, then the handwritten note beside the greeting (their job title and
+   team) writes itself in
+   each time, unless animations are off on this device or the system asks for reduced motion.
+6. Given a short, quiet motion fits (a number changing, a step ticked, a row arriving), then it plays
+   once, never moves what is already on screen, and stays off when animations are off.
+7. Given a phone (390 px), then every main screen fits its content without long empty stretches,
+   fixed bars don't cover content, and every control works with a thumb.
+   Small dialogs, and the confirms (Reset demo data, Exit, Move all), open as sheets from the
+   bottom with Cancel and the main button side by side, and More lists only the pages the tab bar
+   lacks, plus My profile and Switch user. A tab, switch, filter or month arrow lower down a screen
+   changes what is shown and leaves the screen where it is: it never jumps back to the top (owner,
+   5 Dec). Turning a list's page starts the next page from its top, and moving to another page opens
+   it at its top.
+8. Given an approver ticks two or more requests and presses **Approve selected**, then a dialog
+   lists each person, their dates and days, and asks "Approve N requests?" before anything is
+   saved. After approving, the notice offers **Undo**, which undoes each one under the same rule as
+   a single Undo. (LV-5)
+9. Given someone applies for leave, then the date picker marks weekends and company holidays (by
+   name) and shows the days left. End dates past the balance can't be picked, and a hint says the
+   last date that fits. The summary never shows a negative number; over the balance, it says how
+   many days they picked and how many they have. Types with no yearly limit are unaffected. The
+   server check on Send is unchanged. (LV-2)
+10. Given a phone, then Biscuit is sized for it: a tap opens the chat, a drag moves him without
+    scrolling the page or opening the chat, he never covers the bottom bar or a main button, his
+    bubble fits on screen, and the chat fills the screen with the box above the keyboard.
+    A quick swipe on him scrolls the page and a hold of about 0.3 s lifts him to drag; while the
+    page scrolls he tucks half off the edge. The assistant page has no pet at any width.
+11. Given a phone, then each card shows one main fact and one main action at a glance. Extra
+    detail moves behind "+ N more" or a link, and legends that only the desktop needs are dropped.
+    Lists show a name and one quiet line per row; the rest is one tap away on the row's page. On
+    Home, My tasks lists the next three by due date with no week switch, and the month grid becomes
+    a "See calendar" link to My leave (an exception to Story 11 check 32, phones only).
+12. Nothing that changes data or settings can be triggered from a link: Biscuit's look is set only on
+    My profile (no `?pet=`), and Reset demo data opens its confirm only by a click. The demo is not
+    indexed by search engines (`/robots.txt` disallows all). The Biscuit lab, a page for trying
+    Biscuit's moves while building, was removed before the hand-over.
+13. Given an approver opens Home, then "Waiting for your approval" lists the leave that starts
+    soonest first (the same start: sent first), so a request for this week is in view, not behind
+    "+ N more". Each row's dates read in the main text colour, and Approve and Reject name the
+    person and the dates ("Approve Sara Khan's leave, Thu 10 – Fri 11 Dec"). Approvals keeps oldest
+    first (003 FR-016). (LV-5)
+14. Company holidays show on every month calendar (Home, My leave, Approvals, a person's leave)
+    with the holiday's name, and on Home's small month a grey bar with a key (Off, Waiting, Holiday).
+15. A month's count on one person's calendar counts only approved days as off: "3 days off · 2
+    waiting". Waiting days use the dashed style (a light bar on Home), never colour alone.
+16. Following a next-step link in Biscuit's chat shrinks the chat back to Biscuit and keeps the
+    conversation. Home's My tasks keeps its "For" and "Due" columns at fixed widths. My team shows
+    "Starts Mon 14 Dec" for someone whose join date is still ahead.
+
+17. Given a done task on a checklist that isn't finished, then the person who marked it done, or
+    HR, can reopen it with a quiet **Reopen** beside it, with no question asked. The notice says
+    "Reopened “<task>”." and offers **Undo**. The reopen is logged ("Arjun Mehta reopened
+    “Welcome meeting and team introductions” for Dev Malhotra"), and the progress count and Home's
+    onboarding bars count it as open again. (OB-3; owner, 5 Dec 2026)
+18. The public actions (the sign-in page, signing in, Switch user, Reset demo data, `/api/status`)
+    each ask `can()` first, as a visitor who is not signed in; `can()` allows a visitor those five
+    actions on no record, and nothing else. What anyone sees or may do is unchanged (Principle II).
+19. Given the sign-in page, then "Added by HR" lists only people added in the app since the last
+    reset (their add's log row is no older than their record), never seed history; with none, the
+    part is hidden.
+20. Given the Activity log, then a reset reads "The demo data was reset" with no person or avatar,
+    and the "Who did it" filter never lists or matches it. The stored actor stays the sample HR
+    Admin, because the column can't be empty without a migration.
+21. Given any date field, then a typed date reads day first in the app's locale (en-GB):
+    "07/12/2026" is 7 December, as "14/12/2026" is 14 December.
+22. Given the Activity log, then each change's time reads day first in the company's time zone,
+    like every other date in the app ("5 Dec 2026, 21:18"), never month first or in UTC.
+23. Given HR moves a leaving person's team on Record exit, then **Move all N people** first opens a
+    dialog, "Move N people to Meera Iyer?", that lists each name; nothing moves before Move. The
+    notice after it says "N people now report to Meera Iyer" and offers **Undo**, which moves each
+    one back under the same rule as a single manager edit, each with its own activity_log row in one
+    transaction. Anyone who can't move back stays, and the next notice says how many. (ER-4)
+24. Given HR records an exit, then **Exit** opens a dialog, "Exit Arjun Mehta on Fri 4 Dec?", that
+    lists what happens, with Cancel focused first and Exit in the danger colour. The last working day
+    starts on the last working day on or before today (a weekend or company holiday steps back).
+    The exit page's "no access" message says why, as the other refusals do. (FR-019)
+25. Given a form shows a problem under a field, then the problem clears as soon as that field is
+    filled in, and the count under the buttons ("2 fields need attention") goes down with it. The
+    problem line sits clear of the field's focus ring.
+26. Given a tablet (768 to 1100 px), then names, dates and statuses never break mid-word: the menu
+    becomes a rail of icons (each keeps its name on hover and for screen readers), and lists drop
+    their lower-value columns (People: Department and Manager; Onboarding and Approvals: Manager).
+    A date stays whole; a range breaks only at its dash. A long name wraps between words in a list;
+    where it must stay on one line (Home's onboarding card) it ends in "…" and shows in full on
+    hover. Phones (under 768 px) are check 7.
+27. Given a checklist, then "Next for you" is the viewer's own open task, overdue first, then the
+    soonest due (when they have none, "Next" is the soonest due). The new hire's Home says when
+    their next task is overdue. A tick the person can't press says who ticks it ("Arjun Mehta ticks
+    this"), and the owner chip names that person ("You" on the new hire's own list; HR and IT stay
+    teams).
+28. A disabled button's reason is a visible line next to it: Approve selected says "Tick one or more
+    requests first" under it, and Download CSV says why there is nothing to download. In Apply's date picker,
+    days already booked can't be picked and read "Your leave". The Approve and Reject dialogs show
+    the person's balance for that type ("Isha has 4 Casual days; 3 left after this").
+29. A screen reader hears each control's own name: optional fields aren't announced as required,
+    each holiday's Edit and Remove name the holiday, two requests from one person differ by their
+    dates, the selected department chip is announced as pressed, and calendar days can be reached
+    by keyboard.
+30. A notice that came with the page address shows once: after it shows, the address drops it, so a
+    refresh doesn't show it again. The view the person picked (This week or Next week) stays.
+31. Every list's pager looks the same, sits in the same place under the list and says the total
+    ("1–10 of 135"). On Leave settings, each tab's Add button sits in the same place. The sample
+    people have a phone number and emergency contact, except the new hire whose task is to add them.
+    On that task, the contact form says both are needed to finish the task.
+32. Wording: "cancelled their leave" when someone cancels their own; "reopened … for a decision" rather than "undid the approval" (a task's Undo still reads "undid", so it differs from check 17's Reopen);
+    "You can't send yet" with the reason beside it; "Left in 2026 after this"; a request's dates
+    say when the leave starts ("started 4 days ago"), so they don't read as when it was sent; the done notice names the task; the Reject comment is marked required; a
+    title already naming the department isn't followed by it again ("Head of People", not "Head of
+    People · People").
+33. Owner's pass (5 Dec 2026): a button in Biscuit's chat never shows a scrollbar of its own; a
+    search or filter row keeps no empty problem line under its fields, so the list sits close under
+    it; a table's header row never greys on hover; and Home's role note writes itself in like ink,
+    left to right at a steady pace with a soft leading edge, in full colour from the first letter. Biscuit's chat times use the 24-hour clock like the rest of the app; a wide Days left card spaces its
+    rings evenly; and the sample data always has someone on Arjun's team off in the next two weeks, so
+    his Who's off is never empty, even on a weekend.
+34. Design polish of Home and sign-in (5 Dec 2026), in the current look, nothing new added:
+    - Sign-in: the chosen person's card centres its words in its box; "Continue as …" is a full-size
+      button on a computer; on a phone the six sample people sit on one row, and the name band's
+      words line up with the form under it.
+    - Headings and short paragraphs wrap in balanced lines, never leaving one word alone on a line.
+    - Home: the buttons beside the greeting line up with the greeting, with the date above both.
+    - Home: in a wide "Days left" card the rings spread across the card, as they do in the narrow one.
+    - Home, Your requests: each request's status sits on the line with its leave type at every width.
+    - Home, Coming holidays: the dates use even-width numbers, so they line up down the list.
+
+Throughout Story 12: prevent the mistake rather than refuse it. An action that commits several
+things, or is hard to undo, asks first or offers Undo, and a disabled button says why, next to it.
+
 ## Rules
 
 - **R-1**: No rule, permission, number or saved data changes. Every screen shows the same facts to
   exactly the same people. Only two things change where a user lands or what a notice offers:
-  Add employee lands on the new hire's checklist, and removing a holiday offers Undo. Managers
+  Add employee lands on the new hire's checklist, and removing a holiday offers Undo. Story 12
+  check 17 (owner, 5 Dec 2026) lets the person who marked a task done, or HR, reopen it until the
+  checklist is finished. Managers
   also get a **My team** menu page with the team facts their own profile already shows them
   (Story 8, added 5 Dec 2026). HR's default approval list narrows to requests with no manager, and people added in the app join the sign-in list (Story 8, checks 6 and 7); who may approve does not change. Story 9 adds the features in its checks, each traced to a red PRD line of 5 Dec 2026; the new rules are the late-joiner days, the reset and what each Home's changes may show. Story 10 adds the owner-approved changes of 5 Dec 2026: undoing an approval, moving all reports before an exit, HR recording or cancelling leave for someone, choosing new hire or existing employee, and a manager picker over all active people. Story 11 (added 5 Dec 2026, owner) adds one feature, **Approve selected**: each request in it passes the same `can()` check, balance check and log row as a single approval, each in its own transaction. Its other checks change only what a screen shows of facts that person may already see. A control may hide or block only what the server already refuses, or a date range that would run backwards.
 - **R-2**: Undo is offered only where an existing action can put things back: removing a holiday
@@ -394,20 +538,25 @@ earlier the same day.
 
 ## Screens in scope
 
-Sign in · Home (HR Admin, Manager, Employee, new hire) · `/approvals` · `/approvals/[id]/reject` ·
-`/people` · `/people/new` · `/people/[id]` · `/people/[id]/edit` · `/people/[id]/exit` ·
-`/people/[id]/contact` · `/people/[id]/leave` · `/my-team` · `/my-leave` · `/my-leave/apply` ·
-`/my-leave/requests/[id]/cancel` · `/onboarding` · `/onboarding/[id]` · `/leave-settings` ·
-`/leave-settings/types/new` · `/leave-settings/types/[id]/edit` · `/leave-settings/allocations` ·
-`/leave-settings/holidays/new` · `/leave-settings/holidays/[id]/edit` ·
-`/leave-settings/holidays/[id]/remove` · `/activity-log` · `/assistant` · the menu, header and
-Switch user · Not found, No access and Something went wrong.
+Sign in · Home (HR Admin, Manager, Employee, new hire) · `/approvals` · `/people` · `/people/new` ·
+`/people/[id]` · `/people/[id]/edit` · `/people/[id]/exit` · `/people/[id]/leave` ·
+`/people/[id]/leave/record` · `/my-team` · `/my-leave` · `/my-leave/apply` · `/onboarding` ·
+`/onboarding/[id]` · `/leave-settings` · `/leave-settings/types/new` ·
+`/leave-settings/types/[id]/edit` · `/activity-log` · `/assistant` · the menu, header and
+Switch user · Not found, No access and Something went wrong. The small actions that were pages
+(reject, contact details, cancel a request, allocations, add, edit or remove a holiday) are now
+dialogs on the page they start from (Story 11 check 18).
 
 ## Left out
 
 - New features, screens, notifications, reports or a team calendar (PRD "After the MVP"), apart
   from those Stories 8–11 name.
 - Changes to the assistant's answers, tools or prompt (its evals stay as they are).
+  Exceptions (owner, 5 Dec 2026), each covered by eval runs: the help reply of Story 12; the
+  balances tool's words that the days left already have waiting days taken off; the small-talk
+  prompt (check 39); one prompt line so a balance answer gives the days left after waiting days
+  (T195); and the date lines moved to the end of the prompt, so OpenAI bills its repeated start
+  for less (T196).
 - Specific visual choices (colour, type, spacing, layout, a mascot): decided in the plan.
 
 ## Assumptions

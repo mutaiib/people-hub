@@ -52,7 +52,7 @@ export const TOOL_DEFS: readonly ToolDef[] = [
     function: {
       name: "get_my_leave_balances",
       description:
-        "Returns the leave balances of the person who is asking, and of nobody else: for each leave type, the days allocated, used, pending and available in that year. null for allocated or available means the leave type has no yearly limit. Report these numbers as they are; never add or subtract them.",
+        "Returns the leave balances of the person who is asking, and of nobody else: for each leave type, the days allocated, used, pending and available in that year. available is the days left after the pending days are taken off, as on the person's leave cards. null for allocated or available means the leave type has no yearly limit. Report these numbers as they are; never add or subtract them.",
       parameters: {
         type: "object",
         properties: { year: { type: "string", enum: ["this_year", "next_year"] } },

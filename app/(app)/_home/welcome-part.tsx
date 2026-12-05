@@ -5,6 +5,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { MY_TASKS_TEXT, WELCOME_TEXT } from "@/components/home/text";
 import { SectionCard } from "@/components/ui/section-card";
+import { StatusBadge } from "@/components/ui/status-badge";
 
 /**
  * A new hire's Home: a welcome and how far through the checklist they are, as a bar with the same
@@ -18,9 +19,9 @@ export function WelcomePart({
   firstName: string;
   /** Where the next task is done. */
   nextHref?: string;
-  progress: { done: number; total: number; nextTitle: string | null };
+  progress: { done: number; total: number; nextTitle: string | null; nextOverdue: boolean };
 }) {
-  const { done, total, nextTitle } = progress;
+  const { done, total, nextTitle, nextOverdue } = progress;
   return (
     <SectionCard title={WELCOME_TEXT.heading(firstName)}>
       <VStack gap={4}>
@@ -32,9 +33,13 @@ export function WelcomePart({
         </div>
         {nextTitle ? (
           <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
-            <Text as="p" type="supporting">
-              {WELCOME_TEXT.next(nextTitle)}
-            </Text>
+            <HStack gap={2} vAlign="center" wrap="wrap">
+              <Text as="p" type="supporting">
+                {WELCOME_TEXT.next(nextTitle)}
+              </Text>
+              {/* Overdue says so here too, as on the checklist (Story 12 check 27). */}
+              {nextOverdue ? <StatusBadge kind="task" status="overdue" /> : null}
+            </HStack>
             {nextHref ? <Button label={MY_TASKS_TEXT.openTask} href={nextHref} variant="primary" /> : null}
           </HStack>
         ) : null}

@@ -16,7 +16,8 @@ export function LeaveTypesTable({ types }: { types: Row[] }) {
 
   return (
     <VStack gap={3}>
-      <HStack gap={3} wrap="wrap">
+      {/* Top right, where Add holiday sits on its tab (Story 12 check 31). */}
+      <HStack gap={3} wrap="wrap" hAlign="end">
         <Button label={SETTINGS_TEXT.addTypeButton} href="/leave-settings/types/new" variant="primary" />
       </HStack>
       {types.length === 0 ? (
@@ -33,6 +34,13 @@ export function LeaveTypesTable({ types }: { types: Row[] }) {
           ]}
           rows={types}
           rowKey={(type) => type.id}
+          // On a phone: the name with Edit at its right, then "18 days a year · Paid · Active".
+          phone={{
+            line: (type) =>
+              [type.daysPerYear === null ? LABELS.noLimit : SETTINGS_TEXT.daysPerYearLine(formatNumber(type.daysPerYear)), type.isPaid ? LABELS.paid : LABELS.unpaid, type.isActive ? LABELS.active : LABELS.off].join(" · "),
+            end: (type) => <Button label={SETTINGS_TEXT.edit} aria-label={SETTINGS_TEXT.editLabel(type.name)} href={`/leave-settings/types/${type.id}/edit`} variant="ghost" size="sm" />,
+            action: null,
+          }}
           renderCell={(type, key) => {
             switch (key) {
               case "name":

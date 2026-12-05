@@ -111,6 +111,8 @@ type CheckedPerson = {
   joinDate: string;
   status: EmployeeStatus;
   managerId: string | null;
+  /** Who ticks the manager's tasks, by name (006 Story 12 check 27). Null with no manager. */
+  managerName: string | null;
 };
 
 type ChecklistTask = ChecklistRow & {
@@ -138,13 +140,15 @@ const loadChecklist = cache(async (id: string, today: string): Promise<Checklist
   const [people, rows] = await Promise.all([
     sql<CheckedPerson[]>`
       select
-        id,
-        full_name as "fullName",
-        join_date::text as "joinDate",
-        status,
-        manager_id as "managerId"
-      from employees
-      where id = ${id}
+        e.id,
+        e.full_name as "fullName",
+        e.join_date::text as "joinDate",
+        e.status,
+        e.manager_id as "managerId",
+        m.full_name as "managerName"
+      from employees e
+      left join employees m on m.id = e.manager_id
+      where e.id = ${id}
     `,
     sql<(TaskRow & { doneByName: string | null })[]>`
       select
@@ -179,7 +183,13 @@ const loadChecklist = cache(async (id: string, today: string): Promise<Checklist
 });
 
 /** A new hire's own progress for Home: tasks done, tasks in all, and their own next task's title. */
-export type MyChecklistProgress = { done: number; total: number; nextTitle: string | null };
+export type MyChecklistProgress = {
+  done: number;
+  total: number;
+  nextTitle: string | null;
+  /** The next task is past its due date (006 Story 12 check 27). */
+  nextOverdue: boolean;
+};
 
 /**
  * The asker's own checklist progress, for a new hire's Home (006 Story 11 check 10; OB-3, DA-1):
@@ -197,7 +207,13 @@ export async function getMyChecklistProgress(grant: Grant, today: string): Promi
     checklist.tasks.filter((task) => task.owner === "new_hire"),
     today,
   );
-  return { done: checklist.progress.done, total: checklist.progress.total, nextTitle: own.nextTask?.title ?? null };
+  const next = own.nextTask;
+  return {
+    done: checklist.progress.done,
+    total: checklist.progress.total,
+    nextTitle: next?.title ?? null,
+    nextOverdue: next ? isOverdue(next, today) : false,
+  };
 }
 
 type OpenTaskRow = {

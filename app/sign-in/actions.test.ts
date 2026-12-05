@@ -3,6 +3,8 @@ import { resetDemoData, signIn, switchUser } from "@/app/sign-in/actions";
 import type { Company } from "@/lib/seed/generate";
 const realGenerate = (await vi.importActual<typeof import("@/lib/seed/generate")>("@/lib/seed/generate")).generateCompany;
 import type { EmployeeStatus } from "@/lib/types";
+import { can } from "@/lib/domain/permissions";
+import { assertPublicGrant } from "@/lib/auth/guard";
 
 // The sign-in actions (contracts/routes.md "Actions", research.md section 1; T050, phase-us1 R1).
 // The session, the sign-in list and redirect() are mocked. checkSignIn is the real one.
@@ -27,12 +29,18 @@ const mocks = vi.hoisted(() => {
     readSessionEmployeeId: vi.fn(),
     listDemoUsers: vi.fn<() => Promise<{ id: string; status: EmployeeStatus }[]>>(),
     getSessionUser: vi.fn(),
-    resetSampleData: vi.fn<(makeCompany: () => Company) => Promise<{ outcome: "done" } | { outcome: "too_soon"; waitSeconds: number }>>(),
+    resetSampleData: vi.fn<(grant: unknown, makeCompany: () => Company) => Promise<{ outcome: "done" } | { outcome: "too_soon"; waitSeconds: number }>>(),
     generateCompany: vi.fn(),
   };
 });
 
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
+
+// The real rule, watched, so a test can see each action ask it (006 Story 12 check 18).
+vi.mock("@/lib/domain/permissions", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/domain/permissions")>();
+  return { ...real, can: vi.fn(real.can) };
+});
 
 vi.mock("@/lib/auth/session", () => ({
   setSession: mocks.setSession,
@@ -55,7 +63,7 @@ vi.mock("@/lib/seed/generate", async (importOriginal) => {
 });
 
 /** A stand-in for the database's reset that allows it: it makes the company, as the real one does. */
-async function allowReset(makeCompany: () => Company): Promise<{ outcome: "done" }> {
+async function allowReset(_grant: unknown, makeCompany: () => Company): Promise<{ outcome: "done" }> {
   makeCompany();
   return { outcome: "done" };
 }
@@ -185,7 +193,7 @@ describe("resetDemoData", () => {
 
     expect(mocks.resetSampleData).toHaveBeenCalledTimes(1);
     expect(mocks.generateCompany).toHaveBeenCalledTimes(1);
-    expect(mocks.resetSampleData.mock.calls[0][0]()).toEqual(realGenerate({ size: 150, today: "2026-12-05" }));
+    expect(mocks.resetSampleData.mock.calls[0][1]()).toEqual(realGenerate({ size: 150, today: "2026-12-05" }));
   });
 
   it("uses India's date when it is already tomorrow there", async () => {
@@ -193,7 +201,7 @@ describe("resetDemoData", () => {
     mocks.resetSampleData.mockImplementation(allowReset);
     await redirectedTo(resetDemoData());
 
-    expect(mocks.resetSampleData.mock.calls[0][0]()).toEqual(realGenerate({ size: 150, today: "2026-12-06" }));
+    expect(mocks.resetSampleData.mock.calls[0][1]()).toEqual(realGenerate({ size: 150, today: "2026-12-06" }));
   });
 
   it("after a reset, goes back to the sign-in page with the notice", async () => {
@@ -234,5 +242,49 @@ describe("resetDemoData", () => {
     await redirectedTo(resetDemoData());
     expect(mocks.setSession).not.toHaveBeenCalled();
     expect(mocks.clearSession).not.toHaveBeenCalled();
+  });
+});
+
+// Every request goes through can() (006 Story 12 check 18; constitution Principle II). The public
+// actions ask it too, as a visitor, each for its own action, before they act; a refusal does nothing.
+describe("the sign-in actions ask can() first", () => {
+  it("signIn asks for session.start before it reads the list or sets a session, and the list read gets that grant", async () => {
+    await redirectedTo(signIn(form(SARA_ID)));
+    expect(vi.mocked(can)).toHaveBeenCalledWith(null, "session.start", { kind: "none" });
+    expect(vi.mocked(can).mock.invocationCallOrder[0]).toBeLessThan(mocks.listDemoUsers.mock.invocationCallOrder[0]);
+    const [grant] = mocks.listDemoUsers.mock.calls[0] as unknown as [Parameters<typeof assertPublicGrant>[0]];
+    expect(() => assertPublicGrant(grant, "session.start")).not.toThrow();
+  });
+
+  it("switchUser asks for session.end before it ends the session", async () => {
+    mocks.readSessionEmployeeId.mockResolvedValue(null);
+    await redirectedTo(switchUser());
+    expect(vi.mocked(can)).toHaveBeenCalledWith(null, "session.end", { kind: "none" });
+    expect(vi.mocked(can).mock.invocationCallOrder[0]).toBeLessThan(mocks.clearSession.mock.invocationCallOrder[0]);
+  });
+
+  it("resetDemoData asks for demo.reset and hands its grant to the reset", async () => {
+    mocks.resetSampleData.mockResolvedValue({ outcome: "done" });
+    await redirectedTo(resetDemoData());
+    expect(vi.mocked(can)).toHaveBeenCalledWith(null, "demo.reset", { kind: "none" });
+    const [grant] = mocks.resetSampleData.mock.calls[0] as unknown as [Parameters<typeof assertPublicGrant>[0]];
+    expect(() => assertPublicGrant(grant, "demo.reset")).not.toThrow();
+  });
+
+  it("refused by can(): no session, no reset", async () => {
+    vi.mocked(can).mockReturnValue(false);
+    try {
+      await expect(redirectedTo(signIn(form(SARA_ID)))).resolves.toBe(REFUSED);
+      expect(mocks.listDemoUsers).not.toHaveBeenCalled();
+      expect(mocks.setSession).not.toHaveBeenCalled();
+
+      await expect(redirectedTo(switchUser())).resolves.toBe("/sign-in");
+      expect(mocks.clearSession).not.toHaveBeenCalled();
+
+      await expect(resetDemoData()).resolves.toEqual({ formError: "failed" });
+      expect(mocks.resetSampleData).not.toHaveBeenCalled();
+    } finally {
+      vi.mocked(can).mockReset();
+    }
   });
 });

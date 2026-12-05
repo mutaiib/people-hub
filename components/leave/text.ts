@@ -5,7 +5,7 @@
 import type { SelectedNoticeText } from "@/app/(app)/approvals/approval-notice";
 import { COMMON_TEXT, firstName } from "@/components/people/text";
 import { VOCAB } from "@/components/ui/text";
-import { formatDate, formatDays, formatNumber, formatRequestDates } from "@/components/ui/format";
+import { formatDate, formatDays, formatNumber, formatRequestDates, wholeDates } from "@/components/ui/format";
 import type { LeaveRefusal } from "@/lib/domain/leave-decisions";
 import type { LeaveMessageKey } from "@/lib/domain/leave-input";
 import type { LeaveRequestStatus } from "@/lib/types";
@@ -159,11 +159,11 @@ export const APPLY_TEXT = {
   summaryType: "Type",
   summaryDates: "Dates",
   summaryDays: "Working days",
-  summaryLeft: (year: number) => `Left after, ${year}`,
+  summaryLeft: (year: number) => `Left in ${year} after this`,
+  /** Over the balance (006 Story 12 check 9): what they have, never a number below zero. */
+  summaryHave: (year: number) => `Days left in ${year}`,
   summaryNoLimit: "No limit",
   summaryNotCounted: "Not counted",
-  /** Beside Send while it is off: the summary says why, with the numbers. */
-  blockedSeeSummary: "Send is off. The summary says why.",
   reason: "Reason (optional)",
   /** The field's name in the line of problems under the buttons. */
   reasonName: "Reason",
@@ -179,9 +179,29 @@ export const APPLY_TEXT = {
   submit: "Send request",
   /** Beside Send while it is off (006 Story 11 checks 9 and 17). */
   blockedOverlap: (start: string, end: string, first?: string) =>
-    `Send is off. ${first ? `${first} already has` : "You already have"} leave on ${formatRequestDates(start, end, false)}. Choose other dates.`,
-  blockedShort: (typeName: string, available: number, year: number, needed: number, first?: string) =>
-    `Send is off. ${first ? `${first} has` : "You have"} ${formatDays(available)} left of ${typeName} leave in ${year}. This asks for ${formatDays(needed)}.`,
+    `You can't send yet: ${first ? `${first} already has` : "you already have"} leave on ${formatRequestDates(start, end, false)}. Choose other dates.`,
+  /** Over the balance (006 Story 12 check 9). `year` is named only when it is not the plain case. */
+  blockedShort: (available: number, needed: number, first?: string, year?: number) =>
+    `That's ${formatDays(needed)}${year ? ` in ${year}` : ""}. ${first ? `${first} has` : "You have"} ${formatNumber(Math.max(0, available))} left${year ? ` in ${year}` : ""}. Pick fewer days.`,
+  /**
+   * The line over the dates (006 Story 12 check 9): the days left of the chosen type and the last
+   * end date that fits. `first` is set when HR records leave for that person.
+   */
+  hint: {
+    noType: "Weekends and holidays are not counted.",
+    noLimit: (typeName: string) => `${typeName} has no yearly limit.`,
+    left: (left: number, typeName: string, year: number, first?: string) =>
+      left <= 0
+        ? `${first ? `${first} has` : "You have"} no ${typeName} days left in ${year}.`
+        : `${formatDays(left)} of ${typeName} left in ${year}${first ? ` for ${first}` : ""}.`,
+    upTo: (left: number, date: string, first?: string) => `${formatDays(left)} left${first ? ` for ${first}` : ""}: you can go up to ${formatDate(date)}.`,
+    /** The cap runs into next year, which has its own days. */
+    upToNextYear: (left: number, year: number, date: string, first?: string) =>
+      `${formatDays(left)} left in ${year}${first ? ` for ${first}` : ""}, then ${year + 1}'s days: you can go up to ${formatDate(date)}.`,
+    halfOnly: (left: number) => `${formatDays(left)} left: pick one day and tick Half day.`,
+  },
+  /** On a day past the cap in the end date's calendar, for a screen reader and on hover. */
+  pastLimit: "past your days left",
   /** The one-line preview under the dates. The full words are in its tooltip. */
   previewLine: (days: number, parts: { year: number; count: number }[] | null, skipped: { date: string; name: string }[]) =>
     [
@@ -192,7 +212,7 @@ export const APPLY_TEXT = {
       .filter(Boolean)
       .join(" · "),
   /** A day on the calendar that already holds the person's leave. */
-  bookedMark: "your leave",
+  bookedMark: "Your leave",
   cancel: COMMON_TEXT.cancel,
   noTypes: "There are no leave types to choose from. Ask HR.",
 };
@@ -248,15 +268,21 @@ export const APPROVALS_TEXT = {
   /** Home's row still says "16 days left after"; check 38 removes it there too (the Home builder). */
   /** One request in one line (006 Story 11 check 38): "Annual · Mon 14 – Tue 15 Dec · 2 days". */
   // A no-break space keeps "2 days" on one line on a phone (check 39).
-  requestLine: (typeName: string, dates: string, days: number) => `${typeName} · ${dates} · ${formatDays(days).replace(" ", "\u00a0")}`,
+  // Each date stays whole on its line: a range breaks only at its dash (006 Story 12 check 26).
+  requestLine: (typeName: string, dates: string, days: number) =>
+    `${typeName} · ${wholeDates(dates)} · ${formatDays(days).replace(" ", "\u00a0")}`,
   /** Only when approving would leave the person below zero (check 38). */
   notEnough: (short: number) => `Not enough days: ${formatDays(short)} short`,
+  // The balance in the Approve and Reject dialogs (006 Story 12 check 28).
+  balance: (first: string, typeName: string, has: number, after: number | null) =>
+    `${first} has ${formatDays(has)} of ${typeName} left${after === null ? "." : `; ${formatNumber(after)} after this.`}`,
   approve: "Approve",
   reject: "Reject",
   /** The spoken name of the arrow beside the Home card title. */
   openLabel: "Open Approvals",
-  approveLabel: (fullName: string) => `Approve ${fullName}'s request`,
-  rejectLabel: (fullName: string) => `Reject ${fullName}'s request`,
+  /** With the dates, so two requests from one person are told apart (006 Story 12 check 12). */
+  approveLabel: (fullName: string, dates: string) => `Approve ${fullName}'s leave, ${dates}`,
+  rejectLabel: (fullName: string, dates: string) => `Reject ${fullName}'s leave, ${dates}`,
   caption: "Requests waiting for you",
   empty: "Nothing waiting for you",
 };
@@ -299,6 +325,9 @@ export const SELECTED_NOTICE_TEXT: SelectedNoticeText = {
   },
   tooMany: (max) => `Too many ticked. Tick up to ${max} at a time.`,
   noneChosen: "Tick the requests you want to approve.",
+  /** After the batch Undo (006 Story 12 check 8). */
+  undone: (n) => (n === 1 ? "Approval undone. 1 request is waiting again." : `Approvals undone. ${n} requests are waiting again.`),
+  notUndone: (fullName, dates, reason) => `Still approved: ${fullName}, ${dates}. ${reason}`,
 };
 
 /** The tick column and its header, and the batch button in the action column's header (check 38). */
@@ -307,7 +336,15 @@ export const SELECT_TEXT = {
   /** Why the batch button is off, for a screen reader. */
   offReason: "Tick one or more requests first.",
   selectAll: "Select all waiting requests",
-  tickLabel: (fullName: string) => `Tick ${fullName}'s request`,
+  tickLabel: (fullName: string, dates: string) => `Tick ${fullName}'s request, ${dates}`,
+  /** The confirm that Approve selected opens for two or more (006 Story 12 check 8). */
+  confirmTitle: (n: number) => `Approve ${n} requests?`,
+  confirmSubmit: (n: number) => `Approve ${n}`,
+  confirmCancel: "Cancel",
+  /** Under the list, before anything is saved. */
+  confirmNote: "Each one is checked on its own. You can undo them from the message that follows.",
+  /** The list in the confirm, for a screen reader. */
+  confirmListLabel: "Requests to approve",
 };
 
 /** "Also off then" under an approval row (006 Story 10 check 4). */
@@ -324,7 +361,7 @@ export const REJECT_TEXT = {
   title: (first: string) => `Reject ${first}'s request?`,
   reason: (reason: string | null) => `Reason: ${reason ?? LABELS.noReason}`,
   comment: (first: string) => `Comment for ${first}`,
-  commentHelp: (first: string) => `${first} will see this`,
+  commentHelp: (first: string) => `Required. ${first} will see this.`,
   /** One line that says what happens next. */
   next: (first: string) => `The days go back to ${first}. ${first} sees your comment.`,
   submit: "Reject",

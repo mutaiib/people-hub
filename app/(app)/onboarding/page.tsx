@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { completeTaskAction } from "@/app/(app)/onboarding/actions";
+import { completeTaskAction, reopenTaskAction } from "@/app/(app)/onboarding/actions";
 import { one, readNotice } from "@/app/(app)/onboarding/checklist-notice";
-import { templateTaskKey } from "@/lib/domain/onboarding";
+import { offersReopen, templateTaskKey } from "@/lib/domain/onboarding";
 import { NoAccess } from "@/components/no-access";
 import { Checklist } from "@/components/onboarding/checklist";
 import { CompleteButton } from "@/components/onboarding/complete-button";
+import { ReopenButton } from "@/components/onboarding/reopen-button";
 import { NewHiresTable } from "@/components/onboarding/new-hires-table";
 import { CHECKLIST_TEXT, ONBOARDING_TEXT, TAB_TITLES, taskHref } from "@/components/onboarding/text";
 import { NewHiresPager } from "@/components/onboarding/new-hires-pager";
@@ -13,7 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { Heading } from "@astryxdesign/core/Heading";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Page } from "@/components/ui/page";
-import { authorize, employeeTarget, filterCompletable } from "@/lib/auth/guard";
+import { authorize, employeeTarget, filterCompletable, filterReopenable } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { getChecklist, listNewHires } from "@/lib/data/onboarding";
 import { todayInZone } from "@/lib/domain/dates";
@@ -45,6 +46,8 @@ export default async function OnboardingPage({
   let own: NonNullable<Awaited<ReturnType<typeof getChecklist>>> | undefined;
   // The tasks of that checklist with a "Mark as done" button. The action asks the guard again.
   let completable = new Set<string>();
+  // Their own done marks with a quiet "Reopen" (006 Story 12 check 17).
+  let reopenable = new Set<string>();
   if (user.status === "onboarding") {
     const target = await employeeTarget(user.id);
     if (!target) notFound();
@@ -55,6 +58,12 @@ export default async function OnboardingPage({
     if (own.person.status === "onboarding") {
       completable = new Set(filterCompletable(viewGate.user, own.tasks).map((task) => task.taskId));
     }
+    const status = own.person.status;
+    reopenable = new Set(
+      filterReopenable(viewGate.user, own.tasks)
+        .filter((task) => offersReopen(task, status, { id: viewGate.user.id, isHr: viewGate.user.role === "hr_admin" }))
+        .map((task) => task.taskId),
+    );
   }
 
   // After the new hire marks one of their own tasks they come back here, with the notice and Undo
@@ -64,7 +73,8 @@ export default async function OnboardingPage({
     const justMarked = own.tasks.find((task) => task.taskId === one(params.task));
     const undoTaskId =
       justMarked && justMarked.doneBy === user.id && templateTaskKey(justMarked) !== "contact_details" ? justMarked.taskId : null;
-    notice = readNotice(params, own.person.fullName, undoTaskId);
+    const reopened = one(params.notice) === "reopened" && justMarked && justMarked.doneBy === null ? justMarked : null;
+    notice = readNotice(params, own.person.fullName, undoTaskId, reopened ? { taskId: reopened.taskId, title: reopened.title } : null, justMarked?.title);
   }
 
   const listGate = await authorize("onboarding.list", { kind: "none" });
@@ -107,7 +117,11 @@ export default async function OnboardingPage({
             emptyText={CHECKLIST_TEXT.noTasksOnboarding}
             timeZone={timeZone}
             celebrate={one(params.notice) === "all_done"}
+            people={{ newHire: own.person.fullName, manager: own.person.managerName, isOwn: true }}
             taskHref={(task) => taskHref(task)}
+            renderDoneAction={(task) =>
+              reopenable.has(task.taskId) ? <ReopenButton action={reopenTaskAction} taskId={task.taskId} title={task.title} /> : null
+            }
             renderAction={
               own.person.status === "onboarding"
                 ? (task) =>
@@ -138,7 +152,6 @@ export default async function OnboardingPage({
                   { value: "overdue", label: ONBOARDING_TEXT.showOverdue, count: overdueCount },
                 ]}
               />
-              <NewHiresPager page={page} pageSize={PAGE_SIZE} totalItems={filtered.length} />
             </div>
           ) : null}
           <NewHiresTable
@@ -152,6 +165,8 @@ export default async function OnboardingPage({
                   : ONBOARDING_TEXT.emptyManager
             }
           />
+          {/* Under the list at the right, as on every list (Story 12 check 31). */}
+          {filtered.length > PAGE_SIZE ? <NewHiresPager page={page} pageSize={PAGE_SIZE} totalItems={filtered.length} /> : null}
         </VStack>
       ) : null}
     </Page>

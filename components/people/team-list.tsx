@@ -18,6 +18,8 @@ export type TeamRow = {
   jobTitle: string;
   status: EmployeeStatus;
   today: "working" | "on_leave";
+  /** The join date while it is still ahead: the column then says "Starts Mon 14 Dec". */
+  startsOn?: string | null;
   /** Their next approved leave, or null (006 Story 10 check 1). */
   nextLeave: { startDate: string; endDate: string; halfDay: boolean; waiting: boolean } | null;
 };
@@ -46,6 +48,20 @@ export function TeamList({ rows }: { rows: TeamRow[] }) {
         ]}
         rows={rows}
         rowKey={(row) => row.id}
+        // On a phone: name (with "Off now"), then "Job title · Next leave Mon 14 Dec · waiting"; the
+        // Onboarding badge at the right. Today's status shows only when they are off (Story 12 check 11).
+        phone={{
+          line: (row) =>
+            [
+              row.jobTitle,
+              row.nextLeave
+                ? `${columns.nextLeave} ${[formatShortDate(row.nextLeave.startDate, companyToday()), row.nextLeave.halfDay ? MY_TEAM_TEXT.halfDay : null, row.nextLeave.waiting ? MY_TEAM_TEXT.waiting : null].filter(Boolean).join(" · ")}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          end: (row) => (row.status === "onboarding" ? <StatusBadge kind="employee" status="onboarding" /> : null),
+        }}
         renderCell={(row, key) => {
           switch (key) {
             case "name":
@@ -79,7 +95,7 @@ export function TeamList({ rows }: { rows: TeamRow[] }) {
               );
             default: {
               // The dot and the word together: colour never carries the status alone.
-              const { variant, label } = TODAY[row.today];
+              const { variant, label } = row.startsOn ? { variant: "neutral" as const, label: MY_TEAM_TEXT.starts(formatShortDate(row.startsOn, companyToday())) } : TODAY[row.today];
               return (
                 <HStack gap={2} vAlign="center" wrap="wrap">
                   <StatusDot variant={variant} label={label} />
