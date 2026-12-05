@@ -13,7 +13,6 @@ import {
 } from "@astryxdesign/core/Chat";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
-import { ArrowUpRight } from "lucide-react";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useRef, useState } from "react";
@@ -224,7 +223,6 @@ export function AskPanel({
                               variant="secondary"
                               href={NEXT_STEP_LINKS[step].href}
                               label={NEXT_STEP_LINKS[step].open}
-                              endContent={<Icon icon={ArrowUpRight} size="md" />}
                             >
                               {NEXT_STEP_LINKS[step].label}
                             </Button>

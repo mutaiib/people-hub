@@ -346,6 +346,8 @@ earlier the same day.
       itself, the progress fills to the new value, and the last task gets a small celebration.
       The new hire's own page has one heading, "My checklist". All of it stays still when motion
       is turned off.
+    - No arrow icons on links: a card's title is itself the link to its page, underlined on hover
+      and focus; the assistant's next-step buttons have no arrow.
     - Phone first (390 px): every screen reads and works one-handed. No page scrolls sideways;
       tables become stacked rows or scroll inside their card; tap targets are 44 px or more; the
       main action of a page is within thumb reach; dialogs fit the screen; text never overlaps.

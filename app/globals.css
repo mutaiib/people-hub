@@ -64,8 +64,6 @@ button[data-date][data-ph-mark~="booked"]::after { border-radius: 1px; }
 .astryx-field-status { padding-inline: 0.5rem; }
 
 /* "See all" arrow link: a 24 px target with a visible focus ring (Story 11 checks 13 and 21). */
-.ph-see-all a { justify-content: center; min-width: 1.5rem; border-radius: 0.25rem; }
-.ph-see-all a:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: 2px; }
 
 /* Action dialog (components/ui/action-dialog.tsx): the close button is a 44 px target and the
    dialog is a full-height sheet on a phone. */

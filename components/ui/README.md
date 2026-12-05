@@ -6,7 +6,7 @@ Each part is built from Astryx components. Use a part before you build a new one
 |---|---|---|
 | `Page`, `BackLink` | `page.tsx` | The frame of every page: back link (arrow + where it goes), notice, date line (`eyebrow`), start slot (`media`, e.g. an avatar), title with `titleAside` (e.g. a status badge), one grey meta line (`help`), the `action` row. `width="form"` puts the body in a card. The sign-in page has its own split layout (`components/sign-in/sign-in-layout.tsx`) |
 | `AppIcon` | `app-icon.tsx` | Every lucide icon, by name. Server components pass the name, never the icon (a function can't cross to the browser) |
-| `SectionCard`, `SeeAllLink` | `section-card.tsx`, `see-all-link.tsx` | A card with a title, an optional count ("· 6") and a small up-right arrow beside the title that opens the full page: `href` + `linkLabel` ("Open My leave", spoken and a tooltip). 24 px target, visible focus ring. There is no "See all" at the bottom |
+| `SectionCard` | `section-card.tsx` | A card with a title and an optional count ("· 6"). With `href` + `linkLabel` the title itself is the link to the full page (underlined on hover and focus, `linkLabel` as its tooltip); no arrow icons (check 39). There is no "See all" at the bottom |
 | `StatusBadge` | `status-badge.tsx` | Every status: Waiting for approval (or Waiting), Approved, Rejected, Active, Onboarding, Exited, Overdue. Always a word |
 | `PersonAvatar`, `PersonCell` | `person.tsx` | A grey initials avatar, alone or with the name as a link |
 | `DateText` | `date-text.tsx` | The dates of a request or a task with "in 18 days" or "7 days overdue" under them |
