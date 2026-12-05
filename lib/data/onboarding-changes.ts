@@ -231,7 +231,7 @@ export async function undoTask(grant: Grant): Promise<UndoResult> {
 export type ReopenResult = { ok: true } | TaskRefusal;
 
 /**
- * Reopen a done task (006 Story 12 check 14; owner, 5 Dec 2026). The grant is an
+ * Reopen a done task (006 Story 12 check 17; owner, 5 Dec 2026). The grant is an
  * onboarding.reopen_task one; decideReopenTask lets the person who marked it, or an HR Admin, while
  * the checklist is in progress. Under the people lock: one update of the task's done_by and
  * done_at (only while it is still that mark) and one onboarding.reopen_task log row, together or
@@ -261,7 +261,7 @@ export async function reopenTask(grant: Grant): Promise<ReopenResult> {
 }
 
 /**
- * Undo a reopen, from its notice (006 Story 12 check 14). The grant is an onboarding.reopen_task
+ * Undo a reopen, from its notice (006 Story 12 check 17). The grant is an onboarding.reopen_task
  * one; decideUndoReopen lets only the person who reopened it, while that reopen is the latest
  * change to the checklist. Under the people lock: the mark goes back as it was (from the reopen's
  * log row), with one onboarding.undo_reopen log row, together or not at all.

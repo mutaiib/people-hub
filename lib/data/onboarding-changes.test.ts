@@ -827,7 +827,7 @@ describe("undoTask", () => {
   });
 });
 
-// reopenTask(grant) and undoReopen(grant) (006 Story 12 check 14; owner, 5 Dec 2026): the person who
+// reopenTask(grant) and undoReopen(grant) (006 Story 12 check 17; owner, 5 Dec 2026): the person who
 // marked a task done, or an HR Admin, reopens it until the checklist is finished; Undo puts the mark
 // back as it was. Each under the people lock, with its one log row, in one transaction.
 describe("reopenTask and undoReopen", () => {

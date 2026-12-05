@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reopenTaskAction, undoReopenAction } from "@/app/(app)/onboarding/actions";
 
-// Reopen a done task and its Undo (006 Story 12 check 14; owner, 5 Dec 2026). The posted id is
+// Reopen a done task and its Undo (006 Story 12 check 17; owner, 5 Dec 2026). The posted id is
 // used only to ask onboardingTaskTarget() which task it is; the guard asks can() for
 // onboarding.reopen_task, and the data function gets only the grant. Every answer is a redirect to
 // the checklist with a notice.

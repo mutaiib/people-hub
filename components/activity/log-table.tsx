@@ -7,6 +7,7 @@ import { DataList } from "@/components/ui/data-list";
 import { LogPager } from "@/components/activity/log-pager";
 import { LogDetails } from "@/components/activity/log-details";
 import { PersonAvatar } from "@/components/ui/person";
+import { AppIcon } from "@/components/ui/app-icon";
 import { SectionCard } from "@/components/ui/section-card";
 import { EmptyList, NoResults } from "@/components/ui/states";
 import type { Described } from "@/components/activity/describe";
@@ -50,7 +51,14 @@ export function LogTable({ entries, page, hasOlder, filters }: Props) {
             renderCell={(entry, key) =>
               key === "what" ? (
                 <HStack gap={2} vAlign="center">
-                  <PersonAvatar name={entry.who} size="md" />
+                  {entry.who ? (
+                    <PersonAvatar name={entry.who} size="md" />
+                  ) : (
+                    // No person (a reset from the sign-in page): an icon in the avatar's place.
+                    <span aria-hidden="true" className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-background-gray)]">
+                      <AppIcon name="history" size="sm" color="secondary" />
+                    </span>
+                  )}
                   <Text>{entry.sentence}</Text>
                 </HStack>
               ) : (

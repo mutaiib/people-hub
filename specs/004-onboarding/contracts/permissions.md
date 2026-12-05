@@ -69,7 +69,7 @@ Notes:
   `onboarding.list` grant.
 - An Exited **user** gets no for all of these (001, order of checks).
 
-## New action: `onboarding.reopen_task` (006 Story 12 check 14; owner, 5 Dec 2026)
+## New action: `onboarding.reopen_task` (006 Story 12 check 17; owner, 5 Dec 2026)
 
 Target kind `onboarding_task`. An HR Admin → **yes**, for any task. Anyone else → the same answer
 as `onboarding.complete_task`. Who marked the task done is not part of the target, so the rule

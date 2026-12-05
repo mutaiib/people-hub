@@ -1361,7 +1361,7 @@ describe("filterCompletable", () => {
   });
 });
 
-// filterReopenable(): the "Reopen" buttons on done tasks (006 Story 12 check 14).
+// filterReopenable(): the "Reopen" buttons on done tasks (006 Story 12 check 17).
 // onboarding.reopen_task decides each row: an HR Admin every task, anyone else as for marking it.
 describe("filterReopenable", () => {
   const allTaskRows = [...kabirsTasks, ...noManagerTasks];

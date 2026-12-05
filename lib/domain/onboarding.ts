@@ -33,7 +33,7 @@ export type OnboardingMessageKey =
   | "task_not_done"
   | "not_your_mark"
   | "checklist_changed"
-  // Reopen and its Undo (006 Story 12 check 14; owner, 5 Dec 2026).
+  // Reopen and its Undo (006 Story 12 check 17; owner, 5 Dec 2026).
   | "task_open"
   | "reopen_not_allowed"
   | "checklist_finished"
@@ -327,7 +327,7 @@ type TaskFacts = {
 type HireFacts = { id: string; fullName: string; status: EmployeeStatus };
 
 /**
- * Reopen a done task (006 Story 12 check 14; owner, 5 Dec 2026), in order. The person who marked
+ * Reopen a done task (006 Story 12 check 17; owner, 5 Dec 2026), in order. The person who marked
  * it, or an HR Admin, at any time until the checklist is finished (the person is still
  * Onboarding). The task's who and when are cleared; the status never changes. The guard checked
  * onboarding.reopen_task.
@@ -365,7 +365,7 @@ export function decideReopenTask(
 }
 
 /**
- * Undo a reopen (006 Story 12 check 14), in order: only the person who reopened it, while that
+ * Undo a reopen (006 Story 12 check 17), in order: only the person who reopened it, while that
  * reopen is still the latest change to the checklist. The mark goes back as it was, the same
  * person and moment, from the reopen's log row. `latest` is read under the people lock. A
  * checklist being reopened has another open task, so this never finishes it.
@@ -416,7 +416,7 @@ export function decideUndoReopen(
 }
 
 /**
- * Whether a done task shows "Reopen" to this viewer (006 Story 12 check 14): exactly the cases
+ * Whether a done task shows "Reopen" to this viewer (006 Story 12 check 17): exactly the cases
  * decideReopenTask accepts, so the screen hides only what the server refuses. The guard's
  * filterReopenable decides who may ask at all.
  */

@@ -187,15 +187,17 @@ function sentenceText(row: LogRow, names: LogNames, timeZone: string, who: strin
       const verb = row.action === "onboarding.undo_task" ? "undid" : row.action === "onboarding.reopen_task" ? "reopened" : "completed";
       return `${who} ${verb} ${quoted} for ${owner}`;
     }
+    // Anyone on the sign-in page may reset, so the row names no one (006 Story 12 check 20).
     case "demo.reset":
-      return `${who} reset the demo data`;
+      return "The demo data was reset";
     default:
       return `${who}: ${what}`;
   }
 }
 
 export function describeEntry(row: LogRow, names: LogNames, timeZone: string): Described {
-  const who = find(names.employees, row.actorId) ?? VALUE_TEXT.unknownPerson;
+  // A reset names no person: its stored actor is only a placeholder (006 Story 12 check 20).
+  const who = row.action === "demo.reset" ? "" : (find(names.employees, row.actorId) ?? VALUE_TEXT.unknownPerson);
   const what = logKindLabel(row.action);
   const about = aboutText(row, names, timeZone);
   return {

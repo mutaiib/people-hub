@@ -705,7 +705,7 @@ describe("decideUndoTask", () => {
   });
 });
 
-// Reopen a done task (006 Story 12 check 14; owner, 5 Dec 2026): the person who marked it, or an
+// Reopen a done task (006 Story 12 check 17; owner, 5 Dec 2026): the person who marked it, or an
 // HR Admin, at any time until the checklist is finished. Logged; the status never changes.
 describe("decideReopenTask", () => {
   const HIRE_ID = "00000000-0000-4000-8000-0000000000a1";
@@ -850,7 +850,7 @@ describe("decideUndoReopen", () => {
   });
 });
 
-// Where the Reopen button shows (006 Story 12 check 14): the screen hides only what decideReopenTask refuses.
+// Where the Reopen button shows (006 Story 12 check 17): the screen hides only what decideReopenTask refuses.
 describe("offersReopen", () => {
   const ME = "00000000-0000-4000-8000-0000000000b2";
   const OTHER = "00000000-0000-4000-8000-0000000000b3";

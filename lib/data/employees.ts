@@ -1,4 +1,5 @@
 import "server-only";
+import { assertPublicGrant, type PublicGrant } from "@/lib/auth/guard";
 import { sql } from "./db";
 import { arrangeSignInList } from "@/lib/domain/sign-in";
 import type { CurrentUser, EmployeeStatus, Role } from "@/lib/types";
@@ -28,15 +29,19 @@ type DemoUser = {
   addedInApp: boolean;
 };
 
-type SignInRow = Omit<DemoUser, "addedInApp"> & { demoLoginOrder: number | null; addedAt: string | null };
+type SignInRow = Omit<DemoUser, "addedInApp"> & { demoLoginOrder: number | null; addedAt: string | null; createdAt: string | null };
 
 /**
  * The people on the sign-in list: the seeded people in their set order, then the people added in
  * the app, newest first (PRD §5 sign-in, line added 5 Dec 2026). A person was added in the app when
- * their add wrote an `employee.create` row to the activity log; the seed writes no log rows.
+ * their add wrote an `employee.create` row to the activity log in the same transaction as their
+ * record (006 Story 12 check 19). The seed's history rows are dated before it loads the people, so
+ * seeded new hires are not counted (arrangeSignInList compares the two moments).
  * Exited people never appear.
  */
-export async function listDemoUsers(): Promise<DemoUser[]> {
+export async function listDemoUsers(grant: PublicGrant): Promise<DemoUser[]> {
+  // The sign-in page and Sign in read it; both asked can() first (006 Story 12 check 18).
+  assertPublicGrant(grant, "sign_in.view", "session.start");
   const rows = await sql<SignInRow[]>`
     with added as (
       select
@@ -54,7 +59,8 @@ export async function listDemoUsers(): Promise<DemoUser[]> {
       e.status,
       e.demo_login_note as "demoLoginNote",
       e.demo_login_order as "demoLoginOrder",
-      to_char(added.added_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "addedAt"
+      to_char(added.added_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "addedAt",
+      to_char(e.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "createdAt"
     from employees e
     left join added on added.entity_id = e.id::text
     where e.status <> 'exited'

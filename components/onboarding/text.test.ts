@@ -15,7 +15,7 @@ import {
 describe("messageText", () => {
   it("has text for every message key", () => {
     // The five rows of the "Messages" table in contracts/routes.md, and the four of 006 Story 10
-    // checks 15 and 16 (the contact task and Undo), and the four of Story 12 check 14 (Reopen).
+    // checks 15 and 16 (the contact task and Undo), and the four of Story 12 check 17 (Reopen).
     expect(MESSAGE_KEYS).toHaveLength(13);
 
     for (const key of MESSAGE_KEYS) {

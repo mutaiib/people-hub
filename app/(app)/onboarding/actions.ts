@@ -74,7 +74,7 @@ function postedTaskId(formData: FormData): string {
 }
 
 /**
- * Reopen a done task (006 Story 12 check 14; owner, 5 Dec 2026). The posted id only names the task
+ * Reopen a done task (006 Story 12 check 17; owner, 5 Dec 2026). The posted id only names the task
  * for onboardingTaskTarget(); the guard asks can() for onboarding.reopen_task, and reopenTask lets
  * the person who marked it, or HR, while the checklist is in progress. It asks nothing first: the
  * notice offers Undo. Every answer is a notice on the checklist.
@@ -95,7 +95,7 @@ export async function reopenTaskAction(formData: FormData): Promise<void> {
   redirect(`${checklist}?notice=reopened&task=${target.taskId}`);
 }
 
-/** Undo, from the "Reopened" notice: the mark goes back as it was (006 Story 12 check 14). */
+/** Undo, from the "Reopened" notice: the mark goes back as it was (006 Story 12 check 17). */
 export async function undoReopenAction(formData: FormData): Promise<void> {
   const target = await onboardingTaskTarget(postedTaskId(formData));
   if (!target) return redirect("/");

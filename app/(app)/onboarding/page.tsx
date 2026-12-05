@@ -46,7 +46,7 @@ export default async function OnboardingPage({
   let own: NonNullable<Awaited<ReturnType<typeof getChecklist>>> | undefined;
   // The tasks of that checklist with a "Mark as done" button. The action asks the guard again.
   let completable = new Set<string>();
-  // Their own done marks with a quiet "Reopen" (006 Story 12 check 14).
+  // Their own done marks with a quiet "Reopen" (006 Story 12 check 17).
   let reopenable = new Set<string>();
   if (user.status === "onboarding") {
     const target = await employeeTarget(user.id);

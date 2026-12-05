@@ -228,6 +228,13 @@ const TARGET_KIND: Record<TableAction, "none" | "employee" | "leave_request" | "
     "assistant.read_policy": "none",
     "assistant.read_holidays": "none",
     "activity_log.view": "none",
+    // The public actions (006 Story 12 check 18): the sign-in page, signing in and out, Reset demo
+    // data and the status page. Anyone may, signed in or not.
+    "sign_in.view": "none",
+    "session.start": "none",
+    "session.end": "none",
+    "demo.reset": "none",
+    "status.read": "none",
   };
 
 /** employeeId and managerId for each relation. */
@@ -630,9 +637,14 @@ const ACTIONS_TABLE: Row[] = [
   ["activity_log.view", "hr_admin", "none", true],
   ["activity_log.view", "manager", "none", false],
   ["activity_log.view", "employee", "none", false],
+
+  // The public actions (006 Story 12 check 18): every role Yes, as for a visitor.
+  ...(["sign_in.view", "session.start", "session.end", "demo.reset", "status.read"] as const).flatMap((action) =>
+    ROLES.map((role): Row => [action, role, "none", true]),
+  ),
 ];
 
-// onboarding.reopen_task (006 Story 12 check 14; owner, 5 Dec 2026): an HR Admin for any task,
+// onboarding.reopen_task (006 Story 12 check 17; owner, 5 Dec 2026): an HR Admin for any task,
 // anyone else exactly as onboarding.complete_task. Who marked it is decideReopenTask's rule.
 ACTIONS_TABLE.push(
   ...ACTIONS_TABLE.filter(([action]) => action === "onboarding.complete_task").map(
@@ -1334,3 +1346,33 @@ describe("can: the rows of FR-036 the HR assistant relies on (005)", () => {
   });
 });
 
+
+// The public actions (006 Story 12 check 18; constitution Principle II): a visitor who is not signed
+// in reaches can() too, as `null`. It may do the public actions, on no record, and nothing else.
+describe("can: a visitor who is not signed in", () => {
+  const PUBLIC: Action[] = ["sign_in.view", "session.start", "session.end", "demo.reset", "status.read"];
+
+  it.each(PUBLIC)("may %s, on no record", (action) => {
+    expect(can(null, action, { kind: "none" })).toBe(true);
+  });
+
+  it.each(PUBLIC)("may not %s on a record or a section", (action) => {
+    expect(can(null, action, { kind: "section", section: "home" })).toBe(false);
+    expect(can(null, action, { kind: "employee", employeeId: ME, managerId: null })).toBe(false);
+  });
+
+  it.each(ACTIONS.filter((action) => !PUBLIC.includes(action)))("may not %s", (action) => {
+    const targets: Target[] = [
+      { kind: "none" },
+      { kind: "section", section: "home" },
+      { kind: "employee", employeeId: ME, managerId: null },
+      { kind: "leave_request", requestId: REQUEST_ID, employeeId: ME, managerId: null },
+      { kind: "onboarding_task", taskId: TASK_ID, owner: "hr", employeeId: ME, managerId: null },
+    ];
+    for (const t of targets) expect(can(null, action, t)).toBe(false);
+  });
+
+  it("an unknown action is refused", () => {
+    expect(can(null, "demo.delete" as string as Action, { kind: "none" })).toBe(false);
+  });
+});

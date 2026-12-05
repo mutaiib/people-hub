@@ -4,7 +4,8 @@ import { useEffect, useRef } from "react";
 import type { ISODateString } from "@astryxdesign/core/Calendar";
 import { VOCAB } from "@/components/ui/text";
 import { DateInput } from "@astryxdesign/core/DateInput";
-import { formatDate } from "@/components/ui/format";
+import { InternationalizationProvider } from "@astryxdesign/core/i18n";
+import { DATE_LOCALE, formatDate } from "@/components/ui/format";
 import { isCalendarDate } from "@/lib/domain/dates";
 
 /** What the calendar marks: weekends dimmed, and holidays and booked days given a dot and a spoken label. */
@@ -113,6 +114,14 @@ function useCalendarMarks(field: React.RefObject<HTMLElement | null>, given: Dat
 }
 
 /**
+ * Gives a date input the app's locale, so typed text reads day first: "07/12/2026" is 7 December,
+ * in every date field (006 Story 12 check 21). Without it the input reads month first.
+ */
+export function DateLocale({ children }: { children: React.ReactNode }) {
+  return <InternationalizationProvider locale={DATE_LOCALE}>{children}</InternationalizationProvider>;
+}
+
+/**
  * The one date field of the app: always the app's own calendar (a popover on a desktop, a bottom
  * sheet on a phone), never the browser's. The week starts on Monday. The value is "" when empty.
  */
@@ -137,21 +146,23 @@ export function DateField({
   return (
     <div ref={field} className="contents">
       <input type="hidden" name={name} value={value} />
-      <DateInput
-        aria-describedby={describedBy}
-        label={label}
-        description={description}
-        placeholder={VOCAB.choose("a date")}
-        presentation="adaptive-bottom-sheet"
-        weekStartsOn="mon"
-        format={formatDate}
-        value={(isCalendarDate(value) ? value : undefined) as ISODateString | undefined}
-        onChange={(next) => onChange(next ?? "")}
-        min={min as ISODateString | undefined}
-        max={max as ISODateString | undefined}
-        status={status}
-        width={width}
-      />
+      <DateLocale>
+        <DateInput
+          aria-describedby={describedBy}
+          label={label}
+          description={description}
+          placeholder={VOCAB.choose("a date")}
+          presentation="adaptive-bottom-sheet"
+          weekStartsOn="mon"
+          format={formatDate}
+          value={(isCalendarDate(value) ? value : undefined) as ISODateString | undefined}
+          onChange={(next) => onChange(next ?? "")}
+          min={min as ISODateString | undefined}
+          max={max as ISODateString | undefined}
+          status={status}
+          width={width}
+        />
+      </DateLocale>
     </div>
   );
 }

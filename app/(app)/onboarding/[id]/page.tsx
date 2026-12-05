@@ -69,7 +69,7 @@ export default async function ChecklistPage({
     justMarked && justMarked.doneBy === viewGate.user.id && templateTaskKey(justMarked) !== "contact_details"
       ? justMarked.taskId
       : null;
-  // After a reopen the notice names the task and offers Undo while it is still open (Story 12 check 14).
+  // After a reopen the notice names the task and offers Undo while it is still open (Story 12 check 17).
   const reopenedTask = one(query.notice) === "reopened" && justMarked && justMarked.doneBy === null ? justMarked : null;
   const notice = readNotice(
     query,
@@ -88,7 +88,7 @@ export default async function ChecklistPage({
       ? new Set(filterCompletable(viewGate.user, tasks).map((task) => task.taskId))
       : undefined;
 
-  // The done tasks with a quiet "Reopen" (006 Story 12 check 14): the person who marked it, or HR,
+  // The done tasks with a quiet "Reopen" (006 Story 12 check 17): the person who marked it, or HR,
   // while the checklist is in progress. The action asks the guard and the rule again.
   const reopenable = new Set(
     filterReopenable(viewGate.user, tasks)

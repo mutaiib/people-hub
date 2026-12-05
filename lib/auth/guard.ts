@@ -10,8 +10,9 @@ import { UUID_PATTERN } from "@/lib/domain/sign-in";
 import type { Action, CurrentUser, OnboardingOwner, Target } from "@/lib/types";
 
 // The guard: the only door to data (research.md section 3).
-// Every page, server action and route handler calls authorize() first. It is the only code that
-// calls can() to decide access, and the only code that can make a grant.
+// Every page, server action and route handler calls authorize() first, or authorizePublic() for the
+// public actions (006 Story 12 check 18). It is the only code that calls can() to decide access,
+// and the only code that can make a grant.
 
 // The brand. It is not exported, so no other file can write a Grant by hand.
 const GRANT_BRAND: unique symbol = Symbol("grant");
@@ -148,6 +149,48 @@ export async function authorize(action: Action, target: Target): Promise<Authori
   return { ok: true, user, grant };
 }
 
+/** The public actions (006 Story 12 check 18): open to anyone, still asked of can(). */
+export type PublicAction = "sign_in.view" | "session.start" | "session.end" | "demo.reset" | "status.read";
+
+// The brand of a public grant. Not exported, so no other file can write one by hand.
+const PUBLIC_GRANT_BRAND: unique symbol = Symbol("public grant");
+const issuedPublicGrants = new WeakSet<object>();
+
+/** Proof that can() allowed a public action. It names no person: anyone may do it. */
+export type PublicGrant = {
+  readonly [PUBLIC_GRANT_BRAND]: true;
+  readonly action: PublicAction;
+  readonly target: { readonly kind: "none" };
+};
+
+/**
+ * Asks can() whether a public action may run (006 Story 12 check 18; constitution Principle II):
+ * the sign-in page, signing in or out, Reset demo data, the status page. It asks as a visitor
+ * (null), because the answer is the same for everyone; so it reads no session and no database, and
+ * the status page still answers when the database is down.
+ */
+export async function authorizePublic(action: PublicAction): Promise<{ ok: true; grant: PublicGrant } | { ok: false }> {
+  const target = { kind: "none" } as const;
+  if (!can(null, action, target)) return { ok: false };
+  const grant: PublicGrant = Object.freeze({
+    [PUBLIC_GRANT_BRAND]: true as const,
+    action,
+    target: Object.freeze({ ...target }),
+  });
+  issuedPublicGrants.add(grant);
+  return { ok: true, grant };
+}
+
+/** Throws unless authorizePublic() made this grant and it is for one of these actions. */
+export function assertPublicGrant(grant: PublicGrant, ...allowedActions: PublicAction[]): void {
+  if (!issuedPublicGrants.has(grant)) {
+    throw new Error("This grant was not made by authorizePublic().");
+  }
+  if (!allowedActions.includes(grant.action)) {
+    throw new Error(`A grant for "${grant.action}" was used where only [${allowedActions.join(", ")}] is allowed.`);
+  }
+}
+
 /**
  * Throws unless authorize() made this grant and it is for one of these actions.
  * Data functions call it first.
@@ -256,7 +299,7 @@ export function filterCompletable<
 
 /**
  * The tasks this person may ask to reopen, in the order given: the "Reopen" buttons on done tasks
- * (006 Story 12 check 14). onboarding.reopen_task decides each row. Pure.
+ * (006 Story 12 check 17). onboarding.reopen_task decides each row. Pure.
  */
 export function filterReopenable<
   T extends { taskId: string; owner: OnboardingOwner; employeeId: string; managerId: string | null },

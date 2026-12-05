@@ -44,8 +44,9 @@ export function resetLogEntry(company: Company): LogEntry {
 }
 
 /**
- * The log row's actor: the sample HR Admin first on the sign-in list. Anyone may reset from the
- * sign-in page, signed in or not, and the log needs a person who exists after the reset.
+ * The log row's stored actor: the sample HR Admin first on the sign-in list. The column needs a
+ * person who exists after the reset, but anyone may reset, signed in or not, so this is only a
+ * placeholder: the log names no one for a reset (006 Story 12 check 20).
  */
 export function resetActorId(company: Company): string {
   const [first] = company.employees

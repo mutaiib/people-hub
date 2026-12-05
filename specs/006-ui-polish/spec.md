@@ -436,6 +436,17 @@ earlier the same day.
     "Reopened “<task>”." and offers **Undo**. The reopen is logged ("Arjun Mehta reopened
     “Welcome meeting and team introductions” for Dev Malhotra"), and the progress count and Home's
     onboarding bars count it as open again. (OB-3; owner, 5 Dec 2026)
+18. The public actions (the sign-in page, signing in, Switch user, Reset demo data, `/api/status`)
+    each ask `can()` first, as a visitor who is not signed in; `can()` allows a visitor those five
+    actions on no record, and nothing else. What anyone sees or may do is unchanged (Principle II).
+19. Given the sign-in page, then "Added by HR" lists only people added in the app since the last
+    reset (their add's log row is no older than their record), never seed history; with none, the
+    part is hidden.
+20. Given the Activity log, then a reset reads "The demo data was reset" with no person or avatar,
+    and the "Who did it" filter never lists or matches it. The stored actor stays the sample HR
+    Admin, because the column can't be empty without a migration.
+21. Given any date field, then a typed date reads day first in the app's locale (en-GB):
+    "07/12/2026" is 7 December, as "14/12/2026" is 14 December.
 
 Throughout Story 12: prevent the mistake rather than refuse it. An action that commits several
 things, or is hard to undo, asks first or offers Undo, and a disabled button says why, next to it.

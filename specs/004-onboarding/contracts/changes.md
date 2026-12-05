@@ -19,7 +19,7 @@ All dates are `YYYY-MM-DD` text. Moments are ISO text (`2026-12-04T09:30:00.000Z
 Module 006 added two task changes to `lib/domain/onboarding.ts`: undoing a mark, and the
 contact-details task done by the contact form. The spec's "Changed later, in 006" lists them.
 
-**Reopen (006 Story 12 check 14; owner, 5 Dec 2026).** Two more, each written under the people
+**Reopen (006 Story 12 check 17; owner, 5 Dec 2026).** Two more, each written under the people
 lock with its log row in one transaction:
 
 ```ts

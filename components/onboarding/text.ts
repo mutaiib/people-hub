@@ -162,7 +162,7 @@ export const CHECKLIST_TEXT = {
   /** In place of Mark as done on the new hire's own contact-details task (006 Story 10 check 15). */
   addContact: "Add your contact details",
   markDoneLabel: (title: string) => `Mark '${title}' as done`,
-  /** A done task's quiet button (006 Story 12 check 14). */
+  /** A done task's quiet button (006 Story 12 check 17). */
   reopen: "Reopen",
   reopenLabel: (title: string) => `Reopen '${title}'`,
   /** The highlight above the steps: the next task (check 39). */
@@ -191,7 +191,7 @@ export const NOTICE_TEXT = {
   // Undo after Mark as done (006 Story 10 check 16).
   undone: () => "Task reopened.",
   undone_onboarding: (fullName: string) => `Task reopened. ${firstName(fullName)} is Onboarding again.`,
-  // Reopen a done task, and its Undo (006 Story 12 check 14).
+  // Reopen a done task, and its Undo (006 Story 12 check 17).
   reopened: (title: string) => `Reopened '${title}'.`,
   reopen_undone: () => "Task marked done again.",
   undo: "Undo",

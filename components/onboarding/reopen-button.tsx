@@ -5,7 +5,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { CHECKLIST_TEXT } from "@/components/onboarding/text";
 
 /**
- * "Reopen" on a done task (006 Story 12 check 14). A quiet text button that posts at once, with no
+ * "Reopen" on a done task (006 Story 12 check 17). A quiet text button that posts at once, with no
  * question: the notice after it offers Undo. Its label names the task for a screen reader.
  */
 export function ReopenButton({ action, taskId, title }: { action: (formData: FormData) => Promise<void>; taskId: string; title: string }) {

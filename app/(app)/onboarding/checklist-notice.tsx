@@ -20,7 +20,7 @@ const UNDO_REFUSALS: readonly OnboardingMessageKey[] = [
   "task_already_done",
 ];
 
-/** The refusals a Reopen can come back with (006 Story 12 check 14). */
+/** The refusals a Reopen can come back with (006 Story 12 check 17). */
 const REOPEN_REFUSALS: readonly OnboardingMessageKey[] = [
   "task_not_found",
   "no_access",
@@ -43,7 +43,7 @@ export function readNotice(
   params: Record<string, string | string[] | undefined>,
   fullName: string,
   undoTaskId: string | null,
-  /** After "reopened": the task, still open, so the notice names it and offers Undo (Story 12 check 14). */
+  /** After "reopened": the task, still open, so the notice names it and offers Undo (Story 12 check 17). */
   reopened: { taskId: string; title: string } | null = null,
 ): React.ReactNode {
   const value = params.notice;
