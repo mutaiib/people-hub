@@ -29,6 +29,8 @@ type DirectoryRow = {
   fullName: string;
   jobTitle: string;
   status: EmployeeStatus;
+  /** YYYY-MM-DD, so People can say "Joined" or "Joins" (006 Story 11, T152); the profile shows it too. */
+  joinDate: string;
   departmentName: string;
   managerId: string | null;
   managerName: string | null;
@@ -67,6 +69,7 @@ export async function listDirectory(
       e.full_name as "fullName",
       e.job_title as "jobTitle",
       e.status,
+      e.join_date::text as "joinDate",
       d.name as "departmentName",
       m.id as "managerId",
       m.full_name as "managerName",

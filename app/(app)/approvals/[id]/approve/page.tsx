@@ -76,7 +76,7 @@ export default async function ApproveWithNotePage({
         </VStack>
         {request.status === "pending" ? (
           <RejectForm
-            action={approveWithNoteAction.bind(null, target.requestId, fromPerson ? "person" : "approvals")}
+            action={approveWithNoteAction.bind(null, target.requestId)}
             first={first}
             cancelHref={backHref}
             approve

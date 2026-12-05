@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { rejectFromPersonLeaveAction, rejectLeaveAction } from "@/app/(app)/approvals/actions";
+import { rejectLeaveAction } from "@/app/(app)/approvals/actions";
 import { RejectForm } from "@/components/leave/reject-form";
 import { CANCEL_TEXT, REJECT_TEXT, TAB_TITLES, firstName, messageText } from "@/components/leave/text";
 import { formatRequestDates } from "@/components/ui/format";
@@ -63,7 +63,7 @@ export default async function RejectPage({
       </VStack>
       {request.status === "pending" ? (
         <RejectForm
-          action={(fromPerson ? rejectFromPersonLeaveAction : rejectLeaveAction).bind(null, target.requestId)}
+          action={rejectLeaveAction.bind(null, target.requestId)}
           first={first}
           cancelHref={backHref}
         />
