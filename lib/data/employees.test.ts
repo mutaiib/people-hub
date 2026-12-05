@@ -66,6 +66,8 @@ function row(
     demoLoginNote: fields.note ?? null,
     demoLoginOrder: fields.demoLoginOrder ?? null,
     addedAt: fields.addedAt ?? null,
+    // The record was written with the add, or before it for a seeded person.
+    createdAt: fields.addedAt ?? "2026-11-01T08:00:00.000000Z",
   };
 }
 

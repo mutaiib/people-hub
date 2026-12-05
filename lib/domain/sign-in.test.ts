@@ -58,6 +58,7 @@ describe("arrangeSignInList", () => {
       status: "active",
       demoLoginOrder: null,
       addedAt: null,
+      createdAt: "2026-11-01T08:00:00.000000Z",
       label,
       ...fields,
     };
@@ -117,6 +118,22 @@ describe("arrangeSignInList", () => {
       ["Both", false],
       ["First hire", true],
     ]);
+  });
+
+  // 006 Story 12 check 15: the seed's history writes employee.create rows too, dated before the
+  // seed loaded the person. Only an add made in the app (its row written with the person, in one
+  // transaction, so at the same moment or later) counts as added in the app.
+  it("leaves out a seeded new hire whose add row is older than their record (seed history)", () => {
+    const seededHire = person("Seeded hire", { status: "onboarding", addedAt: "2026-11-20T09:00:00.000000Z", createdAt: "2026-12-05T06:00:00.000000Z" });
+    const sameMoment = person("Added now", { addedAt: "2026-12-05T10:00:00.000000Z", createdAt: "2026-12-05T10:00:00.000000Z" });
+    expect(labels(arrangeSignInList([priya, seededHire, sameMoment]))).toEqual(["Priya", "Added now"]);
+  });
+
+  it("with only seed history, the list is the seeded people alone (no Added by HR part)", () => {
+    const seededHire = person("Seeded hire", { addedAt: "2026-11-20T09:00:00.000000Z", createdAt: "2026-12-05T06:00:00.000000Z" });
+    const rows = arrangeSignInList([priya, arjun, seededHire]);
+    expect(rows.some((row) => row.addedInApp)).toBe(false);
+    expect(labels(rows)).toEqual(["Priya", "Arjun"]);
   });
 
   it("orders two people added at the same moment by name", () => {
