@@ -549,3 +549,16 @@ Each task writes its failing tests first, in the file it names, watches them fai
 - Check 16 adds no read and no rule: T125 to T127 draw rows the screens already have. Check 22 adds one read (T131), under the grant `listOffThisWeek` uses. Check 18 changes where eight actions answer and return (T134), and no check they make. The other checks from 17 to 31 add no read and no rule.
 - Finish starts with T150. T149 comes after every merge and before T122.
 - `[Rule]` tasks: T092 to T098, T131 and T134. Each names its failing tests and writes them first. T135 is not rule code, but it also writes its failing tests first and runs on Opus.
+
+### Phase: Story 12, final polish (added 5 Dec 2026, owner)
+
+**Done when**: Story 12 checks 1 to 7 pass in the browser as each role at 1440 px and 390 px; tsc,
+vitest, lint and the production build pass; `npm run eval:smoke` passes if any prompt changed.
+
+- [ ] T151 [Rule] [US12] Biscuit's help reply: a fixed "help" small-talk kind matched before the AI, with example questions to tap; the "not in sources" reply adds what Biscuit can help with (checks 1, 2). Tests first.
+- [ ] T152 [Rule] [US12] Questions left: the limiter reports what is left for the person; the chat shows it under the box and disables send at zero (check 3). Tests first.
+- [ ] T153 [US12] "This device" card on My profile: Biscuit's look Pup, Orb or Hidden (a small "Ask Biscuit" button when hidden), "Play animations", "Put Biscuit back in the corner"; all in localStorage (check 4).
+- [ ] T154 [US12] The role note writes in on each Home visit; every animation honours "Play animations" and reduced motion (checks 5, 6).
+- [ ] T155 [US12] Phone pass at 390 px for every role and main screen: remove long empty stretches, keep fixed bars off content, fix awkward interactions (check 7).
+- [ ] T156 [US12] Design and flow review of every main screen as each role at 1440 px; fix what it finds within the rules.
+- [ ] T157 Docs and specs match the shipped app; files that don't belong in the final version are removed.

@@ -373,6 +373,26 @@ earlier the same day.
     - Counts change with a short fade; buttons, tabs, dialogs, notices, bars and donuts get short,
       quiet motion.
 
+### Story 12: Final polish before the hand-over (P1) · §2, §6, AI-1, AI-3 · added 5 Dec 2026 (owner, after sending the build email)
+
+1. Given anyone asks Biscuit what it can do ("what else can you do?", "help", "what can I ask?"),
+   then Biscuit answers at once, without the AI, with what it can help with and two or three example
+   questions to tap. It never answers that question with "I can't answer that". (AI-1)
+2. Given a question Biscuit can't answer from its sources, then the reply also says what it can
+   help with, so the person knows what to ask next. (AI-3)
+3. Given the chat is open, then it shows how many questions are left this hour, under the box. At
+   zero the send button is disabled and the line says when asking opens again. (AI-1)
+4. Given **My profile**, then a "This device" card holds settings kept only in this browser:
+   Biscuit's look (Pup, Orb or Hidden), "Play animations" (on or off), and "Put Biscuit back in the
+   corner". Hidden leaves a small round "Ask Biscuit" button in the corner, so help is still one
+   click away. Nothing here is saved to the account.
+5. Given someone opens Home, then the handwritten role note beside the greeting writes itself in
+   each time, unless animations are off on this device or the system asks for reduced motion.
+6. Given a short, quiet motion fits (a number changing, a step ticked, a row arriving), then it plays
+   once, never moves what is already on screen, and stays off when animations are off.
+7. Given a phone (390 px), then every main screen fits its content without long empty stretches,
+   fixed bars don't cover content, and every control works with a thumb.
+
 ## Rules
 
 - **R-1**: No rule, permission, number or saved data changes. Every screen shows the same facts to
