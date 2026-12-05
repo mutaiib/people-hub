@@ -102,6 +102,8 @@ export const TAB_TITLES = {
 
 /** Onboarding: /onboarding */
 export const ONBOARDING_TEXT = {
+  /** The hire in their own row's "Waiting on": the row already names them. */
+  theHire: "New hire",
   title: "Onboarding",
   myChecklistHeading: "My checklist",
   newHiresHeading: "New hires",

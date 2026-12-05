@@ -59,7 +59,9 @@ export function NewHiresTable({ rows, showManager, emptyText }: Props) {
             return (
               <HStack gap={2} vAlign="center">
                 <PersonAvatar name={row.fullName} size="md" />
-                <TextLink href={withFrom(`/onboarding/${row.employeeId}`, "onboarding")}>{row.fullName}</TextLink>
+                <span className="whitespace-nowrap">
+                  <TextLink href={withFrom(`/onboarding/${row.employeeId}`, "onboarding")}>{row.fullName}</TextLink>
+                </span>
               </HStack>
             );
           case "join":
@@ -96,7 +98,8 @@ export function NewHiresTable({ rows, showManager, emptyText }: Props) {
 /** Who must act on which overdue task, on one line (006 Story 11; OB-2). Nothing when on track. */
 function WaitingCell({ row }: { row: Row }) {
   if (row.progress.overdue === 0) return null;
-  const line = waitingOnLine(row.waitingOn, row.progress.nextTask?.title ?? null, { hireName: row.fullName, managerName: row.managerName });
+  // The row already names the hire, so their own part reads "New hire" (each fact once, check 37).
+  const line = waitingOnLine(row.waitingOn, row.progress.nextTask?.title ?? null, { hireName: ONBOARDING_TEXT.theHire, managerName: row.managerName });
   if (!line) return null;
   return (
     <span className="block min-w-0 truncate" title={line}>
