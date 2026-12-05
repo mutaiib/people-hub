@@ -253,6 +253,13 @@ earlier the same day.
     the page address; the week strip shows first. On a phone, the cards that need the person come
     first. Every idea of check 16 stays, combined. (DA-1; owner, 5 Dec 2026: "my next leave and my
     requests convey the same thing… I have to scroll down too much")
+33. Given a screen that shows leave over time (Home's Who's off, My leave, a person's leave,
+    Approvals, the Holidays tab), then it has one switch between its default view and a
+    **Calendar** view, kept in the page address; the default view shows first. The Calendar is
+    one shared month view: approved days filled, waiting days outlined, holidays named, weekends
+    dimmed, "+N more" when a day is full, with a text alternative. It shows only what the page
+    already shows, as a calendar. (LV-1, LV-5, LV-7, DA-1; owner, 5 Dec 2026: "like My leave, we
+    can have a calendar view and a default one")
 
 ## Rules
 
