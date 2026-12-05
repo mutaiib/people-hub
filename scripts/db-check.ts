@@ -121,6 +121,45 @@ async function checkBadChanges(tx: postgres.TransactionSql) {
       values (${randomUUID()}, ${person}, ${leaveType}, '2026-03-02', '2026-03-02', 'rejected')`,
   );
 
+  // Why someone left (006 Story 11 check 36).
+  await expectRefusal(
+    tx,
+    "an exit reason that is not one of the five",
+    CHECK_VIOLATION,
+    "employees_exit_reason_known",
+    (sp) => sp`
+      update employees
+      set status = 'exited', exit_date = '2026-06-30', exit_reason = 'fired'
+      where id = ${person}`,
+  );
+
+  await expectRefusal(
+    tx,
+    "an exit note over 500 characters",
+    CHECK_VIOLATION,
+    "employees_exit_note_length",
+    (sp) => sp`
+      update employees
+      set status = 'exited', exit_date = '2026-06-30', exit_reason = 'other', exit_note = ${"a".repeat(501)}
+      where id = ${person}`,
+  );
+
+  await expectRefusal(
+    tx,
+    "an exit reason on someone who has not exited",
+    CHECK_VIOLATION,
+    "employees_exit_reason_only_when_exited",
+    (sp) => sp`update employees set exit_reason = 'resigned' where id = ${person}`,
+  );
+
+  await expectRefusal(
+    tx,
+    "a new exit with no reason",
+    CHECK_VIOLATION,
+    "employees_exited_has_reason",
+    (sp) => sp`update employees set status = 'exited', exit_date = '2026-06-30' where id = ${person}`,
+  );
+
   await expectRefusal(
     tx,
     "a template task with a due date",

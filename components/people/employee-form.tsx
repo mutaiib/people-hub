@@ -11,6 +11,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import {
   ADD_TEXT,
   COMMON_TEXT,
+  EXIT_TEXT,
   FIELD_TEXT,
   messageText,
 } from "@/components/people/text";
@@ -93,6 +94,10 @@ const SUMMARY_LABELS: Partial<Record<FieldName, string>> = {
   startAs: ADD_TEXT.startAs.label,
   phone: FIELD_TEXT.phoneName,
   emergencyContact: FIELD_TEXT.emergencyContactName,
+  // The exit form (006 Story 11 check 36).
+  exitReason: EXIT_TEXT.reasonLabel,
+  lastDay: EXIT_TEXT.lastDayLabel,
+  exitNote: EXIT_TEXT.noteName,
 };
 
 /**

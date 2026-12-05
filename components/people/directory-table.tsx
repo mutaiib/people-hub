@@ -1,5 +1,6 @@
 import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 import { DataList } from "@/components/ui/data-list";
 import { formatDate } from "@/components/ui/format";
 import { VOCAB } from "@/components/ui/text";
@@ -7,7 +8,8 @@ import { PersonCell } from "@/components/ui/person";
 import { TextLink } from "@/components/ui/link";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { NoResults } from "@/components/ui/states";
-import { COMMON_TEXT, DIRECTORY_TEXT } from "@/components/people/text";
+import { COMMON_TEXT, DIRECTORY_TEXT, exitLine } from "@/components/people/text";
+import type { ExitReason } from "@/lib/domain/exit-input";
 import type { EmployeeStatus } from "@/lib/types";
 
 type Row = {
@@ -16,6 +18,9 @@ type Row = {
   jobTitle: string;
   status: EmployeeStatus;
   joinDate: string;
+  /** For an Exited person: the last working day and why (006 Story 11 check 36). */
+  exitDate: string | null;
+  exitReason: ExitReason | null;
   departmentName: string;
   managerId: string | null;
   managerName: string | null;
@@ -74,7 +79,15 @@ export function DirectoryTable({ rows, searched, hasDepartmentFilter, today }: P
             case "joined":
               return `${row.joinDate > today ? `${VOCAB.joined(row.joinDate, today)} ` : ""}${formatDate(row.joinDate)}`;
             default:
-              return <StatusBadge kind="employee" status={row.status} />;
+              // An Exited person also says when they left and why, as their profile does.
+              return row.status === "exited" && row.exitDate ? (
+                <VStack gap={1}>
+                  <StatusBadge kind="employee" status={row.status} />
+                  <Text type="supporting">{exitLine(row.exitDate, row.exitReason, today)}</Text>
+                </VStack>
+              ) : (
+                <StatusBadge kind="employee" status={row.status} />
+              );
           }
         }}
     />

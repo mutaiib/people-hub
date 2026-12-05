@@ -12,7 +12,7 @@ import { readFrom, withFrom } from "@/components/ui/crumbs";
 import { COMMON_TEXT, NOTICES, PROFILE_TEXT, firstName, noticeText, type Notice } from "@/components/people/text";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
-import { getContact, getProfile, listReportsOnLeave } from "@/lib/data/people";
+import { getContact, getExitDetails, getProfile, listReportsOnLeave } from "@/lib/data/people";
 import { todayInZone } from "@/lib/domain/dates";
 
 type Params = Promise<{ id: string }>;
@@ -75,6 +75,8 @@ export default async function ProfilePage({
   const isExited = person.status === "exited";
   const editGate = await authorize("employee.edit", target);
   const exitGate = await authorize("employee.exit", target);
+  // Why someone left and HR's note (006 Story 11 check 36): read only with HR's own employee.exit grant.
+  const exitDetails = isExited && exitGate.ok ? await getExitDetails(exitGate.grant) : undefined;
   const ownContactGate = await authorize("employee.edit_own_contact", target);
   const leaveGate = await authorize("leave.view", target);
   const onboardingGate = await authorize("onboarding.view", target);
@@ -117,7 +119,7 @@ export default async function ProfilePage({
       notice={<NoticeToast tone="success" text={notice ? noticeText(notice, firstName(person.fullName)) : undefined} />}
       action={buttons.length > 0 || moreItems.length > 0 ? actions : undefined}
     >
-      <Profile person={person} contact={contact} onLeaveIds={onLeaveIds} />
+      <Profile person={person} contact={contact} onLeaveIds={onLeaveIds} exitDetails={exitDetails} />
     </PersonPage>
   );
 }

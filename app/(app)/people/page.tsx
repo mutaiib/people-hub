@@ -27,7 +27,8 @@ export default async function PeoplePage({
   const listGate = await authorize("employee.list", { kind: "none" });
   if (!listGate.ok) return <NoAccess />;
 
-  // Only decides whether the button shows: /people/new and its action ask the guard again.
+  // Decides whether the buttons show (/people/new and its action ask the guard again), and lets the
+  // list carry why an Exited person left, which only HR sees (006 Story 11 check 36).
   const addGate = await authorize("employee.create", { kind: "none" });
 
   const params = await searchParams;
@@ -38,7 +39,13 @@ export default async function PeoplePage({
   );
   const window = parseDirectoryPage(params, PAGE_SIZES);
   // Everyone, A to Z, a page at a time; search and filters narrow the same list (Story 11 check 1).
-  const { rows, total } = await listDirectory(listGate.grant, query, { offset: window.offset, limit: window.pageSize });
+  // Why an Exited person left shows to HR only (006 Story 11 check 36): HR's grant goes beside the list's.
+  const { rows, total } = await listDirectory(
+    listGate.grant,
+    query,
+    { offset: window.offset, limit: window.pageSize },
+    addGate.ok ? addGate.grant : undefined,
+  );
 
   // The CSV link carries the same search and filters. /people/export asks the guard again.
   const exportParams = new URLSearchParams();

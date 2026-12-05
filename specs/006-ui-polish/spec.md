@@ -260,7 +260,8 @@ earlier the same day.
     dimmed, "+N more" when a day is full, with a text alternative. It shows only what the page
     already shows, as a calendar. Every calendar and strip cell shows its date; hovering, focusing or
     tapping a cell shows what happens that day (who is off and their status, half day, holiday,
-    weekend, or no one off), without moving anything.
+    weekend, or no one off), without moving anything. (LV-1, LV-5, LV-7, DA-1; owner, 5 Dec 2026: "like My leave, we
+    can have a calendar view and a default one")
 34. Given any page below a menu page (a profile, its leave, its history, a checklist, a form), then
     breadcrumbs above the title show where it sits and link back up: People › Sara Khan › Leave.
     When the person came from another menu page, the first crumb is that page (Approvals › Sara
@@ -277,9 +278,9 @@ earlier the same day.
     leave form, then its fields sit together with no large empty gap. (owner, 5 Dec 2026)
 36. Given Priya exiting someone, then she picks why they are leaving (Resigned, Let go, Retired,
     Contract ended, Other), may add a note, and sets the last working day (today by default; not in
-    the future, not before the join date). The profile then shows "Left on <date> · <why>", the
-    Activity log sentence names why, and an Exited person on People shows the same. Only HR sees
-    the note. (ER-1 red line of 5 Dec 2026)
+    the future, not before the join date). The profile then shows "Left on <date>", with
+    " · <why>" for HR, the Activity log sentence names why, and an Exited person on People shows
+    the same. Only HR sees why and the note. (ER-1 red line of 5 Dec 2026)
 37. Given any card, table or page, then each fact shows once and every mark carries information
     (owner review of 5 Dec 2026): a request's status and who decides it share one column; empty
     groups are hidden; a card has at most one legend, or none when its words say it. Home's My
@@ -288,8 +289,7 @@ earlier the same day.
     shows balances first, then its requests with List | Calendar; the year view is gone. Calendar
     cells are light, weekends tinted, and leave fills its cell as a labelled mark. A person's pages
     keep one header across their tabs; only the main button changes. Record exit sits in a "More"
-    menu beside Edit. (LV-1, LV-5, LV-7, DA-1; owner, 5 Dec 2026: "like My leave, we
-    can have a calendar view and a default one")
+    menu beside Edit.
 
 ## Rules
 

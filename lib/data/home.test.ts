@@ -163,7 +163,8 @@ describe("listChanges", () => {
   it("never reads a reason, a comment, contact details or a whole before or after", async () => {
     await listChanges(await grantFor(priya), "2026-12-05", "Asia/Kolkata");
     const text = fake.queries.map((q) => q.text).join("\n");
-    for (const word of ["reason", "decision_comment", "phone", "emergency_contact", "work_email", "*"]) {
+    // "reason" also covers why someone left (006 Story 11 check 36): only HR sees it, never on Home.
+    for (const word of ["reason", "exit_note", "decision_comment", "phone", "emergency_contact", "work_email", "*"]) {
       expect(text, word).not.toContain(word);
     }
     expect(text).not.toMatch(/a\.(before|after)\s*(,|as|from)/);

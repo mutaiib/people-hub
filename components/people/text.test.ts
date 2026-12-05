@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { directoryHelp, MESSAGE_KEYS, messageText, worksHere } from "./text";
+import { directoryHelp, exitLine, exitWhen, MESSAGE_KEYS, messageText, worksHere } from "./text";
 
 describe("messageText", () => {
   it("has text for every message key", () => {
-    // The 23 rows of the "Messages" table in contracts/routes.md, and the 5 of 006 Story 10
-    // (move all reports before an exit; new hire or already working here).
-    expect(MESSAGE_KEYS).toHaveLength(28);
+    // The 23 rows of the "Messages" table in contracts/routes.md, the 5 of 006 Story 10
+    // (move all reports before an exit; new hire or already working here), and the 6 of the exit
+    // form (006 Story 11 check 36).
+    expect(MESSAGE_KEYS).toHaveLength(34);
 
     for (const key of MESSAGE_KEYS) {
       expect(messageText(key, { first: "Sara", last: "Arjun Rao", count: 2 }), key).not.toBe("");
@@ -64,5 +65,28 @@ describe("directoryHelp", () => {
     [40, true, "40 people match"],
   ])("%i, filtered %s → %s", (n, filtered, text) => {
     expect(directoryHelp(n, filtered)).toBe(text);
+  });
+});
+
+// 006 Story 11 check 36: "Left on <date> · <why>" on the profile and the People list.
+describe("exitLine", () => {
+  it("says the day and why", () => {
+    expect(exitWhen("2026-12-04", "let_go", "2026-12-05")).toBe("Fri 4 Dec · Let go");
+    expect(exitLine("2026-12-04", "contract_ended", "2026-12-05")).toBe("Left on Fri 4 Dec · Contract ended");
+  });
+
+  it("an exit saved before the reason was asked says the day only", () => {
+    expect(exitLine("2025-06-30", null, "2026-12-05")).toBe("Left on Mon 30 Jun 2025");
+  });
+
+  it.each([
+    ["exit_reason_required", "Choose why they are leaving"],
+    ["exit_note_required", "Add a note to say why"],
+    ["exit_note_too_long", "Note must be 500 characters or fewer"],
+    ["last_day_invalid", "Enter a real date"],
+    ["last_day_future", "Choose today or an earlier day"],
+    ["last_day_before_join", "Choose a day on or after their join date"],
+  ] as const)("%s reads: %s", (key, words) => {
+    expect(messageText(key)).toBe(words);
   });
 });

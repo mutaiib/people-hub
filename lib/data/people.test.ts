@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authorize } from "@/lib/auth/guard";
-import { listDepartmentCounts, listDirectory } from "@/lib/data/people";
+import { getExitDetails, getProfile, listDepartmentCounts, listDirectory } from "@/lib/data/people";
 import type { Action, CurrentUser } from "@/lib/types";
 
 // listDirectory(grant, filter): at most the first 50 people who match, and how many match in all,
@@ -134,14 +134,15 @@ describe("listDirectory (amendment B11)", () => {
 
   // 006 Story 11, task T152: each row gains the join date, as text, so People can say "Joined" or
   // "Joins". Anyone who sees the row already sees the date on the profile. Still no contact details.
-  it("reads each row's join date as text, and still no contact details", async () => {
+  it("reads each row's join date as text, and still no contact details or exit note", async () => {
     fake.queueRows("from employees e", [{ ...row("Asha", 1), joinDate: "2026-12-10" }]);
 
     const result = await listDirectory(await grantFor("employee.list"), NO_FILTER);
 
     const [query] = fake.queries;
     expect(query.text).toContain(`e.join_date::text as "joinDate"`);
-    for (const word of ["phone", "emergency_contact", "exit_date"]) expect(query.text, word).not.toContain(word);
+    // The exit date and why show for Exited people (006 Story 11 check 36); the note is HR's only.
+    for (const word of ["phone", "emergency_contact", "exit_note"]) expect(query.text, word).not.toContain(word);
     expect(result.rows[0].joinDate).toBe("2026-12-10");
   });
 });
@@ -158,8 +159,8 @@ describe("listDirectory: everyone, a page at a time (006 Story 11)", () => {
     expect(query.text).toContain("e.status in ('onboarding', 'active')");
     expect(query.text).toContain("order by e.full_name, e.work_email");
     expect(query.text).toContain('m.full_name as "managerName"');
-    // No search, department or status: the three filter values are empty.
-    expect(query.values.slice(0, 5)).toEqual([null, null, null, null, null]);
+    // First the flag for HR's reason (off), then no search, department or status: the filter values are empty.
+    expect(query.values.slice(0, 6)).toEqual([false, null, null, null, null, null]);
   });
 
   it("gives the same fields as a search, and no contact details", async () => {
@@ -168,7 +169,8 @@ describe("listDirectory: everyone, a page at a time (006 Story 11)", () => {
     const { rows } = await listDirectory(await grantFor("employee.list"), NO_FILTER, { offset: 0, limit: 10 });
 
     expect(Object.keys(rows[0]).sort()).toEqual(
-      ["departmentName", "fullName", "id", "jobTitle", "managerId", "managerName", "status"].sort(),
+      // exitReason is always there, null unless HR's reason grant is given (006 Story 11 check 36).
+      ["departmentName", "exitReason", "fullName", "id", "jobTitle", "managerId", "managerName", "status"].sort(),
     );
     const [query] = fake.queries;
     expect(query.text).not.toMatch(/phone|emergency|work_email as/);
@@ -219,8 +221,8 @@ describe("listDirectory: everyone, a page at a time (006 Story 11)", () => {
     const [page, count] = fake.queries;
     expect(count.text).toContain("count(*) as total");
     expect(count.text).not.toContain("limit");
-    // The same filter values, in the same order, as the page's query.
-    expect(count.values).toEqual(page.values.slice(0, -2));
+    // The same filter values, in the same order, as the page's query (after its reason flag).
+    expect(count.values).toEqual(page.values.slice(1, -2));
   });
 
   it("Exited people only when that status is chosen", async () => {
@@ -286,5 +288,115 @@ describe("listDepartmentCounts (amendment B12)", () => {
 
     await expect(listDepartmentCounts(grant)).rejects.toThrow();
     expect(fake.queries).toHaveLength(0);
+  });
+});
+
+// Why someone left and their last working day (006 Story 11 check 36; ER-1 red line of
+// 5 Dec 2026). Everyone who can see a profile or the People list sees the date. Only HR sees why and
+// the note: a profile reads them only with an employee.exit grant, and the People list gives the
+// reason only with HR's employee.create grant beside its own; can() gives both to HR Admins alone.
+describe("the exit's date, why and note", () => {
+  const LEAVER = { kind: "employee", employeeId: "c4d5e6f7-3333-4333-8333-333333333333", managerId: priya.id } as const;
+  const sara: CurrentUser = { id: "9a9a9a9a-4444-4444-8444-444444444444", fullName: "Sara Khan", role: "employee", status: "active", managerId: null, directReportCount: 0 };
+  const arjun: CurrentUser = { id: "8b8b8b8b-5555-4555-8555-555555555555", fullName: "Arjun Mehta", role: "manager", status: "active", managerId: null, directReportCount: 3 };
+  const EXITED_ROW = { ...row("Rahul", 1), status: "exited", exitDate: "2026-12-04", exitReason: "let_go" };
+
+  async function employeeGrant(action: Action) {
+    const gate = await authorize(action, LEAVER);
+    if (!gate.ok) throw new Error(`No grant for ${action}`);
+    return gate.grant;
+  }
+
+  function signInAs(user: CurrentUser) {
+    mocks.readSessionEmployeeId.mockResolvedValue(user.id);
+    mocks.getSessionUser.mockResolvedValue(user);
+  }
+
+  it("the People list reads the exit date, and never the note", async () => {
+    await listDirectory(await grantFor("employee.list"), { ...NO_FILTER, status: "exited" });
+
+    const [query] = fake.queries;
+    expect(query.text).toContain('e.exit_date::text as "exitDate"');
+    expect(query.text).not.toContain("exit_note");
+  });
+
+  it.each([
+    ["a Manager", arjun],
+    ["an Employee", sara],
+  ])("%s gets the People list with the date and no reason, in the query or the data", async (_name, user) => {
+    signInAs(user);
+    fake.queueRows("from employees e", [EXITED_ROW]);
+
+    const { rows } = await listDirectory(await grantFor("employee.list"), { ...NO_FILTER, status: "exited" });
+
+    expect(rows[0].exitDate).toBe("2026-12-04");
+    expect(rows[0].exitReason).toBeNull();
+    // The database is asked not to give it: the reason column is read only when HR's flag is true.
+    const [query] = fake.queries;
+    expect(query.text).toMatch(/case when \$\d+::boolean then e\.exit_reason end as "exitReason"/);
+    expect(query.values).toContain(false);
+    expect(query.values).not.toContain(true);
+    // And neither can get the HR grant that would show it.
+    expect((await authorize("employee.create", { kind: "none" })).ok).toBe(false);
+  });
+
+  it("HR's employee.create grant beside the list grant gives the reason", async () => {
+    fake.queueRows("from employees e", [EXITED_ROW]);
+
+    const { rows } = await listDirectory(await grantFor("employee.list"), { ...NO_FILTER, status: "exited" }, undefined, await grantFor("employee.create"));
+
+    expect(rows[0].exitReason).toBe("let_go");
+    expect(fake.queries[0].values).toContain(true);
+  });
+
+  it("a reason grant for another action throws before any query", async () => {
+    await expect(
+      listDirectory(await grantFor("employee.list"), NO_FILTER, undefined, await grantFor("activity_log.view")),
+    ).rejects.toThrow('A grant for "activity_log.view" was used where only [employee.create] is allowed.');
+    expect(fake.queries).toHaveLength(0);
+  });
+
+  it("a profile reads the date, and never why or the note, whoever asks", async () => {
+    await getProfile(await employeeGrant("employee.view"));
+
+    const [profile] = fake.queries;
+    expect(profile.text).toContain('e.exit_date::text as "exitDate"');
+    for (const query of fake.queries) {
+      expect(query.text).not.toContain("exit_reason");
+      expect(query.text).not.toContain("exit_note");
+    }
+  });
+
+  it("HR's employee.exit grant reads why and the note of the granted person only", async () => {
+    fake.queueRows("exit_note", [{ reason: "let_go", note: "Role closed" }]);
+
+    const details = await getExitDetails(await employeeGrant("employee.exit"));
+
+    expect(details).toEqual({ reason: "let_go", note: "Role closed" });
+    const [query] = fake.queries;
+    expect(query.text).toContain("exit_reason");
+    expect(query.values).toEqual([LEAVER.employeeId]);
+  });
+
+  it("no such person reads as no reason and no note", async () => {
+    fake.queueRows("exit_note", []);
+    expect(await getExitDetails(await employeeGrant("employee.exit"))).toEqual({ reason: null, note: null });
+  });
+
+  it.each(["employee.view", "employee.edit", "employee.view_contact"] as const)(
+    "a grant for %s can't read why or the note, and no query runs",
+    async (action) => {
+      const grant = await employeeGrant(action);
+      await expect(getExitDetails(grant)).rejects.toThrow(`A grant for "${action}" was used where only [employee.exit] is allowed.`);
+      expect(fake.queries).toHaveLength(0);
+    },
+  );
+
+  it.each([
+    ["a Manager", arjun],
+    ["an Employee", sara],
+  ])("%s gets no grant that reads why or the note on a profile", async (_name, user) => {
+    signInAs(user);
+    expect((await authorize("employee.exit", LEAVER)).ok).toBe(false);
   });
 });

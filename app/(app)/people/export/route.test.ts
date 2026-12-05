@@ -37,6 +37,8 @@ const rows = [
     managerId: null,
     managerName: null,
     joinDate: "2019-04-01",
+    exitDate: null,
+    exitReason: null,
   },
   {
     id: "2",
@@ -47,6 +49,8 @@ const rows = [
     managerId: "1",
     managerName: "Priya Nair",
     joinDate: "2027-01-04",
+    exitDate: null,
+    exitReason: null,
   },
 ];
 
@@ -72,7 +76,9 @@ describe("GET /people/export", () => {
   });
 
   // The screen shows "Joined" since 006 Story 11 (T099), so the file has it too (ER-2), as YYYY-MM-DD.
-  it("gives HR the screen's six columns and rows, escaped", async () => {
+  // An Exited person shows "Left on <date> · <why>" on the screen (006 Story 11 check 36), so the
+  // file has "Left on" (YYYY-MM-DD) and "Why", empty for everyone else. Never the note.
+  it("gives HR the screen's columns and rows, escaped", async () => {
     allow("employee.list", "employee.create");
     const res = await GET(new Request("http://x/people/export"));
     expect(res.status).toBe(200);
@@ -82,11 +88,27 @@ describe("GET /people/export", () => {
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
     const text = (await res.text()).replace(/^﻿/, "");
     expect(text.split("\r\n")).toEqual([
-      "Name,Job title,Department,Manager,Joined,Status",
-      `"'=Evil, Name","Head of ""Ops""",Ops,No manager,2019-04-01,Active`,
-      "Sara Lee,Engineer,Engineering,Priya Nair,2027-01-04,Onboarding",
+      "Name,Job title,Department,Manager,Joined,Status,Left on,Why",
+      `"'=Evil, Name","Head of ""Ops""",Ops,No manager,2019-04-01,Active,,`,
+      "Sara Lee,Engineer,Engineering,Priya Nair,2027-01-04,Onboarding,,",
       "",
     ]);
+  });
+
+  it("gives an Exited person's last working day and why, in the screen's words, and no note", async () => {
+    allow("employee.list", "employee.create");
+    mocks.listDirectory.mockResolvedValue({
+      rows: [
+        { ...rows[0], id: "3", fullName: "Rahul Verma", status: "exited", exitDate: "2026-12-04", exitReason: "contract_ended", exitNote: "Private" },
+        { ...rows[0], id: "4", fullName: "Old Leaver", status: "exited", exitDate: "2025-06-30", exitReason: null },
+      ],
+      total: 2,
+    });
+    const text = (await (await GET(new Request("http://x/people/export?status=exited"))).text()).replace(/^\uFEFF/, "");
+    const lines = text.split("\r\n");
+    expect(lines[1]).toBe(`Rahul Verma,"Head of ""Ops""",Ops,No manager,2019-04-01,Exited,2026-12-04,Contract ended`);
+    expect(lines[2]).toBe(`Old Leaver,"Head of ""Ops""",Ops,No manager,2019-04-01,Exited,2025-06-30,`);
+    expect(text).not.toContain("Private");
   });
 
   it("applies the same search and filters as the screen", async () => {
@@ -101,6 +123,8 @@ describe("GET /people/export", () => {
         isFiltered: true,
       },
       { offset: 0, limit: 5000, isExport: true },
+      // HR's grant, so the rows carry why an Exited person left (006 Story 11 check 36).
+      grant,
     );
   });
 });
@@ -136,6 +160,8 @@ describe("GET /people/export: every match, in one read", () => {
     expect(mocks.listDirectory).toHaveBeenCalledTimes(1);
     expect(mocks.listDirectory.mock.calls[0][0]).toBe(grant);
     expect(mocks.listDirectory.mock.calls[0][2]).toEqual({ offset: 0, limit: 5000, isExport: true });
+    // HR's grant goes beside the list's, so the rows carry why (006 Story 11 check 36).
+    expect(mocks.listDirectory.mock.calls[0][3]).toBe(grant);
   });
 
   it("stops at 5000 rows, however many match", async () => {
