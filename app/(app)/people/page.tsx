@@ -84,9 +84,10 @@ export default async function PeoplePage({
             q={query.q}
             departmentId={query.departmentId}
             status={query.status}
-            isFiltered={query.isFiltered}
+            // The empty answer has its own "Clear search and filters", so the toolbar one steps aside (it keeps its room).
+            isFiltered={query.isFiltered && rows.length > 0}
           />
-          <DirectoryTable rows={rows} searched={query.q} hasDepartmentFilter={query.departmentId !== null} today={companyToday()} />
+          <DirectoryTable rows={rows} searched={query.q} today={companyToday()} />
           {total > 0 ? <DirectoryPager page={window.page} pageSize={window.pageSize} totalItems={total} /> : null}
         </VStack>
       ) : (

@@ -24,7 +24,8 @@ export function DirectoryPager({ page, pageSize, totalItems }: { page: number; p
   };
 
   return (
-    <HStack hAlign="end">
+    // The "1–10 of N" text has a fixed-width slot, so the page-size select never moves when it changes.
+    <HStack hAlign="end" className="[&_.astryx-pagination-list_.astryx-text]:inline-block [&_.astryx-pagination-list_.astryx-text]:min-w-[112px] [&_.astryx-pagination-list_.astryx-text]:text-end">
       <Pagination
         page={page}
         pageSize={pageSize}

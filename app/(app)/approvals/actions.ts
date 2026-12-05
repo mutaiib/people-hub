@@ -41,51 +41,14 @@ function refused(values: DecisionState["values"], result: LeaveRefusal): Decisio
 }
 
 /**
- * A manager or HR approves one request in one click. The form's only field is an optional `from`
- * (approvals or approvals_all), so Approve lands back on the list it was pressed on.
+ * Approve one request, from the short confirm that Approve opens (006 Story 11 check 38; LV-5 red
+ * line of 5 Dec 2026, "Approve opens a short confirm with an optional note"), on Approvals, Home or
+ * a person's leave page. The page binds `requestId`; the form posts `comment` (the note: blank is no
+ * note) and `from`, the page to go back to, read by backTo(). The guard is asked first; then
+ * approveLeave runs with that grant, in its own transaction with its log row. A refusal (the guard,
+ * not enough days, a note too long) comes back as form state for the dialog.
  */
-export async function approveLeaveAction(requestId: string, _previous: DecisionState, formData: FormData): Promise<DecisionState> {
-  const target = await leaveRequestTarget(typeof requestId === "string" ? requestId : "");
-  if (!target) return { values: {}, fieldErrors: {}, formError: "not_found" };
-  const gate = await authorize("leave.approve", target);
-  if (!gate.ok) return { values: {}, fieldErrors: {}, formError: "no_access" };
-
-  // No id goes in: approveLeave acts on the request in the grant.
-  const result = await approveLeave(gate.grant, new Date().toISOString());
-  if (!result.ok) return refused({}, result);
-
-  // redirect() works by throwing, so it stays outside any try block. The request goes in the address
-  // so the notice can name the dates and offer Undo; the page asks the guard before it reads it.
-  revalidatePath("/", "layout");
-  const from = readFrom(formData) === "approvals_all" ? "approvals_all" : "approvals";
-  redirect(withNonce(backTo(from, null, `notice=approved&request=${target.requestId}`)));
-}
-
-/**
- * Approve from a person's leave page (006 Story 10 check 5; LV-5). The same guard and change as on
- * Approvals; it lands back on the person's leave, with the same notice and Undo.
- */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the two form arguments, see above
-export async function approveFromPersonLeaveAction(requestId: string, _previous: DecisionState, _formData: FormData): Promise<DecisionState> {
-  const target = await leaveRequestTarget(typeof requestId === "string" ? requestId : "");
-  if (!target) return { values: {}, fieldErrors: {}, formError: "not_found" };
-  const gate = await authorize("leave.approve", target);
-  if (!gate.ok) return { values: {}, fieldErrors: {}, formError: "no_access" };
-
-  const result = await approveLeave(gate.grant, new Date().toISOString());
-  if (!result.ok) return refused({}, result);
-
-  revalidatePath("/", "layout");
-  redirect(`/people/${target.employeeId}/leave?notice=approved&request=${target.requestId}`);
-}
-
-/**
- * Approve with an optional note (006 Story 10 check 14; LV-5 red line of 5 Dec 2026), in a dialog
- * over the page it opened on (Story 11 check 18, T134). The page binds `requestId`; the form posts
- * `comment` (the note; blank is no note) and `from`, the page to go back to, read by backTo(). A
- * refusal comes back as form state for the dialog. Approve without a note stays one click on the lists.
- */
-export async function approveWithNoteAction(
+export async function approveLeaveAction(
   requestId: string,
   _previous: DecisionState,
   formData: FormData,
@@ -96,12 +59,16 @@ export async function approveWithNoteAction(
   const gate = await authorize("leave.approve", target);
   if (!gate.ok) return { values, fieldErrors: {}, formError: "no_access" };
 
-  // No id goes in: approveLeave acts on the request in the grant. The note is saved with it.
-  const result = await approveLeave(gate.grant, new Date().toISOString(), { note: values.comment });
+  // No id goes in: approveLeave acts on the request in the grant. A note goes in only when one was
+  // typed; the rule trims it and checks its length.
+  const now = new Date().toISOString();
+  const result = values.comment?.trim() ? await approveLeave(gate.grant, now, { note: values.comment }) : await approveLeave(gate.grant, now);
   if (!result.ok) return refused(values, result);
 
+  // redirect() works by throwing, so it stays outside any try block. The request goes in the address
+  // so the notice can name the dates and offer Undo; the page asks the guard before it reads it. The
+  // nonce makes each landing new, so the dialog closes and the message shows.
   revalidatePath("/", "layout");
-  // A dialog's save: the nonce makes each landing new, so the dialog closes and the message shows.
   redirect(withNonce(backTo(readFrom(formData), target.employeeId, `notice=approved&request=${target.requestId}`)));
 }
 

@@ -4,9 +4,6 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { formatDateLine, greeting } from "@/components/ui/format";
 import { ApprovalsPart } from "@/app/(app)/_home/approvals-part";
 import { approvalNotice } from "@/app/(app)/approvals/approval-notice";
-import { FiguresPart } from "@/app/(app)/_home/figures-part";
-import { PartBoundary } from "@/components/home/part-boundary";
-import { ChangesPart } from "@/app/(app)/_home/changes-part";
 import { MyLeavePart } from "@/app/(app)/_home/my-leave-part";
 import { WelcomePart } from "@/app/(app)/_home/welcome-part";
 import { loadMyChecklistProgress } from "@/app/(app)/_home/reads";
@@ -48,15 +45,14 @@ export default async function HomePage({
   const user = gate.user;
 
   // Every check below is independent, so they run together rather than one after another.
-  const [approvals, tasks, target, offWeek, company, changes, addGate] =
+  const [approvals, tasks, target, offWeek, company, addGate] =
     await Promise.all([
       authorize("leave.list_pending", { kind: "none" }),
       authorize("onboarding.list_my_tasks", { kind: "none" }),
       employeeTarget(user.id),
       authorize("leave.list_off_week", { kind: "none" }),
       authorize("home.view_company", { kind: "none" }),
-      authorize("home.view_changes", { kind: "none" }),
-      authorize("employee.create", { kind: "none" }),
+            authorize("employee.create", { kind: "none" }),
     ]);
   const [leave, applyGate, onboarding] = await Promise.all([
     target ? authorize("leave.view", target) : null,
@@ -82,6 +78,10 @@ export default async function HomePage({
   // The one main action. HR adds an employee; an approver approves on each row; a new hire opens
   // the first task; everyone else applies for leave. Each button only shows: its page asks the guard.
   const firstTask = myTasks?.[0];
+  const firstHref = firstTask ? (firstTask.own && taskHref(firstTask)) || `/onboarding/${firstTask.employeeId}` : undefined;
+  // A new hire's Welcome names the next task with its button, so My tasks leaves that task out (check 38).
+  const welcomeTask = progress?.nextTitle && firstTask?.title === progress.nextTitle ? firstTask : undefined;
+  const listedTasks = welcomeTask ? (myTasks ?? []).filter((task) => task.taskId !== welcomeTask.taskId) : (myTasks ?? []);
   let action: React.ReactNode = null;
   if (addGate.ok) {
     action = (
@@ -96,7 +96,7 @@ export default async function HomePage({
         />
       </HStack>
     );
-  } else if (!approvals.ok && firstTask) {
+  } else if (!approvals.ok && firstTask && !welcomeTask) {
     action = (
       <Button
         label={MY_TASKS_TEXT.openTask}
@@ -124,11 +124,14 @@ export default async function HomePage({
   const notice = approval ?? <Notice text={leaveNotice} tone="success" />;
   const { headings } = HOME_TEXT;
 
-  const myLeave = leave?.ok ? (
-    <Part heading={headings.myLeave} isSelfFramed className="order-4 lg:order-none">
-      <MyLeavePart grant={leave.grant} today={today} />
-    </Part>
-  ) : null;
+  // Managers and HR have Who's off beside it, so My leave is one card in the right column. Everyone
+  // else gets two cards, the days left on the left and the month on the right, so no column is empty.
+  const leaveCard = (part: "both" | "days" | "calendar", order: string) =>
+    leave?.ok ? (
+      <Part heading={part === "days" ? headings.daysLeft : part === "calendar" ? headings.leaveMonth : headings.myLeave} isSelfFramed className={`${order} lg:order-none`}>
+        <MyLeavePart grant={leave.grant} today={today} params={searchQuery} part={part} />
+      </Part>
+    ) : null;
 
   return (
     <Page
@@ -137,18 +140,6 @@ export default async function HomePage({
       notice={notice}
       action={action}
     >
-      {company.ok ? (
-        <PartBoundary>
-          <FiguresPart
-              today={today}
-              grants={{
-                approvals: approvals.ok ? approvals.grant : null,
-                onboarding: onboarding?.ok ? onboarding.grant : null,
-                offWeek: offWeek.ok ? offWeek.grant : null,
-              }}
-            />
-        </PartBoundary>
-      ) : null}
       {/*
         Two columns from desktop width. On a phone the columns dissolve (\`contents\`) and each card's
         order puts what needs me first: approvals and tasks, then My leave, then Who's off, then the
@@ -163,21 +154,21 @@ export default async function HomePage({
           ) : null}
           {progress ? (
             <Part heading={headings.welcome} isSelfFramed className="order-2 lg:order-none">
-              <WelcomePart firstName={firstName(user.fullName)} progress={progress} />
+              <WelcomePart firstName={firstName(user.fullName)} progress={progress} nextHref={welcomeTask ? firstHref : undefined} />
             </Part>
           ) : null}
           {tasks.ok ? (
             <Part heading={headings.myTasks} isSelfFramed className="order-3 lg:order-none">
-              <MyTasksPart tasks={myTasks ?? []} selected={typeof searchQuery.tasks === "string" ? searchQuery.tasks : undefined} />
+              <MyTasksPart tasks={listedTasks} selected={typeof searchQuery.tasks === "string" ? searchQuery.tasks : undefined} />
             </Part>
           ) : null}
-          {/* Who's off needs the wide column for its month; My leave then sits on the right. */}
+          {/* Who's off, then My leave on the right for those who see both. */}
           {offWeek.ok ? (
             <Part heading={headings.whosOff} isSelfFramed mayHide id="whos-off" className="order-5 lg:order-none">
-              <WhosOffPart grant={offWeek.grant} today={today} params={searchQuery} />
+              <WhosOffPart grant={offWeek.grant} today={today} />
             </Part>
           ) : null}
-          {offWeek.ok ? null : myLeave}
+          {offWeek.ok ? null : leaveCard("days", "order-4")}
         </div>
         <div className="contents lg:flex lg:flex-col lg:gap-4">
           {onboarding?.ok ? (
@@ -185,12 +176,7 @@ export default async function HomePage({
               <OnboardingPart grant={onboarding.grant} today={today} />
             </Part>
           ) : null}
-          {offWeek.ok ? myLeave : null}
-          {changes.ok ? (
-            <Part heading={headings.changes} isSelfFramed mayHide className="order-6 lg:order-none">
-              <ChangesPart grant={changes.grant} />
-            </Part>
-          ) : null}
+          {offWeek.ok ? leaveCard("both", "order-4") : leaveCard("calendar", "order-5")}
         </div>
       </div>
     </Page>

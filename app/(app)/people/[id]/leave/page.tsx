@@ -2,11 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
 import { VStack } from "@astryxdesign/core/VStack";
-import { approveFromPersonLeaveAction } from "@/app/(app)/approvals/actions";
 import { approvalNotice } from "@/app/(app)/approvals/approval-notice";
 import { ApproveButton } from "@/components/leave/approve-button";
+import { requestDays } from "@/components/leave/calendar-days";
 import { calendarMonth, calendarNav } from "@/components/ui/calendar-nav";
-import { readView } from "@/components/ui/view-switch";
+import { LeaveCalendar } from "@/components/ui/leave-calendar";
 import { CancelDialog, EndDialog, RejectDialog, type RequestFacts } from "@/components/leave/request-dialogs";
 import { isInProgress } from "@/components/leave/request-table";
 import {
@@ -70,7 +70,6 @@ export default async function PersonLeavePage({
 
   const query = await searchParams;
   const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
-  const view = readView(query.view);
   // The balances read the year asked for; the calendar shows the month in the address (Story 11 check 33).
   const month = calendarMonth(query.month, today);
   const { thisYear, nextYear, year } = parseYear(query.year, today);
@@ -106,11 +105,7 @@ export default async function PersonLeavePage({
     if (request.status === "pending" && (await authorize("leave.approve", requestTarget)).ok) {
       actions.set(
         request.id,
-        <ApproveButton
-          action={approveFromPersonLeaveAction.bind(null, requestTarget.requestId)}
-          request={facts}
-          noteFrom="person"
-        >
+        <ApproveButton request={facts} from="person">
           <RejectDialog request={facts} from="person" />
         </ApproveButton>,
       );
@@ -146,16 +141,15 @@ export default async function PersonLeavePage({
       person={person}
       from={from}
       active="leave"
-      showTabs
       notice={notice}
       action={recordGate.ok ? <Button label={PERSON_LEAVE_TEXT.recordButton} href={withFrom(`${profileHref}/leave/record`, from)} variant="primary" /> : undefined}
     >
       <VStack gap={8}>
         <BalancesSection cards={cards} year={year} thisYear={thisYear} nextYear={nextYear} />
         <RequestsView
-          view={view}
-          month={month}
-          nav={calendarNav(`${profileHref}/leave`, query, month, today)}
+          path={`${profileHref}/leave`}
+          query={query}
+          calendar={<LeaveCalendar month={month} days={requestDays(requests, month)} today={today} nav={calendarNav(`${profileHref}/leave`, query, month, today)} />}
           requests={requests}
           today={today}
           waitingFor={{ approverName }}

@@ -38,7 +38,6 @@ export function PageLoading({ shape }: { shape: Shape }) {
             ))}
           </div>
         ) : null}
-        {shape === "home" ? <FiguresLoading /> : null}
         {shape === "home" ? (
           <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[2fr_1fr]">
             <VStack gap={4}>
@@ -73,16 +72,6 @@ export function FormLoading() {
   );
 }
 
-/** Home's row of four figure cards while they load: the same size, so nothing jumps. */
-export function FiguresLoading() {
-  return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {[0, 1, 2, 3].map((i) => (
-        <Skeleton key={i} height={100} index={i} />
-      ))}
-    </div>
-  );
-}
 
 /** What a page shows when it fails to load. `retry` is the function the error page is given. */
 export function PageError({

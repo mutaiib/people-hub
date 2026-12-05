@@ -7,10 +7,10 @@ import { DataList } from "@/components/ui/data-list";
 import { DateText } from "@/components/ui/date-text";
 import { SectionCard } from "@/components/ui/section-card";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import { DoneBar } from "@/components/onboarding/done-bar";
 import { EmptyList } from "@/components/ui/states";
 import { formatShortDate } from "@/components/ui/format";
-import { CHECKLIST_TEXT, ownerLabel } from "@/components/onboarding/text";
+import { CHECKLIST_TEXT, doneOfText, ownerLabel } from "@/components/onboarding/text";
 import { todayInZone } from "@/lib/domain/dates";
 import type { Progress } from "@/lib/domain/onboarding";
 import type { OnboardingOwner } from "@/lib/types";
@@ -108,13 +108,12 @@ export function Checklist<T extends Task>({
   return (
     <VStack gap={4}>
       <HStack gap={3} vAlign="center" wrap="wrap">
-        <VStack aria-hidden="true" width={256} maxWidth="100%">
-          <ProgressBar label={`${progress.percent ?? 0}%`} isLabelHidden value={progress.percent ?? 0} variant="accent" />
+        <VStack width={256} maxWidth="100%">
+          <DoneBar done={progress.done} total={progress.total} />
         </VStack>
         <Text weight="semibold" hasTabularNumbers>
-          {progress.done}/{progress.total}
+          {doneOfText(progress.done, progress.total)}
         </Text>
-        {progress.overdue > 0 ? <StatusBadge kind="task" status="overdue" /> : null}
       </HStack>
       {todo.length > 0 ? group(todo, CHECKLIST_TEXT.toDo, "to do", false) : null}
       {done.length > 0 ? group(done, CHECKLIST_TEXT.doneBadge, "done", true) : null}

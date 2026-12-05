@@ -54,6 +54,12 @@ describe("describeEntry", () => {
     expect(result.sentence).toBe(sentence);
   });
 
+  it("says someone's own leave without a possessive", () => {
+    const names: LogNames = { ...NAMES, requests: { [REQUEST]: { employeeId: PRIYA, startDate: "2026-12-21", endDate: "2026-12-23", halfDay: false } } };
+    const result = describeEntry(entry({ action: "leave.apply", entityType: "leave_request", entityId: REQUEST }), names, "UTC");
+    expect(result.sentence).toBe("Priya Nair applied for leave on Mon 21 \u2013 Wed 23 Dec");
+  });
+
   it("says half day for a half day", () => {
     const names: LogNames = { ...NAMES, requests: { [REQUEST]: { employeeId: SARA, startDate: "2026-12-07", endDate: "2026-12-07", halfDay: true } } };
     const result = describeEntry(entry({ action: "leave.approve", entityType: "leave_request", entityId: REQUEST }), names, "UTC");
@@ -165,7 +171,7 @@ describe("describeEntry", () => {
       ["Full name", "Sara Khan"],
       ["Department", "Sales"],
       ["Manager", "Arjun Mehta"],
-      ["Role", "Employee"],
+      ["Access", "Employee"],
       ["Status", "Onboarding"],
       ["Join date", "Wed 9 Dec"],
       ["Checklist tasks", "8"],

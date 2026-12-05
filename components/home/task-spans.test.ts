@@ -4,29 +4,22 @@ import { pickSpan, spanOf, splitTasks } from "./task-spans";
 const today = "2026-12-07"; // a Monday
 
 describe("splitTasks", () => {
-  it("puts every task in one span, so the counts add up", () => {
-    const days = ["2026-12-01", "2026-12-07", "2026-12-13", "2026-12-14", "2026-12-20", "2026-12-21", "2027-01-07", "2027-01-08", "2027-03-01"];
+  it("puts a late task in This week and leaves out tasks after next week", () => {
+    const days = ["2026-12-01", "2026-12-07", "2026-12-13", "2026-12-14", "2026-12-20", "2026-12-21"];
     const groups = splitTasks(days.map((dueDate) => ({ dueDate })), today);
-    const sum = Object.values(groups).reduce((n, rows) => n + rows.length, 0);
-    expect(sum).toBe(days.length);
-    expect(groups.overdue).toHaveLength(1);
-    expect(groups.week).toHaveLength(2);
+    expect(groups.week.map((t) => t.dueDate)).toEqual(["2026-12-01", "2026-12-07", "2026-12-13"]);
     expect(groups.next).toHaveLength(2);
-    expect(groups.month.length + groups.later.length).toBe(4);
   });
 
-  it("puts a task due after next month in Later", () => {
-    expect(spanOf("2027-02-01", today)).toBe("later");
-    expect(spanOf("2027-01-07", today)).toBe("month");
+  it("names the view of one date", () => {
+    expect(spanOf("2026-11-01", today)).toBe("week");
+    expect(spanOf("2026-12-20", today)).toBe("next");
+    expect(spanOf("2027-02-01", today)).toBeNull();
   });
 });
 
 describe("pickSpan", () => {
-  const groups = { overdue: [], week: [], next: [1], month: [], later: [1] };
-  it("opens on the first span with tasks", () => expect(pickSpan(groups, undefined)).toBe("next"));
-  it("keeps the span in the address when it has tasks", () => expect(pickSpan(groups, "later")).toBe("later"));
-  it("ignores an empty or unknown span", () => {
-    expect(pickSpan(groups, "week")).toBe("next");
-    expect(pickSpan(groups, "nope")).toBe("next");
-  });
+  it("opens on This week", () => expect(pickSpan(undefined)).toBe("week"));
+  it("keeps Next week from the address", () => expect(pickSpan("next")).toBe("next"));
+  it("ignores an unknown view", () => expect(pickSpan("later")).toBe("week"));
 });

@@ -48,6 +48,8 @@ export function HolidayForm({
         <FormActions
           submitLabel={mode === "add" ? HOLIDAY_FORM_TEXT.addSubmit : HOLIDAY_FORM_TEXT.editSubmit}
           pendingLabel={PENDING_TEXT.save}
+          cancelLabel={HOLIDAY_FORM_TEXT.cancel}
+          closesDialog
           problems={problems}
           answer={answer}
         />

@@ -60,7 +60,6 @@ export const ACTIONS = [
   "leave.list_off_week",
   "leave.view_off_week",
   "home.view_company",
-  "home.view_changes",
   "assistant.ask",
   "assistant.read_policy",
   "assistant.read_holidays",

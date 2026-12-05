@@ -86,7 +86,7 @@ export const DIRECTORY_TEXT = {
   statusLabel: "Status",
   /** The status filter's first choice: Onboarding and Active people, no status in the address. */
   statusCurrent: "Current",
-  clearSearch: "Clear search",
+  clearSearchAndFilters: "Clear search and filters",
   clearFilters: "Clear filters",
   filtersButton: "Filters",
   filtersDone: "Done",
@@ -124,7 +124,7 @@ export const PROFILE_TEXT = {
   historyButton: "History",
   jobDetails: "Details",
   workEmail: "Work email",
-  role: "Role",
+  role: "Access",
   // An Exited person (006 Story 11 check 36): "Left on" Fri 4 Dec · Resigned, and HR's note.
   leftOn: "Left on",
   exitNote: "Exit note (only HR sees it)",
@@ -264,13 +264,13 @@ const MESSAGES: Record<MessageKey, (names: MessageNames) => string> = {
   email_taken: () => "Someone already has this work email",
   job_title_required: () => "Enter a job title",
   job_title_too_long: () => "Job title must be 120 characters or fewer",
-  department_required: () => "Choose the department this person works in",
-  manager_required: () => 'Choose who they report to, or "No manager" if nobody',
+  department_required: () => "Choose a department",
+  manager_required: () => 'Choose a manager, or "No manager"',
   manager_self: () => "A person can't be their own manager",
   manager_loop: ({ first = "", last = "" }) =>
     `This would create a reporting loop: ${first} already reports up to ${last}`,
   manager_not_allowed: () => "Choose someone who has not exited",
-  role_required: () => "Choose what this person can do: Employee, Manager or HR Admin",
+  role_required: () => "Choose a role",
   role_has_reports: hasReports,
   join_date_required: () => "Enter a join date",
   join_date_invalid: () => "Enter a real date",
@@ -310,7 +310,8 @@ export const MY_TEAM_TEXT = {
   columns: { name: "Name", jobTitle: "Job title", today: "Status", nextLeave: "Next leave" },
   offNow: "Off now",
   /** Marks a next leave that still waits for a decision (Story 11 check 4). */
-  waiting: "(waiting)",
+  waiting: "waiting",
+  halfDay: "half day",
   sectionTitle: "Team",
   /** No approved leave ahead (006 Story 10 check 1). */
   noNextLeave: "None planned",

@@ -102,6 +102,11 @@ export const MY_LEAVE_TEXT = {
   title: "My leave",
   applyButton: "Apply for leave",
   noRequests: "No requests yet",
+  /** The Calendar tab: whose leave it shows (managers and HR). */
+  calendarWhoLabel: "Calendar shows",
+  calendarMine: "Mine",
+  calendarTeam: "Team",
+  nobodyThisMonth: "Nobody is off this month.",
   loadError: "We can't load your leave.",
 };
 
@@ -110,16 +115,6 @@ export const REQUEST_GROUP_TEXT = {
   waiting: { heading: "Waiting", empty: "Nothing waiting for a decision." },
   coming: { heading: "Coming", empty: "No leave coming up." },
   past: { heading: "Past", empty: "No past leave." },
-  /** The Past group folds away when it has more rows than this. */
-  pastFoldsAbove: 3,
-  showPast: (n: number) => `Show past (${n})`,
-};
-
-/** The Requests part of My leave and a person's leave: a title, List | Calendar, and the groups. */
-export const REQUESTS_TEXT = {
-  heading: "Requests",
-  listView: "List",
-  none: "No requests yet.",
 };
 
 /** The year switch on My leave and a person's leave. */
@@ -165,15 +160,21 @@ export const APPLY_TEXT = {
    */
   leftAfter: (typeName: string, left: number, year: number, first?: string) =>
     `${first ? `${first} will` : "You'll"} have ${formatDays(left)} of ${typeName} left in ${year}.`,
-  /** Warnings before Send. The server still makes the final check. */
-  shortWarning: (typeName: string, available: number, year: number, needed: number, first?: string) =>
-    `${first ? `${first} has` : "You have"} ${formatDays(available)} left of ${typeName} leave in ${year}. This asks for ${formatDays(needed)}.`,
-  overlapWarning: (start: string, end: string, first?: string) =>
-    `${first ? `${first} already has` : "You already have"} leave on ${formatRequestDates(start, end, false)}. Choose other dates.`,
   submit: "Send request",
   /** Beside Send while it is off (006 Story 11 checks 9 and 17). */
-  blockedOverlap: "Send is off: these dates overlap leave you already have.",
-  blockedShort: "Send is off: you don't have enough days left.",
+  blockedOverlap: (start: string, end: string, first?: string) =>
+    `Send is off. ${first ? `${first} already has` : "You already have"} leave on ${formatRequestDates(start, end, false)}. Choose other dates.`,
+  blockedShort: (typeName: string, available: number, year: number, needed: number, first?: string) =>
+    `Send is off. ${first ? `${first} has` : "You have"} ${formatDays(available)} left of ${typeName} leave in ${year}. This asks for ${formatDays(needed)}.`,
+  /** The one-line preview under the dates. The full words are in its tooltip. */
+  previewLine: (days: number, parts: { year: number; count: number }[] | null, skipped: { date: string; name: string }[]) =>
+    [
+      days === 0 ? "No working days" : days === 1 ? "1 working day" : `${formatNumber(days)} working days`,
+      parts ? "sent as 2 requests" : null,
+      skipped.length > 0 ? `skips: ${skipped.map(({ name }) => name).join(", ")}` : null,
+    ]
+      .filter(Boolean)
+      .join(" · "),
   /** A day on the calendar that already holds the person's leave. */
   bookedMark: "your leave",
   cancel: COMMON_TEXT.cancel,
@@ -205,16 +206,13 @@ export const END_TEXT = {
   submit: "End leave",
 };
 
-/** The "Approve with note" dialog: approve with an optional note (006 Story 10 check 14; LV-5). */
-export const APPROVE_NOTE_TEXT = {
-  link: "Approve with note",
-  linkLabel: (fullName: string) => `Approve ${fullName}'s request with a note`,
-  /** The spoken name of the arrow beside Approve. */
-  moreLabel: (fullName: string) => `More approve options for ${fullName}`,
-  title: (first: string) => `Approve ${first}'s request`,
+/** The Approve confirm: the request and an optional note (006 Story 11 check 38; LV-5). */
+export const APPROVE_TEXT = {
+  title: (first: string) => `Approve ${first}'s request?`,
+  /** The form marks it optional: "Note for Sara (optional)". */
   note: (first: string) => `Note for ${first}`,
   noteHelp: (first: string) => `Optional. ${first} will see it on My leave.`,
-  submit: "Approve request",
+  submit: "Approve",
   cancel: "Cancel",
 };
 
@@ -226,16 +224,16 @@ export const APPROVALS_TEXT = {
   columns: {
     employee: "Employee",
     manager: "Manager",
+    /** Also the Activity log's field names. */
     leaveType: "Leave type",
-    dates: "Dates",
     days: "Days",
-    available: "Days left after",
-    reason: "Reason",
+    request: "Request",
   },
-  /** Under a row's meter (006 Story 11 check 2): "16 days left after". */
-  leftAfter: (left: number) => `${VOCAB.daysLeft(left)} after`,
-  /** For a screen reader: the meter says what is left after this request. */
-  leftAfterMeter: (typeName: string) => `${typeName} after this request`,
+  /** Home's row still says "16 days left after"; check 38 removes it there too (the Home builder). */
+  /** One request in one line (006 Story 11 check 38): "Annual · Mon 14 – Tue 15 Dec · 2 days". */
+  requestLine: (typeName: string, dates: string, days: number) => `${typeName} · ${dates} · ${formatDays(days)}`,
+  /** Only when approving would leave the person below zero (check 38). */
+  notEnough: (short: number) => `Not enough days: ${formatDays(short)} short`,
   approve: "Approve",
   reject: "Reject",
   /** The spoken name of the arrow beside the Home card title. */
@@ -286,12 +284,13 @@ export const SELECTED_NOTICE_TEXT: SelectedNoticeText = {
   noneChosen: "Tick the requests you want to approve.",
 };
 
-/** The batch button and the tick boxes of Approvals. */
+/** The tick column and its header, and the batch button in the action column's header (check 38). */
 export const SELECT_TEXT = {
-  approveSelected: "Approve selected",
+  approveSelected: (n: number) => `Approve selected (${n})`,
+  /** Why the batch button is off, for a screen reader. */
+  offReason: "Tick one or more requests first.",
+  selectAll: "Select all waiting requests",
   tickLabel: (fullName: string) => `Tick ${fullName}'s request`,
-  /** Beside the batch button: how many are ticked. */
-  ticked: (n: number) => (n === 0 ? "None ticked" : `${n} ticked`),
 };
 
 /** "Also off then" under an approval row (006 Story 10 check 4). */
@@ -306,13 +305,12 @@ export function alsoOffText(people: { fullName: string; startDate: string; endDa
 export const REJECT_TEXT = {
   cancel: "Cancel",
   title: (first: string) => `Reject ${first}'s request?`,
-  summary: (typeName: string, dates: string, days: number) => `${typeName}, ${dates}, ${formatDays(days)}`,
   reason: (reason: string | null) => `Reason: ${reason ?? LABELS.noReason}`,
   comment: (first: string) => `Comment for ${first}`,
   commentHelp: (first: string) => `${first} will see this`,
   /** One line that says what happens next. */
   next: (first: string) => `The days go back to ${first}. ${first} sees your comment.`,
-  submit: "Reject request",
+  submit: "Reject",
 };
 
 /** /people/[id]/leave */
@@ -340,7 +338,7 @@ export const RECORD_TEXT = {
 
 /** The one addition to /people/[id]. */
 export const PROFILE_LINK_TEXT = {
-  viewLeave: "View leave",
+  viewLeave: "Leave ↗",
 };
 
 /** What a message needs besides its key: the rules' own `details` (contracts/changes.md §1). */

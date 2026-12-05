@@ -7,8 +7,6 @@ import { formatDateWithWeekday } from "@/components/ui/format";
 
 /** /leave-settings */
 export const SETTINGS_TEXT = {
-  /** The default view's name beside Calendar (Story 11 check 33). */
-  listView: "List",
   title: "Leave settings",
   undo: "Undo",
   typesHeading: "Leave types",
@@ -23,12 +21,13 @@ export const SETTINGS_TEXT = {
   typesCaption: "Leave types",
   noTypes: "There are no leave types yet.",
   typesNote: "Days per year is what a person gets when they have no days set for that year. Someone who joins during the year gets it for the months left, rounded down to a half day.",
-  holidaysHeading: (year: number) => `Holidays in ${year}`,
   addHolidayButton: "Add holiday",
-  holidayColumns: { date: "Date", name: "Name", note: "Note" },
+  holidayColumns: { date: "Date", name: "Name" },
   remove: "Remove",
   holidaysCaption: (year: number) => `Holidays in ${year}`,
-  noHolidays: (year: number) => `There are no holidays in ${year} yet.`,
+  noHolidays: "There are no holidays yet.",
+  noComingHolidays: (year: number) => `No holidays left in ${year}.`,
+  pastHolidays: (n: number) => `Past holidays (${n})`,
   loadError: "We can't load the leave settings.",
 };
 
@@ -89,6 +88,7 @@ export const HOLIDAY_FORM_TEXT = {
   editNote: "Leave requests across this date are counted again with the new list.",
   addSubmit: "Add holiday",
   editSubmit: COMMON_TEXT.saveChanges,
+  cancel: COMMON_TEXT.cancel,
 };
 
 /** The remove holiday dialog */

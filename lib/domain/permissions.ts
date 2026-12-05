@@ -124,14 +124,9 @@ export function can(user: PermissionUser, action: Action, target: Target): boole
       if (user.role === "hr_admin") return true;
       return user.role === "manager" && isDirectReport(user, target);
 
-    // The two HR parts of Home: headcount and onboarding in progress.
+    // HR's part of Home: onboarding in progress.
     case "home.view_company":
       return target.kind === "none" && user.role === "hr_admin";
-
-    // "What's changed" on every Home (006 Story 9 check 3; DA-1, line of 5 Dec 2026). Every role.
-    // Which lines it holds is decided per line by whatChanged in lib/domain/whats-changed.ts.
-    case "home.view_changes":
-      return target.kind === "none";
 
     // HR assistant (005, contracts/permissions.md "New actions"): ask, and read the leave policy and
     // the holiday list for the asker. Every role; none of the three opens anything about a person.

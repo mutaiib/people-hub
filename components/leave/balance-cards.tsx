@@ -31,7 +31,9 @@ export function BalanceCards({ cards }: { cards: Balance[] }) {
                   {card.name}
                 </Text>
                 {/* How the number is worked out (006 Story 9 check 6, LV-1). */}
-                <InfoTip label={BALANCE_TEXT.whyLabel} content={givenText(card.given)} />
+                <span className="ph-tap-24">
+                  <InfoTip label={BALANCE_TEXT.whyLabel} content={givenText(card.given)} />
+                </span>
               </HStack>
               <HStack gap={1} vAlign="end">
                 <Text as="span" size="2xl" weight="semibold" hasTabularNumbers>
@@ -47,6 +49,7 @@ export function BalanceCards({ cards }: { cards: Balance[] }) {
               {card.allocated !== null && card.allocated > 0 ? (
                 <LeaveMeter name={card.name} allocated={card.allocated} used={card.used} pending={card.pending} />
               ) : null}
+              <div className="ph-tap-btn">
               <Collapsible
                 defaultIsOpen={false}
                 trigger={<Text type="supporting">{BALANCE_TEXT.bookedHeading}</Text>}
@@ -66,6 +69,7 @@ export function BalanceCards({ cards }: { cards: Balance[] }) {
                   </VStack>
                 )}
               </Collapsible>
+              </div>
             </VStack>
           </Card>
         );

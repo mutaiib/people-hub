@@ -6,6 +6,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import type { RemoveHolidayState } from "@/app/(app)/leave-settings/actions";
 import { REMOVE_HOLIDAY_TEXT } from "@/components/leave/settings-text";
 import { messageText, PENDING_TEXT } from "@/components/leave/text";
+import { rememberScroll } from "@/components/leave/keep-scroll";
 import { FormActions } from "@/components/ui/form";
 
 type Props = {
@@ -18,7 +19,7 @@ type Props = {
 export function RemoveHolidayForm({ action, holidayDate }: Props) {
   const [state, formAction] = useActionState(action, {});
   return (
-    <form action={formAction}>
+    <form action={formAction} onSubmit={rememberScroll}>
       <VStack gap={4}>
         <Text as="p">{REMOVE_HOLIDAY_TEXT.text(holidayDate)}</Text>
         <FormActions
@@ -26,7 +27,6 @@ export function RemoveHolidayForm({ action, holidayDate }: Props) {
           pendingLabel={PENDING_TEXT.remove}
           cancelLabel={REMOVE_HOLIDAY_TEXT.cancel}
           closesDialog
-          variant="destructive"
           problems={state.formError ? [messageText(state.formError)] : []}
           answer={state}
         />

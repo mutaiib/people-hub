@@ -12,7 +12,8 @@ import {
   ChatMessageList,
 } from "@astryxdesign/core/Chat";
 import { HStack } from "@astryxdesign/core/HStack";
-import { Link } from "@astryxdesign/core/Link";
+import { Icon } from "@astryxdesign/core/Icon";
+import { ArrowUpRight } from "lucide-react";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useRef, useState } from "react";
@@ -66,6 +67,7 @@ export function AskPanel({
   // The question being answered: shown as the asker's bubble straight away.
   const [asked, setAsked] = useState<string | null>(null);
   const box = useRef<ChatComposerInputHandle>(null);
+  const lastSent = useRef("");
 
   async function send(text: string = question) {
     if (isWaiting) return;
@@ -79,6 +81,9 @@ export function AskPanel({
     setBoxError(null);
     setIsWaiting(true);
     setAsked(checked.question);
+    // The question moves into the list; the box starts empty. "Try again" and a refused question put it back.
+    lastSent.current = checked.question;
+    setQuestion("");
     const result = await replyInTime(ask, checked.question);
     setIsWaiting(false);
     setAsked(null);
@@ -88,10 +93,7 @@ export function AskPanel({
         ...entries,
         { question: checked.question, ...entry },
       ]);
-    const startAgain = () => {
-      setQuestion("");
-      box.current?.focus();
-    };
+    const startAgain = () => box.current?.focus();
 
     switch (result.status) {
       case "answer":
@@ -108,8 +110,10 @@ export function AskPanel({
         break;
       case "limited":
         add({ reply: result.text });
+        startAgain();
         break;
       case "invalid":
+        setQuestion(checked.question);
         setBoxError(result.text);
         box.current?.focus();
         break;
@@ -123,12 +127,11 @@ export function AskPanel({
   /** "Try again" leaves the page with the alert, so focus goes to the box first. */
   function sendAgain() {
     box.current?.focus();
-    void send();
+    void send(lastSent.current);
   }
 
   /** A tapped suggestion is sent at once. */
   function pickExample(example: string) {
-    setQuestion(example);
     void send(example);
   }
 
@@ -209,29 +212,27 @@ export function AskPanel({
                 sender="assistant"
                 name={ASSISTANT_TEXT.heading}
                 metadata={
-                  entry.sourceLine || (entry.next && entry.next.length > 0) ? (
-                    <HStack gap={3} wrap="wrap" vAlign="center">
-                      {entry.sourceLine ? (
-                        <Text type="supporting">{entry.sourceLine}</Text>
-                      ) : null}
-                      {/* Links the server chose from the kind of reply, never part of its text. */}
-                      {entry.next && entry.next.length > 0 ? (
-                        <nav aria-label={NEXT_STEPS_LABEL}>
-                          <HStack gap={3} wrap="wrap">
-                            {entry.next.map((step) => (
-                              <Link
-                                key={step}
-                                href={NEXT_STEP_LINKS[step].href}
-                                isStandalone
-                              >
-                                {NEXT_STEP_LINKS[step].label}
-                              </Link>
-                            ))}
-                          </HStack>
-                        </nav>
-                      ) : null}
-                    </HStack>
-                  ) : undefined
+                  <VStack gap={2} className="min-h-16">
+                    {entry.sourceLine ? <Text type="supporting">{entry.sourceLine}</Text> : null}
+                    {/* Links the server chose from the kind of reply, never part of its text. */}
+                    {entry.next && entry.next.length > 0 ? (
+                      <nav aria-label={NEXT_STEPS_LABEL}>
+                        <HStack gap={2} wrap="wrap">
+                          {entry.next.map((step) => (
+                            <Button
+                              key={step}
+                              variant="secondary"
+                              href={NEXT_STEP_LINKS[step].href}
+                              label={NEXT_STEP_LINKS[step].open}
+                              endContent={<Icon icon={ArrowUpRight} size="md" />}
+                            >
+                              {NEXT_STEP_LINKS[step].label}
+                            </Button>
+                          ))}
+                        </HStack>
+                      </nav>
+                    ) : null}
+                  </VStack>
                 }
               >
                 <ChatMessageBubble>
@@ -247,7 +248,7 @@ export function AskPanel({
               </ChatMessage>
             ) : null}
             {isWaiting ? (
-              <ChatMessage key="waiting" sender="assistant" name={ASSISTANT_TEXT.heading}>
+              <ChatMessage key="waiting" sender="assistant" name={ASSISTANT_TEXT.heading} metadata={<div className="min-h-16" aria-hidden="true" />}>
                 <ChatMessageBubble>
                   <span role="status" className="inline-flex items-center gap-2">
                     <span aria-hidden className="inline-flex gap-1">

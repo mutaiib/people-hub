@@ -240,6 +240,17 @@ describe("screens use the shared parts", () => {
     expect(offenders.map((file) => file.name)).toEqual([]);
   });
 
+  // 006 critique, check 15: a field's error sits in a line kept under every field, so Send never moves.
+  it("every form field keeps a line for its error, and the date and info buttons are 24 px", () => {
+    const css = readFileSync(join(root, "app/globals.css"), "utf8");
+    expect(css).toMatch(/form \.astryx-field \{[^}]*padding-bottom: 1\.5rem/);
+    expect(css).toMatch(/form \.astryx-field:has\([^)]*\) \{ padding-bottom: 0; \}/);
+    expect(css).toMatch(/\[data-variant="attached"\]\[data-type\][^{]*\{[^}]*min-height: 1\.5rem/);
+    expect(css).toMatch(/button\[aria-label="Open calendar"\] \{[^}]*min-height: 1\.5rem/);
+    const dateField = readFileSync(join(root, "components/ui/date-field.tsx"), "utf8");
+    expect(dateField).toContain("button.title = hint");
+  });
+
   it("NOT_YET names only files that exist", () => {
     for (const list of [NOT_YET, SWITCH_NOT_YET, SMALL_TEXT_NOT_YET]) {
       expect(list.filter((name) => !existsSync(join(root, name)))).toEqual([]);

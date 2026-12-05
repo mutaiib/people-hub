@@ -26,7 +26,6 @@ describe("DirectoryTable", () => {
           { ...base, id: "c", fullName: "Sara Khan", status: "active", exitDate: null, exitReason: null },
         ],
         searched: null,
-        hasDepartmentFilter: false,
         today: "2026-12-05",
       }),
     );
@@ -40,10 +39,16 @@ describe("DirectoryTable", () => {
       createElement(DirectoryTable, {
         rows: [{ ...base, id: "c", fullName: "Sara Khan", status: "active", exitDate: null, exitReason: null }],
         searched: null,
-        hasDepartmentFilter: false,
         today: "2026-12-05",
       }),
     );
     expect(html).not.toContain("Left on");
+  });
+
+  it("offers one way out when nothing matches", () => {
+    const html = renderToStaticMarkup(createElement(DirectoryTable, { rows: [], searched: "zz", today: "2026-12-05" }));
+    expect(html).toContain("Clear search and filters");
+    expect(html).not.toContain("Clear filters");
+    expect(html).not.toContain(">Clear search<");
   });
 });
