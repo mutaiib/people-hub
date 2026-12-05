@@ -4,6 +4,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Timestamp } from "@astryxdesign/core/Timestamp";
 import { DataList } from "@/components/ui/data-list";
+import { LogPager } from "@/components/activity/log-pager";
 import { LogDetails } from "@/components/activity/log-details";
 import { PersonAvatar } from "@/components/ui/person";
 import { SectionCard } from "@/components/ui/section-card";
@@ -62,19 +63,7 @@ export function LogTable({ entries, page, hasOlder, filters }: Props) {
         </SectionCard>
       )}
       {page > 1 || hasOlder ? (
-        <HStack gap={4} vAlign="center">
-          {page > 1 ? (
-            <TextLink href={pageHref(filters, page - 1)}>
-              {ACTIVITY_TEXT.newer}
-            </TextLink>
-          ) : null}
-          <Text>{ACTIVITY_TEXT.page(page)}</Text>
-          {hasOlder ? (
-            <TextLink href={pageHref(filters, page + 1)}>
-              {ACTIVITY_TEXT.older}
-            </TextLink>
-          ) : null}
-        </HStack>
+        <LogPager page={page} hasOlder={hasOlder} newerHref={pageHref(filters, page - 1)} olderHref={pageHref(filters, page + 1)} />
       ) : null}
     </VStack>
   );

@@ -39,7 +39,7 @@ const FIELD_LABELS: Record<string, string> = {
   job_title: "Job title",
   department_id: "Department",
   manager_id: "Manager",
-  role: "Role",
+  role: "Access",
   status: "Status",
   employee_status: "Status",
   join_date: "Join date",

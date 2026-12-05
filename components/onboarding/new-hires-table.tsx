@@ -44,11 +44,11 @@ export function NewHiresTable({ rows, showManager, emptyText }: Props) {
       inCard
       caption={ONBOARDING_TEXT.caption}
       columns={[
-        { key: "name", label: columns.newHire, isMain: true },
-        { key: "join", label: columns.startDate },
-        ...(showManager ? [{ key: "manager", label: columns.manager }] : []),
-        { key: "progress", label: columns.progress },
-        { key: "status", label: columns.overdue },
+        { key: "name", label: columns.newHire, isMain: true, width: "23%" },
+        { key: "join", label: columns.startDate, width: "15%" },
+        ...(showManager ? [{ key: "manager", label: columns.manager, width: "17%" }] : []),
+        { key: "progress", label: columns.progress, width: "23%" },
+        { key: "status", label: columns.overdue, width: "22%" },
       ]}
       rows={rows}
       rowKey={(row) => row.employeeId}
@@ -70,10 +70,10 @@ export function NewHiresTable({ rows, showManager, emptyText }: Props) {
               <Text type="supporting">{ONBOARDING_TEXT.noTasks}</Text>
             ) : (
               <HStack gap={2} vAlign="center">
-                <VStack aria-hidden="true" width={128}>
+                <VStack aria-hidden="true" width={96}>
                   <ProgressBar label={`${row.progress.percent}%`} isLabelHidden value={row.progress.percent} variant="accent" />
                 </VStack>
-                <Text type="supporting" hasTabularNumbers>
+                <Text type="supporting" hasTabularNumbers className="whitespace-nowrap">
                   {doneOfText(row.progress.done, row.progress.total)}
                 </Text>
               </HStack>

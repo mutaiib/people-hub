@@ -79,10 +79,10 @@ export const unavailableText =
 export const noAccessText = "You don't have access to this";
 
 /** The links under a reply, outside its text (006 Story 10 check 12). */
-export const NEXT_STEP_LINKS: Record<NextStep, { label: string; href: string }> = {
-  apply: { label: "Apply for leave", href: "/my-leave/apply" },
-  my_leave: { label: "My leave", href: "/my-leave" },
-  approvals: { label: "Approvals", href: "/approvals" },
+export const NEXT_STEP_LINKS: Record<NextStep, { label: string; open: string; href: string }> = {
+  apply: { label: "Apply for leave", open: "Open Apply for leave", href: "/my-leave/apply" },
+  my_leave: { label: "My leave", open: "Open My leave", href: "/my-leave" },
+  approvals: { label: "Approvals", open: "Open Approvals", href: "/approvals" },
 };
 
 /** Names the group of links for a screen reader. */

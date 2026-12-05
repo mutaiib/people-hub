@@ -8,7 +8,14 @@ import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
 
 /** `align: "end"` for numbers and counts: right-aligned, header and values alike. */
-type Column = { key: string; label: string; isMain?: boolean; align?: "start" | "end" };
+type Column = {
+  key: string;
+  label: string;
+  isMain?: boolean;
+  align?: "start" | "end";
+  /** A share of the table, e.g. "22%". When any column has one, the table keeps these widths whatever the rows hold, so nothing shifts sideways. */
+  width?: string;
+};
 
 type Props<Row> = {
   /** Names the list for a screen reader. */
@@ -32,17 +39,18 @@ type Props<Row> = {
  */
 export function DataList<Row>({ caption, columns, rows, rowKey, renderCell, rowAction, actionLabel = "Actions", inCard = false }: Props<Row>) {
   const main = columns.find((column) => column.isMain) ?? columns[0];
+  const hasWidths = columns.some((column) => column.width);
   const others = columns.filter((column) => column !== main);
 
   const list = (
     <>
-      <div className="hidden md:block">
+      <div className={hasWidths ? "hidden md:block [&_table]:table-fixed" : "hidden md:block"}>
         <Table hasHover density="balanced">
           <VisuallyHidden as="caption">{caption}</VisuallyHidden>
           <TableHeader>
             <TableRow>
               {columns.map((column) => (
-                <TableHeaderCell key={column.key}>{column.align === "end" ? <HStack justify="end">{column.label}</HStack> : column.label}</TableHeaderCell>
+                <TableHeaderCell key={column.key} style={column.width ? { width: column.width } : undefined}>{column.align === "end" ? <HStack justify="end">{column.label}</HStack> : column.label}</TableHeaderCell>
               ))}
               {rowAction ? (
                 <TableHeaderCell>

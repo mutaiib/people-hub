@@ -86,7 +86,7 @@ export const DIRECTORY_TEXT = {
   statusLabel: "Status",
   /** The status filter's first choice: Onboarding and Active people, no status in the address. */
   statusCurrent: "Current",
-  clearSearch: "Clear search",
+  clearSearchAndFilters: "Clear search and filters",
   clearFilters: "Clear filters",
   filtersButton: "Filters",
   filtersDone: "Done",
@@ -124,7 +124,7 @@ export const PROFILE_TEXT = {
   historyButton: "History",
   jobDetails: "Details",
   workEmail: "Work email",
-  role: "Role",
+  role: "Access",
   // An Exited person (006 Story 11 check 36): "Left on" Fri 4 Dec · Resigned, and HR's note.
   leftOn: "Left on",
   exitNote: "Exit note (only HR sees it)",

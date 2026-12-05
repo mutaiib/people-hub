@@ -147,7 +147,8 @@ function sentenceText(row: LogRow, names: LogNames, timeZone: string, who: strin
     case "employee.edit_own_contact":
       return `${who} changed their contact details`;
     case "leave.apply":
-      return `${who} applied for ${ownerLeave}`;
+      // Their own leave reads "Aditi Kumar applied for leave on Mon 21 \u2013 Wed 23 Dec", not "\u2026for Aditi Kumar's leave".
+      return leave && leave.owner === who ? `${who} applied for ${leave.what}` : `${who} applied for ${ownerLeave}`;
     case "leave.approve":
       return `${who} approved ${ownerLeave}`;
     case "leave.reject":
