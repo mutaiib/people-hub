@@ -5,8 +5,8 @@ describe("messageText", () => {
   it("has text for every message key", () => {
     // The 23 rows of the "Messages" table in contracts/routes.md, the 5 of 006 Story 10
     // (move all reports before an exit; new hire or already working here), and the 6 of the exit
-    // form (006 Story 11 check 36).
-    expect(MESSAGE_KEYS).toHaveLength(34);
+    // form (006 Story 11 check 36), and the Undo after Move all (006 Story 12 check 14).
+    expect(MESSAGE_KEYS).toHaveLength(35);
 
     for (const key of MESSAGE_KEYS) {
       expect(messageText(key, { first: "Sara", last: "Arjun Rao", count: 2 }), key).not.toBe("");
