@@ -1625,6 +1625,27 @@ html[data-motion="off"] *::after {
   scroll-behavior: auto !important;
 }
 
+/* The confirms and sheets on a phone too. Astryx fades and scales them with the Web Animations API
+   (its touch motion), which `animation: none` cannot reach, and under reduced motion it swaps in its
+   own 200 ms cross-fade. An !important value outranks any running animation, so they show whole at
+   once; the zero timings make the touch motion open and close them at once with animations off. */
+html[data-motion="off"] :is(dialog.astryx-alert-dialog, dialog:has(.ph-action-dialog)) {
+  --duration-medium-max: 0ms;
+  --duration-exit: 0ms;
+}
+html[data-motion="off"] :is(dialog.astryx-alert-dialog, dialog:has(.ph-action-dialog)),
+html[data-motion="off"] :is(dialog.astryx-alert-dialog, dialog:has(.ph-action-dialog))::backdrop {
+  opacity: 1 !important;
+  scale: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(dialog.astryx-alert-dialog, dialog:has(.ph-action-dialog)),
+  :is(dialog.astryx-alert-dialog, dialog:has(.ph-action-dialog))::backdrop {
+    opacity: 1 !important;
+    scale: none !important;
+  }
+}
+
 /* The HR assistant item joins the menu when Biscuit is turned off (Story 12 check 4): it fades in,
    in place, so nothing else in the menu moves. */
 @keyframes ph-nav-arrive { from { opacity: 0; } to { opacity: 1; } }
