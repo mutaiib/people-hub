@@ -83,7 +83,7 @@ export function CalendarShell({ aside, nav, month, children }: { title?: string;
     <div className="@container flex flex-col gap-3">
       {/* One line always, so a longer count never pushes Today onto another line; the count shortens first. */}
       <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1">
+        <div className="flex min-w-0 items-center gap-1 max-md:-ml-3.5">
           <IconButton
             label={CALENDAR_TEXT.previousMonth}
             tooltip={CALENDAR_TEXT.previousMonth}

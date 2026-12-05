@@ -516,3 +516,30 @@ form .astryx-field [data-variant="detached"][data-type] {
     to { opacity: 0.85; clip-path: inset(0 0 0 0); }
   }
 }
+
+/* Phone cards (check 39): tighter cards and request rows on a phone; 1440 is unchanged. */
+@media (max-width: 767px) {
+  /* A card's text sits 12 px in from its edge (11 px padding and the 1 px border). */
+  .astryx-card { padding: 11px !important; }
+  /* Card titles one step smaller. */
+  .astryx-card h2 { font-size: 1.0625rem; line-height: 1.5rem; }
+  /* Request rows: a 32 px avatar, top-aligned with the name. */
+  .ph-request-row .astryx-avatar,
+  .ph-stacked-list .astryx-avatar { width: 2rem !important; height: 2rem !important; font-size: 0.75rem; }
+  .ph-request-row .ph-avatar { align-self: start; }
+  /* Approve and Reject: one compact row under the details, starting at the text's left edge.
+     The buttons are 36 px tall; an invisible layer keeps each tap area at 44 px. */
+  .ph-row-action .astryx-stack { justify-content: flex-start !important; }
+  /* Leave rings: three even columns from the card's left edge to its right, so no ring wraps alone. */
+  .ph-ring-row > .astryx-stack { display: grid !important; grid-template-columns: repeat(3, auto); justify-content: space-between; column-gap: 0.5rem; }
+  .ph-row-action .astryx-button { min-height: 2.25rem !important; height: 2.25rem; position: relative; }
+  .ph-row-action .astryx-button::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 2.75rem;
+    transform: translateY(-50%);
+  }
+}
