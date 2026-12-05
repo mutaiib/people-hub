@@ -46,6 +46,20 @@ export function TeamList({ rows }: { rows: TeamRow[] }) {
         ]}
         rows={rows}
         rowKey={(row) => row.id}
+        // On a phone: name (with "Off now"), then "Job title · Next leave Mon 14 Dec · waiting"; the
+        // Onboarding badge at the right. Today's status shows only when they are off (Story 12 check 11).
+        phone={{
+          line: (row) =>
+            [
+              row.jobTitle,
+              row.nextLeave
+                ? `${columns.nextLeave} ${[formatShortDate(row.nextLeave.startDate, companyToday()), row.nextLeave.halfDay ? MY_TEAM_TEXT.halfDay : null, row.nextLeave.waiting ? MY_TEAM_TEXT.waiting : null].filter(Boolean).join(" · ")}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          end: (row) => (row.status === "onboarding" ? <StatusBadge kind="employee" status="onboarding" /> : null),
+        }}
         renderCell={(row, key) => {
           switch (key) {
             case "name":

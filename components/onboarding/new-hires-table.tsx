@@ -53,6 +53,30 @@ export function NewHiresTable({ rows, showManager, emptyText }: Props) {
       ]}
       rows={rows}
       rowKey={(row) => row.employeeId}
+      // On a phone: name and Overdue at the right, then progress and start date on one line, and who
+      // it waits on only when a task is overdue. The manager is on the checklist (Story 12 check 11).
+      phone={{
+        end: (row) => (row.progress.overdue > 0 ? <StatusBadge kind="task" status="overdue" /> : null),
+        line: (row) => (
+          <VStack gap={1}>
+            <HStack gap={2} vAlign="center" wrap="wrap">
+              {row.progress.percent === null ? (
+                <Text type="supporting">{`${ONBOARDING_TEXT.noTasks} · ${VOCAB.joined(row.joinDate, today)} ${formatShortDate(row.joinDate, today)}`}</Text>
+              ) : (
+                <>
+                  <VStack aria-hidden="true" width={64} className="ph-navy-bar">
+                    <ProgressBar label={`${row.progress.percent}%`} isLabelHidden value={row.progress.percent} variant="accent" />
+                  </VStack>
+                  <Text type="supporting" hasTabularNumbers className="whitespace-nowrap">
+                    {`${doneOfText(row.progress.done, row.progress.total)} · ${VOCAB.joined(row.joinDate, today)} ${formatShortDate(row.joinDate, today)}`}
+                  </Text>
+                </>
+              )}
+            </HStack>
+            <WaitingCell row={row} />
+          </VStack>
+        ),
+      }}
       renderCell={(row, key) => {
         switch (key) {
           case "name":

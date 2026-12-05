@@ -39,6 +39,18 @@ type Props<Row> = {
    * by those widths alone, so a row leaving or a different list never moves a column.
    */
   actionWidth?: string;
+  /**
+   * A compact phone row (Story 12 check 11): under the title, one quiet `line` in place of the label
+   * and value lines, and an `end` (a badge, or a small button) at the right of the title. The whole
+   * row then opens the title's link; what the row leaves out is on that page. Leave it out and a
+   * phone row lists every column with its label.
+   */
+  phone?: {
+    line?: (row: Row) => React.ReactNode;
+    end?: (row: Row) => React.ReactNode;
+    /** The row's action on a phone, in place of `rowAction` (null for none, when `end` holds it). */
+    action?: ((row: Row) => React.ReactNode) | null;
+  };
 };
 
 /** The tick column's width, when a list has one. */
@@ -49,7 +61,7 @@ const LEAD_WIDTH = "3rem";
  * others are label and value, the action comes last, left under the text. Nothing scrolls sideways
  * on a phone, and a phone list has no tick boxes or batch button.
  */
-export function DataList<Row>({ caption, columns, rows, rowKey, renderCell, rowAction, actionLabel = "Actions", inCard = false, lead, actionHeader, actionWidth }: Props<Row>) {
+export function DataList<Row>({ caption, columns, rows, rowKey, renderCell, rowAction, actionLabel = "Actions", inCard = false, lead, actionHeader, actionWidth, phone }: Props<Row>) {
   const main = columns.find((column) => column.isMain) ?? columns[0];
   const others = columns.filter((column) => column !== main);
   const isFixed = actionWidth !== undefined || columns.some((column) => column.width !== undefined);
@@ -95,19 +107,34 @@ export function DataList<Row>({ caption, columns, rows, rowKey, renderCell, rowA
           {rows.map((row, index) => (
             <VStack as="li" key={rowKey(row)} gap={0}>
               {index > 0 ? <Divider /> : null}
-              <VStack gap={1} paddingBlockStart={index > 0 ? 3 : 0}>
-                <Text as="div" weight="semibold">
-                  {renderCell(row, main.key)}
-                </Text>
-                <MetadataList>
-                  {others.map((column) => (
-                    <MetadataListItem key={column.key} label={column.label}>
-                      {renderCell(row, column.key)}
-                    </MetadataListItem>
-                  ))}
-                </MetadataList>
-                {rowAction ? <div className="ph-row-action pt-1">{rowAction(row)}</div> : null}
-              </VStack>
+              {phone ? (
+                <div className={`ph-phone-row ${index > 0 ? "pt-3" : ""}`}>
+                  <div className="ph-phone-row-top">
+                    <Text as="div" weight="semibold" className="ph-phone-row-title">
+                      {renderCell(row, main.key)}
+                    </Text>
+                    {phone.end ? <div className="ph-phone-row-end">{phone.end(row)}</div> : null}
+                  </div>
+                  {phone.line ? <div className="ph-phone-row-line">{phone.line(row)}</div> : null}
+                  {(phone.action === undefined ? rowAction : phone.action) ? (
+                    <div className="ph-row-action pt-2">{(phone.action ?? rowAction)?.(row)}</div>
+                  ) : null}
+                </div>
+              ) : (
+                <VStack gap={1} paddingBlockStart={index > 0 ? 3 : 0}>
+                  <Text as="div" weight="semibold">
+                    {renderCell(row, main.key)}
+                  </Text>
+                  <MetadataList>
+                    {others.map((column) => (
+                      <MetadataListItem key={column.key} label={column.label}>
+                        {renderCell(row, column.key)}
+                      </MetadataListItem>
+                    ))}
+                  </MetadataList>
+                  {rowAction ? <div className="ph-row-action pt-1">{rowAction(row)}</div> : null}
+                </VStack>
+              )}
             </VStack>
           ))}
         </VStack>

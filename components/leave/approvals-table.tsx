@@ -83,6 +83,16 @@ export function ApprovalsTable({
       columns={shown}
       rows={rows}
       rowKey={(row) => row.requestId}
+      // On a phone: the person, then the request, its reason and who else is off; the manager only
+      // in All waiting, where it says who should decide (Story 12 check 11).
+      phone={{
+        line: (row) => (
+          <VStack gap={1}>
+            <RequestCell row={row} today={today} />
+            {showManager && from === "approvals_all" ? <Text type="supporting">{`${columns.manager}: ${row.managerName ?? LABELS.noManager}`}</Text> : null}
+          </VStack>
+        ),
+      }}
       actionLabel={LABELS.actions}
       actionWidth="15rem"
       lead={selectable ? { header: <SelectAll />, cell: (row) => <TickBox requestId={row.requestId} fullName={row.fullName} /> } : undefined}
