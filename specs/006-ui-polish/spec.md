@@ -397,7 +397,8 @@ earlier the same day.
    bottom with Cancel and the main button side by side, and More lists only the pages the tab bar
    lacks, plus My profile and Switch user. A tab, switch, filter or month arrow lower down a screen
    changes what is shown and leaves the screen where it is: it never jumps back to the top (owner,
-   5 Dec). Turning a list's page starts the next page from its top.
+   5 Dec). Turning a list's page starts the next page from its top, and moving to another page opens
+   it at its top.
 8. Given an approver ticks two or more requests and presses **Approve selected**, then a dialog
    lists each person, their dates and days, and asks "Approve N requests?" before anything is
    saved. After approving, the notice offers **Undo**, which undoes each one under the same rule as

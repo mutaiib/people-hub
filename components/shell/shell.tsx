@@ -4,6 +4,7 @@ import { Divider } from "@astryxdesign/core/Divider";
 import { SideNavHeading } from "@astryxdesign/core/SideNav";
 import { SideRail } from "@/components/shell/side-rail";
 import { VStack } from "@astryxdesign/core/VStack";
+import { ScrollReset } from "@/components/shell/scroll-reset";
 import { TopLoader } from "@/components/shell/top-loader";
 import { barSections } from "@/components/shell/bar-sections";
 import { BottomNav } from "@/components/shell/bottom-nav";
@@ -82,6 +83,7 @@ export function Shell({
       }
     >
       <TopLoader />
+      <ScrollReset />
       {children}
       <BottomNav sections={sections} role={role} />
       {hasPet ? <PetGate firstName={fullName.trim().split(/\s+/)[0] ?? ""} /> : null}
