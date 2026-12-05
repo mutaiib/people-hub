@@ -77,9 +77,8 @@ export const ALLOCATION_TEXT = {
   cancel: COMMON_TEXT.cancel,
 };
 
-/** /leave-settings/holidays/new and /leave-settings/holidays/[id]/edit */
+/** The add and edit holiday dialogs */
 export const HOLIDAY_FORM_TEXT = {
-  back: "Back to Leave settings",
   addTitle: "Add holiday",
   editTitle: (name: string) => `Edit ${name}`,
   date: "Date",
@@ -90,9 +89,8 @@ export const HOLIDAY_FORM_TEXT = {
   cancel: COMMON_TEXT.cancel,
 };
 
-/** /leave-settings/holidays/[id]/remove */
+/** The remove holiday dialog */
 export const REMOVE_HOLIDAY_TEXT = {
-  back: "Back to Leave settings",
   title: (name: string) => `Remove ${name}?`,
   text: (isoDate: string) =>
     `${formatDateWithWeekday(isoDate)} will count as a working day again. Leave requests across it will use one more day.`,

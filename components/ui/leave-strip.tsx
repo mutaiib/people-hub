@@ -31,7 +31,8 @@ type Props = {
 };
 
 const FILLED = "bg-[var(--color-accent)]";
-const OUTLINED = "border-2 border-[var(--color-accent)] bg-transparent";
+// Waiting is a dashed outline, so it differs from approved by its pattern as well as its fill.
+const OUTLINED = "border-2 border-dashed border-[var(--color-accent)] bg-transparent";
 
 function weekday(day: string): number {
   return new Date(`${day}T00:00:00Z`).getUTCDay();
@@ -124,8 +125,10 @@ function WeekDays({ from, today, rows, maxPerDay }: { from: string; today: strin
               {formatWeekday(day)}
             </Text>
             {off.slice(0, maxPerDay).map((row) => (
-              <span key={row.id} className={`rounded-full p-0.5 ${row.status === "approved" ? FILLED : OUTLINED}`}>
-                <PersonAvatar name={row.name ?? "?"} size="sm" />
+              <span key={row.id} className={`inline-flex rounded-full p-0.5 ${row.status === "approved" ? FILLED : OUTLINED}`}>
+                <span className="inline-flex rounded-full bg-white">
+                  <PersonAvatar name={row.name ?? "?"} size="sm" />
+                </span>
               </span>
             ))}
             {off.length > maxPerDay ? (
@@ -147,7 +150,7 @@ function ComingWeeks({ from, weeks, today, rows }: { from: string; weeks: number
         const first = addDays(from, w * 7);
         return (
           <div key={first} className="flex items-center gap-2">
-            <span className="w-14 shrink-0">
+            <span className="w-20 shrink-0 whitespace-nowrap">
               <Text type="supporting" hasTabularNumbers>
                 {formatShortRange(first, first, false, today).replace(/^\w+ /, "")}
               </Text>

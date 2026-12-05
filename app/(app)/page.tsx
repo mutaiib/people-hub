@@ -20,9 +20,10 @@ import { RequestsPart } from "@/app/(app)/_home/requests-part";
 import { taskHref } from "@/components/onboarding/text";
 import { Part } from "@/components/home/part";
 import { HOME_TEXT, MY_TASKS_TEXT, weekLine } from "@/components/home/text";
+import { MonthPart } from "@/app/(app)/_home/month-part";
 import { weekOf } from "@/lib/domain/home";
 import { DIRECTORY_TEXT } from "@/components/people/text";
-import { MY_LEAVE_TEXT } from "@/components/leave/text";
+import { MY_LEAVE_NOTICES, MY_LEAVE_TEXT } from "@/components/leave/text";
 import { NoAccess } from "@/components/no-access";
 import { Notice } from "@/components/ui/notice";
 import { Page } from "@/components/ui/page";
@@ -104,7 +105,7 @@ export default async function HomePage({
   } else if (!approvals.ok && firstTask) {
     action = (
       <Button
-        label={MY_TASKS_TEXT.openTask(firstTask.title)}
+        label={MY_TASKS_TEXT.openTask}
         href={(firstTask.own && taskHref(firstTask)) || `/onboarding/${firstTask.employeeId}`}
         variant="primary"
       />
@@ -120,9 +121,15 @@ export default async function HomePage({
   }
 
   // Approved (with its dates and Undo), or an undo's answer (006 Story 10 check 1).
-  const notice = (await approvalNotice(searchQuery, "home")) ?? (
-    <Notice tone="success" />
-  );
+  const leaveNotice =
+    searchQuery.notice === "cancelled"
+      ? MY_LEAVE_NOTICES.cancelled
+      : searchQuery.notice === "ended"
+        ? MY_LEAVE_NOTICES.ended
+        : undefined;
+  const notice =
+    (await approvalNotice(searchQuery, "home")) ??
+    (leaveNotice ? <Notice text={leaveNotice} tone="success" /> : <Notice tone="success" />);
   const { headings } = HOME_TEXT;
 
   const today = companyToday();
@@ -164,7 +171,7 @@ export default async function HomePage({
             <Part heading={headings.approvals} isSelfFramed mayHide>
               <ApprovalsPart
                 grant={approvals.grant}
-                emphasis={action ? "secondary" : "primary"}
+                emphasis="primary"
               />
             </Part>
           ) : null}
@@ -220,6 +227,17 @@ export default async function HomePage({
           {company.ok ? null : myLeave}
         </VStack>
       </div>
+      {/* The month at a glance, for managers and HR: whoever may see who is off. */}
+      {offWeek.ok ? (
+        <Part heading={headings.offMonth} isSelfFramed id="off-this-month">
+          <MonthPart
+            grant={offWeek.grant}
+            monthText={typeof searchQuery.month === "string" ? searchQuery.month : undefined}
+            today={todayIso}
+            params={searchQuery}
+          />
+        </Part>
+      ) : null}
     </Page>
   );
 }
