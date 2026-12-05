@@ -589,4 +589,4 @@ vitest, lint and the production build pass; `npm run eval:smoke` passes if any p
 - [x] T176 [US12] A notice from the address shows once and the address drops it; the view picked stays (check 30).
 - [x] T177 [US12] One pager with the total; one place for Leave settings' Add buttons; sample contact details; the contact task's form says both are needed (check 31). Wording (check 32).
 - [x] T178 [US12] Owner's pass: no scroll inside chat buttons, no empty line under filter rows, no hover grey on header rows, the role note written in like ink (check 33).
-- [ ] T179 [US12] Design polish of Home and sign-in at 1440 and 390 px: persona card, Continue button, one row of people and band inset on sign-in; balanced wrapping; greeting row alignment; wide Days left rings; Your requests status line; holiday dates in even numbers (check 34).
+- [x] T179 [US12] Design polish of Home and sign-in at 1440 and 390 px: persona card, Continue button, one row of people and band inset on sign-in; balanced wrapping; greeting row alignment; wide Days left rings; Your requests status line; holiday dates in even numbers (check 34).
