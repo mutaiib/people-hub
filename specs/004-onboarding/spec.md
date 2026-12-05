@@ -35,6 +35,12 @@ a red PRD line of 5 December 2026. Where the two differ, 006 holds.
 - **Undo:** a task marked done by mistake can be undone from the message that confirms it. A person
   it made Active goes back to Onboarding. Both are logged (Story 10, check 16). This changes
   FR-014, the edge case "Done is final" and the assumption "One click, no undo".
+- **Reopen (owner, 5 Dec 2026):** a done task can be reopened at any time while the checklist is
+  not finished (the person is still Onboarding), by the person who marked it done or by an HR
+  Admin. The contact-details task can't be reopened: saving the contact form does it. Each reopen
+  and its log entry are saved together. The message after it offers Undo, which puts the mark
+  back as it was (same person, same date) while the reopen is still the latest change to the
+  checklist (Story 12, check 14). This changes FR-014 again.
 - **HR's approvals on Home** show only requests from people with no manager and from HR's own
   team. HR can still open every waiting request (Story 8, check 6). This changes the fourth
   clarification, FR-022 and Story 3, scenario 16. "Off this week" still covers the whole company.
@@ -378,8 +384,8 @@ Arjun, then to today. Sign in as Arjun and confirm he can't open the log.
 - **FR-013**: Only an open task of a person whose status is Onboarding can be marked done. A task
   that is already done is refused with "This task is already done." A task of an Exited person
   is refused.
-- **FR-014**: A done task can't be reopened. There is no undo. (006 adds an undo: see "Changed
-  later, in 006".)
+- **FR-014**: A done task can't be reopened. There is no undo. (006 adds an undo and a reopen,
+  owner, 5 Dec 2026: see "Changed later, in 006".)
 - **FR-015**: When the last open task of a checklist is marked done, the person's status MUST
   change from Onboarding to Active in the same step. The task, the status and the log entry MUST
   succeed or fail together [OB-3; constitution, Principles IV and V].

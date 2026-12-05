@@ -2,6 +2,8 @@ import "server-only";
 import { grantedTaskId, type Grant } from "@/lib/auth/guard";
 import {
   decideCompleteTask,
+  decideReopenTask,
+  decideUndoReopen,
   decideUndoTask,
   type LatestChecklistChange,
   type TaskRefusal,
@@ -99,6 +101,7 @@ async function loadLatestChange(tx: WriteTx, employeeId: string): Promise<Latest
       action,
       entity_id as "entityId",
       actor_id as "actorId",
+      before,
       after
     from activity_log
     where entity_type = 'onboarding_task'
@@ -221,5 +224,72 @@ export async function undoTask(grant: Grant): Promise<UndoResult> {
       result: { ok: true, backToOnboarding: decision.returnsToOnboarding },
       log: decision.log,
     };
+  });
+}
+
+/** What reopenTask and undoReopen return. */
+export type ReopenResult = { ok: true } | TaskRefusal;
+
+/**
+ * Reopen a done task (006 Story 12 check 14; owner, 5 Dec 2026). The grant is an
+ * onboarding.reopen_task one; decideReopenTask lets the person who marked it, or an HR Admin, while
+ * the checklist is in progress. Under the people lock: one update of the task's done_by and
+ * done_at (only while it is still that mark) and one onboarding.reopen_task log row, together or
+ * not at all. A refusal writes nothing.
+ */
+export async function reopenTask(grant: Grant): Promise<ReopenResult> {
+  const taskId = grantedTaskId(grant, "onboarding.reopen_task");
+
+  return saveChange<ReopenResult>(grant, async (tx) => {
+    await lockPeople(tx);
+    const task = await loadTask(tx, taskId);
+    const hire = task === null ? null : await loadHire(tx, task.employeeId);
+
+    const decision = decideReopenTask(task, hire, { doerId: grant.user.id, doerIsHr: grant.user.role === "hr_admin" });
+    if (!decision.ok) return { outcome: "refused", result: decision };
+    if (task === null || task.doneBy === null) throw new Error("decideReopenTask accepted a task that is not done.");
+
+    await tx`
+      update onboarding_tasks
+      set
+        done_by = null,
+        done_at = null
+      where id = ${task.id} and done_by = ${task.doneBy}
+    `;
+    return { outcome: "saved", result: { ok: true }, log: decision.log };
+  });
+}
+
+/**
+ * Undo a reopen, from its notice (006 Story 12 check 14). The grant is an onboarding.reopen_task
+ * one; decideUndoReopen lets only the person who reopened it, while that reopen is the latest
+ * change to the checklist. Under the people lock: the mark goes back as it was (from the reopen's
+ * log row), with one onboarding.undo_reopen log row, together or not at all.
+ */
+export async function undoReopen(grant: Grant): Promise<ReopenResult> {
+  const taskId = grantedTaskId(grant, "onboarding.reopen_task");
+
+  return saveChange<ReopenResult>(grant, async (tx) => {
+    await lockPeople(tx);
+    const task = await loadTask(tx, taskId);
+    let hire: HireRow | null = null;
+    let latest: LatestChecklistChange | null = null;
+    if (task !== null) {
+      hire = await loadHire(tx, task.employeeId);
+      latest = await loadLatestChange(tx, task.employeeId);
+    }
+
+    const decision = decideUndoReopen(task, hire, latest, { doerId: grant.user.id });
+    if (!decision.ok) return { outcome: "refused", result: decision };
+    if (task === null) throw new Error("decideUndoReopen accepted a task that is not there.");
+
+    await tx`
+      update onboarding_tasks
+      set
+        done_by = ${decision.set.doneBy},
+        done_at = ${decision.set.doneAt}
+      where id = ${task.id} and done_by is null
+    `;
+    return { outcome: "saved", result: { ok: true }, log: decision.log };
   });
 }

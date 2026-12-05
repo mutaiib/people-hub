@@ -176,11 +176,16 @@ function sentenceText(row: LogRow, names: LogNames, timeZone: string, who: strin
     case "holiday.delete":
       return `${who} removed the holiday ${about}`;
     case "onboarding.complete_task":
-    case "onboarding.undo_task": {
+    case "onboarding.undo_task":
+    case "onboarding.reopen_task":
+    case "onboarding.undo_reopen": {
       const task = find(names.tasks, row.entityId);
       const owner = task && find(names.employees, task.employeeId);
-      const verb = row.action === "onboarding.undo_task" ? "undid" : "completed";
-      return task && owner ? `${who} ${verb} \u201c${task.title}\u201d for ${owner}` : `${who}: ${what}`;
+      if (!task || !owner) return `${who}: ${what}`;
+      const quoted = `\u201c${task.title}\u201d`;
+      if (row.action === "onboarding.undo_reopen") return `${who} marked ${quoted} done again for ${owner}`;
+      const verb = row.action === "onboarding.undo_task" ? "undid" : row.action === "onboarding.reopen_task" ? "reopened" : "completed";
+      return `${who} ${verb} ${quoted} for ${owner}`;
     }
     case "demo.reset":
       return `${who} reset the demo data`;

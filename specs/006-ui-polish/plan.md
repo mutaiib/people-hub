@@ -571,3 +571,4 @@ vitest, lint and the production build pass; `npm run eval:smoke` passes if any p
 - [x] T180 [US12] Holidays named on every month calendar (read for the month with the page's own grant); Home's month key; "3 days off · 2 waiting" count (checks 13, 14).
 - [x] T181 [US12] Next-step links shrink Biscuit's chat; My tasks side columns fixed width; My team "Starts <date>" (check 15).
 - [x] T164 [US12] Home's "Waiting for your approval" lists the soonest leave first; Approve and Reject name the person and dates (check 13). Approvals keeps 003 FR-016's order.
+- [x] T190 [Rule] [US12] Reopen a done task: `onboarding.reopen_task` (HR any task, else as complete_task), `decideReopenTask` and `decideUndoReopen`, each write with its log row in one transaction; a quiet Reopen on done tasks and a notice with Undo (check 14). Tests first.

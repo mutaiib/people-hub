@@ -54,6 +54,7 @@ export const ACTIONS = [
   "leave.list_pending",
   "leave.configure",
   "onboarding.complete_task",
+  "onboarding.reopen_task",
   "onboarding.list",
   "onboarding.view",
   "onboarding.list_my_tasks",

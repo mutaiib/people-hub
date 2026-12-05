@@ -33,13 +33,15 @@ describe("LOG_KINDS", () => {
       "holiday.delete",
       "onboarding.complete_task",
       "onboarding.undo_task",
+      "onboarding.reopen_task",
+      "onboarding.undo_reopen",
       "demo.reset",
     ]);
   });
 
   it("has no repeats", () => {
     expect(new Set(LOG_KINDS).size).toBe(LOG_KINDS.length);
-    expect(LOG_KINDS).toHaveLength(20);
+    expect(LOG_KINDS).toHaveLength(22);
   });
 });
 

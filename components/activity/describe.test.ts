@@ -75,6 +75,9 @@ describe("describeEntry", () => {
     ["leave_type.edit", "leave_type", ANNUAL, "Priya Nair edited the leave type Annual"],
     ["onboarding.complete_task", "onboarding_task", TASK, "Priya Nair completed \u201cRead the leave policy\u201d for Sara Khan"],
     ["onboarding.undo_task", "onboarding_task", TASK, "Priya Nair undid \u201cRead the leave policy\u201d for Sara Khan"],
+    // 006 Story 12 check 14 (owner, 5 Dec 2026).
+    ["onboarding.reopen_task", "onboarding_task", TASK, "Priya Nair reopened \u201cRead the leave policy\u201d for Sara Khan"],
+    ["onboarding.undo_reopen", "onboarding_task", TASK, "Priya Nair marked \u201cRead the leave policy\u201d done again for Sara Khan"],
     ["demo.reset", "demo_data", GONE, "Priya Nair reset the demo data"],
   ])("writes %s as one sentence about a record", (action, entityType, entityId, sentence) => {
     expect(describeRow({ action, entityType, entityId }).sentence).toBe(sentence);

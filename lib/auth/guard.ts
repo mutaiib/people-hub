@@ -255,6 +255,24 @@ export function filterCompletable<
 }
 
 /**
+ * The tasks this person may ask to reopen, in the order given: the "Reopen" buttons on done tasks
+ * (006 Story 12 check 14). onboarding.reopen_task decides each row. Pure.
+ */
+export function filterReopenable<
+  T extends { taskId: string; owner: OnboardingOwner; employeeId: string; managerId: string | null },
+>(user: CurrentUser, rows: T[]): T[] {
+  return rows.filter((row) =>
+    can(user, "onboarding.reopen_task", {
+      kind: "onboarding_task",
+      taskId: row.taskId,
+      owner: row.owner,
+      employeeId: row.employeeId,
+      managerId: row.managerId,
+    }),
+  );
+}
+
+/**
  * The people off this week whom this person may see, in the order given: "Off this week" on Home
  * (004 research.md section 3). leave.view_off_week decides each row. Pure: it reads nothing and
  * changes nothing.

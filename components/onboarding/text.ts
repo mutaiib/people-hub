@@ -162,6 +162,9 @@ export const CHECKLIST_TEXT = {
   /** In place of Mark as done on the new hire's own contact-details task (006 Story 10 check 15). */
   addContact: "Add your contact details",
   markDoneLabel: (title: string) => `Mark '${title}' as done`,
+  /** A done task's quiet button (006 Story 12 check 14). */
+  reopen: "Reopen",
+  reopenLabel: (title: string) => `Reopen '${title}'`,
   /** The highlight above the steps: the next task (check 39). */
   next: "Next",
   /** The Next card's button when the task is done somewhere else in the app. */
@@ -188,6 +191,9 @@ export const NOTICE_TEXT = {
   // Undo after Mark as done (006 Story 10 check 16).
   undone: () => "Task reopened.",
   undone_onboarding: (fullName: string) => `Task reopened. ${firstName(fullName)} is Onboarding again.`,
+  // Reopen a done task, and its Undo (006 Story 12 check 14).
+  reopened: (title: string) => `Reopened '${title}'.`,
+  reopen_undone: () => "Task marked done again.",
   undo: "Undo",
 };
 
@@ -203,6 +209,10 @@ const MESSAGES: Record<OnboardingMessageKey, (d: MessageDetails) => string> = {
   task_not_done: () => "This task is not done, so there is nothing to undo.",
   not_your_mark: () => "Only the person who marked this task done can undo it.",
   checklist_changed: () => "The checklist has changed since this task was marked done, so it can't be undone.",
+  task_open: () => "This task is already open.",
+  reopen_not_allowed: () => "Only the person who marked this task done, or HR, can reopen it.",
+  checklist_finished: () => "This checklist is finished, so its tasks can't be reopened.",
+  reopen_changed: () => "The checklist has changed since this task was reopened, so it can't be undone.",
 };
 
 /** The first name, or "This person" when the refusal carries no name. */

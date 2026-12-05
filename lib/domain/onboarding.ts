@@ -32,7 +32,12 @@ export type OnboardingMessageKey =
   | "contact_task"
   | "task_not_done"
   | "not_your_mark"
-  | "checklist_changed";
+  | "checklist_changed"
+  // Reopen and its Undo (006 Story 12 check 14; owner, 5 Dec 2026).
+  | "task_open"
+  | "reopen_not_allowed"
+  | "checklist_finished"
+  | "reopen_changed";
 
 /**
  * The template tasks the app treats in a special way, by a stable key. The template has no key
@@ -242,6 +247,8 @@ export type LatestChecklistChange = {
   action: string;
   entityId: string;
   actorId: string;
+  /** The row's before: read for an Undo of a reopen, which puts that mark back. */
+  before?: Record<string, unknown> | null;
   after: Record<string, unknown> | null;
 };
 
@@ -307,4 +314,118 @@ export function decideUndoTask(
     returnsToOnboarding,
     log: { action: "onboarding.undo_task", entityType: "onboarding_task", entityId: task.id, before, after },
   };
+}
+
+type TaskFacts = {
+  id: string;
+  employeeId: string;
+  owner: OnboardingOwner;
+  sortOrder: number;
+  doneBy: string | null;
+  doneAt: string | null;
+};
+type HireFacts = { id: string; fullName: string; status: EmployeeStatus };
+
+/**
+ * Reopen a done task (006 Story 12 check 14; owner, 5 Dec 2026), in order. The person who marked
+ * it, or an HR Admin, at any time until the checklist is finished (the person is still
+ * Onboarding). The task's who and when are cleared; the status never changes. The guard checked
+ * onboarding.reopen_task.
+ */
+export function decideReopenTask(
+  task: TaskFacts | null,
+  hire: HireFacts | null,
+  ctx: { doerId: string; doerIsHr: boolean },
+): TaskRefusal | { ok: true; log: LogEntry } {
+  // 1. Nothing to reopen.
+  if (task === null || hire === null) return { ok: false, formError: "task_not_found" };
+  // 2. Already open.
+  if (task.doneBy === null) return { ok: false, formError: "task_open" };
+  // 3. The contact-details task is done by saving the contact form.
+  if (templateTaskKey(task) === "contact_details") return { ok: false, formError: "contact_task" };
+  // 4. Only the person who marked it, or an HR Admin.
+  if (task.doneBy !== ctx.doerId && !ctx.doerIsHr) return { ok: false, formError: "reopen_not_allowed" };
+  // 5. The new hire has left.
+  if (hire.status === "exited") {
+    return { ok: false, formError: "hire_exited", details: { fullName: hire.fullName } };
+  }
+  // 6. A finished checklist stays finished.
+  if (hire.status !== "onboarding") return { ok: false, formError: "checklist_finished" };
+  // 7. The log entry.
+  return {
+    ok: true,
+    log: {
+      action: "onboarding.reopen_task",
+      entityType: "onboarding_task",
+      entityId: task.id,
+      before: { done_by: task.doneBy, done_at: task.doneAt },
+      after: { done_by: null, done_at: null },
+    },
+  };
+}
+
+/**
+ * Undo a reopen (006 Story 12 check 14), in order: only the person who reopened it, while that
+ * reopen is still the latest change to the checklist. The mark goes back as it was, the same
+ * person and moment, from the reopen's log row. `latest` is read under the people lock. A
+ * checklist being reopened has another open task, so this never finishes it.
+ */
+export function decideUndoReopen(
+  task: TaskFacts | null,
+  hire: HireFacts | null,
+  latest: LatestChecklistChange | null,
+  ctx: { doerId: string },
+): TaskRefusal | { ok: true; set: { doneBy: string; doneAt: string }; log: LogEntry } {
+  // 1. Nothing to undo.
+  if (task === null || hire === null) return { ok: false, formError: "task_not_found" };
+  // 2. Done again already.
+  if (task.doneBy !== null) return { ok: false, formError: "task_already_done" };
+  // 3. The new hire has left.
+  if (hire.status === "exited") {
+    return { ok: false, formError: "hire_exited", details: { fullName: hire.fullName } };
+  }
+  // 4. The reopen must still be the latest change, made by this person, and hold the mark.
+  const doneBy = latest?.before?.done_by;
+  const doneAt = latest?.before?.done_at;
+  if (
+    latest === null ||
+    latest.action !== "onboarding.reopen_task" ||
+    latest.entityId !== task.id ||
+    latest.actorId !== ctx.doerId ||
+    typeof doneBy !== "string" ||
+    typeof doneAt !== "string"
+  ) {
+    return { ok: false, formError: "reopen_changed" };
+  }
+  // 5. Only on a checklist in progress.
+  if (hire.status !== "onboarding") {
+    return { ok: false, formError: "hire_not_onboarding", details: { fullName: hire.fullName } };
+  }
+  // 6. The log entry.
+  return {
+    ok: true,
+    set: { doneBy, doneAt },
+    log: {
+      action: "onboarding.undo_reopen",
+      entityType: "onboarding_task",
+      entityId: task.id,
+      before: { done_by: null, done_at: null },
+      after: { done_by: doneBy, done_at: doneAt },
+    },
+  };
+}
+
+/**
+ * Whether a done task shows "Reopen" to this viewer (006 Story 12 check 14): exactly the cases
+ * decideReopenTask accepts, so the screen hides only what the server refuses. The guard's
+ * filterReopenable decides who may ask at all.
+ */
+export function offersReopen(
+  task: { owner: OnboardingOwner; sortOrder: number; doneBy: string | null },
+  hireStatus: EmployeeStatus,
+  viewer: { id: string; isHr: boolean },
+): boolean {
+  if (task.doneBy === null || hireStatus !== "onboarding") return false;
+  if (templateTaskKey(task) === "contact_details") return false;
+  return task.doneBy === viewer.id || viewer.isHr;
 }
