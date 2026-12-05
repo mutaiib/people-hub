@@ -351,9 +351,10 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
             </FormGroup>
             <FormGroup title={APPLY_TEXT.groupAbout}>
               <TextArea
-                label={record?.reason ?? APPLY_TEXT.reason}
+                label={record?.reason ?? APPLY_TEXT.reasonName}
                 description={record?.reasonHelp}
-                isRequired={record !== undefined}
+                // Optional when asking, so a screen reader doesn't hear "required" (Story 12 check 20).
+                {...(record !== undefined ? { isRequired: true } : { isOptional: true })}
                 htmlName={"reason" satisfies LeaveField}
                 value={value("reason")}
                 onChange={set("reason")}

@@ -176,6 +176,8 @@ export function DirectoryFilters({ departments, q, departmentId, status, isFilte
             <Token
               label={`${DIRECTORY_TEXT.allPeople} \u00b7 ${total}`}
               color={departmentId === null ? "blue" : "default"}
+              // The chosen chip is announced as pressed, not by colour alone (Story 12 check 20).
+              aria-pressed={departmentId === null}
               onClick={() => go({ department: "" }, false)}
             />
           </span>
@@ -184,6 +186,7 @@ export function DirectoryFilters({ departments, q, departmentId, status, isFilte
               <Token
                 label={`${name} \u00b7 ${count}`}
                 color={departmentId === id ? "blue" : "default"}
+                aria-pressed={departmentId === id}
                 onClick={() => go({ department: id }, false)}
               />
             </span>

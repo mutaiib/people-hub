@@ -102,7 +102,7 @@ function HolidayList({ year, rows, thisYear, today }: { year: number; rows: Holi
       }}
       rowAction={(holiday) => (
         <HStack gap={2}>
-          <ActionDialog title={HOLIDAY_FORM_TEXT.editTitle(holiday.name)} trigger={{ label: SETTINGS_TEXT.edit, variant: "ghost", size: "sm" }}>
+          <ActionDialog title={HOLIDAY_FORM_TEXT.editTitle(holiday.name)} trigger={{ label: SETTINGS_TEXT.edit, variant: "ghost", size: "sm", accessibleName: SETTINGS_TEXT.editNamed(holiday.name) }}>
             <HolidayForm
               mode="edit"
               action={editHolidayAction.bind(null, holiday.id)}
@@ -110,7 +110,7 @@ function HolidayList({ year, rows, thisYear, today }: { year: number; rows: Holi
               thisYear={thisYear}
             />
           </ActionDialog>
-          <ActionDialog title={REMOVE_HOLIDAY_TEXT.title(holiday.name)} trigger={{ label: SETTINGS_TEXT.remove, variant: "ghost", size: "sm" }}>
+          <ActionDialog title={REMOVE_HOLIDAY_TEXT.title(holiday.name)} trigger={{ label: SETTINGS_TEXT.remove, variant: "ghost", size: "sm", accessibleName: SETTINGS_TEXT.removeNamed(holiday.name) }}>
             <RemoveHolidayForm action={removeHolidayAction.bind(null, holiday.id)} holidayDate={holiday.holidayDate} />
           </ActionDialog>
         </HStack>
