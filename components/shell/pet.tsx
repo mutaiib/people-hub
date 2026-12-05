@@ -8,21 +8,22 @@ import { IconButton } from "@astryxdesign/core/IconButton";
 import { Minus, X } from "lucide-react";
 import { askAction, questionsLeftAction } from "@/app/(app)/assistant/actions";
 import { AskPanel } from "@/components/assistant/ask-panel";
-import { ASSISTANT_TEXT, petChatHello, petGreeting, petHello } from "@/components/assistant/text";
+import { ASSISTANT_TEXT, petAskLabel, petChatHello, petGreeting, petHello, petWakeLabel } from "@/components/assistant/text";
 import type { ChatResult } from "@/lib/domain/chat-result";
-import { PetDogArt } from "@/components/shell/pet-art-dog";
-import { PetOrbArt } from "@/components/shell/pet-art-orb";
+import { PetArt } from "@/components/shell/pet-art";
+import { PET_AWAY_EVENT, readAway, saveAway, subscribeAway } from "@/components/shell/pet-away";
 import { isMotionOff, PET_POS_KEY, PET_HOME_EVENT, PET_POS_EVENT, subscribeMotion } from "@/components/shell/device-settings";
-import { type PetLook, readLook, subscribeLook } from "@/components/shell/pet-look";
+import { type PetLook, petNameFor, readLook, subscribeLook } from "@/components/shell/pet-look";
 import { clampOffset, HOME, nudgeOffset, type PetBounds, type PetOffset, readOffset, snapOffset } from "@/components/shell/pet-place";
 import { DRAG_PER_FRAME, FOLLOW_PER_FRAME, followShare, isSettled, type PetPose, REST_POSE, springStep } from "@/components/shell/pet-motion";
-import { blinkDelay, initialPetState, isSuccessMessage, lookToward, nextPetDeadline, petReducer } from "@/components/shell/pet-mood";
+import { blinkDelay, initialPetState, isDoubleBlink, isSuccessMessage, lookToward, nextPetDeadline, PET_TIMING, petReducer } from "@/components/shell/pet-mood";
 
-// Biscuit, the pet (006 check 39), at the bottom right of every page. Two versions for the owner to
-// keep: "pup" (our yellow pup peeking up from the corner, the default) and "orb" (a grainy navy orb
-// with two big eyes). Each person picks one on My profile (pet-look.ts). In the markup the pup's
-// variant is "dog". Either follows the pointer, blinks, naps, perks at a message and hops at
-// a success. A click opens the assistant in a chat bubble that springs out of the pet. The bubble is a modal <dialog>
+// Biscuit, the pet (006 check 39), at the bottom right of every page. Each person picks a look on My
+// profile (pet-look.ts): the pup (the default), the corgi, the orb, the mochi or Orange the cat
+// (Story 12 check 37; as Orange, the pet's name on screen is Orange). Every look but the orb is
+// variant "dog" in the markup (one box, one set of parts) and says which drawing it is in data-look.
+// Each follows the pointer, blinks, naps, perks at a message and hops at a success. A double click
+// or double tap sends it to nap off-screen, leaving a small "zzz" button that wakes it (check 38). A click opens the assistant in a chat bubble that springs out of the pet. The bubble is a modal <dialog>
 // (focus stays inside, Esc closes, focus goes back to the orb) and stays mounted while closed, so
 // the chat lasts while the person stays on the page. Its action asks the guard itself, as the
 // /assistant page's does.
@@ -128,6 +129,11 @@ export function Pet({ firstName }: { firstName: string }) {
   const isHidden = useSyncExternalStore(subscribeHidden, () => document.hidden, () => false);
   const look = useSyncExternalStore(subscribeLook, readLook, (): PetLook => "pup");
   const variant = look === "orb" ? "orb" : "dog";
+  const shown = look === "off" ? "pup" : look;
+  const name = petNameFor(look);
+  const isAway = useSyncExternalStore(subscribeAway, readAway, () => false);
+  const zzz = useRef<HTMLButtonElement>(null);
+  const focusAfterMove = useRef(false);
   const orb = useRef<HTMLButtonElement>(null);
   const bubble = useRef<HTMLDialogElement>(null);
   const lastWoof = useRef(0);
@@ -533,16 +539,27 @@ export function Pet({ firstName }: { firstName: string }) {
     return () => window.clearTimeout(timer);
   }, [state, isStill, isHidden]);
 
-  // A blink every 3 to 6 seconds.
+  // A blink every 2 to 5 seconds, now and then a double blink; the header's face blinks too.
   useEffect(() => {
     if (isStill || isHidden) return;
     let timer = 0;
+    let second = 0;
     const blink = () => {
       flash(orb.current, "blink", 150);
+      flash(avatar.current, "blink", 150);
+      if (isDoubleBlink(Math.random())) {
+        second = window.setTimeout(() => {
+          flash(orb.current, "blink", 130);
+          flash(avatar.current, "blink", 130);
+        }, PET_TIMING.doubleBlinkGapMs);
+      }
       timer = window.setTimeout(blink, blinkDelay(Math.random()));
     };
     timer = window.setTimeout(blink, blinkDelay(Math.random()));
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(second);
+    };
   }, [isStill, isHidden]);
 
   // Sad (out of credits, owner 5 Dec 2026): ears down, a small frown, until the next question or a minute.
@@ -589,6 +606,8 @@ export function Pet({ firstName }: { firstName: string }) {
       const isAnswer = status === "answer" || status === "fixed";
       if (isAnswer) {
         flash(avatar.current, "bob", 700);
+        // A small cheer: a squash, a hop and three stars.
+        if (!isStill) flash(orb.current, "cheer", 1_100);
         if (!isOpenRef.current) {
           setHasNews(true);
           if (!isStill) flash(orb.current, "wiggle", 700);
@@ -607,8 +626,9 @@ export function Pet({ firstName }: { firstName: string }) {
     const now = Date.now();
     if (now - lastWoof.current < WOOF_GAP_MS || isOpen) return;
     lastWoof.current = now;
-    // The pup takes turns: "Hi {name}!", then "Woof!"; the orb always says hi by name.
-    const saysHi = variant === "orb" || !firstName || woofCount.current % 2 === 0;
+    // The dogs take turns: "Hi {name}!", then "Woof!"; the other looks always say hi by name.
+    const barks = look === "pup" || look === "corgi";
+    const saysHi = !barks || !firstName || woofCount.current % 2 === 0;
     setSaysWoof(!saysHi);
     woofCount.current += 1;
     flash(orb.current, "woof", WOOF_MS);
@@ -770,14 +790,22 @@ export function Pet({ firstName }: { firstName: string }) {
     save(next);
   }
 
-  /** Home with a happy hop. */
-  function goHome() {
-    place(HOME, isStill ? "jump" : "spring");
-    save(HOME);
-    if (!isStill) window.setTimeout(() => flash(orb.current, "tap", 500), 300);
+  /** A nap off-screen (check 38): eyes close, it sinks below the bottom edge, a "zzz" stays. */
+  function hide() {
+    endHover();
+    window.clearTimeout(pendingOpen.current);
+    // Focus follows only a keyboard user; a mouse or a finger leaves it where it was.
+    focusAfterMove.current = Boolean(orb.current?.matches(":focus-visible"));
+    saveAway(true);
   }
 
-  /** A click opens the chat; a drag never does; a double click sends the pet home. */
+  /** The zzz: it pops back to the same spot with a little stretch. */
+  function wake() {
+    focusAfterMove.current = Boolean(zzz.current?.matches(":focus-visible"));
+    saveAway(false);
+  }
+
+  /** A click opens the chat; a drag never does; a double click sends the pet to nap off-screen. */
   function onClick(event: React.MouseEvent<HTMLButtonElement>) {
     if (skipClick.current) {
       skipClick.current = false;
@@ -785,7 +813,7 @@ export function Pet({ firstName }: { firstName: string }) {
     }
     window.clearTimeout(pendingOpen.current);
     if (event.detail >= 2) {
-      goHome();
+      hide();
       return;
     }
     if (event.detail === 1) {
@@ -848,6 +876,50 @@ export function Pet({ firstName }: { firstName: string }) {
     setIsClosing(true);
     window.setTimeout(finish, mode === "minimise" ? MINIMISE_MS : CLOSE_MS);
   }, [isStill]);
+
+  // Going away or waking (here, or from My profile): the move is marked before the browser styles
+  // the change, so the slide plays; on page load, and with motion off, the pet is simply there or not.
+  const wasAway = useRef(isAway);
+  const isMoveAsked = useRef(false);
+  useEffect(() => {
+    const onAsk = () => {
+      isMoveAsked.current = true;
+    };
+    window.addEventListener(PET_AWAY_EVENT, onAsk);
+    return () => window.removeEventListener(PET_AWAY_EVENT, onAsk);
+  }, []);
+  useLayoutEffect(() => {
+    if (wasAway.current === isAway) return;
+    wasAway.current = isAway;
+    const isAsked = isMoveAsked.current;
+    isMoveAsked.current = false;
+    if (stillRef.current || !isAsked) return;
+    flash(spot.current, isAway ? "awayMove" : "wakeMove", 900);
+    if (!isAway) window.setTimeout(() => flash(orb.current, "stretch", 700), 380);
+  }, [isAway]);
+
+  // Napping off-screen: the zzz sits on the bottom edge under where the pet was. Focus follows the
+  // move, so a keyboard user lands on the zzz, and back on the pet when it wakes.
+  useLayoutEffect(() => {
+    const button = zzz.current;
+    const element = spot.current;
+    if (!isAway || !button || !element) return;
+    const fit = () => {
+      const box = element.getBoundingClientRect();
+      const width = button.offsetWidth || 56;
+      const left = Math.max(8, Math.min(window.innerWidth - width - 8, box.left + box.width / 2 - width / 2));
+      button.style.left = `${left}px`;
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [isAway]);
+  useEffect(() => {
+    if (!focusAfterMove.current) return;
+    focusAfterMove.current = false;
+    if (isAway) zzz.current?.focus({ preventScroll: true });
+    else orb.current?.focus({ preventScroll: true });
+  }, [isAway]);
 
   // Tired (after the small-talk limit): the chat sends a "ph-pet-tired" event; the pup lies down and
   // the orb's leaf droops until the next real question.
@@ -934,17 +1006,17 @@ export function Pet({ firstName }: { firstName: string }) {
 
   return (
     <>
-      <aside ref={spot} className="ph-pet-spot" data-variant={variant} aria-label={ASSISTANT_TEXT.petName}>
-        {isGreeting ? (
+      <aside ref={spot} className="ph-pet-spot" data-variant={variant} data-look={shown} data-away={isAway ? "true" : undefined} aria-label={name}>
+        {isGreeting && !isAway ? (
           <p className="ph-pet-hello" role="status">
-            {petGreeting(firstName)}
+            {petGreeting(firstName, name)}
           </p>
         ) : null}
         <Button
           ref={orb}
-          label={ASSISTANT_TEXT.petLabel}
+          label={petAskLabel(name)}
           variant="ghost"
-          aria-label={ASSISTANT_TEXT.petLabel}
+          aria-label={petAskLabel(name)}
           aria-haspopup="dialog"
           aria-expanded={isOpen}
           onClick={onClick}
@@ -964,6 +1036,7 @@ export function Pet({ firstName }: { firstName: string }) {
           }}
           className="ph-pet"
           data-variant={variant}
+          data-look={shown}
           data-mood={isStill ? "idle" : state.mood}
           data-perk={!isStill && state.perkUntil > 0 ? "true" : undefined}
           data-stretch={!isStill && state.stretchUntil > 0 ? "true" : undefined}
@@ -974,11 +1047,9 @@ export function Pet({ firstName }: { firstName: string }) {
             <>
               <span className="ph-pet-glow" aria-hidden="true" />
               <span className="ph-pet-orb" aria-hidden="true" />
-              <PetOrbArt className="ph-pet-art" />
             </>
-          ) : (
-            <PetDogArt className="ph-pet-art" />
-          )}
+          ) : null}
+          <PetArt look={shown} className="ph-pet-art" />
           <span className="ph-pet-woof" aria-hidden="true">
             {saysWoof ? ASSISTANT_TEXT.petWoof : petHello(firstName)}
           </span>
@@ -989,6 +1060,11 @@ export function Pet({ firstName }: { firstName: string }) {
             <span />
           </span>
           <span className="ph-pet-news" aria-hidden="true" />
+          <span className="ph-pet-cheer" aria-hidden="true">
+            <span />
+            <span />
+            <span />
+          </span>
           {hearts.map((id) => (
             <span key={id} className="ph-pet-hearts" aria-hidden="true">
               <span>♥</span>
@@ -998,10 +1074,29 @@ export function Pet({ firstName }: { firstName: string }) {
           ))}
         </Button>
       </aside>
+      {isAway ? (
+        <Button
+          ref={zzz}
+          label={petWakeLabel(name)}
+          aria-label={petWakeLabel(name)}
+          variant="ghost"
+          className="ph-pet-zzz"
+          data-variant={variant}
+          onClick={wake}
+        >
+          <svg viewBox="0 0 40 24" aria-hidden="true" focusable="false" className="ph-pet-zzz-art">
+            <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+              <path className="ph-pet-zzz-a" d="M8 14 H14 L8 20 H14" strokeWidth="2" />
+              <path className="ph-pet-zzz-b" d="M18 8 H23 L18 13 H23" strokeWidth="1.8" />
+              <path className="ph-pet-zzz-c" d="M27 3 H31 L27 7 H31" strokeWidth="1.6" />
+            </g>
+          </svg>
+        </Button>
+      ) : null}
 
       <dialog
         ref={bubble}
-        aria-label={ASSISTANT_TEXT.petName}
+        aria-label={name}
         className="ph-pet-bubble"
         tabIndex={-1}
         data-closing={isClosing ? closeMode : undefined}
@@ -1012,13 +1107,14 @@ export function Pet({ firstName }: { firstName: string }) {
             ref={avatar}
             className="ph-pet-avatar"
             data-variant={variant}
+            data-look={shown}
             data-mood={isStill ? "idle" : state.mood}
             aria-hidden="true"
           >
-            {variant === "orb" ? <PetOrbArt className="ph-pet-avatar-art" /> : <PetDogArt className="ph-pet-avatar-art" />}
+            <PetArt look={shown} className="ph-pet-avatar-art" />
           </span>
           <span className="ph-pet-bubble-title">
-            <Heading level={2}>{ASSISTANT_TEXT.petName}</Heading>
+            <Heading level={2}>{name}</Heading>
             <span className="ph-pet-bubble-about">{ASSISTANT_TEXT.petAbout}</span>
           </span>
           <span className="ph-pet-bubble-tools">

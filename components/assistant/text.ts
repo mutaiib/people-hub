@@ -31,8 +31,16 @@ export const ASSISTANT_TEXT = {
   deviceHelp: "These settings are kept in this browser only.",
   petLookLabel: "Biscuit",
   petLookPup: "Pup",
+  petLookCorgi: "Corgi",
   petLookOrb: "Orb",
+  petLookMochi: "Mochi",
+  petLookOrange: "Orange",
   petLookOff: "Off",
+  /** The pet's name when the orange cat look is chosen (owner, 5 Dec 2026: named after their cat). */
+  petNameOrange: "Orange",
+  /** This device: send the pet to nap off-screen, or wake it (Story 12 check 38). */
+  petNap: "Let him nap",
+  petWake: "Wake him",
   playLabel: "Play animations",
   playHelp: "Turns off moving effects on this device.",
   playOn: "On",
@@ -47,9 +55,30 @@ export function petChatHello(firstName: string): string {
   return firstName ? `Hi ${firstName}! What would you like to know?` : "Hi! What would you like to know?";
 }
 
-/** Biscuit's hello, once a visit (006 check 39). */
-export function petGreeting(firstName: string): string {
-  return firstName ? `Hi ${firstName}! I'm Biscuit. Ask me about your leave.` : "Hi! I'm Biscuit. Ask me about your leave.";
+/** Biscuit's hello, once a visit (006 check 39). `name` is the pet's name for the chosen look. */
+export function petGreeting(firstName: string, name: string = ASSISTANT_TEXT.petName): string {
+  return firstName ? `Hi ${firstName}! I'm ${name}. Ask me about your leave.` : `Hi! I'm ${name}. Ask me about your leave.`;
+}
+
+/** The pet's button label: "Ask Biscuit", or "Ask Orange". */
+export function petAskLabel(name: string): string {
+  return `Ask ${name}`;
+}
+
+/** The small "zzz" button while the pet naps off-screen (Story 12 check 38). */
+export function petWakeLabel(name: string): string {
+  return `Wake ${name}`;
+}
+
+/** This device's corner button and its reasons, with the pet's name. */
+export function petHomeLabel(name: string): string {
+  return `Put ${name} back in the corner`;
+}
+export function petHomeOffReason(name: string): string {
+  return `${name} is off.`;
+}
+export function petHomeAlreadyReason(name: string): string {
+  return `${name} is already in the corner.`;
 }
 
 export const EXAMPLES: readonly string[] = [
