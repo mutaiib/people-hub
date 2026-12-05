@@ -38,6 +38,8 @@ type Props<T extends Task> = {
   timeZone: string;
   /** The tick of a task the viewer may mark done: a `CompleteButton`, or null. Who gets one is the page's call. */
   renderAction?: (task: T) => ReactNode;
+  /** A done task's button, at the end of its row: Reopen, for those who may (006 Story 12 check 14). */
+  renderDoneAction?: (task: T) => ReactNode;
   /** Where a task is done, if it has such a place: its title then links there (006 Story 10). */
   taskHref?: (task: T) => string | undefined;
   /** The last task was just done (`?notice=all_done`): the ring gives a small burst, once. */
@@ -63,6 +65,7 @@ export function Checklist<T extends Task>({
   emptyText,
   timeZone,
   renderAction,
+  renderDoneAction,
   taskHref,
   celebrate = false,
 }: Props<T>) {
@@ -148,6 +151,7 @@ export function Checklist<T extends Task>({
                         .join(" · ")}
                     </Text>
                   </VStack>
+                  {renderDoneAction ? <span className="ml-auto shrink-0 self-center">{renderDoneAction(task)}</span> : null}
                 </li>
               ))}
             </ul>

@@ -97,6 +97,11 @@ export function can(user: PermissionUser, action: Action, target: Target): boole
     case "onboarding.complete_task":
       return target.kind === "onboarding_task" && canCompleteTask(user, target);
 
+    // Reopen a done task (006 Story 12 check 14; owner, 5 Dec 2026): an HR Admin any task, anyone
+    // else as for marking it. "Only the person who marked it, or HR" is decideReopenTask's rule.
+    case "onboarding.reopen_task":
+      return target.kind === "onboarding_task" && (user.role === "hr_admin" || canCompleteTask(user, target));
+
     // Onboarding and oversight (004, contracts/permissions.md "New actions").
     // Open the list of new hires. Which rows it holds is decided per row by onboarding.view.
     case "onboarding.list":

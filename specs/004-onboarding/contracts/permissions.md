@@ -69,6 +69,13 @@ Notes:
   `onboarding.list` grant.
 - An Exited **user** gets no for all of these (001, order of checks).
 
+## New action: `onboarding.reopen_task` (006 Story 12 check 14; owner, 5 Dec 2026)
+
+Target kind `onboarding_task`. An HR Admin → **yes**, for any task. Anyone else → the same answer
+as `onboarding.complete_task`. Who marked the task done is not part of the target, so the rule
+"only the person who marked it, or an HR Admin" is `decideReopenTask` (`contracts/changes.md`).
+Undo of a reopen asks the same action. An Exited user gets no (001, order of checks).
+
 ## Change to the `onboarding_task` target
 
 ```ts

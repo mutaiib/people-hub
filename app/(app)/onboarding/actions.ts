@@ -7,7 +7,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { authorize, onboardingTaskTarget } from "@/lib/auth/guard";
-import { completeTask, undoTask } from "@/lib/data/onboarding-changes";
+import { completeTask, reopenTask, undoReopen, undoTask } from "@/lib/data/onboarding-changes";
 import type { OnboardingMessageKey } from "@/lib/domain/onboarding";
 
 /** What "Mark as done" answers when it refuses. */
@@ -65,4 +65,48 @@ export async function undoTaskAction(formData: FormData): Promise<void> {
 
   revalidatePath("/", "layout");
   redirect(`${checklist}?notice=${result.backToOnboarding ? "undone_onboarding" : "undone"}`);
+}
+
+/** The one task id a form posted, or "" when there is none or more than one. */
+function postedTaskId(formData: FormData): string {
+  const entries = formData instanceof FormData ? formData.getAll("task") : [];
+  return entries.length === 1 && typeof entries[0] === "string" ? entries[0] : "";
+}
+
+/**
+ * Reopen a done task (006 Story 12 check 14; owner, 5 Dec 2026). The posted id only names the task
+ * for onboardingTaskTarget(); the guard asks can() for onboarding.reopen_task, and reopenTask lets
+ * the person who marked it, or HR, while the checklist is in progress. It asks nothing first: the
+ * notice offers Undo. Every answer is a notice on the checklist.
+ */
+export async function reopenTaskAction(formData: FormData): Promise<void> {
+  const target = await onboardingTaskTarget(postedTaskId(formData));
+  if (!target) return redirect("/");
+
+  const gate = await authorize("onboarding.reopen_task", target);
+  const checklist = gate.ok && gate.user.id === target.employeeId ? "/onboarding" : `/onboarding/${target.employeeId}`;
+  if (!gate.ok) return redirect(`${checklist}?notice=reopen_refused&why=no_access`);
+
+  // No id goes in: reopenTask acts on the task in the grant.
+  const result = await reopenTask(gate.grant);
+  if (!result.ok) return redirect(`${checklist}?notice=reopen_refused&why=${result.formError}`);
+
+  revalidatePath("/", "layout");
+  redirect(`${checklist}?notice=reopened&task=${target.taskId}`);
+}
+
+/** Undo, from the "Reopened" notice: the mark goes back as it was (006 Story 12 check 14). */
+export async function undoReopenAction(formData: FormData): Promise<void> {
+  const target = await onboardingTaskTarget(postedTaskId(formData));
+  if (!target) return redirect("/");
+
+  const gate = await authorize("onboarding.reopen_task", target);
+  const checklist = gate.ok && gate.user.id === target.employeeId ? "/onboarding" : `/onboarding/${target.employeeId}`;
+  if (!gate.ok) return redirect(`${checklist}?notice=undo_refused&why=no_access`);
+
+  const result = await undoReopen(gate.grant);
+  if (!result.ok) return redirect(`${checklist}?notice=undo_refused&why=${result.formError}`);
+
+  revalidatePath("/", "layout");
+  redirect(`${checklist}?notice=reopen_undone`);
 }

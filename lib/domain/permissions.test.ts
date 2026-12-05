@@ -217,6 +217,7 @@ const TARGET_KIND: Record<TableAction, "none" | "employee" | "leave_request" | "
     "leave.list_pending": "none",
     "leave.configure": "none",
     "onboarding.complete_task": "onboarding_task",
+    "onboarding.reopen_task": "onboarding_task",
     "onboarding.list": "none",
     "onboarding.view": "employee",
     "onboarding.list_my_tasks": "none",
@@ -630,6 +631,33 @@ const ACTIONS_TABLE: Row[] = [
   ["activity_log.view", "manager", "none", false],
   ["activity_log.view", "employee", "none", false],
 ];
+
+// onboarding.reopen_task (006 Story 12 check 14; owner, 5 Dec 2026): an HR Admin for any task,
+// anyone else exactly as onboarding.complete_task. Who marked it is decideReopenTask's rule.
+ACTIONS_TABLE.push(
+  ...ACTIONS_TABLE.filter(([action]) => action === "onboarding.complete_task").map(
+    ([, role, relation, expected, owner]): Row => ["onboarding.reopen_task", role, relation, role === "hr_admin" ? true : expected, owner],
+  ),
+);
+
+describe("can: onboarding.reopen_task, named cases", () => {
+  it("an HR Admin may reopen a new hire's own task of someone in another team", () => {
+    expect(can(user("hr_admin", "active", MY_MANAGER), "onboarding.reopen_task", target("onboarding.reopen_task", "someone else", "new_hire"))).toBe(true);
+  });
+  it("a Manager may reopen a Manager task of their direct report, and not an HR task", () => {
+    const manager = user("manager", "active", MY_MANAGER);
+    expect(can(manager, "onboarding.reopen_task", target("onboarding.reopen_task", "direct report", "manager"))).toBe(true);
+    expect(can(manager, "onboarding.reopen_task", target("onboarding.reopen_task", "direct report", "hr"))).toBe(false);
+  });
+  it("a new hire may reopen their own task, and not someone else's", () => {
+    const employee = user("employee", "active", MY_MANAGER);
+    expect(can(employee, "onboarding.reopen_task", target("onboarding.reopen_task", "self", "new_hire"))).toBe(true);
+    expect(can(employee, "onboarding.reopen_task", target("onboarding.reopen_task", "someone else", "new_hire"))).toBe(false);
+  });
+  it("takes only a task target", () => {
+    expect(can(user("hr_admin", "active", MY_MANAGER), "onboarding.reopen_task", { kind: "none" })).toBe(false);
+  });
+});
 
 function rowName([action, role, relation, expected, owner]: Row): string {
   const task = owner ? `, task owner ${owner}` : "";

@@ -2,7 +2,7 @@
 // Shared by a hire's checklist page and the new hire's own checklist on /onboarding (check 39 QA).
 
 import { Notice } from "@/components/ui/notice";
-import { undoTaskAction } from "@/app/(app)/onboarding/actions";
+import { undoReopenAction, undoTaskAction } from "@/app/(app)/onboarding/actions";
 import { NOTICE_TEXT, messageText } from "@/components/onboarding/text";
 import type { OnboardingMessageKey } from "@/lib/domain/onboarding";
 
@@ -16,6 +16,19 @@ const UNDO_REFUSALS: readonly OnboardingMessageKey[] = [
   "hire_exited",
   "hire_not_onboarding",
   "checklist_changed",
+  "reopen_changed",
+  "task_already_done",
+];
+
+/** The refusals a Reopen can come back with (006 Story 12 check 14). */
+const REOPEN_REFUSALS: readonly OnboardingMessageKey[] = [
+  "task_not_found",
+  "no_access",
+  "task_open",
+  "contact_task",
+  "reopen_not_allowed",
+  "hire_exited",
+  "checklist_finished",
 ];
 
 export function one(value: string | string[] | undefined): string {
@@ -30,8 +43,24 @@ export function readNotice(
   params: Record<string, string | string[] | undefined>,
   fullName: string,
   undoTaskId: string | null,
+  /** After "reopened": the task, still open, so the notice names it and offers Undo (Story 12 check 14). */
+  reopened: { taskId: string; title: string } | null = null,
 ): React.ReactNode {
   const value = params.notice;
+  if (value === "reopened" && reopened) {
+    return (
+      <Notice
+        text={NOTICE_TEXT.reopened(reopened.title)}
+        tone="success"
+        undo={{ label: NOTICE_TEXT.undo, action: undoReopenAction, fields: { task: reopened.taskId } }}
+      />
+    );
+  }
+  if (value === "reopen_undone") return <Notice text={NOTICE_TEXT.reopen_undone()} tone="neutral" />;
+  if (value === "reopen_refused") {
+    const why = one(params.why) as OnboardingMessageKey;
+    return <Notice text={messageText(REOPEN_REFUSALS.includes(why) ? why : "task_not_found", { fullName })} tone="neutral" />;
+  }
   if (value === "done" || value === "all_done") {
     return (
       <Notice

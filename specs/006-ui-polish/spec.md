@@ -417,6 +417,12 @@ earlier the same day.
     person and the dates ("Approve Sara Khan's leave, Thu 10 – Fri 11 Dec"). Approvals keeps oldest
     first (003 FR-016). (LV-5)
 
+14. Given a done task on a checklist that isn't finished, then the person who marked it done, or
+    HR, can reopen it with a quiet **Reopen** beside it, with no question asked. The notice says
+    "Reopened “<task>”." and offers **Undo**. The reopen is logged ("Arjun Mehta reopened
+    “Welcome meeting and team introductions” for Dev Malhotra"), and the progress count and Home's
+    onboarding bars count it as open again. (OB-3; owner, 5 Dec 2026)
+
 Throughout Story 12: prevent the mistake rather than refuse it. An action that commits several
 things, or is hard to undo, asks first or offers Undo, and a disabled button says why, next to it.
 
@@ -424,7 +430,9 @@ things, or is hard to undo, asks first or offers Undo, and a disabled button say
 
 - **R-1**: No rule, permission, number or saved data changes. Every screen shows the same facts to
   exactly the same people. Only two things change where a user lands or what a notice offers:
-  Add employee lands on the new hire's checklist, and removing a holiday offers Undo. Managers
+  Add employee lands on the new hire's checklist, and removing a holiday offers Undo. Story 12
+  check 14 (owner, 5 Dec 2026) lets the person who marked a task done, or HR, reopen it until the
+  checklist is finished. Managers
   also get a **My team** menu page with the team facts their own profile already shows them
   (Story 8, added 5 Dec 2026). HR's default approval list narrows to requests with no manager, and people added in the app join the sign-in list (Story 8, checks 6 and 7); who may approve does not change. Story 9 adds the features in its checks, each traced to a red PRD line of 5 Dec 2026; the new rules are the late-joiner days, the reset and what each Home's changes may show. Story 10 adds the owner-approved changes of 5 Dec 2026: undoing an approval, moving all reports before an exit, HR recording or cancelling leave for someone, choosing new hire or existing employee, and a manager picker over all active people. Story 11 (added 5 Dec 2026, owner) adds one feature, **Approve selected**: each request in it passes the same `can()` check, balance check and log row as a single approval, each in its own transaction. Its other checks change only what a screen shows of facts that person may already see. A control may hide or block only what the server already refuses, or a date range that would run backwards.
 - **R-2**: Undo is offered only where an existing action can put things back: removing a holiday
