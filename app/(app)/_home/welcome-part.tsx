@@ -1,7 +1,9 @@
+import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/HStack";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { WELCOME_TEXT } from "@/components/home/text";
+import { MY_TASKS_TEXT, WELCOME_TEXT } from "@/components/home/text";
 import { SectionCard } from "@/components/ui/section-card";
 
 /**
@@ -11,8 +13,11 @@ import { SectionCard } from "@/components/ui/section-card";
 export function WelcomePart({
   firstName,
   progress,
+  nextHref,
 }: {
   firstName: string;
+  /** Where the next task is done. */
+  nextHref?: string;
   progress: { done: number; total: number; nextTitle: string | null };
 }) {
   const { done, total, nextTitle } = progress;
@@ -26,9 +31,12 @@ export function WelcomePart({
           <ProgressBar label={WELCOME_TEXT.barLabel} isLabelHidden value={done} max={Math.max(total, 1)} variant="accent" />
         </div>
         {nextTitle ? (
-          <Text as="p" type="supporting">
-            {WELCOME_TEXT.next(nextTitle)}
-          </Text>
+          <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
+            <Text as="p" type="supporting">
+              {WELCOME_TEXT.next(nextTitle)}
+            </Text>
+            {nextHref ? <Button label={MY_TASKS_TEXT.openTask} href={nextHref} variant="primary" /> : null}
+          </HStack>
         ) : null}
       </VStack>
     </SectionCard>

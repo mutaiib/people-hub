@@ -3,7 +3,7 @@ import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
 import { COMMON_TEXT, MY_TEAM_TEXT } from "@/components/people/text";
 import { DataList } from "@/components/ui/data-list";
-import { DateText } from "@/components/ui/date-text";
+import { formatShortDate } from "@/components/ui/format";
 import { SectionCard } from "@/components/ui/section-card";
 import { withFrom } from "@/components/ui/crumbs";
 import { PersonCell } from "@/components/ui/person";
@@ -61,14 +61,19 @@ export function TeamList({ rows }: { rows: TeamRow[] }) {
             case "jobTitle":
               return row.jobTitle;
             case "nextLeave":
+              // One line, muted: "Mon 14 Dec · waiting" (006 Story 11 check 38).
               return row.nextLeave ? (
-                <DateText
-                  start={row.nextLeave.startDate}
-                  end={row.nextLeave.endDate}
-                  halfDay={row.nextLeave.halfDay}
-                  today={companyToday()}
-                  note={row.nextLeave.waiting ? MY_TEAM_TEXT.waiting : undefined}
-                />
+                <span className="whitespace-nowrap">
+                  <Text type="supporting" hasTabularNumbers>
+                    {[
+                      formatShortDate(row.nextLeave.startDate, companyToday()),
+                      row.nextLeave.halfDay ? MY_TEAM_TEXT.halfDay : null,
+                      row.nextLeave.waiting ? MY_TEAM_TEXT.waiting : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Text>
+                </span>
               ) : (
                 <Text type="supporting">{MY_TEAM_TEXT.noNextLeave}</Text>
               );

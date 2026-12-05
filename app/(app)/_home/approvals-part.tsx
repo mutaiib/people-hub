@@ -2,6 +2,7 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { withFrom } from "@/components/ui/crumbs";
+import { AppIcon } from "@/components/ui/app-icon";
 import { PersonAvatar } from "@/components/ui/person";
 import { TextLink } from "@/components/ui/link";
 import { approveFromHomeAction } from "@/app/(app)/actions";
@@ -10,8 +11,8 @@ import { SectionCard } from "@/components/ui/section-card";
 import { ApproveButton } from "@/components/leave/approve-button";
 import { RejectDialog } from "@/components/leave/request-dialogs";
 import { requestFacts } from "@/components/leave/request-facts";
-import { APPROVALS_TEXT, LABELS } from "@/components/leave/text";
-import { formatDays, formatRelativeDay, formatShortRange } from "@/components/ui/format";
+import { APPROVALS_TEXT } from "@/components/leave/text";
+import { formatDays, formatShortRange } from "@/components/ui/format";
 import { companyToday } from "@/components/ui/today";
 import { EmptyList } from "@/components/ui/states";
 import type { Grant } from "@/lib/auth/guard";
@@ -41,20 +42,27 @@ export async function ApprovalsPart({ grant }: { grant: Grant }) {
       ) : (
         <ul>
           {waiting.slice(0, SHOWN).map((row, index) => {
-            const when = [formatDays(row.workingDays), formatRelativeDay(row.startDate, today), row.leftAfter === null ? LABELS.noLimit : APPROVALS_TEXT.leftAfter(row.leftAfter)].filter(Boolean).join(" · ");
+            // Line 2: type, dates, days. A warning only when the days would run short (check 38).
+            const facts = [row.typeName, formatShortRange(row.startDate, row.endDate, row.halfDay, today), formatDays(row.workingDays)].join(" · ");
+            const isShort = row.leftAfter !== null && row.leftAfter < 0;
             return (
               <li key={row.requestId} className={`flex flex-col gap-3 py-3 md:flex-row md:items-center md:justify-between ${index > 0 ? "border-t border-[var(--color-border-subtle,#e4e8f1)]" : ""}`}>
                 <div className="flex min-w-0 items-start gap-3 md:items-center">
                   <PersonAvatar name={row.fullName} size="md" />
                   <VStack gap={0}>
-                    <HStack gap={3} wrap="wrap" vAlign="center">
+                    <HStack gap={2} wrap="wrap" vAlign="center">
                       <span className="whitespace-nowrap">
                         <TextLink href={withFrom(`/people/${row.employeeId}`, "home")}>{row.fullName}</TextLink>
                       </span>
-                      <Text hasTabularNumbers>{`${row.typeName} · ${formatShortRange(row.startDate, row.endDate, row.halfDay, today)}`}</Text>
+                      {isShort ? (
+                        <HStack gap={1} vAlign="center">
+                          <AppIcon name="warning" />
+                          <Text type="supporting">{HOME_TEXT.notEnoughDays}</Text>
+                        </HStack>
+                      ) : null}
                     </HStack>
                     <Text as="p" type="supporting" hasTabularNumbers>
-                      {row.reason ? `${row.reason} · ${when}` : when}
+                      {facts}
                     </Text>
                   </VStack>
                 </div>
