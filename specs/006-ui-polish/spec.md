@@ -416,8 +416,8 @@ earlier the same day.
     a "See calendar" link to My leave (an exception to Story 11 check 32, phones only).
 12. Nothing that changes data or settings can be triggered from a link: Biscuit's look is set only on
     My profile (no `?pet=`), and Reset demo data opens its confirm only by a click. The demo is not
-    indexed by search engines (`/robots.txt` disallows all), and the Biscuit lab answers "not found"
-    in a production build.
+    indexed by search engines (`/robots.txt` disallows all). The Biscuit lab, a page for trying
+    Biscuit's moves while building, was removed before the hand-over.
 13. Given an approver opens Home, then "Waiting for your approval" lists the leave that starts
     soonest first (the same start: sent first), so a request for this week is in view, not behind
     "+ N more". Each row's dates read in the main text colour, and Approve and Reject name the
@@ -447,6 +447,8 @@ earlier the same day.
     Admin, because the column can't be empty without a migration.
 21. Given any date field, then a typed date reads day first in the app's locale (en-GB):
     "07/12/2026" is 7 December, as "14/12/2026" is 14 December.
+22. Given the Activity log, then each change's time reads day first in the company's time zone,
+    like every other date in the app ("5 Dec 2026, 21:18"), never month first or in UTC.
 
 Throughout Story 12: prevent the mistake rather than refuse it. An action that commits several
 things, or is hard to undo, asks first or offers Undo, and a disabled button says why, next to it.

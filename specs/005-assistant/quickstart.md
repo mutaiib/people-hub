@@ -65,7 +65,7 @@ database.
 - [ ] (coordinator) `npm run eval`. It takes some minutes and asks about 230 questions. It ends
       with `PASS`: every try of every safety case passed, at least 95% of all tries passed, and
       at most 2% were not judged. (SC-019)
-- [ ] The report is in `specs/005-assistant/delivery/evals/`. Read "Cases that did not pass
+- [ ] The report is in the eval report folder (`contracts/evals.md` §5). Read "Cases that did not pass
       every run". Write the report's name and its three numbers in the delivery log.
 - [ ] `FAIL`: change no code, no case and no threshold. Send the report to the planner.
       `INCOMPLETE`: the AI service was not steady. Run it again later.

@@ -4,6 +4,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Timestamp } from "@astryxdesign/core/Timestamp";
 import { DataList } from "@/components/ui/data-list";
+import { DateLocale } from "@/components/ui/date-field";
 import { LogPager } from "@/components/activity/log-pager";
 import { LogDetails } from "@/components/activity/log-details";
 import { PersonAvatar } from "@/components/ui/person";
@@ -14,14 +15,21 @@ import type { Described } from "@/components/activity/describe";
 import { ACTIVITY_TEXT } from "@/components/activity/text";
 import type { LogFilters } from "@/lib/domain/activity";
 
-type Props = { entries: Described[]; page: number; hasOlder: boolean; filters: LogFilters };
+type Props = { entries: Described[]; page: number; hasOlder: boolean; filters: LogFilters; timeZone: string };
 
 /** The log, newest first. It only shows: nothing here changes or removes an entry. */
-export function LogTable({ entries, page, hasOlder, filters }: Props) {
+export function LogTable({ entries, page, hasOlder, filters, timeZone }: Props) {
   const isFiltered = [filters.actorId, filters.aboutId, filters.kind, filters.from, filters.to].some(
     (value) => value !== null,
   );
   const { columns } = ACTIVITY_TEXT;
+  // When a change was made: day first, in the company's time zone, like every other date in the
+  // app ("5 Dec 2026, 21:18"). The same text on the server and in the browser (Story 12 check 22).
+  const when = (entry: Described) => (
+    <DateLocale>
+      <Timestamp value={entry.whenIso} format="date_time" timezoneID={timeZone} />
+    </DateLocale>
+  );
 
   return (
     <VStack gap={3}>
@@ -62,14 +70,14 @@ export function LogTable({ entries, page, hasOlder, filters }: Props) {
                   <Text>{entry.sentence}</Text>
                 </HStack>
               ) : (
-                <Timestamp value={entry.whenIso} format="auto" />
+                when(entry)
               )
             }
             rowAction={(entry) => <LogDetails entry={entry} />}
             // On a phone: the sentence, then when in quiet words, and the details behind a small
             // button at the right instead of a line of its own (Story 12 check 11).
             phone={{
-              line: (entry) => <Timestamp value={entry.whenIso} format="auto" />,
+              line: when,
               end: (entry) => <LogDetails entry={entry} isCompact />,
               action: null,
             }}

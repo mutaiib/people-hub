@@ -44,7 +44,7 @@ export default async function ActivityLogPage({
         people={people}
         filters={filters}
       />
-      <LogTable entries={entries} page={filters.page} hasOlder={log.hasOlder} filters={filters} />
+      <LogTable entries={entries} page={filters.page} hasOlder={log.hasOlder} filters={filters} timeZone={timeZone} />
     </Page>
   );
 }

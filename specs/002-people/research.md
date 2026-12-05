@@ -52,7 +52,7 @@ signed-out visitor never learns whether an id exists.
 take no grant (the sign-in list, the session lookup and the database ping) and says "the list is
 fixed". Phase 2 adds a fourth, `getEmployeeFacts()`. From phase 2 on, the list is these four and
 no more. The 001 documents are not edited; this section is the record of the change (coordinator
-decision, 2026-12-03, `delivery/log.md`).
+decision, 2026-12-03, in the delivery log, kept locally).
 
 Why a fourth is needed, and why it is safe:
 
@@ -80,7 +80,7 @@ A target of kind `employee` is made only by `employeeTarget()`. The contract is 
 `contracts/changes.md` §5.
 
 **Why**: in phase 1 a grant named the action but not the target. The 001 builder's security review
-asked about it (001 `delivery/batch-09-builder.md`, section 5, question 1), and phase 2 is where
+asked about it (in 001), and phase 2 is where
 it starts to matter: with a grant for her own contact details, a page bug could have read someone
 else's. Now the wrong person can't be asked for, because there is no id argument to get wrong. The
 coordinator decided on 2026-12-04 that this must be closed before any per-person read ships.
@@ -228,7 +228,7 @@ above, "One page of 500 rows is well inside the 2-second target", turned out wro
 site: `/people` at 497 rows took 2.4 seconds at the median and 3.4 at the slowest (SC-008 asks
 for under 2).
 
-- *Cause* (`delivery/hotfix-directory-speed-builder.md`): not the query. The server spends 110 to
+- *Cause* (found by the hotfix builder): not the query. The server spends 110 to
   130 ms of CPU drawing 497 rows of Astryx parts (2.2 MB of HTML), and the live server has about
   a tenth of a CPU, so that becomes seconds.
 - *Decision*: `listDirectory` returns at most 100 rows and the number of people who match. The
@@ -360,8 +360,7 @@ rows, and the live code reads them safely:
 - Checklist copies and `activity_log` rows are read by no phase 1 screen.
 - `npm run db:seed` puts everything back.
 
-**Database functions** (001 CR9 and CR9b, `specs/001-foundation/delivery/batch-16-builder.md`
-section 15, item 1): a function made later would start with the EXECUTE right for PUBLIC. The
+**Database functions** (001 CR9 and CR9b): a function made later would start with the EXECUTE right for PUBLIC. The
 fix is routed to phase 3's first migration. If phase 2 added a function, the fix would have to
 come first, in phase 2's own first migration. Phase 2 adds none: it only calls
 `pg_advisory_xact_lock`, which is built into Postgres. So the fix stays with phase 3.
@@ -372,8 +371,7 @@ the app's database client gives up on any query after 10 seconds (`query_timeout
 connection is replaced.
 
 - Why: five times a read stayed open for minutes and the app stopped answering, once on a
-  production build on the app's own connection path (`delivery/batch-07-builder.md` 6,
-  `delivery/batch-08-builder.md` 4, `delivery/batch-09-builder.md` 3). Without a limit the
+  production build on the app's own connection path (001 batches 07, 08 and 09). Without a limit the
   person sees a page that never finishes; with it they see the error state Principle VIII asks
   for. The cause was found afterwards (next decision); the limit stays as the backstop.
 - Why 10 seconds: no app query should take more than a fraction of a second, and SC-008 allows a
@@ -429,8 +427,8 @@ loop already has. The script still only reads pages.
 **Why**: SC-008. The directory is one query with two joins. A profile is three small queries.
 
 **After amendment B11** the addresses stay the same. `/people` and `/people?q=an` now draw at
-most 100 rows each. T072 ran the script on the live URL at size 500
-(`delivery/t072-live-builder.md`): `/people` had a median of 847 ms and one load of 2588 ms.
+most 100 rows each. T072 ran the script on the live URL at size 500:
+`/people` had a median of 847 ms and one load of 2588 ms.
 Two pages that read no employees also had a load near 2.5 seconds, so the slow loads look like
 stalls on the free server, not the directory's work. That is not proven.
 

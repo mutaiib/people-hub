@@ -28,7 +28,7 @@ III). Screens get a browser check with screenshots.
 - [ ] T002 [P] [Rule] [US1] Write failing tests for [rule] in [path]
 - [ ] T003 [Rule] [US1] Write [rule] in [path] so the tests in T002 pass
 - [ ] T004 [P] [US1] Build [screen] in [path]: loading, empty, error and "no results" states
-- [ ] T005 [US1] Browser check of [screen] as [roles]; save screenshots in `delivery/shots/`
+- [ ] T005 [US1] Browser check of [screen] as [roles]; save screenshots locally (Principle X)
 
 ### Story 2: [title] (P2)
 
@@ -44,7 +44,7 @@ III). Screens get a browser check with screenshots.
 - [ ] TXXX [P] UI review of every new screen: states, WCAG 2.2 AA, Astryx usage (`better-interface` skill)
 - [ ] TXXX Check that every new read and write goes through `can()`
 - [ ] TXXX Check that every write path adds an `activity_log` row in the same transaction
-- [ ] TXXX (AI modules) Run the small eval set; save the result in `delivery/evals/`
+- [ ] TXXX (AI modules) Run the small eval set; keep the report locally (Principle X)
 - [ ] TXXX One review of the module: `code-review` and `security-review` together, on Opus or Fable
 - [ ] TXXX Release: release branch, deploy, one scripted live check per role, tag, screenshots and a short video
 

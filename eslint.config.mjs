@@ -140,6 +140,8 @@ const eslintConfig = defineConfig([
     // Written by the Astryx theme editor; rebuilt on every change.
     "themes/**",
     "src/themes/**",
+    // Agent skills and their helper scripts; not app code.
+    ".claude/**",
   ]),
 ]);
 
