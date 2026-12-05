@@ -495,6 +495,15 @@ earlier the same day.
     search or filter row keeps no empty problem line under its fields, so the list sits close under
     it; a table's header row never greys on hover; and Home's role note writes itself in like ink,
     left to right at a steady pace with a soft leading edge, in full colour from the first letter.
+34. Design polish of Home and sign-in (5 Dec 2026), in the current look, nothing new added:
+    - Sign-in: the chosen person's card centres its words in its box; "Continue as …" is a full-size
+      button on a computer; on a phone the six sample people sit on one row, and the name band's
+      words line up with the form under it.
+    - Headings and short paragraphs wrap in balanced lines, never leaving one word alone on a line.
+    - Home: the buttons beside the greeting line up with the greeting, with the date above both.
+    - Home: in a wide "Days left" card the rings spread across the card, as they do in the narrow one.
+    - Home, Your requests: each request's status sits on the line with its leave type at every width.
+    - Home, Coming holidays: the dates use even-width numbers, so they line up down the list.
 
 Throughout Story 12: prevent the mistake rather than refuse it. An action that commits several
 things, or is hard to undo, asks first or offers Undo, and a disabled button says why, next to it.
