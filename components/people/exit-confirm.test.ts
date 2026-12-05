@@ -40,7 +40,7 @@ describe("ExitConfirm after a refusal (B8)", () => {
   it("shows the confirmation, the button and Cancel before any refusal", () => {
     const html = render({ values: {}, fieldErrors: {} });
 
-    expect(html).toContain("This can&#x27;t be undone");
+    expect(html).toContain("You can&#x27;t undo Meera&#x27;s exit");
     expect(html).toContain("<button");
     expect(html).toContain('href="/people/meera"');
   });

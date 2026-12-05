@@ -23,8 +23,8 @@ export default async function AddEmployeePage() {
   ]);
 
   return (
-    <Page title={ADD_TEXT.title} breadcrumbs={trail(PEOPLE_CRUMB, { label: ADD_TEXT.title })}>
-      <Card padding={4}>
+    <Page title={ADD_TEXT.title} breadcrumbs={trail(PEOPLE_CRUMB, { label: ADD_TEXT.title })} width="split">
+      <Card padding={5}>
       <EmployeeForm
         mode="add"
         action={addEmployeeAction}

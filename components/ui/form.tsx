@@ -104,7 +104,7 @@ function fieldControl(form: ParentNode, fieldId: string): HTMLElement | null {
 
 /**
  * The button row at the end of every form, in one order: the main button first, then Cancel as a
- * secondary button. On a phone they stack and fill the width. The main button keeps its width while
+ * secondary button. On a phone they sit at the left, 44 px tall. The main button keeps its width while
  * it sends. Under the buttons is a line whose space is always kept: why the main button is off, and
  * after Send the problems ("2 fields need attention: Manager, Role"), each field a link to it. Focus
  * moves to the first field with a problem, and a screen reader hears the line. It must sit inside the
@@ -144,6 +144,9 @@ export function FormActions({
     <SubmitButton label={submitLabel} pendingLabel={pendingLabel} variant={variant} />
   );
   const inDialog = Boolean(closesDialog && closeDialog);
+  // In a dialog each field already shows its problem in its own kept line, and focus moves to the
+  // first one, so the line above the buttons names no fields: the buttons never move (check 39).
+  const listed = inDialog ? [] : fields;
   // Always drawn, so a line appearing moves nothing above it. A screen reader hears each answer.
   // In a dialog it keeps no height: each field already keeps its own error line, and two empty
   // lines stacked read as a gap above the buttons.
@@ -152,12 +155,12 @@ export function FormActions({
       <Text as="p" type="supporting" id={id}>
         {shown}
       </Text>
-      {fields.length > 0 || others.length > 0 ? (
+      {listed.length > 0 || others.length > 0 ? (
         <div key={answerCount} className="flex flex-col gap-1">
-          {fields.length > 0 ? (
+          {listed.length > 0 ? (
             <ProblemLine>
-              {UI_TEXT.fieldsNeedAttention(fields.length)}{" "}
-              {fields.map((field, index) => (
+              {UI_TEXT.fieldsNeedAttention(listed.length)}{" "}
+              {listed.map((field, index) => (
                 <span key={field.fieldId}>
                   {index > 0 ? ", " : null}
                   <Link
@@ -183,34 +186,56 @@ export function FormActions({
   );
 
   // In a dialog: the kept line first, then the buttons at the bottom right, Cancel before the main
-  // button (on a phone they stack, main button on top). Elsewhere: buttons first, then the line.
+  // button. On a phone (under 768 px) every button row sits at the left, the main button first, then
+  // Cancel (owner, check 39). Elsewhere: buttons first, then the line.
   if (inDialog) {
     return (
       <div className="flex flex-col gap-2">
         {line}
-        <div className="flex flex-col-reverse gap-2 md:flex-row md:items-center md:justify-end md:gap-3 [&>*]:w-full md:[&>*]:w-auto">
-          <Button type="button" label={cancelLabel ?? ""} variant="secondary" onClick={closeDialog ?? undefined} />
-          {submit}
+        <div className="ph-button-row flex flex-row flex-wrap items-center justify-start gap-3 md:justify-end">
+          <span className="order-2 inline-flex md:order-1">
+            <Button type="button" label={cancelLabel ?? ""} variant="secondary" onClick={closeDialog ?? undefined} />
+          </span>
+          <span className="order-1 inline-flex md:order-2">{submit}</span>
         </div>
       </div>
     );
   }
 
+  // On a phone the button row is pinned to the bottom of the screen, with a hairline above it
+  // (globals.css). The kept line sits after it, outside the pinned bar, so a problem never makes the
+  // bar grow and the buttons stay put. A fragment: the bar's parent is the form's own column, which
+  // is what lets it stay pinned while the form scrolls.
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-3 [&>*]:w-full md:[&>*]:w-auto">
-        {submit}
-        {cancelHref ? <Button label={cancelLabel} href={cancelHref} variant="secondary" /> : null}
+    <>
+      <div className="ph-form-bar">
+        <div className="ph-button-row flex flex-row flex-wrap items-center justify-start gap-3">
+          {submit}
+          {cancelHref ? <Button label={cancelLabel} href={cancelHref} variant="secondary" /> : null}
+        </div>
       </div>
-      {line}
-    </div>
+      <div className="mt-2">{line}</div>
+    </>
+  );
+}
+
+/**
+ * A short labelled group of fields ("Dates", "Person"): a small heading, then the fields in the form's
+ * even rhythm. A `fieldset`, so a screen reader hears the group's name with its first field.
+ */
+export function FormGroup({ title, children, className = "" }: { title: string; children: React.ReactNode; className?: string }) {
+  return (
+    <fieldset className={`ph-form-group ${className}`}>
+      <legend>{title}</legend>
+      {children}
+    </fieldset>
   );
 }
 
 /** One line of problems: a warning icon, so it never reads by colour alone, then the words. */
 function ProblemLine({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-1.5">
+    <div className="ph-problem-line flex items-start gap-1.5">
       <span className="mt-0.5 inline-flex shrink-0">
         <AppIcon name="warning" size="sm" color="error" />
       </span>

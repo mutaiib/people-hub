@@ -3,7 +3,6 @@
 import { useActionState, useState } from "react";
 import type { FormState } from "@/app/(app)/people/actions";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
-import { Grid } from "@astryxdesign/core/Grid";
 import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { Selector } from "@astryxdesign/core/Selector";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -15,7 +14,7 @@ import {
   FIELD_TEXT,
   messageText,
 } from "@/components/people/text";
-import { FormActions, useAnswerCount, useRequiredCheck, type Problem } from "@/components/ui/form";
+import { FormActions, FormGroup, useAnswerCount, useRequiredCheck, type Problem } from "@/components/ui/form";
 import { DateField } from "@/components/ui/date-field";
 import { PersonPicker } from "@/components/ui/person-picker";
 import { isCalendarDate } from "@/lib/domain/dates";
@@ -58,7 +57,7 @@ export function EmployeeForm({
 
   return (
     <form action={formAction} onSubmit={onSubmit} noValidate>
-      <VStack gap={3} maxWidth={720}>
+      <VStack gap={0}>
         <Fields
           key={attempt}
           clientErrors={errors}
@@ -166,16 +165,22 @@ function Fields({ mode, state, clientErrors, departments, managers, initialManag
   const asksStart =
     mode === "add" && today !== undefined && isCalendarDate(joinDate) && asksNewHireOrWorking(joinDate, today);
 
+  // Short groups over the card's full width, two balanced columns on a wide screen (check 39).
   return (
-    <VStack gap={3}>
-      <FormLayout defaultOptionality="required">
-       <Grid columns={{ minWidth: 280, max: 2 }} gap={3} align="start">
+    <>
+     <FormLayout defaultOptionality="required">
+      <FormGroup title={FIELD_TEXT.groupPerson}>
+       <div className="ph-form-columns">
         <TextInput label={FIELD_TEXT.fullName} {...text("fullName")} />
         <TextInput
           label={FIELD_TEXT.workEmail}
           type="email"
           {...text("workEmail")}
         />
+       </div>
+      </FormGroup>
+      <FormGroup title={FIELD_TEXT.groupRole}>
+       <div className="ph-form-columns">
         <TextInput label={FIELD_TEXT.jobTitle} {...text("jobTitle")} />
         <Selector
           label={FIELD_TEXT.department}
@@ -211,6 +216,10 @@ function Fields({ mode, state, clientErrors, departments, managers, initialManag
           ]}
           {...select("role")}
         />
+       </div>
+      </FormGroup>
+      <FormGroup title={FIELD_TEXT.groupStart}>
+       <div className="ph-form-columns">
         <DateField
           label={FIELD_TEXT.joinDate}
           name={"joinDate" satisfies FieldName}
@@ -241,20 +250,23 @@ function Fields({ mode, state, clientErrors, departments, managers, initialManag
             />
           </RadioList>
         ) : null}
-       </Grid>
-      </FormLayout>
+       </div>
+      </FormGroup>
+     </FormLayout>
       {mode === "edit" ? (
         <FormLayout>
-         <Grid columns={{ minWidth: 280, max: 2 }} gap={3} align="start">
+         <FormGroup title={FIELD_TEXT.groupContact} className="mt-2">
+          <div className="ph-form-columns">
           <TextInput label={FIELD_TEXT.phone} {...text("phone")} />
           <TextInput
             label={FIELD_TEXT.emergencyContact}
             description={FIELD_TEXT.emergencyContactHelp}
             {...text("emergencyContact")}
           />
-         </Grid>
+          </div>
+         </FormGroup>
         </FormLayout>
       ) : null}
-    </VStack>
+    </>
   );
 }

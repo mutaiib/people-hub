@@ -147,7 +147,23 @@ export const APPLY_TEXT = {
       .map(({ year, count }) => `${formatDays(count)} in ${year}`)
       .join(" and ")}.`,
   halfDay: "Half day",
-  halfDayHelp: "Start and end on the same day",
+  halfDayHelp: "Take the morning or the afternoon off",
+  /** While the dates span more than one day, or are not chosen yet. */
+  halfDayOff: "Only for one day: pick the same start and end date",
+  /** The form's short groups (check 39). */
+  groupDates: "Type and dates",
+  groupAbout: "About the request",
+  /** The summary beside the form (check 39). */
+  summaryTitle: "Your request",
+  summaryEmpty: "Pick a type and dates to see your days",
+  summaryType: "Type",
+  summaryDates: "Dates",
+  summaryDays: "Working days",
+  summaryLeft: (year: number) => `Left after, ${year}`,
+  summaryNoLimit: "No limit",
+  summaryNotCounted: "Not counted",
+  /** Beside Send while it is off: the summary says why, with the numbers. */
+  blockedSeeSummary: "Send is off. The summary says why.",
   reason: "Reason (optional)",
   /** The field's name in the line of problems under the buttons. */
   reasonName: "Reason",
