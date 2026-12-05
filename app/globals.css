@@ -1958,3 +1958,10 @@ thead .astryx-table-row:hover, thead .astryx-table-row:hover > th { background-c
     box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.2), 0 1px 1px rgba(15, 23, 42, 0.04);
   }
 }
+/* With a mouse the time shows only on hover, so it takes no room: it sits in the bubble's bottom
+   padding at the right, under the last line, and never adds an empty line (Story 12 check 39). On a
+   touch screen it shows always and stays at the end of the last line. */
+@media (hover: hover) {
+  .ph-pet-bubble .ph-msg :has(> .ph-msg-time) { position: relative; }
+  .ph-pet-bubble .ph-msg-time { float: none; position: absolute; right: 0; top: 100%; margin: 0.125rem 0 0; }
+}
