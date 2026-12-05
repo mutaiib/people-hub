@@ -39,7 +39,7 @@ export function PersonPage({
   const crumbs: Crumb[] =
     active === "profile"
       ? trail(root, { label: person.fullName })
-      : trail(root, { label: person.fullName, href: withFrom(profileHref, from) }, { label: "Leave" });
+      : trail(root, { label: person.fullName, href: withFrom(profileHref, from) }, { label: "Leave and days left" });
   return (
     <Page
       title={person.fullName}

@@ -82,7 +82,7 @@ export default async function ExitEmployeePage({
   return (
     <Page
       title={EXIT_TEXT.title(person.fullName)}
-      breadcrumbs={trail(rootCrumb(from, PEOPLE_CRUMB), { label: person.fullName, href: withFrom(profileHref, from) }, { label: "Exit" })}
+      breadcrumbs={trail(rootCrumb(from, PEOPLE_CRUMB), { label: person.fullName, href: withFrom(profileHref, from) }, { label: "Record exit" })}
       notice={<Notice text={moved ? EXIT_TEXT.moved(first) : undefined} tone="success" />}
       width="form"
     >

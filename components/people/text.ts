@@ -214,7 +214,7 @@ export const EDIT_TEXT = {
 
 /** Confirm exit: /people/[id]/exit */
 export const EXIT_TEXT = {
-  title: (fullName: string) => `Exit ${fullName}?`,
+  title: (fullName: string) => `Record exit for ${fullName}`,
   /** Beside the Exit button. What stays is said once, in the "What happens" card above (check 39). */
   explanation: (first: string) => `You can't undo ${first}'s exit.`,
   // What the app does today, from people-decisions.ts (decideExit), leave.ts (the approval list leaves

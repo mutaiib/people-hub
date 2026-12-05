@@ -44,7 +44,7 @@ export default async function EditEmployeePage({ params, searchParams }: { param
   const profileHref = `/people/${target.employeeId}`;
   const page = {
     title: EDIT_TEXT.title(person.fullName),
-    breadcrumbs: trail(rootCrumb(from, PEOPLE_CRUMB), { label: person.fullName, href: withFrom(profileHref, from) }, { label: "Edit" }),
+    breadcrumbs: trail(rootCrumb(from, PEOPLE_CRUMB), { label: person.fullName, href: withFrom(profileHref, from) }, { label: "Edit details" }),
     width: "form" as const,
   };
 
