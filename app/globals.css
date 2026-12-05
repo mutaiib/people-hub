@@ -1357,3 +1357,19 @@ form .astryx-field-status span:has(> .astryx-field-status-icon) { height: 1rem !
     transform: translateY(-50%);
   }
 }
+
+/* Secondary buttons (owner, 5 Dec): the pale grey fill read as switched off. A secondary button is
+   white with a clear hairline border and ink text; it tints navy on hover. A disabled one keeps the
+   faded look, so the two never look alike. */
+.astryx-button[data-variant="secondary"]:not(.ph-pet):not(:disabled):not([aria-disabled="true"]) {
+  background-color: #fff;
+  color: var(--color-text, #111);
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.2), 0 1px 1px rgba(15, 23, 42, 0.04);
+}
+.astryx-button[data-variant="secondary"]:not(.ph-pet):not(:disabled):not([aria-disabled="true"]):hover {
+  background-color: var(--ph-navy-tint);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ph-navy) 45%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .astryx-button[data-variant="secondary"]:not(.ph-pet) { transition: background-color 150ms ease-out, box-shadow 150ms ease-out; }
+}
