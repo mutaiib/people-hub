@@ -3,14 +3,15 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { TextLink } from "@/components/ui/link";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { tintOf } from "@/components/ui/person-colour";
 
 // Astryx sizes in pixels: large for a profile header, medium for a list row, small for dense strips.
 const PIXELS = { xsm: "xsm", sm: "sm", md: 40, lg: 64, stack: 32 } as const;
 
-/** A grey initials avatar, hidden from a screen reader: the name beside it is the text. */
+/** A soft-colour initials avatar (the same colour as on sign-in), hidden from a screen reader: the name beside it is the text. */
 export function PersonAvatar({ name, size = "sm" }: { name: string; size?: "xsm" | "sm" | "md" | "lg" | "stack" }) {
   return (
-    <span aria-hidden="true" className="inline-flex shrink-0">
+    <span aria-hidden="true" className="ph-avatar inline-flex shrink-0" style={{ "--ph-tint": tintOf(name) } as React.CSSProperties}>
       <Avatar name={name} size={PIXELS[size]} tooltip={false} alt="" />
     </span>
   );
