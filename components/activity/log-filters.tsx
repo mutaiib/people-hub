@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useFormStatus } from "react-dom";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -12,6 +11,8 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { ACTIVITY_TEXT, logKindLabel } from "@/components/activity/text";
 import { DateField } from "@/components/ui/date-field";
 import { PersonPicker } from "@/components/ui/person-picker";
+import { useViewChange, ViewLinks } from "@/components/ui/view-change";
+import { formAddress } from "@/components/ui/view-pending";
 import { LOG_KINDS, type LogFilters as Filters } from "@/lib/domain/activity";
 
 type Props = {
@@ -35,6 +36,14 @@ export function LogFilters({ actors, people, filters }: Props) {
   const [from, setFrom] = useState(filters.from ?? "");
   const [to, setTo] = useState(filters.to ?? "");
   const [isSheetOpen, setIsSheetOpen] = useState(false);
+  // The form opens the filtered log in place: the list dims while it loads and the page keeps its
+  // scroll (Story 12 checks 7 and 35). Without script it is still a plain GET form.
+  const { go, isPending } = useViewChange();
+  const apply = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setIsSheetOpen(false);
+    go(formAddress("/activity-log", new FormData(event.currentTarget).entries()), { scroll: false });
+  };
   const on = [filters.actorId, filters.aboutId, filters.kind, filters.from, filters.to].filter((value) => value !== null).length;
 
   const fields = (width: number | string) => (
@@ -76,16 +85,17 @@ export function LogFilters({ actors, people, filters }: Props) {
   );
 
   return (
-    <>
+    // Clear opens the whole log in place too.
+    <ViewLinks>
       <div className="hidden md:block">
-        <form method="get" action="/activity-log" aria-label={ACTIVITY_TEXT.filterLegend}>
+        <form method="get" action="/activity-log" aria-label={ACTIVITY_TEXT.filterLegend} onSubmit={apply}>
           <Card padding={3}>
             <VStack gap={3}>
               <HStack gap={3} wrap="wrap" vAlign="end">
                 {fields(190)}
               </HStack>
               <HStack gap={2} vAlign="center">
-                <ApplyButton label={ACTIVITY_TEXT.apply} />
+                <ApplyButton label={ACTIVITY_TEXT.apply} isPending={isPending} />
                 {/* Keeps its place when there is nothing to clear, so the row never shifts. */}
                 <div className={on > 0 ? "" : "invisible"}>
                   <Button label={ACTIVITY_TEXT.clear} href="/activity-log" variant="ghost" />
@@ -96,7 +106,7 @@ export function LogFilters({ actors, people, filters }: Props) {
         </form>
       </div>
 
-      <div className="md:hidden">
+      <div className="md:hidden tabular-nums">
         <Button
           label={`${ACTIVITY_TEXT.filtersButton} · ${on}`}
           variant="secondary"
@@ -104,7 +114,7 @@ export function LogFilters({ actors, people, filters }: Props) {
         />
         {/* As tall as its fields, with its title and Clear filters at the top (phone review, 5 Dec). */}
         <BottomSheet isOpen={isSheetOpen} onOpenChange={setIsSheetOpen} label={ACTIVITY_TEXT.filtersSheet} padding={4} height="hug">
-          <form method="get" action="/activity-log" aria-label={ACTIVITY_TEXT.filterLegend}>
+          <form method="get" action="/activity-log" aria-label={ACTIVITY_TEXT.filterLegend} onSubmit={apply}>
             <VStack gap={4}>
               <HStack hAlign="between" vAlign="center" gap={2}>
                 <Heading level={2}>{ACTIVITY_TEXT.filtersSheet}</Heading>
@@ -113,17 +123,16 @@ export function LogFilters({ actors, people, filters }: Props) {
                 </span>
               </HStack>
               {fields("100%")}
-              <ApplyButton label={ACTIVITY_TEXT.filtersDone} />
+              <ApplyButton label={ACTIVITY_TEXT.filtersDone} isPending={isPending} />
             </VStack>
           </form>
         </BottomSheet>
       </div>
-    </>
+    </ViewLinks>
   );
 }
 
 /** The filter button: it keeps its label and width while the page loads. */
-function ApplyButton({ label }: { label: string }) {
-  const { pending } = useFormStatus();
-  return <Button label={label} type="submit" variant="primary" isLoading={pending} />;
+function ApplyButton({ label, isPending }: { label: string; isPending: boolean }) {
+  return <Button label={label} type="submit" variant="primary" isLoading={isPending} />;
 }

@@ -32,4 +32,10 @@ describe("requestFacts", () => {
     const row = { ...facts, leftAfter, yearDays: 25, employeeId: "e1" };
     expect(requestFacts(row)).toEqual({ ...facts, leftAfter });
   });
+
+  // v1.2.1 (check 28): the dialogs show the days left of the person's own balance card.
+  it.each([[11], [0], [null]])("keeps the days left on the person's card (%j) when the row has them", (available) => {
+    const row = { ...facts, available, leftAfter: 13, yearDays: 18, employeeId: "e1" };
+    expect(requestFacts(row)).toEqual({ ...facts, available, leftAfter: 13 });
+  });
 });

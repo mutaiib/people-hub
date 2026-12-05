@@ -4,6 +4,7 @@ import { REQUEST_GROUP_TEXT } from "@/components/leave/text";
 import type { RequestRow } from "@/components/leave/request-table";
 import { PageTabs } from "@/components/ui/page-tabs";
 import { viewHref } from "@/components/ui/one-time";
+import { PendingRegion } from "@/components/ui/view-change";
 
 type Query = Record<string, string | string[] | undefined>;
 type Groups = Omit<React.ComponentProps<typeof RequestGroupList>, "group" | "rows"> & { requests: RequestRow[] };
@@ -34,10 +35,12 @@ export function RequestsView({
     <VStack gap={4}>
       <PageTabs
         label="Requests shown"
+        region="requests"
         value={tab}
         tabs={TABS.map((value) => ({ value, label: labels[value], href: viewHref(path, query, "tab", value, "") }))}
       />
-      {tab === "calendar" ? calendar : <RequestGroupList {...rest} group={tab} rows={split[tab]} />}
+      {/* The tabs drive the panel under them: it dims while another tab loads (check 35). */}
+      <PendingRegion region="requests">{tab === "calendar" ? calendar : <RequestGroupList {...rest} group={tab} rows={split[tab]} />}</PendingRegion>
     </VStack>
   );
 }

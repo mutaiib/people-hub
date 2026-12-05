@@ -359,6 +359,28 @@ describe("describeEntry", () => {
       });
     });
 
+    // A change of manager alone (Move all, its Undo, or an edit of only the manager) says where the
+    // person went, not just "edited the details" (006 T200, the tour's dry run).
+    it("a change of manager alone says who the person moved to", () => {
+      const row = entry({ action: "employee.edit", before: { manager_id: PRIYA }, after: { manager_id: ARJUN } });
+      expect(describeEntry(row, NAMES, "Asia/Kolkata").sentence).toBe("Priya Nair moved Sara Khan to Arjun Mehta\u2019s team");
+    });
+
+    it("a change of manager to no one says so", () => {
+      const row = entry({ action: "employee.edit", before: { manager_id: ARJUN }, after: { manager_id: null } });
+      expect(describeEntry(row, NAMES, "Asia/Kolkata").sentence).toBe("Priya Nair left Sara Khan with no manager");
+    });
+
+    it("an edit of the manager and something else stays an edit", () => {
+      const row = entry({ action: "employee.edit", before: { manager_id: PRIYA, job_title: "A" }, after: { manager_id: ARJUN, job_title: "B" } });
+      expect(describeEntry(row, NAMES, "Asia/Kolkata").sentence).toBe("Priya Nair edited Sara Khan\u2019s details");
+    });
+
+    it("a manager no longer in the names list still reads as an edit", () => {
+      const row = entry({ action: "employee.edit", before: { manager_id: PRIYA }, after: { manager_id: "00000000-0000-4000-8000-0000000000ff" } });
+      expect(describeEntry(row, NAMES, "Asia/Kolkata").sentence).toBe("Priya Nair edited Sara Khan\u2019s details");
+    });
+
     it("a date in the changes is shown against India's date too", () => {
       at(() => {
         const row = entry({ action: "employee.edit", before: { join_date: "2026-12-01" }, after: { join_date: "2027-01-04" } });

@@ -197,7 +197,7 @@ export const NOTICE_TEXT = {
   undone: () => "Task reopened.",
   undone_onboarding: (fullName: string) => `Task reopened. ${firstName(fullName)} is Onboarding again.`,
   // Reopen a done task, and its Undo (006 Story 12 check 17).
-  reopened: (title: string) => `Reopened '${title}'.`,
+  reopened: (title: string) => `Reopened “${title}”.`,
   reopen_undone: () => "Task marked done again.",
   undo: "Undo",
 };

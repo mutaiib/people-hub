@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -11,6 +10,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { Token } from "@astryxdesign/core/Token";
 import { VStack } from "@astryxdesign/core/VStack";
 import { DIRECTORY_TEXT, STATUS_LABELS } from "@/components/people/text";
+import { useViewChange, ViewLinks } from "@/components/ui/view-change";
 import type { EmployeeStatus } from "@/lib/types";
 
 type Props = {
@@ -42,9 +42,11 @@ const STATUS_OPTIONS = [
  * and on a phone the department and status sit behind one Filters button.
  */
 export function DirectoryFilters({ departments, q, departmentId, status, isFiltered, viewSwitch }: Props) {
-  const router = useRouter();
   const [search, setSearch] = useState(q ?? "");
-  const [isSearching, startSearch] = useTransition();
+  // Search and the filters change the list in place; the list dims while it loads (check 35).
+  // The search field shows its own spinner only for a search.
+  const { go: searchFor, isPending: isSearching } = useViewChange();
+  const { go: filter } = useViewChange();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   // The search the address holds because of this field, so a late answer never resets what was typed.
   const sent = useRef(q ?? "");
@@ -89,8 +91,7 @@ export function DirectoryFilters({ departments, q, departmentId, status, isFilte
     if (dept) params.set("department", dept);
     if (st) params.set("status", st);
     const url = params.size > 0 ? `/people?${params}` : "/people";
-    if (replace) startSearch(() => router.replace(url, { scroll: false }));
-    else router.push(url, { scroll: false });
+    (replace ? searchFor : filter)(url, { replace, scroll: false });
   };
 
   const onSearch = (value: string) => {
@@ -132,6 +133,8 @@ export function DirectoryFilters({ departments, q, departmentId, status, isFilte
   );
 
   return (
+    // Clear filters opens the whole list in place too.
+    <ViewLinks>
     <VStack gap={3}>
       <form
         method="get"
@@ -159,7 +162,7 @@ export function DirectoryFilters({ departments, q, departmentId, status, isFilte
             />
           </div>
           <div className="hidden md:block">{statusSelector(180)}</div>
-          <div className="md:hidden">
+          <div className="md:hidden tabular-nums">
             <Button label={filtersLabel} variant="secondary" onClick={() => setIsSheetOpen(true)} />
           </div>
           {/* Keeps its place when there is nothing to clear, so the row never shifts. */}
@@ -211,5 +214,6 @@ export function DirectoryFilters({ departments, q, departmentId, status, isFilte
         </VStack>
       </BottomSheet>
     </VStack>
+    </ViewLinks>
   );
 }

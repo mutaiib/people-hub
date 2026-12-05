@@ -22,6 +22,7 @@ import { ActionDialog } from "@/components/ui/action-dialog";
 import { AppIcon } from "@/components/ui/app-icon";
 import { DecisionTarget, FormActions } from "@/components/ui/form";
 import { APPROVE_SELECTED_MAX } from "@/lib/domain/approval-list";
+import { decisionDaysLeft } from "@/lib/domain/leave-balance";
 import { formatRequestDates } from "@/components/ui/format";
 
 // The small leave actions as dialogs over the page they were opened on (006 Story 11 check 18). Each
@@ -69,19 +70,18 @@ export function NotEnoughDays({ leftAfter }: { leftAfter: number | null | undefi
 }
 
 /**
- * The person's balance for the request's type (006 Story 12 check 28): "Isha has 4 Casual days
- * left; 3 after this." Reject leaves out what is left after, and shows the balance even when the
- * request is more than it. Nothing for a type with no limit.
+ * The person's balance for the request's type (006 Story 12 check 28), the same days left as their
+ * own balance card (v1.2.1): Approve "Sara has 11 days of Annual left, with this request taken
+ * off."; Reject "…; 13 after this." Nothing for a type with no limit or below zero. Approve shows
+ * "Not enough days" instead when the approval would be refused.
  */
 function BalanceLine({ request, afterThis }: { request: RequestFacts; afterThis: boolean }) {
-  const { leftAfter } = request;
-  if (leftAfter === null || leftAfter === undefined) return null;
-  // Approve: when it would run short, NotEnoughDays says so instead. Reject never shows that, so it
-  // still says what the person has now (code review, 5 Dec 2026).
-  if (afterThis ? leftAfter < 0 : leftAfter + request.workingDays < 0) return null;
+  if (afterThis && request.leftAfter !== null && request.leftAfter !== undefined && request.leftAfter < 0) return null;
+  const days = decisionDaysLeft(request.available ?? null, request.workingDays, afterThis ? "approve" : "reject");
+  if (days === null) return null;
   return (
     <Text as="p" hasTabularNumbers>
-      {APPROVALS_TEXT.balance(firstName(request.fullName), request.typeName, leftAfter + request.workingDays, afterThis ? leftAfter : null)}
+      {APPROVALS_TEXT.balance(firstName(request.fullName), request.typeName, days.left, days.after)}
     </Text>
   );
 }

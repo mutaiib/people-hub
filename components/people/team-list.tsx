@@ -50,10 +50,12 @@ export function TeamList({ rows }: { rows: TeamRow[] }) {
         rowKey={(row) => row.id}
         // On a phone: name (with "Off now"), then "Job title · Next leave Mon 14 Dec · waiting"; the
         // Onboarding badge at the right. Today's status shows only when they are off (Story 12 check 11).
+        // Someone who hasn't joined yet reads "Job title · Starts Sun 14 Mar", as on a computer (check 16).
         phone={{
           line: (row) =>
             [
               row.jobTitle,
+              row.startsOn ? MY_TEAM_TEXT.starts(formatShortDate(row.startsOn, companyToday())) : null,
               row.nextLeave
                 ? `${columns.nextLeave} ${[formatShortDate(row.nextLeave.startDate, companyToday()), row.nextLeave.halfDay ? MY_TEAM_TEXT.halfDay : null, row.nextLeave.waiting ? MY_TEAM_TEXT.waiting : null].filter(Boolean).join(" · ")}`
                 : null,

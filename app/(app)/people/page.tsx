@@ -17,6 +17,7 @@ import { companyToday } from "@/components/ui/today";
 import { authorize } from "@/lib/auth/guard";
 import { listDepartmentCounts, listDirectory, listOrgChart } from "@/lib/data/people";
 import { directoryLastPage, parseDirectoryPage, parseDirectoryQuery } from "@/lib/domain/directory-query";
+import { PendingRegion } from "@/components/ui/view-change";
 
 export const metadata: Metadata = { title: DIRECTORY_TEXT.title };
 
@@ -74,7 +75,9 @@ export default async function PeoplePage({
           <div className="flex items-start md:justify-end">
             <PeopleViewSwitch value="org" />
           </div>
-          <OrgChart rows={chart} />
+          <PendingRegion>
+            <OrgChart rows={chart} />
+          </PendingRegion>
         </VStack>
       </Page>
     );
@@ -147,7 +150,10 @@ export default async function PeoplePage({
             // The empty answer has its own "Clear search and filters", so the toolbar one steps aside (it keeps its room).
             isFiltered={query.isFiltered && rows.length > 0}
           />
-          <DirectoryTable rows={rows} searched={query.q} today={companyToday()} />
+          {/* Search, filters, the switch and the pager drive the list: it dims while it loads (check 35). */}
+          <PendingRegion>
+            <DirectoryTable rows={rows} searched={query.q} today={companyToday()} />
+          </PendingRegion>
           {/* No pager when the list fits on the smallest page: there is nothing to page or resize. */}
           {total > PAGE_SIZES[0] || window.page > 1 ? <DirectoryPager page={window.page} pageSize={window.pageSize} totalItems={total} /> : null}
         </VStack>

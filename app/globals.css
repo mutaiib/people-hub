@@ -198,7 +198,9 @@ form .astryx-field [data-variant="detached"][data-type] { margin-top: 0.25rem; }
   .ph-ring-fill { animation: ph-ring-fill 600ms ease-out both; }
   .ph-banner-in { animation: ph-notice-in 160ms ease-out both; }
   dialog[open]:has(.ph-action-dialog) { animation: ph-dialog-in 160ms ease-out both; }
-  @media (max-width: 767px) { dialog[open]:has(.ph-action-dialog) { animation: ph-sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both; } }
+  /* On a phone the confirms are bottom sheets too (Reset demo data, Exit, Move all), so they slide up
+     like the action dialogs instead of Astryx's centred alert entrance (check 36). */
+  @media (max-width: 767px) { dialog[open]:is(:has(.ph-action-dialog), .astryx-alert-dialog) { animation: ph-sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both; } }
 
   /* Buttons already press to 0.98 in Astryx (its :active rule), so nothing is added for them. */
 
@@ -267,6 +269,13 @@ form .astryx-field [data-variant="detached"][data-type] { margin-top: 0.25rem; }
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1), 0 0 0 1px rgba(15, 23, 42, 0.06);
 }
 .astryx-side-nav-item[aria-current="page"] * { color: var(--ph-navy); }
+/* Picking a choice never moves a label (Story 12 check 36): Astryx sets the chosen label one weight
+   heavier, which made it a pixel wider and nudged the labels beside it. Every label keeps one
+   weight; the chosen one is marked by its white chip, its ink colour and a hairline of extra ink. */
+.ph-switch .astryx-segmented-control-item,
+.ph-switch .astryx-segmented-control-item [data-astryx-segment-title] { font-weight: 500; }
+.ph-switch [role="radio"][aria-checked="true"] [data-astryx-segment-title] { text-shadow: 0.35px 0 0 currentColor; }
+
 .ph-switch [role="radio"][aria-checked="true"] * { color: var(--color-text, inherit); }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -324,7 +333,8 @@ form .astryx-field [data-variant="detached"][data-type] { margin-top: 0.25rem; }
   to { transform: translateX(100%); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .ph-top-loader-bar::after {
+  /* The glint runs only while the line shows, so nothing loops while the page is at rest. */
+  .ph-top-loader:not([data-state="idle"]) .ph-top-loader-bar::after {
     content: "";
     position: absolute;
     inset: 0;
@@ -339,6 +349,27 @@ form .astryx-field [data-variant="detached"][data-type] { margin-top: 0.25rem; }
     background: linear-gradient(90deg, transparent, var(--ph-navy-tint), transparent);
     animation: ph-skeleton-shimmer 1.8s ease-in-out infinite;
   }
+}
+
+/* A view loading in place (Story 12 check 35, components/ui/view-change.tsx). The region is busy at
+   once; after 120 ms (data-shown, set in script so a quick change never flashes) its content dims and
+   the skeleton's shimmer sweeps over it. The veil lies on top, clipped to the region, so nothing
+   changes size or moves. With reduced motion or animations off it only dims. */
+.ph-pending { position: relative; }
+.ph-pending-veil { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; border-radius: var(--radius-container, 0.5rem); }
+.ph-pending-veil::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  /* A faint navy tint, not a pale wash, so the dimmed words stay readable under the band. */
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ph-navy) 7%, transparent), transparent);
+}
+.ph-pending[data-shown] > .ph-pending-body { opacity: 0.6; }
+@media (prefers-reduced-motion: no-preference) {
+  .ph-pending-body { transition: opacity 150ms ease-out; }
+  .ph-pending[data-shown] > .ph-pending-veil { opacity: 1; transition: opacity 150ms ease-out; }
+  .ph-pending[data-shown] > .ph-pending-veil::after { animation: ph-skeleton-shimmer 1.8s ease-in-out infinite; }
 }
 
 /* Checklist motion (check 39): the checklist reads as steps (components/onboarding/checklist.tsx).
@@ -917,15 +948,14 @@ form .astryx-field [data-variant="detached"][data-type] { margin-top: 0.25rem; }
   clip-path: polygon(100% 0, 100% 100%, 0 100%);
 }
 .ph-msg-time {
-  display: block;
-  margin-top: 0.125rem;
+  float: right;
+  margin: 0.5rem 0 0 0.75rem;
   font-size: 0.6875rem;
   line-height: 1;
   opacity: 0;
-  text-align: right;
 }
 .ph-pet-bubble .ph-msg:hover .ph-msg-time { opacity: 0.7; }
-.ph-pet-bubble [role="log"] { scroll-behavior: smooth; padding: 1rem 1.25rem; row-gap: 1rem; }
+.ph-pet-bubble [role="log"] { scroll-behavior: smooth; }
 /* Only the messages scroll, and only when they overflow: a thin scrollbar, a soft fade at the top,
    never sideways. The bubble, its header and its composer never scroll. */
 .ph-pet-bubble[open] { overflow: visible; }
@@ -936,7 +966,6 @@ form .astryx-field [data-variant="detached"][data-type] { margin-top: 0.25rem; }
 /* Inside the log, clip (not hidden): hidden would make every part a scroll box of its own, and a
    button with a taller line than its box showed a tiny scrollbar (owner, 5 Dec 2026). */
 .ph-pet-bubble [role="log"] * { overflow-x: clip; overflow-wrap: anywhere; }
-.ph-pet-bubble [role="log"] { mask-image: linear-gradient(to bottom, transparent 0, #000 1.25rem); }
 /* Roomy messages: more padding inside each one, a little more line height. */
 .ph-pet-bubble .astryx-chat-message-bubble { padding: 0.75rem 1rem; line-height: 1.5; }
 /* Send: a navy circle. */
@@ -1807,6 +1836,10 @@ form .astryx-field-status span:has(> .astryx-field-status-icon) { height: 1rem !
 :root { --ph-pet-wide: var(--ph-pet-orb); }
 :root:has(.ph-pet-spot[data-variant="dog"]) { --ph-pet-wide: var(--ph-pet-dog); }
 
+/* Biscuit's hello waits while any dialog is open: it would sit over the dimmed page (v1.2.1).
+   His own chat bubble is a dialog too, and the hello already goes when it opens. */
+:root:has(dialog[open]:not(.ph-pet-bubble)) .ph-pet-hello { display: none; }
+
 /* "Play animations" off on this device (My profile, This device): every animation and transition
    stops, the same as reduced motion. The page then shows each thing in its finished state. */
 html[data-motion="off"] *,
@@ -1815,6 +1848,27 @@ html[data-motion="off"] *::after {
   animation: none !important;
   transition: none !important;
   scroll-behavior: auto !important;
+}
+
+/* The confirms and sheets on a phone too. Astryx fades and scales them with the Web Animations API
+   (its touch motion), which `animation: none` cannot reach, and under reduced motion it swaps in its
+   own 200 ms cross-fade. An !important value outranks any running animation, so they show whole at
+   once; the zero timings make the touch motion open and close them at once with animations off. */
+html[data-motion="off"] :is(dialog.astryx-alert-dialog, dialog:has(.ph-action-dialog)) {
+  --duration-medium-max: 0ms;
+  --duration-exit: 0ms;
+}
+html[data-motion="off"] :is(dialog.astryx-alert-dialog, dialog:has(.ph-action-dialog)),
+html[data-motion="off"] :is(dialog.astryx-alert-dialog, dialog:has(.ph-action-dialog))::backdrop {
+  opacity: 1 !important;
+  scale: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(dialog.astryx-alert-dialog, dialog:has(.ph-action-dialog)),
+  :is(dialog.astryx-alert-dialog, dialog:has(.ph-action-dialog))::backdrop {
+    opacity: 1 !important;
+    scale: none !important;
+  }
 }
 
 /* The HR assistant item joins the menu when Biscuit is turned off (Story 12 check 4): it fades in,
@@ -1844,3 +1898,46 @@ html[data-motion="off"] *::after {
 /* A table's header row is not a row to open, so it never greys on hover. Its grey stopped at the
    card's inner padding and looked cut at the top corners (owner, 5 Dec 2026). */
 thead .astryx-table-row:hover, thead .astryx-table-row:hover > th { background-color: transparent; }
+
+/* The chat body, in Biscuit's bubble and on the assistant page (006 Story 12 check 39). Two lines
+   for every left edge: the boxes (the name, each bubble, the questions to tap, the source line, the
+   links and the box) and the words inside them. The message column is as wide as the box below it. */
+.ph-ask [role="log"] { padding-block-start: var(--spacing-4); }
+.ph-ask [role="log"] > div { padding-inline: var(--spacing-2); }
+/* A soft fade at the top of the scrolling part, so a message scrolled under the header never
+   looks cut off. The room above the first message is wider than the fade. */
+.ph-ask .astryx-chat-layout { mask-image: linear-gradient(to bottom, transparent 0, #000 var(--spacing-4)); }
+/* The box's words start where a bubble's words start, 16 px in from the shared edge. */
+.ph-ask .astryx-chat-composer-input > [aria-hidden="true"],
+.ph-ask .astryx-chat-composer-input [contenteditable] { padding-inline: var(--spacing-2); }
+/* A touch screen has no hover, so each message shows its time there. */
+@media (hover: none) { .ph-ask .ph-msg-time { opacity: 0.7; } }
+/* The box's part of the dock is solid, so a message scrolled down behind it never shows through
+   the box or the questions-left line. */
+.ph-ask .astryx-chat-layout > :last-child > :last-child { background-color: var(--color-background-body, #fff); }
+/* The scroll-to-bottom button floats just above the box instead of holding an empty row there, so
+   the last message can sit close to the box. */
+.ph-ask :has(> .astryx-chat-layout-scroll-button) { position: absolute; inset-inline: 0; bottom: 100%; pointer-events: none; }
+.ph-ask .astryx-chat-layout-scroll-button { pointer-events: auto; }
+/* What follows a reply spans the message column, so the questions reach the box's right edge. */
+.ph-ask :has(> .ph-ask-meta) { align-self: stretch; }
+/* Questions to tap: one column, every button as wide as the column (at most 24 rem), the words at
+   the left with the bubble's inner padding, one line tall when they fit and wrapping when not. */
+.ph-ask-suggestions { width: 100%; max-width: 24rem; }
+.ph-ask .ph-ask-chip {
+  height: auto;
+  min-height: var(--spacing-9);
+  justify-content: flex-start;
+  padding-block: var(--spacing-2);
+  padding-inline: var(--spacing-4);
+  text-align: start;
+}
+.ph-ask .ph-ask-chip > span { justify-content: flex-start; min-width: 0; }
+.ph-ask .ph-ask-chip > span > span { white-space: normal; text-align: start; overflow: visible; }
+/* On a touch screen a tap leaves the hover colour behind, so a button looked picked: only a mouse tints it. */
+@media (hover: none) {
+  .ph-ask .ph-ask-chip.astryx-button[data-variant="secondary"]:not(:disabled):not([aria-disabled="true"]):hover:not(:focus-visible) {
+    background-color: #fff;
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.2), 0 1px 1px rgba(15, 23, 42, 0.04);
+  }
+}
