@@ -40,7 +40,10 @@ type DirectoryRow = {
 export const DIRECTORY_LIMIT = 50;
 
 /** Which rows of the directory to read: skip `offset` people, then take at most `limit`. */
-export type DirectoryWindow = { offset: number; limit: number };
+/** The most rows the CSV export reads, in one read (code review, 006 Story 11). */
+export const EXPORT_LIMIT = 5000;
+/** `isExport`: the CSV export, which may read up to EXPORT_LIMIT rows at once; a screen reads up to DIRECTORY_LIMIT. */
+export type DirectoryWindow = { offset: number; limit: number; isExport?: boolean };
 
 const FIRST_PAGE: DirectoryWindow = { offset: 0, limit: DIRECTORY_LIMIT };
 
@@ -48,7 +51,8 @@ const FIRST_PAGE: DirectoryWindow = { offset: 0, limit: DIRECTORY_LIMIT };
  * The directory rows that pass the filters, by name, one window of them, and how many people pass in
  * all. With no status, Onboarding and Active only; Exited only when that status is chosen. With no
  * search and no filter that is every current person, A to Z (006 Story 11 check 1). The window
- * defaults to the first DIRECTORY_LIMIT people; its limit is never above that. A window past the last
+ * defaults to the first DIRECTORY_LIMIT people; its limit is never above that, except for the CSV
+ * export (`isExport`), which reads up to EXPORT_LIMIT in one read. A window past the last
  * match gives no rows and the total from one count with the same filters.
  * No contact details: this list goes to everyone who is signed in.
  */
@@ -58,7 +62,8 @@ export async function listDirectory(
   window: DirectoryWindow = FIRST_PAGE,
 ): Promise<{ rows: DirectoryRow[]; total: number }> {
   assertGrant(grant, "employee.list");
-  const limit = Number.isInteger(window.limit) && window.limit >= 1 && window.limit <= DIRECTORY_LIMIT ? window.limit : DIRECTORY_LIMIT;
+  const most = window.isExport ? EXPORT_LIMIT : DIRECTORY_LIMIT;
+  const limit = Number.isInteger(window.limit) && window.limit >= 1 && window.limit <= most ? window.limit : DIRECTORY_LIMIT;
   const offset = Number.isInteger(window.offset) && window.offset >= 0 ? window.offset : 0;
   // \, % and _ are escaped, so what was typed matches itself.
   const pattern = q === null ? null : `%${q.replace(/[\\%_]/g, "\\$&")}%`;

@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import type { ISODateString } from "@astryxdesign/core/Calendar";
+import { VOCAB } from "@/components/ui/text";
 import { DateInput } from "@astryxdesign/core/DateInput";
 import { formatDate } from "@/components/ui/format";
 import { isCalendarDate } from "@/lib/domain/dates";
@@ -108,6 +109,7 @@ export function DateField({
       <DateInput
         label={label}
         description={description}
+        placeholder={VOCAB.choose("a date")}
         presentation="adaptive-bottom-sheet"
         weekStartsOn="mon"
         format={formatDate}

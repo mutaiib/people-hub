@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import { approveLeaveAction } from "@/app/(app)/approvals/actions";
 import { approvalNotice } from "@/app/(app)/approvals/approval-notice";
+import { peopleDays } from "@/components/leave/calendar-days";
+import { calendarMonth, calendarNav } from "@/components/ui/calendar-nav";
+import { LeaveCalendar } from "@/components/ui/leave-calendar";
+import { ViewSwitch, readView } from "@/components/ui/view-switch";
+import { companyToday } from "@/components/ui/today";
 import { ApprovalBatch, ApproveSelectedBar } from "@/components/leave/approval-batch";
 import { ApprovalsTable } from "@/components/leave/approvals-table";
 import {
@@ -11,7 +16,6 @@ import {
   waitingCount,
 } from "@/components/leave/text";
 import { NoAccess } from "@/components/no-access";
-import { Notice } from "@/components/ui/notice";
 import { Switch } from "@/components/ui/switch";
 import { Page } from "@/components/ui/page";
 import { authorize } from "@/lib/auth/guard";
@@ -41,13 +45,35 @@ export default async function ApprovalsPage({
   // Only HR has a second list; for anyone else "all" would be the same list.
   const view = isHr ? readApprovalView(params.show) : "mine";
   // One read; the list and the counts in the switch both come from it (006 Story 11 check 15).
-  const everything = await listPendingForApprover(listGate.grant, "all");
+  // The notice (approved with its dates and Undo, rejected, or an undo's answer; 006 Story 10
+  // check 1) reads its own request, so it runs beside the list.
+  const [everything, notice] = await Promise.all([
+    listPendingForApprover(listGate.grant, "all"),
+    // Undo goes back to the list it was shown on.
+    approvalNotice(params, view === "all" ? "approvals_all" : "approvals", { selected: SELECTED_NOTICE_TEXT }),
+  ]);
   const rows = narrowApprovalList(listGate.user.id, everything, view);
   const counts = pendingCounts(everything, listGate.user);
-  // Approved (with its dates and Undo), rejected, or an undo's answer (006 Story 10 check 1).
   const all = view === "all";
-  // Undo goes back to the list it was shown on.
-  const notice = (await approvalNotice(params, all ? "approvals_all" : "approvals", { selected: SELECTED_NOTICE_TEXT })) ?? <Notice tone="success" />;
+  const today = companyToday();
+  const shownAs = readView(params.view);
+  const month = calendarMonth(params.month, today);
+  // The waiting requests in the list, and who else is off then, so overlaps show (Story 11 check 33).
+  const calendar = (
+    <LeaveCalendar
+      month={month}
+      today={today}
+      nav={calendarNav("/approvals", params, month, today)}
+      hasAvatars
+      days={peopleDays(
+        [
+          ...rows.map((row) => ({ employeeId: row.employeeId, fullName: row.fullName, startDate: row.startDate, endDate: row.endDate, halfDay: row.halfDay, status: "pending" as const })),
+          ...rows.flatMap((row) => row.alsoOff),
+        ],
+        month,
+      )}
+    />
+  );
   const table = (
     <ApprovalsTable
       rows={rows.map((row) => ({ ...row, approve: approveLeaveAction.bind(null, row.requestId) }))}
@@ -69,23 +95,24 @@ export default async function ApprovalsPage({
     <Page title={APPROVALS_TEXT.title} help={help} notice={notice}>
       <ApprovalBatch ids={rows.map((row) => row.requestId)}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {isHr ? (
-            <Switch
-              label={HR_APPROVALS_TEXT.switchLabel}
-              param="show"
-              defaultValue="mine"
-              value={view}
-              choices={[
-                { value: "mine", label: HR_APPROVALS_TEXT.forYou, count: counts.mine },
-                { value: "all", label: HR_APPROVALS_TEXT.allWaiting, count: counts.all },
-              ]}
-            />
-          ) : (
-            <span />
-          )}
+          <div className="flex flex-wrap items-center gap-3">
+            {isHr ? (
+              <Switch
+                label={HR_APPROVALS_TEXT.switchLabel}
+                param="show"
+                defaultValue="mine"
+                value={view}
+                choices={[
+                  { value: "mine", label: HR_APPROVALS_TEXT.forYou, count: counts.mine },
+                  { value: "all", label: HR_APPROVALS_TEXT.allWaiting, count: counts.all },
+                ]}
+              />
+            ) : null}
+            <ViewSwitch defaultLabel={APPROVALS_TEXT.listView} value={shownAs} />
+          </div>
           <ApproveSelectedBar show={all ? "all" : undefined} />
         </div>
-        {table}
+        {shownAs === "calendar" ? calendar : table}
       </ApprovalBatch>
     </Page>
   );

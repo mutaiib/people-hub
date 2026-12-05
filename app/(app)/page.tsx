@@ -1,28 +1,22 @@
 import type { Metadata } from "next";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
-import { VStack } from "@astryxdesign/core/VStack";
 import { formatDateLine, greeting } from "@/components/ui/format";
-import { companyToday } from "@/components/ui/today";
 import { ApprovalsPart } from "@/app/(app)/_home/approvals-part";
 import { approvalNotice } from "@/app/(app)/approvals/approval-notice";
 import { FiguresPart } from "@/app/(app)/_home/figures-part";
 import { PartBoundary } from "@/components/home/part-boundary";
 import { ChangesPart } from "@/app/(app)/_home/changes-part";
-import { BalancesPart } from "@/app/(app)/_home/balances-part";
-import { NextLeavePart } from "@/app/(app)/_home/next-leave-part";
+import { MyLeavePart } from "@/app/(app)/_home/my-leave-part";
 import { WelcomePart } from "@/app/(app)/_home/welcome-part";
 import { loadMyChecklistProgress } from "@/app/(app)/_home/reads";
 import { MyTasksPart } from "@/app/(app)/_home/my-tasks-part";
-import { OffWeekPart } from "@/app/(app)/_home/off-week-part";
 import { OnboardingPart } from "@/app/(app)/_home/onboarding-part";
-import { RequestsPart } from "@/app/(app)/_home/requests-part";
 import { taskHref } from "@/components/onboarding/text";
 import { Part } from "@/components/home/part";
-import { HOME_TEXT, MY_TASKS_TEXT, weekLine } from "@/components/home/text";
-import { MonthPart } from "@/app/(app)/_home/month-part";
-import { weekOf } from "@/lib/domain/home";
-import { DIRECTORY_TEXT } from "@/components/people/text";
+import { HOME_TEXT, MY_TASKS_TEXT } from "@/components/home/text";
+import { WhosOffPart } from "@/app/(app)/_home/whos-off-part";
+import { DIRECTORY_TEXT, firstName } from "@/components/people/text";
 import { MY_LEAVE_NOTICES, MY_LEAVE_TEXT } from "@/components/leave/text";
 import { NoAccess } from "@/components/no-access";
 import { Notice } from "@/components/ui/notice";
@@ -71,19 +65,19 @@ export default async function HomePage({
   ]);
 
   const searchQuery = await searchParams;
-  const todayIso = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
+  // Today in the company's time zone, worked out once and handed to every part.
+  const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
 
-  // A new hire's welcome: their own checklist progress (check 10).
+  // A new hire's welcome (their own checklist progress, check 10), my tasks and the notice are
+  // independent reads, so they run together.
   const isNewHire = user.status === "onboarding";
-  const ownChecklist = isNewHire && target ? await authorize("onboarding.view", target) : null;
-  const progress = ownChecklist?.ok ? await loadMyChecklistProgress(ownChecklist.grant, todayIso) : null;
-
-  const myTasks = tasks.ok
-    ? await listMyTasks(
-        tasks.grant,
-        todayInZone(getConfig().COMPANY_TIME_ZONE, new Date()),
-      )
-    : null;
+  const [progress, myTasks, approval] = await Promise.all([
+    isNewHire && target
+      ? authorize("onboarding.view", target).then((own) => (own.ok ? loadMyChecklistProgress(own.grant, today) : null))
+      : null,
+    tasks.ok ? listMyTasks(tasks.grant, today) : null,
+    approvalNotice(searchQuery, "home"),
+  ]);
 
   // The one main action. HR adds an employee; an approver approves on each row; a new hire opens
   // the first task; everyone else applies for leave. Each button only shows: its page asks the guard.
@@ -127,21 +121,12 @@ export default async function HomePage({
       : searchQuery.notice === "ended"
         ? MY_LEAVE_NOTICES.ended
         : undefined;
-  const notice =
-    (await approvalNotice(searchQuery, "home")) ??
-    (leaveNotice ? <Notice text={leaveNotice} tone="success" /> : <Notice tone="success" />);
+  const notice = approval ?? <Notice text={leaveNotice} tone="success" />;
   const { headings } = HOME_TEXT;
 
-  const today = companyToday();
-  const week = weekOf(today);
-
   const myLeave = leave?.ok ? (
-    <Part
-      heading={headings.balances}
-      href="/my-leave"
-      linkLabel={HOME_TEXT.openMyLeave}
-    >
-      <BalancesPart grant={leave.grant} />
+    <Part heading={headings.myLeave} isSelfFramed className="order-4 lg:order-none">
+      <MyLeavePart grant={leave.grant} today={today} />
     </Part>
   ) : null;
 
@@ -155,7 +140,7 @@ export default async function HomePage({
       {company.ok ? (
         <PartBoundary>
           <FiguresPart
-              today={todayIso}
+              today={today}
               grants={{
                 approvals: approvals.ok ? approvals.grant : null,
                 onboarding: onboarding?.ok ? onboarding.grant : null,
@@ -164,80 +149,50 @@ export default async function HomePage({
             />
         </PartBoundary>
       ) : null}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[2fr_1fr]">
-        <VStack gap={4}>
-          {/* What needs me, first: requests to decide, then my tasks by when they are due. Empty cards stay off Home. */}
+      {/*
+        Two columns from desktop width. On a phone the columns dissolve (\`contents\`) and each card's
+        order puts what needs me first: approvals and tasks, then My leave, then Who's off, then the
+        rest (Story 11 check 32). Empty cards stay off Home.
+      */}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[2fr_1fr] lg:items-start">
+        <div className="contents lg:flex lg:flex-col lg:gap-4">
           {approvals.ok ? (
-            <Part heading={headings.approvals} isSelfFramed mayHide>
-              <ApprovalsPart
-                grant={approvals.grant}
-                emphasis="primary"
-              />
+            <Part heading={headings.approvals} isSelfFramed mayHide className="order-1 lg:order-none">
+              <ApprovalsPart grant={approvals.grant} />
             </Part>
           ) : null}
           {progress ? (
-            <Part heading={headings.welcome} isSelfFramed>
-              <WelcomePart firstName={user.fullName.split(" ")[0]} progress={progress} />
+            <Part heading={headings.welcome} isSelfFramed className="order-2 lg:order-none">
+              <WelcomePart firstName={firstName(user.fullName)} progress={progress} />
             </Part>
           ) : null}
           {tasks.ok ? (
-            <Part heading={headings.myTasks} isSelfFramed>
+            <Part heading={headings.myTasks} isSelfFramed className="order-3 lg:order-none">
               <MyTasksPart tasks={myTasks ?? []} selected={typeof searchQuery.tasks === "string" ? searchQuery.tasks : undefined} />
             </Part>
           ) : null}
-          {leave?.ok ? (
-            <Part heading={headings.nextLeave} isSelfFramed mayHide>
-              <NextLeavePart grant={leave.grant} />
+          {/* Who's off needs the wide column for its month; My leave then sits on the right. */}
+          {offWeek.ok ? (
+            <Part heading={headings.whosOff} isSelfFramed mayHide id="whos-off" className="order-5 lg:order-none">
+              <WhosOffPart grant={offWeek.grant} today={today} params={searchQuery} />
             </Part>
           ) : null}
-          {leave?.ok ? (
-            <Part heading={headings.requests} isSelfFramed mayHide>
-              <RequestsPart grant={leave.grant} />
+          {offWeek.ok ? null : myLeave}
+        </div>
+        <div className="contents lg:flex lg:flex-col lg:gap-4">
+          {onboarding?.ok ? (
+            <Part heading={headings.onboarding} isSelfFramed className="order-7 lg:order-none">
+              <OnboardingPart grant={onboarding.grant} today={today} />
             </Part>
           ) : null}
-          {company.ok ? myLeave : null}
+          {offWeek.ok ? myLeave : null}
           {changes.ok ? (
-            <Part heading={headings.changes} isSelfFramed mayHide>
+            <Part heading={headings.changes} isSelfFramed mayHide className="order-6 lg:order-none">
               <ChangesPart grant={changes.grant} />
             </Part>
           ) : null}
-        </VStack>
-        <VStack gap={4}>
-          {/* The company at a glance. */}
-          {onboarding?.ok ? (
-            <Part heading={headings.onboarding} isSelfFramed>
-              <OnboardingPart grant={onboarding.grant} />
-            </Part>
-          ) : null}
-          {offWeek.ok ? (
-            <Part
-              heading={headings.offWeek}
-              isSelfFramed
-              mayHide
-              id="off-this-week"
-            >
-              <OffWeekPart
-                grant={offWeek.grant}
-                heading={headings.offWeek}
-                aside={weekLine(week.start, week.end)}
-              />
-            </Part>
-          ) : null}
-          {/* Without the company cards, my leave balances fill this column instead. */}
-          {company.ok ? null : myLeave}
-        </VStack>
+        </div>
       </div>
-      {/* The month at a glance, for managers and HR: whoever may see who is off. */}
-      {offWeek.ok ? (
-        <Part heading={headings.offMonth} isSelfFramed id="off-this-month">
-          <MonthPart
-            grant={offWeek.grant}
-            monthText={typeof searchQuery.month === "string" ? searchQuery.month : undefined}
-            today={todayIso}
-            params={searchQuery}
-          />
-        </Part>
-      ) : null}
     </Page>
   );
 }

@@ -10,8 +10,10 @@ All the people and data in it are made up.
 **Employee records and reporting lines**
 
 - HR adds, edits and exits employees. Everyone has a job title, department, manager and role.
-- Anyone signed in can search people by name or work email, and filter by department and status.
-  HR can download the list as a CSV file.
+- **People** lists everyone A to Z with their manager, a page at a time. The list narrows as you
+  type a name or work email, with no Enter needed. Department counts and status filter it, and on
+  a phone the filters sit behind one **Filters** button. HR can download every match as a CSV file,
+  with the same columns as the screen, join date included.
 - A profile shows the job details, the manager and the direct reports. On **My profile** you edit
   your own phone and emergency contact.
 - A manager's **My team** shows each direct report, whether they are working or on leave today,
@@ -22,19 +24,25 @@ All the people and data in it are made up.
 
 **Leave**
 
-- You see one card per leave type: allocated, used, pending and available. Each card shows how
-  its number is worked out. Someone who joins during the year gets days only for the months left.
+- **My leave** opens on your year as a strip, then one card per leave type with days left as a
+  bar, used and waiting days, and how the number is worked out. Then your requests: coming,
+  waiting and past. Someone who joins during the year gets days only for the months left.
 - You apply for leave and see the number of working days before you submit. Weekends and company
-  holidays don't count. A half day counts as 0.5. Leave across New Year is saved as one request
-  per year.
-- Your manager approves or rejects your request. A rejection needs a comment, and an approval can
-  carry a note. Nobody approves their own. A manager can approve several requests at once, and
-  can undo an approval from the message that confirms it.
+  holidays don't count, and the calendar marks them and the days you already booked. A half day
+  counts as 0.5. Send stays off when the dates overlap your own leave or ask for more days than you
+  have left. Leave across New Year is saved as one request per year.
+- Your manager approves or rejects your request. Each waiting request shows how many days the
+  person will have left after it. A rejection needs a comment, and an approval can carry a note.
+  Nobody approves their own. A manager can tick several requests and press **Approve selected**:
+  each one is checked as if approved alone, and the message names any that stay waiting and why.
+  An approval can be undone from the message that confirms it.
 - HR approves for people with no manager and for HR's own team. HR can still open every waiting
   request and step in, record leave for anyone, and cancel anyone's leave.
 - You can cancel a waiting request, or approved leave before it starts. Leave that has started can
   be ended early: the days from today on go back to your balance.
 - HR sets up leave types, yearly allocations and holidays on screen.
+- Small actions open in a dialog over the page you are on: reject, approve with a note, cancel a
+  request, end leave early, and add, edit or remove a holiday. Closing it leaves you where you were.
 
 **Onboarding**
 
@@ -48,9 +56,17 @@ All the people and data in it are made up.
 
 **Home page and activity log**
 
-- The home page changes with your role. It can show balances, requests, tasks, approvals, who is
-  off this week, headcount and onboarding in progress. It also lists what changed for you in the
-  last 7 days.
+- Home is each role's dashboard, with pictures where they read faster than words. Everyone has
+  one My leave card: their balances as bars, the coming weeks as a strip, and their next two
+  requests with their status. Managers and HR see the requests waiting for them and one Who's off
+  card that switches between this week (a Monday-to-Friday strip and the names) and a month
+  calendar. HR also sees how many requests wait with managers and each new hire's checklist as a
+  progress bar. A new hire sees a welcome and how far through their checklist they are. Home also
+  lists what changed for you in the last 7 days. On a phone, what needs you comes first.
+- My leave, a person's leave, Approvals and the Holidays tab can switch to a month calendar. Each
+  day shows its date; point at it, tab to it or tap it to see who is off and whether it is approved.
+- The message after an action shows as a toast that moves nothing on the page. One with Undo stays
+  until you close it; the others close after a few seconds.
 - HR can read and filter a log of changes: who made each one, when, and the values before and after.
 
 **HR assistant**
@@ -71,9 +87,9 @@ mobile apps. Salary and government ID numbers are never stored.
 
 ## Try it
 
-Open <https://peoplehub-w1m5.onrender.com>. The sign-in page lists six sample people and what to
-try as each, plus anyone HR adds in the app. **Reset demo data** puts the sample data back for
-everyone.
+Open <https://peoplehub-w1m5.onrender.com>. The sign-in page shows each of the six sample people
+as a card with their role and what to try. One click on a card signs you in as them. Anyone HR
+adds in the app has a card too. **Reset demo data** puts the sample data back for everyone.
 
 | Name | Role | What to try as this person |
 |---|---|---|
@@ -84,7 +100,7 @@ everyone.
 | Kabir Das | Employee, new hire on Arjun's team | Mark your own onboarding tasks as done |
 | Meera Iyer | Manager with 12 direct reports | See a larger team's approvals and profiles |
 
-People opens with a search box and a department list, so search for a name to open a profile.
+People lists everyone, so type a name to narrow the list and open a profile.
 
 ## Five-minute walkthrough
 

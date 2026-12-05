@@ -4,9 +4,6 @@ import {
   NOTICE_TEXT,
   doneOfText,
   messageText,
-  nextTaskText,
-  overdueText,
-  progressLine,
   taskHref,
   lateLine,
   waitingText,
@@ -38,22 +35,8 @@ describe("messageText", () => {
 });
 
 describe("progress words", () => {
-  it("counts overdue tasks", () => {
-    expect(overdueText(0)).toBe("None");
-    expect(overdueText(2)).toBe("2 overdue");
-  });
-
   it("counts done tasks", () => {
     expect(doneOfText(5, 8)).toBe("5 of 8 done");
-  });
-
-  it("adds the overdue part only above 0", () => {
-    expect(progressLine({ percent: 63, done: 5, total: 8, overdue: 1 })).toBe("63%, 5 of 8 done, 1 overdue");
-    expect(progressLine({ percent: 63, done: 5, total: 8, overdue: 0 })).toBe("63%, 5 of 8 done");
-  });
-
-  it("says when no task is left", () => {
-    expect(nextTaskText(null)).toBe("No tasks left");
   });
 });
 

@@ -37,7 +37,7 @@ export default async function SignInPage({
           </Text>
         </VStack>
 
-        {error === "cant_sign_in" ? <ErrorSummary messages={[SIGN_IN_TEXT.cantSignIn]} /> : null}
+        <ErrorSummary message={error === "cant_sign_in" ? SIGN_IN_TEXT.cantSignIn : undefined} />
 
         {people.length === 0 ? <EmptyList title={SIGN_IN_TEXT.empty} /> : <SignInForm people={people} />}
 

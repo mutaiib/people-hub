@@ -83,7 +83,6 @@ export const DIRECTORY_TEXT = {
     joined: "Joined",
     status: "Status",
   },
-  noResults: "No one matches",
   /** The message when a search finds nobody: it repeats what was typed. */
   noMatch: (searched: string) => `No one matches \u201c${searched}\u201d`,
   noMatchFilters: "No one matches these filters",
@@ -100,10 +99,7 @@ export const PROFILE_TEXT = {
   historyButton: "History",
   jobDetails: "Details",
   workEmail: "Work email",
-  department: "Department",
   role: "Role",
-  status: "Status",
-  joinDate: "Join date",
   exitDate: "Exit date",
   manager: "Manager",
   phone: "Phone",
@@ -156,10 +152,9 @@ export const FIELD_TEXT = {
   phone: "Phone (optional)",
   emergencyContact: "Emergency contact (optional)",
   emergencyContactHelp: "Name and phone number",
-};
-
-export const FORM_TEXT = {
-  checkFields: "Check the fields below and try again.",
+  /** The optional fields' names in the line of problems under the buttons. */
+  phoneName: "Phone",
+  emergencyContactName: "Emergency contact",
 };
 
 /** Add employee: /people/new */
@@ -215,7 +210,6 @@ export const MY_PROFILE_TEXT = {
   title: "My profile",
   notFound: "We can't find that person.",
   name: "Name",
-  jobTitle: "Job title",
   contactHeading: "Contact details",
   save: "Save",
 };

@@ -1,9 +1,9 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
 import type { ApplyFormState } from "@/app/(app)/my-leave/actions";
 import { InlineBanner } from "@/components/ui/banner";
-import { FormActions } from "@/components/ui/form";
+import { FormActions, useAnswerCount, type Problem } from "@/components/ui/form";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { Selector } from "@astryxdesign/core/Selector";
@@ -19,7 +19,6 @@ import {
 } from "@/components/leave/text";
 import type { AvailableByYear } from "@/components/leave/available-by-year";
 import { DateField } from "@/components/ui/date-field";
-import { FORM_TEXT } from "@/components/people/text";
 import { addDays, isCalendarDate } from "@/lib/domain/dates";
 import type { DateMarks } from "@/components/ui/date-field";
 import { countWorkingDays, yearOf } from "@/lib/domain/leave-days";
@@ -62,12 +61,11 @@ export function ApplyForm({
     values: {},
     fieldErrors: {},
   });
-  const attempt = useAttempt(state);
+  const attempt = useAnswerCount(state);
 
   return (
     <form action={formAction} noValidate>
       <VStack gap={4} maxWidth={560}>
-        <LeaveErrorSummary state={state} />
         <Fields
           key={attempt}
           state={state}
@@ -84,50 +82,18 @@ export function ApplyForm({
   );
 }
 
-/** Counts the action's answers. Used as a key, so the fields start again from the returned values. */
-export function useAttempt(state: object): number {
-  const [seen, setSeen] = useState(state);
-  const [attempt, setAttempt] = useState(0);
-  if (seen !== state) {
-    setSeen(state);
-    setAttempt(attempt + 1);
-  }
-  return attempt;
-}
-
 type ErrorState = {
   fieldErrors?: Partial<Record<string, LeaveMessageKey>>;
   formError?: LeaveMessageKey;
   details?: MessageDetails;
 };
 
-/** The messages above a leave form. Focus moves here each time the action answers with errors. */
-export function LeaveErrorSummary({ state }: { state: ErrorState }) {
-  const hasFieldErrors = Object.keys(state.fieldErrors ?? {}).length > 0;
-  const hasErrors = hasFieldErrors || state.formError !== undefined;
-
-  const summary = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (hasErrors) summary.current?.focus();
-  }, [state, hasErrors]);
-
-  if (!hasErrors) return null;
-  return (
-    <div ref={summary} tabIndex={-1}>
-      <VStack gap={2}>
-        {hasFieldErrors ? (
-          <InlineBanner status="error" role="alert" title={FORM_TEXT.checkFields} />
-        ) : null}
-        {state.formError ? (
-          <InlineBanner
-            status="error"
-            role="alert"
-            title={messageText(state.formError, state.details)}
-          />
-        ) : null}
-      </VStack>
-    </div>
+/** A leave form's problems for the line under its buttons, each field named by `labels`. */
+export function leaveProblems(state: ErrorState, labels: Record<string, string>): Problem[] {
+  const fields: Problem[] = Object.entries(state.fieldErrors ?? {}).flatMap(([field, key]) =>
+    key ? [{ message: messageText(key, state.details), fieldId: field, label: labels[field] ?? field }] : [],
   );
+  return state.formError ? [...fields, messageText(state.formError, state.details)] : fields;
 }
 
 type FieldsProps = Pick<Props, "leaveTypes" | "available" | "taken" | "holidays" | "thisYear" | "record" | "cancelHref"> & {
@@ -332,6 +298,14 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
         cancelHref={cancelHref}
         isDisabled={!!blockedReason}
         reason={blockedReason ?? undefined}
+        problems={leaveProblems(state, {
+          leaveTypeId: APPLY_TEXT.leaveType,
+          startDate: APPLY_TEXT.startDate,
+          endDate: APPLY_TEXT.endDate,
+          halfDay: APPLY_TEXT.halfDay,
+          reason: record?.reason ?? APPLY_TEXT.reasonName,
+        })}
+        answer={state}
       />
     </VStack>
   );

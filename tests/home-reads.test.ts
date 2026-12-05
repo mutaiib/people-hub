@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/data/leave", () => ({ listPendingForApprover: mocks.listPendingForApprover }));
-vi.mock("@/lib/data/home", () => ({ getHeadcount: vi.fn(), listOffThisWeek: vi.fn() }));
+vi.mock("@/lib/data/home", () => ({ listOffThisWeek: vi.fn() }));
 vi.mock("@/lib/data/onboarding", () => ({
   listNewHires: mocks.listNewHires,
   getMyChecklistProgress: mocks.getMyChecklistProgress,

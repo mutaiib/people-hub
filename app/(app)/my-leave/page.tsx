@@ -10,6 +10,10 @@ import { BALANCE_TEXT, MY_LEAVE_NOTICES, MY_LEAVE_TEXT, YEAR_TEXT } from "@/comp
 import { NoAccess } from "@/components/no-access";
 import { LeaveMeterKey } from "@/components/ui/leave-meter";
 import { LeaveStrip, type StripRow } from "@/components/ui/leave-strip";
+import { LeaveCalendar } from "@/components/ui/leave-calendar";
+import { calendarMonth, calendarNav } from "@/components/ui/calendar-nav";
+import { ViewSwitch, readView } from "@/components/ui/view-switch";
+import { requestDays } from "@/components/leave/calendar-days";
 import { Notice } from "@/components/ui/notice";
 import { Switch } from "@/components/ui/switch";
 import { Page } from "@/components/ui/page";
@@ -51,13 +55,17 @@ export default async function MyLeavePage({
 
   const query = await searchParams;
   const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
-  const { year, thisYear, nextYear } = parseYear(query.year, today);
+  const view = readView(query.view);
+  // The calendar shows the month in the address and reads that month's year; the strip reads the year asked for.
+  const month = calendarMonth(query.month, today);
+  const { thisYear, nextYear, year: askedYear } = parseYear(query.year, today);
+  const year = view === "calendar" ? Number(month.key.slice(0, 4)) : askedYear;
   const { cards, requests, approverName } = await getLeaveOverview(viewGate.grant, year);
   const notice = readNotice(query.notice, approverName);
   // The person's own approved and waiting requests, from the rows the page already reads.
   const stripRows: StripRow[] = requests.flatMap((r) =>
     r.status === "approved" || r.status === "pending"
-      ? [{ id: r.id, start: r.startDate, end: r.endDate, halfDay: r.halfDay, status: r.status === "approved" ? ("approved" as const) : ("waiting" as const) }]
+      ? [{ id: r.id, typeName: r.typeName, start: r.startDate, end: r.endDate, halfDay: r.halfDay, status: r.status === "approved" ? ("approved" as const) : ("waiting" as const) }]
       : [],
   );
 
@@ -71,18 +79,28 @@ export default async function MyLeavePage({
         <VStack gap={4}>
           <HStack hAlign="between" vAlign="center" wrap="wrap" gap={3}>
             <Heading level={2}>{YEAR_TEXT.stripLabel(year)}</Heading>
-            <Switch
-              label={YEAR_TEXT.switchLabel}
-              param="year"
-              defaultValue={String(thisYear)}
-              value={String(year)}
-              choices={[
-                { value: String(thisYear), label: String(thisYear) },
-                { value: String(nextYear), label: String(nextYear) },
-              ]}
-            />
+            <HStack gap={2} vAlign="center" wrap="wrap">
+              <ViewSwitch defaultLabel={YEAR_TEXT.yearView} value={view} />
+              {view === "default" ? (
+                <Switch
+                  label={YEAR_TEXT.switchLabel}
+                  param="year"
+                  defaultValue={String(thisYear)}
+                  value={String(year)}
+                  size="sm"
+                  choices={[
+                    { value: String(thisYear), label: String(thisYear) },
+                    { value: String(nextYear), label: String(nextYear) },
+                  ]}
+                />
+              ) : null}
+            </HStack>
           </HStack>
-          <LeaveStrip mode="year" from={`${year}-01-01`} today={today} rows={stripRows} label={YEAR_TEXT.stripLabel(year)} />
+          {view === "calendar" ? (
+            <LeaveCalendar month={month} days={requestDays(requests, month)} today={today} nav={calendarNav("/my-leave", query, month, today)} />
+          ) : (
+            <LeaveStrip mode="year" from={`${year}-01-01`} today={today} rows={stripRows} label={YEAR_TEXT.stripLabel(year)} />
+          )}
         </VStack>
         <VStack gap={4}>
           <Heading level={2}>{BALANCE_TEXT.heading(year)}</Heading>

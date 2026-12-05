@@ -8,10 +8,9 @@ import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
-import { useAttempt } from "@/components/leave/apply-form";
 import { useSettingsErrors } from "@/components/leave/settings-errors";
-import { FORM_TEXT } from "@/components/people/text";
-import { ErrorSummary, FormActions } from "@/components/ui/form";
+import { PENDING_TEXT } from "@/components/leave/text";
+import { FormActions, useAnswerCount } from "@/components/ui/form";
 import { TYPE_FORM_TEXT } from "@/components/leave/settings-text";
 import type { SettingsField } from "@/lib/domain/leave-settings";
 
@@ -25,19 +24,20 @@ type Props = {
 /** The add and edit leave type form. The server checks every value. */
 export function LeaveTypeForm({ mode, action, initial = {}, cancelHref }: Props) {
   const [state, formAction] = useActionState(action, { values: initial, fieldErrors: {} });
-  const attempt = useAttempt(state);
-  const { onSubmit, status, problems } = useSettingsErrors(state, { name: "type_name_required", isPaid: "paid_required" });
+  const attempt = useAnswerCount(state);
+  const { onSubmit, status, problems, answer } = useSettingsErrors(state, { name: "type_name_required", isPaid: "paid_required" }, { name: TYPE_FORM_TEXT.name, daysPerYear: TYPE_FORM_TEXT.daysPerYearName, isPaid: TYPE_FORM_TEXT.paidLegend });
 
   return (
     <form action={formAction} onSubmit={onSubmit} noValidate>
       <VStack gap={4} maxWidth={560}>
-        <ErrorSummary messages={problems} title={problems.length > 1 ? FORM_TEXT.checkFields : undefined} answer={state} />
         <Fields key={attempt} mode={mode} state={state} status={status} />
         {mode === "edit" ? <Text as="p">{TYPE_FORM_TEXT.editNote}</Text> : null}
         <FormActions
           submitLabel={mode === "add" ? TYPE_FORM_TEXT.addSubmit : TYPE_FORM_TEXT.editSubmit}
-          pendingLabel="Saving…"
+          pendingLabel={PENDING_TEXT.save}
           cancelLabel={TYPE_FORM_TEXT.cancel}
+          problems={problems}
+          answer={answer}
           cancelHref={cancelHref}
         />
       </VStack>

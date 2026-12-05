@@ -8,10 +8,14 @@ import type { SettingsField } from "@/lib/domain/leave-settings";
 
 /**
  * The error handling the three settings forms share: the empty required fields are found in the
- * browser on Send, with the same words the server uses, and both kinds of problem sit in one
- * summary whose lines move focus to their field.
+ * browser on Send, with the same words the server uses, and both kinds of problem sit in one line
+ * under the buttons, where each field's name (from `labels`) moves focus to it.
  */
-export function useSettingsErrors(state: SettingsFormState, required: Partial<Record<SettingsField, LeaveMessageKey>>) {
+export function useSettingsErrors(
+  state: SettingsFormState,
+  required: Partial<Record<SettingsField, LeaveMessageKey>>,
+  labels: Partial<Record<SettingsField, string>>,
+) {
   const words = Object.fromEntries(Object.entries(required).map(([field, key]) => [field, messageText(key as LeaveMessageKey)]));
   const { errors, onSubmit } = useRequiredCheck(words);
 
@@ -29,9 +33,11 @@ export function useSettingsErrors(state: SettingsFormState, required: Partial<Re
   const problems: Problem[] = [
     ...fields.flatMap((field) => {
       const text = message(field);
-      return text ? [{ message: text, fieldId: field }] : [];
+      return text ? [{ message: text, fieldId: field, label: labels[field] }] : [];
     }),
     ...(state.formError ? [messageText(state.formError, state.details)] : []),
   ];
-  return { onSubmit, status, problems };
+  // The browser's check answers when it finds a gap; otherwise the server's answer does.
+  const answer = Object.keys(errors).length > 0 ? errors : state;
+  return { onSubmit, status, problems, answer };
 }

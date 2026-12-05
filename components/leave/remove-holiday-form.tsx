@@ -5,8 +5,8 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import type { RemoveHolidayState } from "@/app/(app)/leave-settings/actions";
 import { REMOVE_HOLIDAY_TEXT } from "@/components/leave/settings-text";
-import { messageText } from "@/components/leave/text";
-import { ErrorSummary, FormActions } from "@/components/ui/form";
+import { messageText, PENDING_TEXT } from "@/components/leave/text";
+import { FormActions } from "@/components/ui/form";
 
 type Props = {
   action: (previous: RemoveHolidayState, formData: FormData) => Promise<RemoveHolidayState>;
@@ -20,9 +20,14 @@ export function RemoveHolidayForm({ action, holidayDate }: Props) {
   return (
     <form action={formAction}>
       <VStack gap={4}>
-        <ErrorSummary messages={state.formError ? [messageText(state.formError)] : []} answer={state} />
         <Text as="p">{REMOVE_HOLIDAY_TEXT.text(holidayDate)}</Text>
-        <FormActions submitLabel={REMOVE_HOLIDAY_TEXT.submit} pendingLabel="Removing…" cancelLabel={REMOVE_HOLIDAY_TEXT.cancel} variant="destructive" />
+        <FormActions
+          submitLabel={REMOVE_HOLIDAY_TEXT.submit}
+          pendingLabel={PENDING_TEXT.remove}
+          variant="destructive"
+          problems={state.formError ? [messageText(state.formError)] : []}
+          answer={state}
+        />
       </VStack>
     </form>
   );

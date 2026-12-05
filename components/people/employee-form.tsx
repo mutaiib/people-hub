@@ -12,10 +12,9 @@ import {
   ADD_TEXT,
   COMMON_TEXT,
   FIELD_TEXT,
-  FORM_TEXT,
   messageText,
 } from "@/components/people/text";
-import { ErrorSummary, FormActions, useRequiredCheck, type Problem } from "@/components/ui/form";
+import { FormActions, useAnswerCount, useRequiredCheck, type Problem } from "@/components/ui/form";
 import { DateField } from "@/components/ui/date-field";
 import { PersonPicker } from "@/components/ui/person-picker";
 import { isCalendarDate } from "@/lib/domain/dates";
@@ -52,14 +51,13 @@ export function EmployeeForm({
     fieldErrors: {},
   });
 
-  const attempt = useAttempt(state);
+  const attempt = useAnswerCount(state);
   // The browser checks the empty required fields first, in the server's own words (the server checks again).
   const { errors, onSubmit } = useRequiredCheck(REQUIRED);
 
   return (
     <form action={formAction} onSubmit={onSubmit} noValidate>
       <VStack gap={3} maxWidth={720}>
-        <FormErrors state={state} clientErrors={errors} />
         <Fields
           key={attempt}
           clientErrors={errors}
@@ -75,24 +73,15 @@ export function EmployeeForm({
           pendingLabel={mode === "add" ? "Adding…" : "Saving…"}
           cancelLabel={COMMON_TEXT.cancel}
           cancelHref={cancelHref}
+          problems={formProblems(state, errors)}
+          answer={Object.keys(errors).length > 0 ? errors : state}
         />
       </VStack>
     </form>
   );
 }
 
-/** Counts the action's answers. Used as a key, so the fields start again from the returned values. */
-export function useAttempt(state: FormState): number {
-  const [seen, setSeen] = useState(state);
-  const [attempt, setAttempt] = useState(0);
-  if (seen !== state) {
-    setSeen(state);
-    setAttempt(attempt + 1);
-  }
-  return attempt;
-}
-
-/** The labels a problem starts with in the summary: "Manager: choose a manager". */
+/** Each field's name in the line of problems under the buttons. */
 const SUMMARY_LABELS: Partial<Record<FieldName, string>> = {
   fullName: FIELD_TEXT.fullName,
   workEmail: FIELD_TEXT.workEmail,
@@ -102,22 +91,22 @@ const SUMMARY_LABELS: Partial<Record<FieldName, string>> = {
   role: FIELD_TEXT.role,
   joinDate: FIELD_TEXT.joinDate,
   startAs: ADD_TEXT.startAs.label,
-  phone: FIELD_TEXT.phone,
-  emergencyContact: FIELD_TEXT.emergencyContact,
+  phone: FIELD_TEXT.phoneName,
+  emergencyContact: FIELD_TEXT.emergencyContactName,
 };
 
-/** The messages above a form: each field problem is a link that moves focus to its field. */
-export function FormErrors({ state, clientErrors = {} }: { state: FormState; clientErrors?: Record<string, string> }) {
+/**
+ * The problems for the line under a form's buttons: the browser's own required check when it found a
+ * gap, else the server's field and form errors. Each field problem names its field ("Manager").
+ */
+export function formProblems(state: FormState, clientErrors: Record<string, string> = {}): Problem[] {
   const found = Object.keys(clientErrors).length > 0;
   const fields: [string, string][] = found
     ? Object.entries(clientErrors)
     : Object.entries(state.fieldErrors).map(([field, key]) => [field, messageText(key as MessageKey, state.names?.[key as MessageKey])]);
-  const problems: Problem[] = fields.map(([field, message]) => ({
-    message: `${SUMMARY_LABELS[field as FieldName] ?? field}: ${message}`,
-    fieldId: field,
-  }));
+  const problems: Problem[] = fields.map(([field, message]) => ({ message, fieldId: field, label: SUMMARY_LABELS[field as FieldName] ?? field }));
   if (!found && state.formError) problems.push(messageText(state.formError, state.names?.[state.formError]));
-  return <ErrorSummary messages={problems} title={fields.length > 0 ? FORM_TEXT.checkFields : undefined} answer={found ? clientErrors : state} />;
+  return problems;
 }
 
 /** The fields that must not be empty, with the server's words for each. */

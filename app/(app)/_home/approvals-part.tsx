@@ -16,14 +16,15 @@ import { EmptyList } from "@/components/ui/states";
 import type { Grant } from "@/lib/auth/guard";
 import { loadPending } from "@/app/(app)/_home/reads";
 
-const SHOWN = 5;
+/** The oldest few; the title counts them all and its arrow opens Approvals (Story 11 check 32). */
+const SHOWN = 3;
 
 /**
- * Home, "Waiting for your approval": the oldest requests, with "Approve" right there. It is the
- * main action of each row, unless the page already has one (`emphasis` is then "secondary").
- * The title carries the count; "See all" opens Approvals (HR with none of her own: all waiting, LV-5).
+ * Home, "Waiting for your approval": the oldest requests, with "Approve" right there as each row's
+ * main action. The title carries the count; its arrow opens Approvals (HR with none of her own: all
+ * waiting, LV-5).
  */
-export async function ApprovalsPart({ grant, emphasis }: { grant: Grant; emphasis: "primary" | "secondary" }) {
+export async function ApprovalsPart({ grant }: { grant: Grant }) {
   const waiting = await loadPending(grant);
   const isHr = grant.user.role === "hr_admin";
   const { columns } = APPROVALS_TEXT;
@@ -64,7 +65,7 @@ export async function ApprovalsPart({ grant, emphasis }: { grant: Grant; emphasi
             }
           }}
           rowAction={(row) => (
-            <ApproveButton action={approveFromHomeAction.bind(null, row.requestId)} fullName={row.fullName} emphasis={emphasis}>
+            <ApproveButton action={approveFromHomeAction.bind(null, row.requestId)} fullName={row.fullName}>
               <RejectDialog request={requestFacts(row)} from="home" />
               <ApproveNoteDialog request={requestFacts(row)} from="home" />
             </ApproveButton>

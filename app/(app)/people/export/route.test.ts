@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/auth/guard", () => ({ authorize: mocks.authorize }));
 vi.mock("@/lib/data/people", () => ({
   DIRECTORY_LIMIT: 50,
+  EXPORT_LIMIT: 5000,
   listDepartments: mocks.listDepartments,
   listDirectory: mocks.listDirectory,
 }));
@@ -35,6 +36,7 @@ const rows = [
     departmentName: "Ops",
     managerId: null,
     managerName: null,
+    joinDate: "2019-04-01",
   },
   {
     id: "2",
@@ -44,6 +46,7 @@ const rows = [
     departmentName: "Engineering",
     managerId: "1",
     managerName: "Priya Nair",
+    joinDate: "2027-01-04",
   },
 ];
 
@@ -68,17 +71,20 @@ describe("GET /people/export", () => {
     expect(mocks.listDirectory).not.toHaveBeenCalled();
   });
 
-  it("gives HR the screen's five columns and rows, escaped", async () => {
+  // The screen shows "Joined" since 006 Story 11 (T099), so the file has it too (ER-2), as YYYY-MM-DD.
+  it("gives HR the screen's six columns and rows, escaped", async () => {
     allow("employee.list", "employee.create");
     const res = await GET(new Request("http://x/people/export"));
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toContain("text/csv");
     expect(res.headers.get("Content-Disposition")).toContain("attachment");
+    // A browser must not guess another type for the file.
+    expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
     const text = (await res.text()).replace(/^﻿/, "");
     expect(text.split("\r\n")).toEqual([
-      "Name,Job title,Department,Manager,Status",
-      `"'=Evil, Name","Head of ""Ops""",Ops,No manager,Active`,
-      "Sara Lee,Engineer,Engineering,Priya Nair,Onboarding",
+      "Name,Job title,Department,Manager,Joined,Status",
+      `"'=Evil, Name","Head of ""Ops""",Ops,No manager,2019-04-01,Active`,
+      "Sara Lee,Engineer,Engineering,Priya Nair,2027-01-04,Onboarding",
       "",
     ]);
   });
@@ -94,21 +100,21 @@ describe("GET /people/export", () => {
         status: "exited",
         isFiltered: true,
       },
-      { offset: 0, limit: 50 },
+      { offset: 0, limit: 5000, isExport: true },
     );
   });
 });
 
 // PRD ER-2 (006 task T151): the CSV holds every person who matches the filter, not only the first
-// page of 50. It reads the screen's own pages (listDirectory, the same grant, filter and fields)
-// one after another until it has them all.
-describe("GET /people/export: every match, not one page", () => {
-  /** `total` people who match, as listDirectory gives them a window at a time. */
+// page of 50. It reads them in one read (listDirectory, the same grant, filter and fields), so the
+// list can't change between pages, with a hard cap of 5000 rows (code review, 006 Story 11).
+describe("GET /people/export: every match, in one read", () => {
+  /** `total` people who match, as listDirectory gives them for a window. */
   function company(total: number) {
     const everyone = Array.from({ length: total }, (_, i) => ({
       ...rows[1],
       id: String(i),
-      fullName: `Person ${String(i).padStart(3, "0")}`,
+      fullName: `Person ${String(i).padStart(4, "0")}`,
     }));
     mocks.listDirectory.mockImplementation(async (_grant: unknown, _filter: unknown, window = { offset: 0, limit: 50 }) => ({
       rows: everyone.slice(window.offset, window.offset + window.limit),
@@ -116,41 +122,27 @@ describe("GET /people/export: every match, not one page", () => {
     }));
   }
 
-  it("gives all 120 matches, in order, each once", async () => {
+  it("gives all 120 matches, in order, each once, from one read", async () => {
     allow("employee.list", "employee.create");
     company(120);
 
     // Each line ends in CRLF, so the split leaves one empty string at the end.
-    const lines = (await (await GET(new Request("http://x/people/export"))).text()).split("\r\n").slice(0, -1);
+    const lines = (await (await GET(new Request("http://x/people/export?q=person"))).text()).split("\r\n").slice(0, -1);
 
     expect(lines).toHaveLength(121);
-    expect(lines[1]).toContain("Person 000");
-    expect(lines[120]).toContain("Person 119");
+    expect(lines[1]).toContain("Person 0000");
+    expect(lines[120]).toContain("Person 0119");
     expect(new Set(lines).size).toBe(121);
+    expect(mocks.listDirectory).toHaveBeenCalledTimes(1);
+    expect(mocks.listDirectory.mock.calls[0][0]).toBe(grant);
+    expect(mocks.listDirectory.mock.calls[0][2]).toEqual({ offset: 0, limit: 5000, isExport: true });
   });
 
-  it("reads the pages with the same grant and filter, a window of 50 at a time", async () => {
+  it("stops at 5000 rows, however many match", async () => {
     allow("employee.list", "employee.create");
-    company(120);
-
-    await GET(new Request("http://x/people/export?q=person"));
-
-    expect(mocks.listDirectory.mock.calls.map((call) => call[2])).toEqual([
-      { offset: 0, limit: 50 },
-      { offset: 50, limit: 50 },
-      { offset: 100, limit: 50 },
-    ]);
-    for (const call of mocks.listDirectory.mock.calls) {
-      expect(call[0]).toBe(grant);
-      expect(call[1]).toEqual(mocks.listDirectory.mock.calls[0][1]);
-    }
-  });
-
-  it("reads one page when everyone fits on it, and exactly 50 makes no empty read after it", async () => {
-    allow("employee.list", "employee.create");
-    company(50);
+    company(6000);
     const text = await (await GET(new Request("http://x/people/export"))).text();
-    expect(text.split("\r\n").slice(0, -1)).toHaveLength(51);
+    expect(text.split("\r\n").slice(0, -1)).toHaveLength(5001);
     expect(mocks.listDirectory).toHaveBeenCalledTimes(1);
   });
 
@@ -159,12 +151,5 @@ describe("GET /people/export: every match, not one page", () => {
     company(0);
     const text = await (await GET(new Request("http://x/people/export"))).text();
     expect(text.split("\r\n").slice(0, -1)).toHaveLength(1);
-  });
-
-  it("stops when a page comes back short, even if the count said more", async () => {
-    allow("employee.list", "employee.create");
-    mocks.listDirectory.mockResolvedValue({ rows, total: 500 });
-    await GET(new Request("http://x/people/export"));
-    expect(mocks.listDirectory).toHaveBeenCalledTimes(1);
   });
 });

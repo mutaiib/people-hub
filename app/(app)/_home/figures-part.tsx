@@ -71,7 +71,7 @@ export async function FiguresPart({ grants, today }: { grants: Grants; today: st
       icon: "calendar",
       value: people,
       note: FIGURES_TEXT.offNote,
-      href: people > 0 ? "#off-this-week" : undefined,
+      href: people > 0 ? "#whos-off" : undefined,
     });
   }
   if (figures.length === 0) return null;

@@ -66,4 +66,6 @@ button[data-date][data-ph-mark~="booked"]::after { border-radius: 1px; }
 @media (max-width: 767px) {
   .ph-action-dialog button[aria-label*="lose" i] { min-width: 2.75rem; min-height: 2.75rem; }
   dialog:has(.ph-action-dialog) { width: 100vw !important; max-width: 100vw !important; height: 100dvh; max-height: 100dvh !important; border-radius: 0; }
+  /* On a desktop the dialog's top edge is fixed at 12vh (action-dialog.tsx); the phone sheet starts at the top. */
+  dialog:has(.ph-action-dialog) { --x-top: 0px !important; --x-insetInlineStart: 0px !important; }
 }

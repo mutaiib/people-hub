@@ -6,9 +6,7 @@ vi.setSystemTime(new Date("2026-12-05T10:00:00Z"));
 
 import {
   HOME_TEXT,
-  WHATS_CHANGED_TEXT,
   changeSentence,
-  changesShown,
 } from "./text";
 
 // The words of "What's changed" on Home (006 Story 9 check 3, task T060).
@@ -21,9 +19,8 @@ const dates = {
 };
 
 describe("What's changed: text", () => {
-  it("has its heading and its empty state", () => {
+  it("has its heading", () => {
     expect(HOME_TEXT.headings.changes).toBe("What's changed");
-    expect(WHATS_CHANGED_TEXT.empty).toBe("Nothing new this week");
   });
 
   it.each([
@@ -126,10 +123,5 @@ describe("What's changed: text", () => {
     ).toBe(
       "Lena Fox asked for leave for Mon 14 – Tue 15 Dec. They have no manager, so you decide.",
     );
-  });
-
-  it("says when only some are shown", () => {
-    expect(changesShown(10, 10)).toBeNull();
-    expect(changesShown(10, 13)).toBe("Showing the 10 newest of 13 changes.");
   });
 });

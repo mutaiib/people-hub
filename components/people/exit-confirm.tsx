@@ -4,9 +4,9 @@ import { useActionState } from "react";
 import type { FormState } from "@/app/(app)/people/actions";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { FormErrors } from "@/components/people/employee-form";
-import { FormActions } from "@/components/ui/form";
-import { COMMON_TEXT, EXIT_TEXT } from "@/components/people/text";
+import { formProblems } from "@/components/people/employee-form";
+import { ErrorSummary, FormActions } from "@/components/ui/form";
+import { COMMON_TEXT, EXIT_TEXT, messageText } from "@/components/people/text";
 
 type Props = {
   action: (previous: FormState, formData: FormData) => Promise<FormState>;
@@ -25,7 +25,7 @@ export function ExitConfirm({ action, first, cancelHref }: Props) {
   if (state.formError === "exit_has_reports" || state.formError === "already_exited") {
     return (
       <VStack gap={3} maxWidth={560}>
-        <FormErrors state={state} />
+        <ErrorSummary message={messageText(state.formError, state.names?.[state.formError])} answer={state} />
       </VStack>
     );
   }
@@ -33,7 +33,6 @@ export function ExitConfirm({ action, first, cancelHref }: Props) {
   return (
     <form action={formAction}>
       <VStack gap={3} maxWidth={560}>
-        <FormErrors state={state} />
         <Text as="p">{EXIT_TEXT.explanation(first)}</Text>
         <FormActions
           submitLabel={EXIT_TEXT.submit}
@@ -41,6 +40,8 @@ export function ExitConfirm({ action, first, cancelHref }: Props) {
           cancelLabel={COMMON_TEXT.cancel}
           cancelHref={cancelHref}
           variant="destructive"
+          problems={formProblems(state)}
+          answer={state}
         />
       </VStack>
     </form>

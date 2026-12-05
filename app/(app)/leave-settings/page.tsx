@@ -6,6 +6,8 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { AllocationForm } from "@/components/leave/allocation-form";
 import { HolidaysTable } from "@/components/leave/holidays-table";
+import { calendarMonth, calendarNav } from "@/components/ui/calendar-nav";
+import { readView } from "@/components/ui/view-switch";
 import { LeaveTypesTable } from "@/components/leave/leave-types-table";
 import { ALLOCATION_TEXT, SETTINGS_NOTICES, SETTINGS_TEXT } from "@/components/leave/settings-text";
 import { NoAccess } from "@/components/no-access";
@@ -46,7 +48,11 @@ export default async function LeaveSettingsPage({
 
   const query = await searchParams;
   const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
-  const { year, thisYear, nextYear } = parseYear(query.year, today);
+  const view = readView(query.view);
+  // The holidays calendar shows the month in the address and reads that month's year (Story 11 check 33).
+  const month = calendarMonth(query.month, today);
+  const { thisYear, nextYear, year: askedYear } = parseYear(query.year, today);
+  const year = view === "calendar" ? Number(month.key.slice(0, 4)) : askedYear;
   const [types, holidays] = await Promise.all([
     listLeaveTypes(configureGate.grant),
     listHolidays(configureGate.grant, year),
@@ -101,7 +107,16 @@ export default async function LeaveSettingsPage({
           </VStack>
         ) : null}
         {tab === "holidays" ? (
-          <HolidaysTable holidays={holidays} year={year} thisYear={thisYear} nextYear={nextYear} today={today} />
+          <HolidaysTable
+            holidays={holidays}
+            year={year}
+            thisYear={thisYear}
+            nextYear={nextYear}
+            today={today}
+            view={view}
+            month={month}
+            nav={calendarNav("/leave-settings", query, month, today)}
+          />
         ) : null}
       </VStack>
     </Page>

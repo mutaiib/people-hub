@@ -10,6 +10,10 @@ import { DataList } from "@/components/ui/data-list";
 import { formatDateWithWeekday } from "@/components/ui/format";
 import { Switch } from "@/components/ui/switch";
 import { EmptyList } from "@/components/ui/states";
+import { LeaveCalendar, type CalendarDay, type CalendarNav } from "@/components/ui/leave-calendar";
+import { ViewSwitch, type LeaveView } from "@/components/ui/view-switch";
+import { addDays } from "@/lib/domain/dates";
+import type { Month } from "@/lib/domain/off-month";
 
 type Props = {
   holidays: { id: string; holidayDate: string; name: string }[];
@@ -17,6 +21,10 @@ type Props = {
   thisYear: number;
   nextYear: number;
   today: string;
+  /** The list, or the month calendar of holidays (Story 11 check 33). */
+  view: LeaveView;
+  month: Month;
+  nav: CalendarNav;
 };
 
 function isWeekend(isoDate: string): boolean {
@@ -24,28 +32,45 @@ function isWeekend(isoDate: string): boolean {
   return day === 0 || day === 6;
 }
 
+/** The days of `month`, each named by its holiday when it has one. */
+function holidayDays(holidays: Props["holidays"], month: Month): CalendarDay[] {
+  const names = new Map(holidays.map((h) => [h.holidayDate, h.name]));
+  const days: CalendarDay[] = [];
+  for (let date = month.start; date <= month.end; date = addDays(date, 1)) {
+    days.push({ date, weekend: isWeekend(date), holiday: names.get(date) ?? null, entries: [] });
+  }
+  return days;
+}
+
 /** The holidays of one year. A past holiday and one on a weekend carry a word. */
-export function HolidaysTable({ holidays, year, thisYear, nextYear, today }: Props) {
+export function HolidaysTable({ holidays, year, thisYear, nextYear, today, view, month, nav }: Props) {
   const { holidayColumns: columns } = SETTINGS_TEXT;
 
   return (
     <VStack gap={3}>
       <HStack hAlign="between" vAlign="center" gap={3} wrap="wrap">
-        <Switch
-          label={SETTINGS_TEXT.holidaysHeading(year)}
-          param="year"
-          defaultValue={String(thisYear)}
-          value={String(year)}
-          choices={[
-            { value: String(thisYear), label: String(thisYear) },
-            { value: String(nextYear), label: String(nextYear) },
-          ]}
-        />
+        <HStack gap={2} vAlign="center" wrap="wrap">
+          <ViewSwitch defaultLabel={SETTINGS_TEXT.listView} value={view} />
+          {view === "default" ? (
+            <Switch
+              label={SETTINGS_TEXT.holidaysHeading(year)}
+              param="year"
+              defaultValue={String(thisYear)}
+              value={String(year)}
+              choices={[
+                { value: String(thisYear), label: String(thisYear) },
+                { value: String(nextYear), label: String(nextYear) },
+              ]}
+            />
+          ) : null}
+        </HStack>
         <ActionDialog title={HOLIDAY_FORM_TEXT.addTitle} trigger={{ label: SETTINGS_TEXT.addHolidayButton, variant: "primary" }}>
           <HolidayForm mode="add" action={addHolidayAction} thisYear={thisYear} />
         </ActionDialog>
       </HStack>
-      {holidays.length === 0 ? (
+      {view === "calendar" ? (
+        <LeaveCalendar month={month} days={holidayDays(holidays, month)} today={today} nav={nav} hasKey={false} />
+      ) : holidays.length === 0 ? (
         <EmptyList title={SETTINGS_TEXT.noHolidays(year)} icon="calendar" />
       ) : (
         <DataList

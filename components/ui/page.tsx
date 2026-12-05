@@ -82,46 +82,6 @@ export function Page({
   );
 }
 
-/**
- * The frame of the sign-in page: a split page. On the left a calm, grainy accent picture with the
- * app name and one line over it (a short band on top on a phone); on the right the form.
- */
-export function WelcomePage({ name, tagline, children }: { name: string; tagline: string; children: React.ReactNode }) {
-  return (
-    <div className="grid min-h-dvh w-full grid-cols-1 grid-rows-[auto_1fr] md:grid-cols-2 md:grid-rows-1">
-      <div
-        className="flex min-h-40 flex-col justify-start bg-center p-6 md:min-h-dvh md:p-10"
-        style={{
-          backgroundImage: "url('/grain-tile.svg'), url('/sign-in-grain.svg')",
-          backgroundSize: "180px 180px, cover",
-          backgroundRepeat: "repeat, no-repeat",
-          backgroundColor: "var(--color-accent)",
-        }}
-      >
-        <VStack gap={1}>
-          <Text size="2xl" weight="bold" color="inherit">
-            <span className="text-white">{name}</span>
-          </Text>
-          <Text color="inherit">
-            <span className="text-white/90">{tagline}</span>
-          </Text>
-        </VStack>
-      </div>
-      <div className="flex w-full items-start justify-center px-4 py-8 md:items-center md:px-10 md:py-10">
-        <div className="w-full max-w-[420px]">
-          <VStack gap={6}>
-            <HStack gap={2} vAlign="center">
-              <AppIcon name="team" size="md" color="accent" />
-              <Text weight="bold">{name}</Text>
-            </HStack>
-            {children}
-          </VStack>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /** The way back above a drill-down page's title: an arrow and where it goes. */
 export function BackLink({ label, href }: { label: string; href: string }) {
   return (
