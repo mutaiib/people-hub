@@ -222,3 +222,31 @@ export function nextSteps(reply: Reply, role: "hr_admin" | "manager" | "employee
       return [];
   }
 }
+
+/**
+ * Small talk (006 check 39, owner 5 Dec): a question that is only a greeting or a thank-you gets a
+ * friendly fixed reply from PeopleHub itself, without asking the AI. Anything with more words than
+ * a greeting goes to the AI as before.
+ */
+export type SmallTalk = "hello" | "thanks";
+
+const HELLO = new Set(["hi", "hii", "hiii", "hello", "hey", "heya", "hiya", "yo", "namaste", "good morning", "good afternoon", "good evening", "hi biscuit", "hello biscuit", "hey biscuit"]);
+const THANKS = new Set(["thanks", "thank you", "thanks a lot", "thank you so much", "thx", "ty", "cheers", "great thanks", "ok thanks", "okay thanks", "thanks biscuit", "thank you biscuit"]);
+
+export function smallTalk(question: string): SmallTalk | null {
+  const plain = question
+    .toLowerCase()
+    .replace(/[^a-z\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (HELLO.has(plain)) return "hello";
+  if (THANKS.has(plain)) return "thanks";
+  return null;
+}
+
+export function smallTalkReply(kind: SmallTalk, firstName: string): string {
+  const name = firstName ? ` ${firstName}` : "";
+  return kind === "hello"
+    ? `Hi${name}! I'm Biscuit. Ask me about your leave balances, company holidays or the leave policy.`
+    : `You're welcome${name}! Ask me anything else about your leave, holidays or the leave policy.`;
+}

@@ -357,6 +357,8 @@ earlier the same day.
     - An employee's Home is never thin: beside Days left and the month it shows Your requests (coming
       and waiting, with status, or a prompt to apply when there are none) and Coming holidays (the
       next three). Both read only what the person may already see.
+    - A question that is only a greeting or a thank-you ("hi", "thanks") gets a friendly reply from
+      Biscuit by first name, written by PeopleHub without asking the AI.
     - Forms are calm and tidy: fields in short labelled groups with an even rhythm, widths that
       fit what goes in them (dates side by side), help under the label, one reserved line for an
       error, and the actions in one bar at the end (pinned to the bottom on a phone). Apply for

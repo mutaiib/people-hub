@@ -12,7 +12,7 @@ import { makeToolRunner } from "@/lib/assistant/tools";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { listEmployeeNames } from "@/lib/data/assistant";
-import { checkQuestion, decideReply, nextSteps, type AskResult } from "@/lib/domain/assistant";
+import { checkQuestion, decideReply, nextSteps, smallTalk, smallTalkReply, type AskResult } from "@/lib/domain/assistant";
 import { todayInZone } from "@/lib/domain/dates";
 
 /** One question from the signed-in person, answered only from their own sources. */
@@ -27,6 +27,10 @@ export async function askAction(question: string): Promise<AskResult> {
   // 2. The question, checked again on the server.
   const checked = checkQuestion(question);
   if (!checked.ok) return { status: "invalid", text: questionErrorText(checked.error) };
+
+  // 2b. Only a greeting or a thank-you: PeopleHub answers itself, without the AI (006 check 39).
+  const talk = smallTalk(checked.question);
+  if (talk !== null) return { status: "fixed", text: smallTalkReply(talk, gate.user.fullName.trim().split(/\s+/)[0] ?? "") };
 
   // 3. No key, no client: the rest of PeopleHub still works.
   const client = getAssistantClient();

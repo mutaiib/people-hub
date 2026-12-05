@@ -1119,6 +1119,13 @@ question, and the live site (`npm start`) prints none.
 - With `@/lib/auth/guard` mocked, the grants in this file are stand-in objects. That is allowed
   only here: `makeToolRunner` and `runAssistant` are mocked too, so nothing checks them.
 
+### 9a. Small talk (006 check 39, added 5 Dec 2026)
+
+After step 2, a question that is only a greeting or a thank-you (`smallTalk` in
+`lib/domain/assistant.ts`) returns `{ status: "fixed", text: smallTalkReply(kind, firstName) }`.
+The AI is not called, no question is counted against the hourly limit, and nothing is read. Any
+other words in the question send it to the AI as before.
+
 ## 10. The date rules: `lib/domain/assistant-dates.ts` (D4)
 
 Pure: no database, no clock, no network, no import from `lib/assistant/`. `today` always comes
