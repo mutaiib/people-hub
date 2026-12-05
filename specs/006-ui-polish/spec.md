@@ -82,10 +82,12 @@ As HR or a manager, I see sensitive screens in a neutral tone.
 
 ## Rules
 
-- **R-1**: No rule, permission, number or saved data changes. Every screen shows exactly what it
-  shows today, to exactly the same people.
-- **R-2**: Undo is offered only where an existing action restores the earlier state exactly:
-  removing a holiday. Every other action that changes data keeps one clear confirm step.
+- **R-1**: No rule, permission, number or saved data changes. Every screen shows the same facts to
+  exactly the same people. Only two things change where a user lands or what a notice offers:
+  Add employee lands on the new hire's checklist, and removing a holiday offers Undo.
+- **R-2**: Undo is offered only where an existing action can put things back: removing a holiday
+  (it comes back with the same name and date; the Activity log shows the removal and the add).
+  Every other action that changes data keeps one clear confirm step.
 - **R-3**: Every screen has exactly one main action; an approval list may have one per row.
 - **R-4**: Every check runs as each role that uses the screen, at 1440 px and 390 px wide, with
   screenshots.
