@@ -91,7 +91,7 @@ describe("describeEntry", () => {
       before: { status: "pending", decided_by: null, decided_at: null },
       after: { status: "approved", decided_by: ARJUN, decided_at: "2026-12-04T08:35:00.000Z" },
     });
-    expect(result.changes).toEqual([{ label: "Status", before: "Pending", after: "Approved" }]);
+    expect(result.changes).toEqual([{ label: "Status", before: "Waiting for approval", after: "Approved" }]);
   });
 
   it("shows an edit with both values", () => {
@@ -150,7 +150,7 @@ describe("describeEntry", () => {
     });
     expect(result.what).toBe("Approved leave");
     expect(result.about).toBe("Sara Khan's leave, Tue 8 – Wed 9 Dec");
-    expect(result.changes).toEqual([{ label: "Status", before: "Pending", after: "Approved" }]);
+    expect(result.changes).toEqual([{ label: "Status", before: "Waiting for approval", after: "Approved" }]);
   });
 
   it('shows "Set days for everyone" as 003 writes it', () => {
