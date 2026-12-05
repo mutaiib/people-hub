@@ -491,6 +491,10 @@ earlier the same day.
     say when the leave starts ("started 4 days ago"), so they don't read as when it was sent; the done notice names the task; the Reject comment is marked required; a
     title already naming the department isn't followed by it again ("Head of People", not "Head of
     People · People").
+33. Owner's pass (5 Dec 2026): a button in Biscuit's chat never shows a scrollbar of its own; a
+    search or filter row keeps no empty problem line under its fields, so the list sits close under
+    it; a table's header row never greys on hover; and Home's role note writes itself in like ink,
+    left to right at a steady pace with a soft leading edge, in full colour from the first letter.
 
 Throughout Story 12: prevent the mistake rather than refuse it. An action that commits several
 things, or is hard to undo, asks first or offers Undo, and a disabled button says why, next to it.

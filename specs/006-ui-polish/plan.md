@@ -588,3 +588,4 @@ vitest, lint and the production build pass; `npm run eval:smoke` passes if any p
 - [x] T175 [US12] Visible reasons beside disabled buttons, booked days off in Apply's picker, the balance line in Approve and Reject (check 28); screen-reader names (check 29).
 - [x] T176 [US12] A notice from the address shows once and the address drops it; the view picked stays (check 30).
 - [x] T177 [US12] One pager with the total; one place for Leave settings' Add buttons; sample contact details; the contact task's form says both are needed (check 31). Wording (check 32).
+- [x] T178 [US12] Owner's pass: no scroll inside chat buttons, no empty line under filter rows, no hover grey on header rows, the role note written in like ink (check 33).
