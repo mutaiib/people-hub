@@ -2,37 +2,36 @@
 
 import { useActionState, useState } from "react";
 import type { FormState } from "@/app/(app)/people/actions";
-import { Button } from "@astryxdesign/core/Button";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Link } from "@astryxdesign/core/Link";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
-import { ErrorSummary, useAttempt } from "@/components/people/employee-form";
+import { formProblems } from "@/components/people/employee-form";
+import { FormActions, useAnswerCount } from "@/components/ui/form";
 import { COMMON_TEXT, FIELD_TEXT, messageText } from "@/components/people/text";
 
 type Props = {
   action: (previous: FormState, formData: FormData) => Promise<FormState>;
   initial: FormState["values"];
-  cancelHref: string;
+  /** The button's words. "Save changes" when not given. */
+  submitLabel?: string;
+  /** Inside a dialog: a secondary Cancel closes it. */
+  inDialog?: boolean;
 };
 
 /** A person's own phone and emergency contact. The server checks every value. */
-export function ContactForm({ action, initial, cancelHref }: Props) {
-  const [state, formAction, isPending] = useActionState(action, { values: initial, fieldErrors: {} });
-  const attempt = useAttempt(state);
+export function ContactForm({ action, initial, submitLabel = COMMON_TEXT.saveChanges, inDialog = false }: Props) {
+  const [state, formAction] = useActionState(action, { values: initial, fieldErrors: {} });
+  const attempt = useAnswerCount(state);
 
   return (
     <form action={formAction} noValidate>
-      <VStack gap={4} maxWidth={560}>
-        <ErrorSummary state={state} />
+      <VStack gap={3} maxWidth={560}>
         <Fields key={attempt} state={state} />
-        <HStack gap={3} vAlign="center" wrap="wrap">
-          <Button label={COMMON_TEXT.saveChanges} type="submit" variant="primary" isLoading={isPending} />
-          <Link href={cancelHref} isStandalone hasUnderline>
-            {COMMON_TEXT.cancel}
-          </Link>
-        </HStack>
+        {inDialog ? (
+          <FormActions submitLabel={submitLabel} pendingLabel="Saving…" problems={formProblems(state)} answer={state} cancelLabel={COMMON_TEXT.cancel} closesDialog />
+        ) : (
+          <FormActions submitLabel={submitLabel} pendingLabel="Saving…" problems={formProblems(state)} answer={state} />
+        )}
       </VStack>
     </form>
   );

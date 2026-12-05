@@ -1,10 +1,10 @@
 # Contract: Database lockdown for functions (Phase 3)
 
-**Feature**: `specs/003-leave` | **Date**: 2026-12-04 | **Added in**: Round 3
+**Feature**: `specs/003-leave` | **Date**: 2026-12-04
 
-This closes two findings from 001's code review (`specs/001-foundation/delivery/batch-16-builder.md`,
-T051, CR9 and CR9b). It serves Principle II and 001 research section 0: the Data API can reach
-nothing, even if a key leaks.
+This closes two findings from 001's code review (task T051, findings CR9 and CR9b, 4 Dec 2026).
+It serves Principle II and 001 research section 0: the Data API can reach nothing, even if a key
+leaks.
 
 Phase 3 itself creates **no** table, column, index or database function. The one lock it uses,
 `pg_advisory_xact_lock`, is built into Postgres and is not in the `public` schema. This migration
@@ -15,11 +15,11 @@ only removes rights. It is here so the gap is closed before any later phase adds
 | Finding | What is wrong today |
 |---|---|
 | CR9 | Postgres lets **PUBLIC** (every role) run every new function. 001's lockdown took the right from `anon` and `authenticated` by name, but both roles also get it through PUBLIC. So a function added by a later migration could be run through the Data API |
-| CR9b | `service_role` still gets rights on tables that a later migration creates in `public` (REFERENCES, TRIGGER, TRUNCATE and MAINTAIN, as measured in batch 01), and it can run a later function through PUBLIC (CR9). 001 took its rights from the nine tables only |
+| CR9b | `service_role` still gets rights on tables that a later migration creates in `public` (REFERENCES, TRIGGER, TRUNCATE and MAINTAIN, as measured), and it can run a later function through PUBLIC (CR9). 001 took its rights from the nine tables only |
 
 No function exists in `public` today, so nothing is exposed yet.
 
-**Measured in batch 01 (amendment B01)**: on this database `service_role` already gets nothing
+**Measured before the migration**: on this database `service_role` already gets nothing
 on sequences. The one sequence, `activity_log_id_seq`, gives rights to its owner only, and the
 migration role's defaults give `service_role` nothing on a new sequence. So the sequence part of
 CR9b is already closed here. The table part and CR9 are open, as the review said.
@@ -140,7 +140,7 @@ Rules for the probe:
 ## 5. Test first
 
 1. Widen `db:check` (section 4). Run `npm run db:check`. It must **fail** on exactly these three
-   names, and pass every other line (amendment B01; it said five before):
+   names, and pass every other line:
    - a function made later can't be run by PUBLIC, anon, authenticated or service_role
    - a table made later gives anon, authenticated and service_role no rights
    - anon, authenticated and service_role get no rights on new tables, sequences or functions
@@ -149,19 +149,17 @@ Rules for the probe:
 
 If step 1 fails on other names, or passes, stop and report. Do not change the migration to fit.
 
-### Why three, and why the two sequence lines and statements stay (amendment B01)
+### Why three, and why the two sequence lines and statements stay
 
-The first version of this section expected five failures. It guessed that `service_role` had
-rights on sequences. Batch 01 measured it: it has none (section 1). So these two lines pass
-before the migration, and that is right:
+`service_role` has no rights on sequences (section 1). So these two lines pass before the
+migration, and that is right:
 
 - anon, authenticated and service_role have no rights on any sequence
 - a sequence made later gives anon, authenticated and service_role no rights
 
 - **The two lines stay in `db:check`.** They did not fail first, so they are not the test for
   this migration. They are guards: they record a fact that holds, and they fail if it ever stops
-  holding (002 did the same with tests that "pass at once, and only record the rule", 002
-  amendment B2).
+  holding (002 did the same with tests that "pass at once, and only record the rule").
 - **The SQL in section 3 stays word for word**, its two sequence statements included. Today they
   change nothing: a `revoke` of a right nobody holds does nothing and gives no error. They stay
   because decision 3 is "`service_role` gets nothing in `public`, now or later", and the

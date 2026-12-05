@@ -1,0 +1,304 @@
+{
+  "name": "peoplehub",
+  "like": "neutral",
+  "mode": "light-only",
+  "settings": [
+    {
+      "thing": "--color-background-body",
+      "value": "#F4F4F4",
+      "source": "token"
+    },
+    {
+      "thing": "--color-background-surface",
+      "value": "#FFFFFF",
+      "source": "token"
+    },
+    {
+      "thing": "--color-background-card",
+      "value": "#FFFFFF",
+      "source": "token"
+    },
+    {
+      "thing": "--color-text-primary",
+      "value": "#111111",
+      "source": "token"
+    },
+    {
+      "thing": "--color-text-secondary",
+      "value": "#3D3D3D",
+      "source": "token"
+    },
+    {
+      "thing": "--color-border",
+      "value": "#D6D6D6",
+      "source": "token"
+    },
+    {
+      "thing": "--color-border-emphasized",
+      "value": "#8F8F8F",
+      "source": "token"
+    },
+    {
+      "thing": "--color-success",
+      "value": "#1E6B34",
+      "source": "token"
+    },
+    {
+      "thing": "--color-warning",
+      "value": "#6B4700",
+      "source": "token"
+    },
+    {
+      "thing": "--color-error",
+      "value": "#B3261E",
+      "source": "token"
+    },
+    {
+      "thing": "--color-success-muted",
+      "value": "#E6F4EA",
+      "source": "token"
+    },
+    {
+      "thing": "--color-warning-muted",
+      "value": "#FFF4D6",
+      "source": "token"
+    },
+    {
+      "thing": "--color-error-muted",
+      "value": "#FDECEA",
+      "source": "token"
+    },
+    {
+      "thing": "--color-on-success-muted",
+      "value": "#1E6B34",
+      "source": "token"
+    },
+    {
+      "thing": "--color-on-warning-muted",
+      "value": "#6B4700",
+      "source": "token"
+    },
+    {
+      "thing": "--color-on-error-muted",
+      "value": "#A12A1F",
+      "source": "token"
+    },
+    {
+      "thing": "font",
+      "value": "figtree",
+      "source": "dial"
+    },
+    {
+      "thing": "corners",
+      "value": "large",
+      "source": "dial"
+    },
+    {
+      "thing": "corners",
+      "value": "small",
+      "source": "dial",
+      "on": "button"
+    },
+    {
+      "thing": "background-color",
+      "value": "#FDECEA",
+      "source": "property",
+      "on": "badge",
+      "when": "variant:error",
+      "mode": "light"
+    },
+    {
+      "thing": "color",
+      "value": "#A12A1F",
+      "source": "property",
+      "on": "badge",
+      "when": "variant:error",
+      "mode": "light"
+    },
+    {
+      "thing": "background-color",
+      "value": "#FFF4D6",
+      "source": "property",
+      "on": "badge",
+      "when": "variant:warning",
+      "mode": "light"
+    },
+    {
+      "thing": "color",
+      "value": "#6B4700",
+      "source": "property",
+      "on": "badge",
+      "when": "variant:warning",
+      "mode": "light"
+    },
+    {
+      "thing": "background-color",
+      "value": "#E6F4EA",
+      "source": "property",
+      "on": "badge",
+      "when": "variant:success",
+      "mode": "light"
+    },
+    {
+      "thing": "color",
+      "value": "#1E6B34",
+      "source": "property",
+      "on": "badge",
+      "when": "variant:success",
+      "mode": "light"
+    },
+    {
+      "thing": "background-color",
+      "value": "#E4E4E4",
+      "source": "property",
+      "on": "badge",
+      "when": "variant:neutral",
+      "mode": "light"
+    },
+    {
+      "thing": "color",
+      "value": "#111111",
+      "source": "property",
+      "on": "badge",
+      "when": "variant:neutral",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-info",
+      "value": "#3D3D3D",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-info-muted",
+      "value": "#E4E4E4",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-on-info-muted",
+      "value": "#111111",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-text-info",
+      "value": "#111111",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-icon-info",
+      "value": "#3D3D3D",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-border-info",
+      "value": "#8F8F8F",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "corners",
+      "value": "small",
+      "source": "dial",
+      "on": "inputs"
+    },
+    {
+      "thing": "corners",
+      "value": "small",
+      "source": "dial",
+      "on": "selector"
+    },
+    {
+      "thing": "corners",
+      "value": "small",
+      "source": "dial",
+      "on": "text-input"
+    },
+    {
+      "thing": "corners",
+      "value": "small",
+      "source": "dial",
+      "on": "text-area"
+    },
+    {
+      "thing": "corners",
+      "value": "small",
+      "source": "dial",
+      "on": "date-input"
+    },
+    {
+      "thing": "corners",
+      "value": "small",
+      "source": "dial",
+      "on": "number-input"
+    },
+    {
+      "thing": "--radius-element",
+      "value": "8px",
+      "source": "token"
+    },
+    {
+      "thing": "--radius-container",
+      "value": "12px",
+      "source": "token"
+    },
+    {
+      "thing": "accent",
+      "value": "#2F5BD3",
+      "source": "dial"
+    },
+    {
+      "thing": "--color-background-body",
+      "value": "#FFFFFF",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "background-color",
+      "value": "#FFFFFF",
+      "source": "property",
+      "on": "app-shell",
+      "mode": "light"
+    },
+    {
+      "thing": "background-color",
+      "value": "#F5F6F8",
+      "source": "property",
+      "on": "app-shell-sidenav",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-border",
+      "value": "#E3E5E8",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "background-color",
+      "value": "#E3E5E8",
+      "source": "property",
+      "on": "progress-bar-track",
+      "mode": "light"
+    },
+    {
+      "thing": "spacing",
+      "value": "medium",
+      "source": "dial"
+    },
+    {
+      "thing": "text-size",
+      "value": "16",
+      "source": "dial"
+    },
+    {
+      "thing": "--text-supporting-size",
+      "value": "14px",
+      "source": "token"
+    }
+  ],
+  "lifted": [],
+  "palette": "5cb81904d03594d691d47ae6e595d8c1f2ef03a9d6ee8f1d80a04843d11935e2"
+}

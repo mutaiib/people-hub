@@ -16,7 +16,6 @@ export type LeaveMessageKey =
   | "end_date_required"
   | "end_date_invalid"
   | "end_before_start"
-  | "crosses_year"
   | "year_not_allowed"
   | "half_day_two_dates"
   | "reason_too_long"
@@ -25,11 +24,23 @@ export type LeaveMessageKey =
   | "over_balance"
   | "comment_required"
   | "comment_too_long"
+  | "note_too_long"
+  | "end_not_approved"
+  | "end_not_started"
+  | "end_leave_over"
   | "not_pending"
   | "requester_exited"
   | "approve_over_balance"
   | "leave_started"
   | "not_cancellable"
+  | "not_approved"
+  | "not_your_approval"
+  | "undo_leave_started"
+  | "undo_recorded_leave"
+  | "record_reason_required"
+  | "record_overlap"
+  | "record_over_balance"
+  | "record_person_exited"
   | "not_found"
   | "no_access"
   | "type_name_required"
@@ -109,14 +120,16 @@ export function checkLeaveInput(
   if (!fieldErrors.startDate && !fieldErrors.endDate) {
     if (endDate < startDate) {
       fieldErrors.endDate = "end_before_start";
-    } else if (yearOf(endDate) !== yearOf(startDate)) {
-      fieldErrors.endDate = "crosses_year";
     }
 
+    // Leave may run across New Year: it is saved as one request per year (006 Story 10 check 18,
+    // LV-2). Both years must be this year or next.
     const thisYear = yearOf(today);
     const startYear = yearOf(startDate);
     if (startYear !== thisYear && startYear !== thisYear + 1) {
       fieldErrors.startDate = "year_not_allowed";
+    } else if (!fieldErrors.endDate && yearOf(endDate) > thisYear + 1) {
+      fieldErrors.endDate = "year_not_allowed";
     }
 
     if (halfDay && startDate !== endDate) {

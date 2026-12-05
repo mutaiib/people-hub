@@ -11,6 +11,7 @@ export type OnboardingOwner = "hr" | "it" | "manager" | "new_hire";
 export type SectionId =
   | "home"
   | "people"
+  | "my_team"
   | "my_leave"
   | "approvals"
   | "leave_settings"
@@ -25,12 +26,18 @@ export type CurrentUser = {
   role: Role;
   status: EmployeeStatus;
   managerId: string | null;
+  /**
+   * How many people report to them now, not counting anyone who has exited (B3). Read with the
+   * session, so can() can show My team only to a person with a team (006 Story 8).
+   */
+  directReportCount: number;
 };
 
 export const ACTIONS = [
   "employee.create",
   "employee.edit",
   "employee.exit",
+  "employee.move_reports",
   "employee.list",
   "employee.view",
   "employee.view_contact",
@@ -38,6 +45,9 @@ export const ACTIONS = [
   "employee.edit_own_contact",
   "leave.apply",
   "leave.cancel",
+  "leave.undo_approve",
+  "leave.end_early",
+  "leave.record",
   "leave.approve",
   "leave.reject",
   "leave.view",

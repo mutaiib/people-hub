@@ -1,16 +1,17 @@
+import { Card } from "@astryxdesign/core/Card";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 import { editEmployeeAction } from "@/app/(app)/people/actions";
+import { Page } from "@/components/ui/page";
+import { PEOPLE_CRUMB, readFrom, rootCrumb, trail, withFrom } from "@/components/ui/crumbs";
 import { NoAccess } from "@/components/no-access";
 import { EmployeeForm } from "@/components/people/employee-form";
-import { COMMON_TEXT, EDIT_TEXT, firstName, messageText } from "@/components/people/text";
+import { COMMON_TEXT, EDIT_TEXT, messageText } from "@/components/people/text";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getEmployeeForEdit, getProfile, listDepartments, listManagerChoices } from "@/lib/data/people";
 import { NO_MANAGER } from "@/lib/domain/employee-input";
+import type { Role } from "@/lib/types";
 
 type Params = Promise<{ id: string }>;
 
@@ -29,8 +30,9 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return { title: EDIT_TEXT.title(person.fullName) };
 }
 
-export default async function EditEmployeePage({ params }: { params: Params }) {
+export default async function EditEmployeePage({ params, searchParams }: { params: Params; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id } = await params;
+  const from = readFrom((await searchParams).from);
   const target = await employeeTarget(id);
   if (!target) notFound();
 
@@ -40,21 +42,17 @@ export default async function EditEmployeePage({ params }: { params: Params }) {
   if (!person) notFound();
 
   const profileHref = `/people/${target.employeeId}`;
-  const heading = (
-    <VStack gap={3}>
-      <Link href={profileHref} isStandalone hasUnderline>
-        {COMMON_TEXT.backToProfile(firstName(person.fullName))}
-      </Link>
-      <Heading level={1}>{EDIT_TEXT.title(person.fullName)}</Heading>
-    </VStack>
-  );
+  const page = {
+    title: EDIT_TEXT.title(person.fullName),
+    breadcrumbs: trail(rootCrumb(from, PEOPLE_CRUMB), { label: person.fullName, href: withFrom(profileHref, from) }, { label: "Edit details" }),
+    width: "form" as const,
+  };
 
   if (person.status === "exited") {
     return (
-      <VStack gap={4} padding={6}>
-        {heading}
+      <Page {...page}>
         <Text as="p">{messageText("exited_read_only", { first: person.fullName })}</Text>
-      </VStack>
+      </Page>
     );
   }
 
@@ -65,7 +63,9 @@ export default async function EditEmployeePage({ params }: { params: Params }) {
 
   // Not the person themselves. Their current manager stays listed even if no longer a valid choice,
   // so opening and saving the form changes nothing.
-  const managers = choices.filter((choice) => choice.id !== target.employeeId);
+  const managers: { id: string; fullName: string; jobTitle: string; role?: Role }[] = choices.filter(
+    (choice) => choice.id !== target.employeeId,
+  );
   const { managerId, managerName, managerJobTitle } = person;
   if (managerId && managerName && managerJobTitle && !managers.some((choice) => choice.id === managerId)) {
     managers.push({ id: managerId, fullName: managerName, jobTitle: managerJobTitle });
@@ -73,13 +73,13 @@ export default async function EditEmployeePage({ params }: { params: Params }) {
   }
 
   return (
-    <VStack gap={4} padding={6}>
-      {heading}
+    <Page {...page} width="split">
+      <Card padding={5}>
       <EmployeeForm
         mode="edit"
         action={editEmployeeAction.bind(null, target.employeeId)}
         departments={departments.map(({ id, name }) => ({ id, name }))}
-        managers={managers.map(({ id, fullName, jobTitle }) => ({ id, fullName, jobTitle }))}
+        managers={managers.map(({ id, fullName, jobTitle, role }) => ({ id, fullName, jobTitle, role }))}
         initial={{
           fullName: person.fullName,
           workEmail: person.workEmail,
@@ -93,6 +93,7 @@ export default async function EditEmployeePage({ params }: { params: Params }) {
         }}
         cancelHref={profileHref}
       />
-    </VStack>
+      </Card>
+    </Page>
   );
 }

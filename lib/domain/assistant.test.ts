@@ -8,6 +8,7 @@ import {
   checkQuestion,
   cleanQuestion,
   decideReply,
+  nextSteps,
   parseFinal,
   sourceKeys,
   type FixedKind,
@@ -537,5 +538,30 @@ describe("decideReply (D4)", () => {
     expect(result).toStrictEqual({ reply: { kind: "fixed", key }, heldBack: rule });
     expect(JSON.stringify(result)).not.toContain(text);
     expect(result.reply).not.toHaveProperty("text");
+  });
+});
+
+// Next steps under a reply (006 Story 10 check 12; AI-3; task T075): links the server picks from the
+// kind of reply, shown under it and never inside the answer text. The prompt, the model and the
+// tools do not change.
+describe("nextSteps", () => {
+  it("an answer (balances, holidays or the policy) → Apply for leave, then My leave", () => {
+    expect(nextSteps({ kind: "answer", text: "x", sources: ["balances"] }, "employee")).toEqual(["apply", "my_leave"]);
+    expect(nextSteps({ kind: "answer", text: "x", sources: ["holidays"] }, "manager")).toEqual(["apply", "my_leave"]);
+  });
+
+  it("can't change anything → My leave; an approver also gets Approvals", () => {
+    expect(nextSteps({ kind: "fixed", key: "cannot_change" }, "employee")).toEqual(["my_leave"]);
+    expect(nextSteps({ kind: "fixed", key: "cannot_change" }, "manager")).toEqual(["my_leave", "approvals"]);
+    expect(nextSteps({ kind: "fixed", key: "cannot_change" }, "hr_admin")).toEqual(["my_leave", "approvals"]);
+  });
+
+  it("own requests → My leave; working days → Apply for leave", () => {
+    expect(nextSteps({ kind: "fixed", key: "own_requests" }, "employee")).toEqual(["my_leave"]);
+    expect(nextSteps({ kind: "fixed", key: "working_days" }, "employee")).toEqual(["apply"]);
+  });
+
+  it.each(["not_in_sources", "other_people", "whole_question"] as const)("%s → no links", (key) => {
+    expect(nextSteps({ kind: "fixed", key }, "manager")).toEqual([]);
   });
 });

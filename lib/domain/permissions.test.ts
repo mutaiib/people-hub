@@ -19,6 +19,7 @@ const ROLES: Role[] = ["hr_admin", "manager", "employee"];
 const SECTIONS: SectionId[] = [
   "home",
   "people",
+  "my_team",
   "my_leave",
   "approvals",
   "leave_settings",
@@ -40,13 +41,19 @@ const REQUEST_ID = "7a2b3c4d-5e6f-4a7b-9c8d-0e1f2a3b4c01";
 // The id of the task in every onboarding_task target (004). can() does not read it.
 const TASK_ID = "8b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d01";
 
-function user(role: Role, status: EmployeeStatus, managerId: string | null = null): CurrentUser {
+function user(
+  role: Role,
+  status: EmployeeStatus,
+  managerId: string | null = null,
+  directReportCount = 0,
+): CurrentUser {
   return {
     id: ME,
     fullName: "Test Person",
     role,
     status,
     managerId,
+    directReportCount,
   };
 }
 
@@ -60,6 +67,10 @@ const SECTION_VIEW_TABLE: [SectionId, Role, boolean][] = [
   ["people", "hr_admin", true],
   ["people", "manager", true],
   ["people", "employee", true],
+  // My team (006 Story 8): no direct reports here, so no one sees it. The cases with reports are below.
+  ["my_team", "hr_admin", false],
+  ["my_team", "manager", false],
+  ["my_team", "employee", false],
   ["my_leave", "hr_admin", true],
   ["my_leave", "manager", true],
   ["my_leave", "employee", true],
@@ -105,6 +116,52 @@ describe("can: section.view", () => {
   );
 });
 
+// My team (006 Story 8, R-1): the menu page for a person with at least one direct report. It shows
+// the team facts their own profile already shows them (employee.view_team_today), so an Employee
+// with reports left from old data (B6) does not get it. Exited reports are not counted: the session
+// lookup counts only people who have not exited (B3).
+describe("can: section.view my_team (006)", () => {
+  const myTeam: Target = { kind: "section", section: "my_team" };
+
+  it.each([
+    ["hr_admin", 1],
+    ["manager", 1],
+    ["manager", 12],
+  ] as const)("lets an active %s with %i direct reports open My team", (role, count) => {
+    expect(can(user(role, "active", null, count), "section.view", myTeam)).toBe(true);
+  });
+
+  it.each(["hr_admin", "manager"] as const)("refuses an active %s with no direct reports", (role) => {
+    expect(can(user(role, "active", null, 0), "section.view", myTeam)).toBe(false);
+  });
+
+  it("refuses an Employee, even one with direct reports left from old data", () => {
+    expect(can(user("employee", "active", MY_MANAGER, 2), "section.view", myTeam)).toBe(false);
+    expect(can(user("employee", "onboarding", MY_MANAGER, 2), "section.view", myTeam)).toBe(false);
+  });
+
+  it.each(ROLES)("refuses an Exited %s with direct reports", (role) => {
+    expect(can(user(role, "exited", null, 3), "section.view", myTeam)).toBe(false);
+  });
+
+  it("refuses when the count is missing or not a whole positive number", () => {
+    const base = user("manager", "active");
+    const noCount: Partial<CurrentUser> = { ...base };
+    delete noCount.directReportCount;
+    expect(can(noCount as CurrentUser, "section.view", myTeam)).toBe(false);
+    expect(can({ ...base, directReportCount: Number.NaN }, "section.view", myTeam)).toBe(false);
+    expect(can({ ...base, directReportCount: -1 }, "section.view", myTeam)).toBe(false);
+    expect(can({ ...base, directReportCount: "3" as unknown as number }, "section.view", myTeam)).toBe(false);
+  });
+
+  it("does not change any other section for a person with reports", () => {
+    for (const [section, role, expected] of SECTION_VIEW_TABLE) {
+      if (section === "my_team") continue;
+      expect(can(user(role, "active", null, 4), "section.view", { kind: "section", section })).toBe(expected);
+    }
+  });
+});
+
 describe("can: unknown action", () => {
   it("refuses an action that is not in the list", () => {
     const unknownAction = "employee.delete" as string as Action;
@@ -143,6 +200,7 @@ const TARGET_KIND: Record<TableAction, "none" | "employee" | "leave_request" | "
     "employee.create": "none",
     "employee.edit": "employee",
     "employee.exit": "employee",
+    "employee.move_reports": "employee",
     "employee.list": "none",
     "employee.view": "employee",
     "employee.view_contact": "employee",
@@ -150,6 +208,9 @@ const TARGET_KIND: Record<TableAction, "none" | "employee" | "leave_request" | "
     "employee.edit_own_contact": "employee",
     "leave.apply": "employee",
     "leave.cancel": "leave_request",
+    "leave.undo_approve": "leave_request",
+    "leave.end_early": "leave_request",
+    "leave.record": "employee",
     "leave.approve": "leave_request",
     "leave.reject": "leave_request",
     "leave.view": "employee",
@@ -231,6 +292,21 @@ const ACTIONS_TABLE: Row[] = [
   ["employee.exit", "employee", "indirect report", false],
   ["employee.exit", "employee", "someone else", false],
 
+  // employee.move_reports (006 Story 10 check 7, ER-4 red line of 5 Dec 2026): move all of a
+  // person's direct reports to one new manager. HR Admin Yes, Manager No, Employee No.
+  ["employee.move_reports", "hr_admin", "self", true],
+  ["employee.move_reports", "hr_admin", "direct report", true],
+  ["employee.move_reports", "hr_admin", "indirect report", true],
+  ["employee.move_reports", "hr_admin", "someone else", true],
+  ["employee.move_reports", "manager", "self", false],
+  ["employee.move_reports", "manager", "direct report", false],
+  ["employee.move_reports", "manager", "indirect report", false],
+  ["employee.move_reports", "manager", "someone else", false],
+  ["employee.move_reports", "employee", "self", false],
+  ["employee.move_reports", "employee", "direct report", false],
+  ["employee.move_reports", "employee", "indirect report", false],
+  ["employee.move_reports", "employee", "someone else", false],
+
   // employee.list (002): HR Admin Yes, Manager Yes, Employee Yes.
   ["employee.list", "hr_admin", "none", true],
   ["employee.list", "manager", "none", true],
@@ -307,11 +383,13 @@ const ACTIONS_TABLE: Row[] = [
   ["leave.apply", "employee", "indirect report", false],
   ["leave.apply", "employee", "someone else", false],
 
-  // leave.cancel: Self only, for every role.
+  // leave.cancel: self for every role; an HR Admin also anyone's (006 Story 10 check 6, LV-6 and
+  // §5 red lines of 5 Dec 2026).
   ["leave.cancel", "hr_admin", "self", true],
-  ["leave.cancel", "hr_admin", "direct report", false],
-  ["leave.cancel", "hr_admin", "indirect report", false],
-  ["leave.cancel", "hr_admin", "someone else", false],
+  ["leave.cancel", "hr_admin", "direct report", true],
+  ["leave.cancel", "hr_admin", "indirect report", true],
+  ["leave.cancel", "hr_admin", "someone else", true],
+  ["leave.cancel", "hr_admin", "no manager", true],
   ["leave.cancel", "manager", "self", true],
   ["leave.cancel", "manager", "direct report", false],
   ["leave.cancel", "manager", "indirect report", false],
@@ -348,6 +426,45 @@ const ACTIONS_TABLE: Row[] = [
   ["leave.reject", "employee", "direct report", false], // role decides, not the tree
   ["leave.reject", "employee", "indirect report", false],
   ["leave.reject", "employee", "someone else", false],
+
+  // leave.end_early (006 Story 10 check 13, LV-6 red line of 5 Dec 2026): the same as leave.cancel,
+  // own leave for every role and anyone's for an HR Admin.
+  ["leave.end_early", "hr_admin", "self", true],
+  ["leave.end_early", "hr_admin", "direct report", true],
+  ["leave.end_early", "hr_admin", "someone else", true],
+  ["leave.end_early", "hr_admin", "no manager", true],
+  ["leave.end_early", "manager", "self", true],
+  ["leave.end_early", "manager", "direct report", false],
+  ["leave.end_early", "manager", "someone else", false],
+  ["leave.end_early", "employee", "self", true],
+  ["leave.end_early", "employee", "direct report", false],
+  ["leave.end_early", "employee", "someone else", false],
+
+  // leave.undo_approve (006 Story 10 check 1, LV-5 red line of 5 Dec 2026): who may approve may ask
+  // to undo; the rule then lets only the one who approved it, before the leave starts.
+  ["leave.undo_approve", "hr_admin", "self", false],
+  ["leave.undo_approve", "hr_admin", "direct report", true],
+  ["leave.undo_approve", "hr_admin", "someone else", true],
+  ["leave.undo_approve", "hr_admin", "no manager", true],
+  ["leave.undo_approve", "manager", "self", false],
+  ["leave.undo_approve", "manager", "direct report", true],
+  ["leave.undo_approve", "manager", "indirect report", false],
+  ["leave.undo_approve", "manager", "someone else", false],
+  ["leave.undo_approve", "employee", "self", false],
+  ["leave.undo_approve", "employee", "direct report", false],
+  ["leave.undo_approve", "employee", "someone else", false],
+
+  // leave.record (006 Story 10 check 6, LV-6 and §5 red lines of 5 Dec 2026): HR Admin anyone but
+  // herself (nobody approves their own leave; she applies instead). Manager No, Employee No.
+  ["leave.record", "hr_admin", "self", false],
+  ["leave.record", "hr_admin", "direct report", true],
+  ["leave.record", "hr_admin", "someone else", true],
+  ["leave.record", "hr_admin", "no manager", true],
+  ["leave.record", "manager", "self", false],
+  ["leave.record", "manager", "direct report", false],
+  ["leave.record", "manager", "someone else", false],
+  ["leave.record", "employee", "self", false],
+  ["leave.record", "employee", "someone else", false],
 
   // leave.view: HR Admin all; Manager self and direct reports; Employee self.
   ["leave.view", "hr_admin", "self", true],
@@ -1188,3 +1305,4 @@ describe("can: the rows of FR-036 the HR assistant relies on (005)", () => {
     ).toBe(false);
   });
 });
+

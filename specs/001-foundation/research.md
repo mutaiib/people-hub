@@ -296,7 +296,7 @@ only" in Clarifications); *always answering 200* (a broken deploy would go live)
   later phases.
 
 **Known limit**: Render's free plan puts the app to sleep after 15 idle minutes, and the first
-request after that takes far longer than 2 seconds. We measure a warm app. Before the client demo,
+request after that takes far longer than 2 seconds. We measure a warm app. Before the demo,
 either open the site a minute early or move to a paid plan. Put Render and Supabase in the same
 region (Singapore).
 

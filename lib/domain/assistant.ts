@@ -23,10 +23,14 @@ export type Reply =
   | { kind: "answer"; text: string; sources: SourceKey[] } // sources: 1 to 3, in SOURCE_ORDER
   | { kind: "fixed"; key: FixedKind };
 
+/** A link under a reply (006 Story 10 check 12): Apply for leave, My leave, Approvals. */
+export type NextStep = "apply" | "my_leave" | "approvals";
+
 // What the action returns to the page. It lives here so the client component can import it.
+// `next`: the links under the reply, outside its text; left out when there are none.
 export type AskResult =
-  | { status: "answer"; text: string; sourceLine: string }
-  | { status: "fixed"; text: string }
+  | { status: "answer"; text: string; sourceLine: string; next?: NextStep[] }
+  | { status: "fixed"; text: string; next?: NextStep[]; /** Biscuit used up its small talk (006 check 39). */ isTired?: boolean }
   | { status: "invalid"; text: string }
   | { status: "limited"; text: string }
   | { status: "unavailable" }
@@ -197,4 +201,55 @@ export function decideReply(input: {
   const check = checkAnswer({ text: reply.text, toolResults: input.toolResults, otherNames: input.otherNames });
   if (check.ok) return { reply, heldBack: null };
   return { reply: { kind: "fixed", key: check.key }, heldBack: check.rule };
+}
+
+/**
+ * The links under a reply (006 Story 10 check 12; AI-3): chosen by the server from the kind of
+ * reply, never from its text. Every answer is about leave, so it gets Apply for leave and My leave.
+ * "Can't change anything" points to My leave, and an approver (Manager, HR Admin) also to
+ * Approvals, as its words do. Replies that point nowhere get none.
+ */
+export function nextSteps(reply: Reply, role: "hr_admin" | "manager" | "employee"): NextStep[] {
+  if (reply.kind === "answer") return ["apply", "my_leave"];
+  switch (reply.key) {
+    case "cannot_change":
+      return role === "employee" ? ["my_leave"] : ["my_leave", "approvals"];
+    case "own_requests":
+      return ["my_leave"];
+    case "working_days":
+      return ["apply"];
+    default:
+      return [];
+  }
+}
+
+/**
+ * Small talk (006 check 39, owner 5 Dec): a question that is only a greeting or a thank-you gets a
+ * friendly fixed reply from PeopleHub itself, without asking the AI. Anything with more words than
+ * a greeting goes to the AI as before.
+ */
+export type SmallTalk = "hello" | "thanks" | "chat";
+
+const HELLO = new Set(["hi", "hii", "hiii", "hello", "hey", "heya", "hiya", "yo", "namaste", "good morning", "good afternoon", "good evening", "hi biscuit", "hello biscuit", "hey biscuit"]);
+const CHAT = new Set(["how are you", "how r u", "how are u", "how are you doing", "how is it going", "hows it going", "whats up", "sup", "wassup", "who are you", "what are you", "whats your name", "what is your name", "are you a dog", "are you real", "good dog", "good boy", "good girl", "good pup", "cute", "you are cute", "youre cute", "so cute", "i love you", "love you", "woof", "woof woof", "bye", "goodbye", "bye biscuit", "see you", "see ya", "good night", "how was your day", "how is your day", "are you there", "lol", "haha", "nice", "cool", "ok", "okay"]);
+const THANKS = new Set(["thanks", "thank you", "thanks a lot", "thank you so much", "thx", "ty", "cheers", "great thanks", "ok thanks", "okay thanks", "thanks biscuit", "thank you biscuit"]);
+
+export function smallTalk(question: string): SmallTalk | null {
+  const plain = question
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[^a-z\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (HELLO.has(plain)) return "hello";
+  if (THANKS.has(plain)) return "thanks";
+  if (CHAT.has(plain)) return "chat";
+  return null;
+}
+
+export function smallTalkReply(kind: SmallTalk, firstName: string): string {
+  const name = firstName ? ` ${firstName}` : "";
+  if (kind === "hello") return `Hi${name}! I'm Biscuit. Ask me about your leave balances, company holidays or the leave policy.`;
+  if (kind === "thanks") return `You're welcome${name}! Ask me anything else about your leave, holidays or the leave policy.`;
+  return `Woof${name ? `,${name}` : ""}! I'm Biscuit. I'm best at your leave balances, company holidays and the leave policy.`;
 }

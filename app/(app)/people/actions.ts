@@ -10,11 +10,13 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
+import { withNonce } from "@/components/ui/one-time";
 import {
   addEmployee,
   editEmployee,
   editOwnContact,
   exitEmployee,
+  moveReports,
   type ChangeResult,
 } from "@/lib/data/people-changes";
 import { todayInZone } from "@/lib/domain/dates";
@@ -39,6 +41,8 @@ const ADD_FIELDS = [
   "managerId",
   "role",
   "joinDate",
+  // Only sent when the join date is more than 30 days ago (006 Story 10 check 8).
+  "startAs",
 ] as const satisfies readonly FieldName[];
 
 /**
@@ -73,9 +77,17 @@ function refused(values: FormState["values"], result: Extract<ChangeResult, { ok
  * The fields on the edit form (contracts/routes.md "Edit employee"): the add form's seven, then
  * phone and emergency contact. Status is not on the form.
  */
-const EDIT_FIELDS = [...ADD_FIELDS, "phone", "emergencyContact"] as const satisfies readonly FieldName[];
+const EDIT_FIELDS = [
+  ...ADD_FIELDS.filter((field) => field !== "startAs"),
+  "phone",
+  "emergencyContact",
+] as const satisfies readonly FieldName[];
 
-/** HR adds an employee. On success, goes to the new person's profile with the "added" notice. */
+/**
+ * HR adds an employee. On success, goes to the new hire's checklist with the "added" notice (006
+ * Story 1 check 1), or to the profile of someone added as already working here, who has no
+ * checklist (006 Story 10 check 8).
+ */
 export async function addEmployeeAction(_previous: FormState, formData: FormData): Promise<FormState> {
   // Not signed in: the guard sends the visitor to /sign-in.
   const gate = await authorize("employee.create", { kind: "none" });
@@ -86,9 +98,14 @@ export async function addEmployeeAction(_previous: FormState, formData: FormData
   const result = await addEmployee(gate.grant, input);
   if (!result.ok) return refused(values, result);
 
+  // withNonce makes each save's address new, so a second save still closes the dialog.
   // redirect() works by throwing, so it stays outside any try block.
   revalidatePath("/people", "layout");
-  redirect(`/people/${result.employeeId}?notice=added`);
+  redirect(
+    result.addedAs === "working"
+      ? `/people/${result.employeeId}?notice=added`
+      : `/onboarding/${result.employeeId}?notice=added`,
+  );
 }
 
 /**
@@ -121,27 +138,34 @@ export async function editEmployeeAction(
   redirect(result.changed ? `${profile}?notice=saved` : profile);
 }
 
+/** The fields on the exit form (006 Story 11 check 36): why, the optional note, the last working day. */
+const EXIT_FIELDS = ["exitReason", "exitNote", "lastDay"] as const satisfies readonly FieldName[];
+
 /**
- * HR exits one employee (contracts/routes.md "Confirm exit" and "Actions"). On success, goes to
- * their profile with the "exited" notice; if HR exited herself, the guard then sends her to
- * /sign-in. The exit page binds `employeeId`, but anyone can post here with any value in its
- * place, so it is used only to ask employeeTarget() who the person is. The form has no fields, so
- * neither it nor the previous state is read; both stay in the signature that useActionState calls.
+ * HR exits one employee (contracts/routes.md "Confirm exit" and "Actions"; 006 Story 11 check 36).
+ * On success, goes to their profile with the "exited" notice; if HR exited herself, the guard then
+ * sends her to /sign-in. The exit page binds `employeeId`, but anyone can post here with any value
+ * in its place, so it is used only to ask employeeTarget() who the person is. Only the three exit
+ * fields are read from the post; the rules check them against the company's today.
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the two form arguments, see above
-export async function exitEmployeeAction(employeeId: string, _previous: FormState, _formData: FormData): Promise<FormState> {
+export async function exitEmployeeAction(
+  employeeId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
   // Not signed in: the guard sends the visitor to /sign-in. A posted id that is not text matches
   // nobody, so it gets the same answer as an unknown id.
   const target = await employeeTarget(typeof employeeId === "string" ? employeeId : "");
-  if (!target) return { values: {}, fieldErrors: {}, formError: "not_found" };
+  const values = readFields(formData, EXIT_FIELDS);
+  if (!target) return { values, fieldErrors: {}, formError: "not_found" };
   const gate = await authorize("employee.exit", target);
-  if (!gate.ok) return { values: {}, fieldErrors: {}, formError: "no_access" };
+  if (!gate.ok) return { values, fieldErrors: {}, formError: "no_access" };
 
-  // The exit date is the company's today, never a value from the post.
+  // Today is the company's, never a value from the post: the last working day can't be after it.
   const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
   // No id goes in: exitEmployee acts on the person in the grant.
-  const result = await exitEmployee(gate.grant, today);
-  if (!result.ok) return refused({}, result);
+  const result = await exitEmployee(gate.grant, today, values);
+  if (!result.ok) return refused(values, result);
 
   // The address uses the id as stored, from the guard, not the text that was posted.
   // redirect() works by throwing, so it stays outside any try block.
@@ -149,13 +173,43 @@ export async function exitEmployeeAction(employeeId: string, _previous: FormStat
   redirect(`/people/${target.employeeId}?notice=exited`);
 }
 
+/**
+ * HR moves all of one person's direct reports to one new manager, from the exit page (006 Story 10
+ * check 7; ER-4 red line of 5 Dec 2026). On success, goes back to the exit page with the "moved"
+ * notice, where the exit can now go ahead. The page binds `employeeId`, but anyone can post here
+ * with any value in its place, so it is used only to ask employeeTarget() who the person is. Only
+ * the manager field is read from the post.
+ */
+export async function moveReportsAction(
+  employeeId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  // Not signed in: the guard sends the visitor to /sign-in. A posted id that is not text matches
+  // nobody, so it gets the same answer as an unknown id.
+  const target = await employeeTarget(typeof employeeId === "string" ? employeeId : "");
+  const values = readFields(formData, ["managerId"]);
+  if (!target) return { values, fieldErrors: {}, formError: "not_found" };
+  const gate = await authorize("employee.move_reports", target);
+  if (!gate.ok) return { values, fieldErrors: {}, formError: "no_access" };
+
+  // No id goes in: moveReports acts on the person in the grant.
+  const result = await moveReports(gate.grant, { managerId: values.managerId });
+  if (!result.ok) return refused(values, result);
+
+  // The address uses the id as stored, from the guard, not the text that was posted.
+  // redirect() works by throwing, so it stays outside any try block.
+  revalidatePath("/people", "layout");
+  redirect(`/people/${target.employeeId}/exit?notice=moved`);
+}
+
 /** The fields on the contact form (contracts/routes.md "Edit my contact details"): these two only. */
 const CONTACT_FIELDS = ["phone", "emergencyContact"] as const satisfies readonly FieldName[];
 
 /**
  * A person edits their own phone and emergency contact (contracts/routes.md "Edit my contact
- * details" and "Actions"). On success, goes to their profile with the "contact saved" notice, or
- * with no notice when nothing changed. The contact page binds `employeeId`, but anyone can post
+ * details" and "Actions"). On success, goes back to My profile, which holds the form, with the
+ * "contact saved" notice, or "unchanged" when nothing changed. My profile binds `employeeId`, but anyone can post
  * here with any value in its place, so it is used only to ask employeeTarget() who the person is;
  * the guard then allows this action only on the signed-in person themselves. Only the two contact
  * fields are read from the post.
@@ -177,9 +231,13 @@ export async function editOwnContactAction(
   const result = await editOwnContact(gate.grant, { phone: values.phone, emergencyContact: values.emergencyContact });
   if (!result.ok) return refused(values, result);
 
-  // The address uses the id as stored, from the guard, not the text that was posted.
+  // The old contact page is removed (006 Story 11 check 18, T134): the form is on My profile, so a
+  // save always goes back there, and no `from` is read. When the save also did the new hire's
+  // contact-details task, the notice says so (Story 10 check 15).
   // redirect() works by throwing, so it stays outside any try block.
-  revalidatePath("/people", "layout");
-  const profile = `/people/${target.employeeId}`;
-  redirect(result.changed ? `${profile}?notice=contact_saved` : profile);
+  revalidatePath("/", "layout");
+  const back = "/my-profile";
+  if (!result.changed) redirect(withNonce(`${back}?notice=contact_unchanged`));
+  const notice = result.contactTask === undefined ? "contact_saved" : `contact_${result.contactTask === "all_done" ? "all_done" : "task_done"}`;
+  redirect(withNonce(`${back}?notice=${notice}`));
 }

@@ -1,18 +1,8 @@
 "use client";
 
-import { Button } from "@astryxdesign/core/Button";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { VStack } from "@astryxdesign/core/VStack";
-import { ASSISTANT_TEXT, tryAgain } from "@/components/assistant/text";
+import { ASSISTANT_TEXT } from "@/components/assistant/text";
+import { PageError } from "@/components/ui/states";
 
 export default function AssistantError({ retry }: { error: unknown; retry: () => void }) {
-  return (
-    <VStack padding={6}>
-      <EmptyState
-        title={ASSISTANT_TEXT.loadError}
-        headingLevel={1}
-        actions={<Button label={tryAgain} variant="primary" onClick={() => retry()} />}
-      />
-    </VStack>
-  );
+  return <PageError retry={retry} title={ASSISTANT_TEXT.loadError} />;
 }

@@ -54,6 +54,7 @@ const priya: CurrentUser = {
   role: "hr_admin",
   status: "active",
   managerId: null,
+  directReportCount: 0,
 };
 
 const NEW_EMPLOYEE_ID = "9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c77";
@@ -140,6 +141,33 @@ describe("saveChange", () => {
 
     const [logInsert] = fake.queriesWith(LOG_INSERT);
     expect(logInsert.values.slice(4)).toEqual([{ json: before }, { json: after }]);
+    expect(fake.transactions[0].state).toBe("committed");
+  });
+
+  it("saved with several log entries (006 Story 10): one activity_log insert per entry, in order, through work's handle", async () => {
+    const grant = await priyasGrant();
+    const promoteLog: LogEntry = {
+      action: "employee.edit",
+      entityType: "employee",
+      entityId: "9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c88",
+      before: { role: "employee" },
+      after: { role: "manager" },
+    };
+
+    await saveChange(grant, async (tx) => {
+      await tx`insert into employees (id, full_name) values (${NEW_EMPLOYEE_ID}, ${"Asha Rao"})`;
+      return { outcome: "saved", result: null, log: [createLog, promoteLog] };
+    });
+
+    const logInserts = fake.queriesWith(LOG_INSERT);
+    expect(logInserts).toHaveLength(2);
+    expect(logInserts.map((q) => q.values.slice(0, 4))).toEqual([
+      [priya.id, "employee.create", "employee", NEW_EMPLOYEE_ID],
+      [priya.id, "employee.edit", "employee", promoteLog.entityId],
+    ]);
+    expect(logInserts[1].values.slice(4)).toEqual([{ json: { role: "employee" } }, { json: { role: "manager" } }]);
+    expect(logInserts.every((q) => q.handle === fake.transactions[0].handle)).toBe(true);
+    expect(fake.queries.slice(-2)).toEqual(logInserts);
     expect(fake.transactions[0].state).toBe("committed");
   });
 

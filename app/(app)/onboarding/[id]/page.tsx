@@ -1,21 +1,22 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Link } from "@astryxdesign/core/Link";
+import { one, readNotice } from "@/app/(app)/onboarding/checklist-notice";
+import { PersonAvatar } from "@/components/ui/person";
 import { Text } from "@astryxdesign/core/Text";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
-import { VStack } from "@astryxdesign/core/VStack";
 import { completeTaskAction } from "@/app/(app)/onboarding/actions";
 import { NoAccess } from "@/components/no-access";
 import { Checklist } from "@/components/onboarding/checklist";
 import { CompleteButton } from "@/components/onboarding/complete-button";
-import { CHECKLIST_TEXT, NOTICE_TEXT, TAB_TITLES, joinLine } from "@/components/onboarding/text";
+import { CHECKLIST_TEXT, TAB_TITLES, joinLine, taskHref } from "@/components/onboarding/text";
 import { COMMON_TEXT } from "@/components/people/text";
+import { Page } from "@/components/ui/page";
+import { readFrom, rootCrumb, trail } from "@/components/ui/crumbs";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { authorize, employeeTarget, filterCompletable } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { getChecklist } from "@/lib/data/onboarding";
 import { todayInZone } from "@/lib/domain/dates";
+import { templateTaskKey } from "@/lib/domain/onboarding";
 
 type Params = Promise<{ id: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -35,11 +36,6 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   if (!checklist) return { title: COMMON_TEXT.pageNotFound };
   const own = target.employeeId === viewGate.user.id;
   return { title: own ? TAB_TITLES.myChecklist : TAB_TITLES.checklist(checklist.person.fullName) };
-}
-
-/** The notice to show: one of the two known values, or nothing. */
-function readNotice(value: string | string[] | undefined, fullName: string): string | undefined {
-  return value === "done" || value === "all_done" ? NOTICE_TEXT[value](fullName) : undefined;
 }
 
 export default async function ChecklistPage({
@@ -64,7 +60,15 @@ export default async function ChecklistPage({
   const own = target.employeeId === viewGate.user.id;
   const title = own ? TAB_TITLES.myChecklist : TAB_TITLES.checklist(person.fullName);
   const sectionGate = await authorize("section.view", { kind: "section", section: "onboarding" });
-  const notice = readNotice((await searchParams).notice, person.fullName);
+  // Undo shows only for the task just marked, done by the person looking. The action asks the
+  // guard and the rule again, including whether the mark is still the latest change.
+  const query = await searchParams;
+  const justMarked = tasks.find((task) => task.taskId === one(query.task));
+  const undoTaskId =
+    justMarked && justMarked.doneBy === viewGate.user.id && templateTaskKey(justMarked) !== "contact_details"
+      ? justMarked.taskId
+      : null;
+  const notice = readNotice(query, person.fullName, undoTaskId);
 
   let statusLine: string | undefined;
   if (person.status === "exited") statusLine = CHECKLIST_TEXT.exitedLine(person.fullName);
@@ -77,20 +81,18 @@ export default async function ChecklistPage({
       : undefined;
 
   return (
-    <VStack gap={4} padding={6}>
-      {/* Always on the page, so a screen reader hears a notice that arrives without a new page. */}
-      <VisuallyHidden as="div" role="status">
-        {notice}
-      </VisuallyHidden>
-      <VStack gap={3}>
-        <Link href={sectionGate.ok ? "/onboarding" : "/"} isStandalone hasUnderline>
-          {sectionGate.ok ? CHECKLIST_TEXT.backToOnboarding : CHECKLIST_TEXT.backToHome}
-        </Link>
-        <Heading level={1}>{title}</Heading>
-        {notice ? <Banner status="success" title={notice} /> : null}
-        <Text as="p">{joinLine(person.joinDate, today)}</Text>
-        {statusLine ? <Text as="p">{statusLine}</Text> : null}
-      </VStack>
+    <Page
+      title={own ? title : person.fullName}
+      breadcrumbs={trail(
+        rootCrumb(readFrom(query.from), sectionGate.ok ? { label: "Onboarding", href: "/onboarding" } : { label: "Home", href: "/" }),
+        { label: person.fullName },
+      )}
+      notice={notice}
+      media={<PersonAvatar name={person.fullName} size="lg" />}
+      titleAside={<StatusBadge kind="employee" status={person.status} />}
+      help={joinLine(person.joinDate, today)}
+    >
+      {statusLine ? <Text as="p">{statusLine}</Text> : null}
       <Checklist
         tasks={tasks}
         progress={progress}
@@ -99,15 +101,22 @@ export default async function ChecklistPage({
           person.status === "onboarding" ? CHECKLIST_TEXT.noTasksOnboarding : CHECKLIST_TEXT.noChecklist(person.fullName)
         }
         timeZone={timeZone}
+        celebrate={one(query.notice) === "all_done"}
+        // The new hire's own contact and policy tasks link to where they are done (006 Story 10).
+        taskHref={own ? (task) => taskHref(task) : undefined}
         renderAction={
           completable
-            ? (task) =>
-                task.doneBy === null && completable.has(task.taskId) ? (
-                  <CompleteButton action={completeTaskAction.bind(null, task.taskId)} title={task.title} />
-                ) : null
+            ? (task) => {
+                if (task.doneBy !== null || !completable.has(task.taskId)) return null;
+                // The contact-details task has no Mark as done: saving the contact form does it
+                // (006 Story 10 check 15). The server refuses a mark too. Its title and the Next
+                // card link to the form (check 39), so its tick is the quiet circle.
+                if (templateTaskKey(task) === "contact_details") return null;
+                return <CompleteButton action={completeTaskAction.bind(null, task.taskId)} title={task.title} />;
+              }
             : undefined
         }
       />
-    </VStack>
+    </Page>
   );
 }

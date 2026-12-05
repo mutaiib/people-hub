@@ -6,6 +6,7 @@ import {
   editHoliday,
   editLeaveType,
   removeHoliday,
+  restoreHoliday,
   setAllocationForEveryone,
 } from "@/lib/data/leave-settings-changes";
 import type { FakeHandle } from "@/tests/helpers/fake-tx";
@@ -85,6 +86,7 @@ const priya: CurrentUser = {
   role: "hr_admin",
   status: "active",
   managerId: null,
+  directReportCount: 0,
 };
 
 // The leave type rows as the driver gives them: numeric columns as text.
@@ -855,4 +857,70 @@ describe("removeHoliday", () => {
       expect(fake.transactions[0].state).toBe("rolled_back");
     },
   );
+});
+
+// Undo after removing a holiday (006 spec R-2): the lock, Priya's newest `holiday.delete` log row for
+// that date, then the same add as "Add holiday" with the date and name from that row, in one
+// transaction. The address gives only the date to look for.
+describe("restoreHoliday", () => {
+  const NOW = "2026-12-04T10:00:00.000Z";
+  const REMOVALS_READ = "from activity_log";
+  const newYearRemoved = {
+    actorId: PRIYA_ID,
+    at: "2026-12-04T09:58:00.000Z",
+    before: { holiday_date: "2027-01-01", name: "New Year's Day" },
+  };
+
+  it("reads Priya's removal for that date in the transaction, then adds it back from the log row", async () => {
+    const grant = await priyasGrant();
+    fake.queueRows(REMOVALS_READ, [newYearRemoved]);
+    fake.queueRows(HOLIDAYS_READ, HOLIDAY_ROWS);
+
+    const result = await restoreHoliday(grant, "2027-01-01", TODAY, NOW);
+
+    expect(result).toEqual({ ok: true, id: expect.stringMatching(UUID), changed: true });
+    const [read] = fake.queriesWith(REMOVALS_READ);
+    expect(read.text).toContain("action = 'holiday.delete'");
+    expect(read.values).toEqual([PRIYA_ID, "2027-01-01"]);
+    expect(read.handle).toBe(fake.transactions[0].handle);
+
+    const [insert] = fake.queriesWith(HOLIDAY_INSERT);
+    expect(insert.values).toEqual([expect.stringMatching(UUID), "2027-01-01", "New Year's Day"]);
+    const [log] = fake.queriesWith(LOG_INSERT);
+    expect(log.values.slice(0, 2)).toEqual([PRIYA_ID, "holiday.create"]);
+    expect(fake.queries[0].text).toContain(LOCK);
+    expect(fake.transactions[0].state).toBe("committed");
+  });
+
+  it("no removal by Priya for that date (a hand-made address) → refused, nothing written", async () => {
+    const grant = await priyasGrant();
+    fake.queueRows(HOLIDAYS_READ, HOLIDAY_ROWS);
+
+    const result = await restoreHoliday(grant, "2027-01-01", TODAY, NOW);
+
+    expect(result).toEqual({ ok: false, fieldErrors: {}, formError: "holiday_not_found" });
+    // writes() would count the read itself: its text names 'holiday.delete'.
+    expect(fake.queriesWith(HOLIDAY_INSERT)).toEqual([]);
+    expect(fake.queriesWith(LOG_INSERT)).toEqual([]);
+    expect(fake.transactions[0].state).toBe("rolled_back");
+  });
+
+  it("a removal older than the Undo window → refused, nothing written", async () => {
+    const grant = await priyasGrant();
+    fake.queueRows(REMOVALS_READ, [{ ...newYearRemoved, at: "2026-12-04T08:00:00.000Z" }]);
+    fake.queueRows(HOLIDAYS_READ, HOLIDAY_ROWS);
+
+    const result = await restoreHoliday(grant, "2027-01-01", TODAY, NOW);
+
+    expect(result).toMatchObject({ ok: false });
+    // writes() would count the read itself: its text names 'holiday.delete'.
+    expect(fake.queriesWith(HOLIDAY_INSERT)).toEqual([]);
+    expect(fake.queriesWith(LOG_INSERT)).toEqual([]);
+  });
+
+  it("a grant for another action throws before any query", async () => {
+    const grant = await priyasSectionGrant();
+    await expect(restoreHoliday(grant, "2027-01-01", TODAY, NOW)).rejects.toThrow();
+    expect(fake.queries).toHaveLength(0);
+  });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseDirectoryQuery } from "@/lib/domain/directory-query";
+import { directoryLastPage, parseDirectoryPage, parseDirectoryQuery } from "@/lib/domain/directory-query";
 
 // parseDirectoryQuery(searchParams, departmentIds) cleans the three directory search values from
 // the address: q, department and status (contracts/routes.md "Directory"; research.md §6;
@@ -165,5 +165,58 @@ describe("parseDirectoryQuery: pure", () => {
     parseDirectoryQuery(params, ids);
     expect(params).toEqual({ q: [" arj "], department: "dep-people", status: "active" });
     expect(ids).toEqual(DEPARTMENTS);
+  });
+});
+
+// People lists everyone by default, a page at a time (006 Story 11 check 1; task T097). The page and
+// its size come from the address (?page=2&size=25). Anything else becomes page 1 of the first size,
+// so a typed address never fails. The query above is unchanged: the CSV route still gets exactly it.
+describe("parseDirectoryPage", () => {
+  const SIZES = [10, 25, 50];
+
+  it("no values: page 1 of the first size, from the start", () => {
+    expect(parseDirectoryPage({}, SIZES)).toEqual({ page: 1, pageSize: 10, offset: 0 });
+  });
+
+  it("page 3 of 25 starts after 50 people", () => {
+    expect(parseDirectoryPage({ page: "3", size: "25" }, SIZES)).toEqual({ page: 3, pageSize: 25, offset: 50 });
+  });
+
+  it.each(["0", "-1", "1.5", "two", "", "1e3", "Infinity"])("reads the page %j as page 1", (page) => {
+    expect(parseDirectoryPage({ page }, SIZES).page).toBe(1);
+  });
+
+  it.each(["7", "100", "abc", "-10", "25.0x"])("reads the size %j as the first size", (size) => {
+    expect(parseDirectoryPage({ size }, SIZES).pageSize).toBe(10);
+  });
+
+  it("caps the page at 1000, so no address asks the database to skip millions of rows", () => {
+    expect(parseDirectoryPage({ page: "999999", size: "50" }, SIZES)).toEqual({ page: 1000, pageSize: 50, offset: 49950 });
+  });
+
+  it("uses the first value of a repeated parameter", () => {
+    expect(parseDirectoryPage({ page: ["2", "5"], size: ["50", "10"] }, SIZES)).toEqual({ page: 2, pageSize: 50, offset: 50 });
+  });
+
+  it("leaves parseDirectoryQuery's answer as it was: no page in it", () => {
+    expect(parseDirectoryQuery({ page: "2", size: "25" }, DEPARTMENTS)).toEqual({
+      q: null,
+      departmentId: null,
+      status: null,
+      isFiltered: false,
+    });
+  });
+});
+
+describe("directoryLastPage", () => {
+  it.each([
+    [0, 10, 1],
+    [1, 10, 1],
+    [10, 10, 1],
+    [11, 10, 2],
+    [500, 25, 20],
+    [501, 25, 21],
+  ])("%i people, %i a page: the last page is %i", (total, size, last) => {
+    expect(directoryLastPage(total, size)).toBe(last);
   });
 });

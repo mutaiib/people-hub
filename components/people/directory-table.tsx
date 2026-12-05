@@ -1,11 +1,15 @@
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Link } from "@astryxdesign/core/Link";
-import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
+import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
-import { StatusBadge } from "@/components/people/status-badge";
-import { COMMON_TEXT, DIRECTORY_TEXT, directoryCount } from "@/components/people/text";
+import { DataList } from "@/components/ui/data-list";
+import { formatDate } from "@/components/ui/format";
+import { VOCAB } from "@/components/ui/text";
+import { PersonCell } from "@/components/ui/person";
+import { TextLink } from "@/components/ui/link";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { NoResults } from "@/components/ui/states";
+import { COMMON_TEXT, DIRECTORY_TEXT, exitLine } from "@/components/people/text";
+import type { ExitReason } from "@/lib/domain/exit-input";
 import type { EmployeeStatus } from "@/lib/types";
 
 type Row = {
@@ -13,22 +17,29 @@ type Row = {
   fullName: string;
   jobTitle: string;
   status: EmployeeStatus;
+  joinDate: string;
+  /** For an Exited person: the last working day and why (006 Story 11 check 36). */
+  exitDate: string | null;
+  exitReason: ExitReason | null;
   departmentName: string;
   managerId: string | null;
   managerName: string | null;
 };
 
-export function DirectoryTable({ rows, total }: { rows: Row[]; total: number }) {
+type Props = {
+  rows: Row[];
+  /** What was searched, so an empty answer can repeat it. */
+  searched: string | null;
+  /** Today in the company's zone, so a coming date reads "Joins" and a past one "Joined". */
+  today: string;
+};
+
+export function DirectoryTable({ rows, searched, today }: Props) {
   if (rows.length === 0) {
     return (
-      <EmptyState
-        title={DIRECTORY_TEXT.noResults}
-        headingLevel={2}
-        actions={
-          <Link href="/people" isStandalone hasUnderline>
-            {DIRECTORY_TEXT.clearSearch}
-          </Link>
-        }
+      <NoResults
+        title={searched ? DIRECTORY_TEXT.noMatch(searched) : DIRECTORY_TEXT.noMatchFilters}
+        action={<Button label={DIRECTORY_TEXT.clearSearchAndFilters} href="/people" variant="secondary" />}
       />
     );
   }
@@ -36,41 +47,47 @@ export function DirectoryTable({ rows, total }: { rows: Row[]; total: number }) 
   const { columns } = DIRECTORY_TEXT;
 
   return (
-    <VStack gap={2}>
-      <Text as="p">{directoryCount(rows.length, total)}</Text>
-      <Table hasHover>
-        <VisuallyHidden as="caption">{DIRECTORY_TEXT.caption}</VisuallyHidden>
-        <TableHeader>
-          <TableRow>
-            <TableHeaderCell>{columns.name}</TableHeaderCell>
-            <TableHeaderCell>{columns.jobTitle}</TableHeaderCell>
-            <TableHeaderCell>{columns.department}</TableHeaderCell>
-            <TableHeaderCell>{columns.manager}</TableHeaderCell>
-            <TableHeaderCell>{columns.status}</TableHeaderCell>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row) => (
-            <TableRow key={row.id}>
-              <TableCell>
-                <Link href={`/people/${row.id}`} hasUnderline>{row.fullName}</Link>
-              </TableCell>
-              <TableCell>{row.jobTitle}</TableCell>
-              <TableCell>{row.departmentName}</TableCell>
-              <TableCell>
-                {row.managerId ? (
-                  <Link href={`/people/${row.managerId}`} hasUnderline>{row.managerName}</Link>
-                ) : (
-                  COMMON_TEXT.noManager
-                )}
-              </TableCell>
-              <TableCell>
-                <StatusBadge status={row.status} />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </VStack>
+    <DataList
+        inCard
+        caption={DIRECTORY_TEXT.caption}
+        columns={[
+          { key: "name", label: columns.name, isMain: true, width: "21%" },
+          { key: "jobTitle", label: columns.jobTitle, width: "22%" },
+          { key: "department", label: columns.department, width: "13%" },
+          { key: "manager", label: columns.manager, width: "17%" },
+          { key: "joined", label: columns.joined, width: "15%" },
+          { key: "status", label: columns.status, width: "12%" },
+        ]}
+        rows={rows}
+        rowKey={(row) => row.id}
+        renderCell={(row, key) => {
+          switch (key) {
+            case "name":
+              return <PersonCell name={row.fullName} href={`/people/${row.id}`} />;
+            case "jobTitle":
+              return row.jobTitle;
+            case "department":
+              return row.departmentName;
+            case "manager":
+              return row.managerId ? (
+                <TextLink href={`/people/${row.managerId}`}>{row.managerName}</TextLink>
+              ) : (
+                <Text type="supporting">{COMMON_TEXT.noManager}</Text>
+              );
+            case "joined":
+              return `${row.joinDate > today ? `${VOCAB.joined(row.joinDate, today)} ` : ""}${formatDate(row.joinDate)}`;
+            default:
+              // An Exited person also says when they left and why, as their profile does.
+              return row.status === "exited" && row.exitDate ? (
+                <VStack gap={1}>
+                  <StatusBadge kind="employee" status={row.status} />
+                  <Text type="supporting">{exitLine(row.exitDate, row.exitReason, today)}</Text>
+                </VStack>
+              ) : (
+                <StatusBadge kind="employee" status={row.status} />
+              );
+          }
+        }}
+    />
   );
 }

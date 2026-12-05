@@ -2,62 +2,70 @@
 
 import { useActionState, useState } from "react";
 import type { DecisionState } from "@/app/(app)/approvals/actions";
-import { Button } from "@astryxdesign/core/Button";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Link } from "@astryxdesign/core/Link";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { VStack } from "@astryxdesign/core/VStack";
-import { LeaveErrorSummary, useAttempt } from "@/components/leave/apply-form";
-import { REJECT_TEXT, messageText } from "@/components/leave/text";
+import { leaveProblems } from "@/components/leave/apply-form";
+import { ErrorSummary, FormActions, useAnswerCount } from "@/components/ui/form";
+import { APPROVE_TEXT, PENDING_TEXT, REJECT_TEXT, messageText } from "@/components/leave/text";
 
 type Props = {
   action: (previous: DecisionState, formData: FormData) => Promise<DecisionState>;
   /** The requester's first name. */
   first: string;
-  cancelHref: string;
+  /** The page the dialog opened on; the action sends the person back there (approvals, approvals_all, home or person). */
+  from: string;
+  /**
+   * The Approve confirm instead (006 Story 11 check 38): the same one field as an optional note,
+   * and the primary button approves.
+   */
+  approve?: boolean;
 };
 
-/** The comment a rejection needs. The server checks it, and whether the request can still be decided. */
-export function RejectForm({ action, first, cancelHref }: Props) {
-  const [state, formAction, isPending] = useActionState(action, { values: {}, fieldErrors: {} });
-  const attempt = useAttempt(state);
+/**
+ * The comment a rejection needs, or the optional note with an approval. The footer is the one every
+ * dialog has: the main button, then Cancel. The server checks the text, and whether the request can
+ * still be decided.
+ */
+export function RejectForm({ action, first, from, approve = false }: Props) {
+  const [state, formAction] = useActionState(action, { values: {}, fieldErrors: {} });
+  const attempt = useAnswerCount(state);
 
-  // The request can't be decided as it stands, so the message is all that is left. The page already
-  // has the way back at the top.
+  // The request can't be decided as it stands, so the message is all that is left. The dialog's
+  // close button is the way back.
   if (state.formError) {
     return (
-      <VStack gap={4} maxWidth={560}>
-        <LeaveErrorSummary state={state} />
-      </VStack>
+      <ErrorSummary message={messageText(state.formError, state.details)} answer={state} />
     );
   }
 
   return (
     <form action={formAction} noValidate>
-      <VStack gap={4} maxWidth={560}>
-        <LeaveErrorSummary state={state} />
-        <Comment key={attempt} state={state} first={first} />
-        <HStack gap={3} vAlign="center" wrap="wrap">
-          <Button label={REJECT_TEXT.submit} type="submit" variant="destructive" isLoading={isPending} />
-          <Link href={cancelHref} isStandalone hasUnderline>
-            {REJECT_TEXT.cancel}
-          </Link>
-        </HStack>
+      <VStack gap={4}>
+        <input type="hidden" name="from" value={from} />
+        <Comment key={attempt} state={state} first={first} approve={approve} />
+        <FormActions
+          submitLabel={approve ? APPROVE_TEXT.submit : REJECT_TEXT.submit}
+          pendingLabel={approve ? PENDING_TEXT.approve : PENDING_TEXT.reject}
+          cancelLabel={approve ? APPROVE_TEXT.cancel : REJECT_TEXT.cancel}
+          closesDialog
+          problems={leaveProblems(state, { comment: approve ? APPROVE_TEXT.note(first) : REJECT_TEXT.comment(first) })}
+          answer={state}
+        />
       </VStack>
     </form>
   );
 }
 
-function Comment({ state, first }: { state: DecisionState; first: string }) {
+function Comment({ state, first, approve }: { state: DecisionState; first: string; approve: boolean }) {
   const [comment, setComment] = useState(state.values.comment ?? "");
   const key = state.fieldErrors.comment;
 
   return (
-    <FormLayout defaultOptionality="required">
+    <FormLayout defaultOptionality={approve ? "optional" : "required"}>
       <TextArea
-        label={REJECT_TEXT.comment(first)}
-        description={REJECT_TEXT.commentHelp(first)}
+        label={approve ? APPROVE_TEXT.note(first) : REJECT_TEXT.comment(first)}
+        description={approve ? APPROVE_TEXT.noteHelp(first) : REJECT_TEXT.commentHelp(first)}
         htmlName="comment"
         value={comment}
         onChange={setComment}

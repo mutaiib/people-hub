@@ -2,17 +2,21 @@ import { describe, expect, it } from "vitest";
 import {
   MESSAGE_KEYS,
   NOTICE_TEXT,
+  CHECKLIST_TEXT,
   doneOfText,
   messageText,
-  nextTaskText,
-  overdueText,
-  progressLine,
+  stepsLeftText,
+  taskHref,
+  lateLine,
+  waitingText,
+  waitingOnLine,
 } from "./text";
 
 describe("messageText", () => {
   it("has text for every message key", () => {
-    // The five rows of the "Messages" table in contracts/routes.md.
-    expect(MESSAGE_KEYS).toHaveLength(5);
+    // The five rows of the "Messages" table in contracts/routes.md, and the four of 006 Story 10
+    // checks 15 and 16 (the contact task and Undo).
+    expect(MESSAGE_KEYS).toHaveLength(9);
 
     for (const key of MESSAGE_KEYS) {
       expect(messageText(key).trim(), key).not.toBe("");
@@ -34,27 +38,97 @@ describe("messageText", () => {
 });
 
 describe("progress words", () => {
-  it("counts overdue tasks", () => {
-    expect(overdueText(0)).toBe("None");
-    expect(overdueText(2)).toBe("2 overdue");
-  });
-
   it("counts done tasks", () => {
     expect(doneOfText(5, 8)).toBe("5 of 8 done");
   });
 
-  it("adds the overdue part only above 0", () => {
-    expect(progressLine({ percent: 63, done: 5, total: 8, overdue: 1 })).toBe("63%, 5 of 8 done, 1 overdue");
-    expect(progressLine({ percent: 63, done: 5, total: 8, overdue: 0 })).toBe("63%, 5 of 8 done");
-  });
-
-  it("says when no task is left", () => {
-    expect(nextTaskText(null)).toBe("No tasks left");
+  it("says how many steps are left, and cheers at the end (check 39)", () => {
+    expect(stepsLeftText(5, 8)).toBe("3 steps to go");
+    expect(stepsLeftText(7, 8)).toBe("1 step to go");
+    expect(stepsLeftText(8, 8)).toBe("All done! Welcome aboard.");
+    expect(CHECKLIST_TEXT.ringCount(5, 8)).toBe("5 of 8");
+    expect(CHECKLIST_TEXT.doneFold(3)).toBe("Done · 3");
+    expect(CHECKLIST_TEXT.markDoneLabel("Sign the contract")).toBe("Mark 'Sign the contract' as done");
   });
 });
 
 describe("notices", () => {
   it("names the person who is now Active by first name", () => {
     expect(NOTICE_TEXT.all_done("Kabir Das")).toBe("All tasks are done. Kabir is now Active.");
+  });
+});
+
+// 006 Story 10 check 10 (ER-3, OB-2).
+describe("waitingText: who must act on a stalled checklist", () => {
+  const people = { hireName: "Kabir Singh", managerName: "Arjun Mehta" };
+
+  it("names the new hire and the manager by name, and HR and IT by team", () => {
+    expect(waitingText(["new_hire", "manager", "hr", "it"], people)).toBe(
+      "Waiting for Kabir Singh, Arjun Mehta, HR and IT",
+    );
+    expect(waitingText(["new_hire"], people)).toBe("Waiting for Kabir Singh");
+    expect(waitingText(["manager", "it"], people)).toBe("Waiting for Arjun Mehta and IT");
+  });
+
+  it("a manager task with no manager waits for HR, named once", () => {
+    expect(waitingText(["manager", "hr"], { hireName: "Kabir Singh", managerName: null })).toBe("Waiting for HR");
+  });
+
+  it("says nothing when nobody is late", () => {
+    expect(waitingText([], people)).toBeNull();
+  });
+});
+
+describe("taskHref: the new hire's own tasks link to where they are done", () => {
+  // By the template key (owner and place), never the title (006 Story 10 checks 10 and 17).
+  it("links the contact task to My profile, where the contact form is", () => {
+    expect(taskHref({ owner: "new_hire", sortOrder: 6 })).toBe("/my-profile?edit=contact");
+  });
+
+  it("links the policy task to the HR assistant, which answers from the policy", () => {
+    expect(taskHref({ owner: "new_hire", sortOrder: 5 })).toBe("/assistant?topic=leave_policy");
+  });
+
+  it("links no other task", () => {
+    expect(taskHref({ owner: "manager", sortOrder: 7 })).toBeUndefined();
+    expect(taskHref({ owner: "hr", sortOrder: 6 })).toBeUndefined();
+  });
+});
+
+describe("Undo after Mark as done (006 Story 10 check 16)", () => {
+  it("says the task reopened, and names a person who is Onboarding again", () => {
+    expect(NOTICE_TEXT.undone()).toBe("Task reopened.");
+    expect(NOTICE_TEXT.undone_onboarding("Kabir Das")).toBe("Task reopened. Kabir is Onboarding again.");
+  });
+
+  it("explains each refusal in plain words", () => {
+    expect(messageText("not_your_mark")).toBe("Only the person who marked this task done can undo it.");
+    expect(messageText("checklist_changed")).toBe(
+      "The checklist has changed since this task was marked done, so it can't be undone.",
+    );
+    expect(messageText("task_not_done")).toBe("This task is not done, so there is nothing to undo.");
+    expect(messageText("contact_task")).toBe(
+      "This task is done by saving a phone number and emergency contact on My profile.",
+    );
+  });
+});
+
+describe("lateLine (006 Story 11)", () => {
+  const people = { hireName: "Kabir Das", managerName: "Arjun Mehta" };
+  it("names who must act and the late task", () => {
+    expect(lateLine(["new_hire"], "Add contact details", people)).toBe("Waiting for Kabir Das: Add contact details");
+  });
+  it("says who without a task, and nothing when nobody is late", () => {
+    expect(lateLine(["it"], null, people)).toBe("Waiting for IT");
+    expect(lateLine([], "x", people)).toBeNull();
+  });
+});
+
+describe("waitingOnLine", () => {
+  const people = { hireName: "Kabir Das", managerName: "Arjun Mehta" };
+  it("puts who and the task on one line", () => {
+    expect(waitingOnLine(["new_hire"], "Add contact details", people)).toBe("Kabir Das · Add contact details");
+    expect(waitingOnLine(["it"], null, people)).toBe("IT");
+    expect(waitingOnLine([], "x", people)).toBeNull();
   });
 });

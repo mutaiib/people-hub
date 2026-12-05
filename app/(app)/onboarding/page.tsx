@@ -1,13 +1,18 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Heading } from "@astryxdesign/core/Heading";
-import { VStack } from "@astryxdesign/core/VStack";
 import { completeTaskAction } from "@/app/(app)/onboarding/actions";
+import { one, readNotice } from "@/app/(app)/onboarding/checklist-notice";
+import { templateTaskKey } from "@/lib/domain/onboarding";
 import { NoAccess } from "@/components/no-access";
 import { Checklist } from "@/components/onboarding/checklist";
 import { CompleteButton } from "@/components/onboarding/complete-button";
 import { NewHiresTable } from "@/components/onboarding/new-hires-table";
-import { CHECKLIST_TEXT, ONBOARDING_TEXT, TAB_TITLES } from "@/components/onboarding/text";
+import { CHECKLIST_TEXT, ONBOARDING_TEXT, TAB_TITLES, taskHref } from "@/components/onboarding/text";
+import { NewHiresPager } from "@/components/onboarding/new-hires-pager";
+import { Switch } from "@/components/ui/switch";
+import { Heading } from "@astryxdesign/core/Heading";
+import { VStack } from "@astryxdesign/core/VStack";
+import { Page } from "@/components/ui/page";
 import { authorize, employeeTarget, filterCompletable } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { getChecklist, listNewHires } from "@/lib/data/onboarding";
@@ -20,7 +25,15 @@ const section = SECTIONS.find(({ id }) => id === "onboarding")!;
 
 export const metadata: Metadata = { title: section.label };
 
-export default async function OnboardingPage() {
+/** New hires per page. */
+const PAGE_SIZE = 10;
+
+export default async function OnboardingPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
   const gate = await authorize("section.view", { kind: "section", section: "onboarding" });
   if (!gate.ok) return <NoAccess />;
 
@@ -44,30 +57,63 @@ export default async function OnboardingPage() {
     }
   }
 
+  // After the new hire marks one of their own tasks they come back here, with the notice and Undo
+  // (check 39 QA): Undo only for the task just marked, by them, never the contact task.
+  let notice: React.ReactNode = null;
+  if (own) {
+    const justMarked = own.tasks.find((task) => task.taskId === one(params.task));
+    const undoTaskId =
+      justMarked && justMarked.doneBy === user.id && templateTaskKey(justMarked) !== "contact_details" ? justMarked.taskId : null;
+    notice = readNotice(params, own.person.fullName, undoTaskId);
+  }
+
   const listGate = await authorize("onboarding.list", { kind: "none" });
   let newHires: Awaited<ReturnType<typeof listNewHires>> | undefined;
   if (listGate.ok) {
     const rows = await listNewHires(listGate.grant, today);
     // Their own checklist is already on the page.
-    newHires = own ? rows.filter((row) => row.employeeId !== user.id) : rows;
+    newHires = (own ? rows.filter((row) => row.employeeId !== user.id) : rows).toSorted(
+      (a, b) => b.progress.overdue - a.progress.overdue,
+    );
   }
 
+  // Plain view logic on the rows already read: the switch, then the page (a page past the last goes to the last).
+  const show = params.show === "overdue" ? "overdue" : "all";
+  const all = newHires ?? [];
+  const overdueCount = all.filter((row) => row.progress.overdue > 0).length;
+  const filtered = show === "overdue" ? all.filter((row) => row.progress.overdue > 0) : all;
+  const requested = Number.parseInt(typeof params.page === "string" ? params.page : "1", 10);
+  const lastPage = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const page = Math.min(Math.max(Number.isFinite(requested) ? requested : 1, 1), lastPage);
+  const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
   return (
-    <VStack gap={6} padding={6}>
-      <Heading level={1}>{ONBOARDING_TEXT.title}</Heading>
+    <Page
+      notice={notice}
+      // The new hire's own page has one heading, "My checklist" (check 39).
+      title={own ? ONBOARDING_TEXT.myChecklistHeading : ONBOARDING_TEXT.title}
+      help={
+        newHires && newHires.length > 0
+          ? `${newHires.length} new ${newHires.length === 1 ? "hire" : "hires"}`
+          : undefined
+      }
+    >
       {own ? (
         <VStack gap={3}>
-          <Heading level={2}>{ONBOARDING_TEXT.myChecklistHeading}</Heading>
           <Checklist
             tasks={own.tasks}
             progress={own.progress}
             caption={TAB_TITLES.myChecklist}
             emptyText={CHECKLIST_TEXT.noTasksOnboarding}
             timeZone={timeZone}
+            celebrate={one(params.notice) === "all_done"}
+            taskHref={(task) => taskHref(task)}
             renderAction={
               own.person.status === "onboarding"
                 ? (task) =>
-                    task.doneBy === null && completable.has(task.taskId) ? (
+                    // The contact task is done by the contact form, as on /onboarding/[id]: its
+                    // title and the Next card link there (check 39). The server refuses a mark too.
+                    task.doneBy === null && completable.has(task.taskId) && templateTaskKey(task) !== "contact_details" ? (
                       <CompleteButton action={completeTaskAction.bind(null, task.taskId)} title={task.title} />
                     ) : null
                 : undefined
@@ -77,14 +123,37 @@ export default async function OnboardingPage() {
       ) : null}
       {newHires ? (
         <VStack gap={3}>
-          {own ? <Heading level={2}>{ONBOARDING_TEXT.newHiresHeading}</Heading> : null}
+          {own ? <Heading level={2}>{`${ONBOARDING_TEXT.newHiresHeading} · ${newHires.length}`}</Heading> : null}
+          {newHires.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Switch
+                label={ONBOARDING_TEXT.showLabel}
+                param="show"
+                defaultValue="all"
+                value={show}
+                size="sm"
+                resets={["page"]}
+                choices={[
+                  { value: "all", label: ONBOARDING_TEXT.showAll },
+                  { value: "overdue", label: ONBOARDING_TEXT.showOverdue, count: overdueCount },
+                ]}
+              />
+              <NewHiresPager page={page} pageSize={PAGE_SIZE} totalItems={filtered.length} />
+            </div>
+          ) : null}
           <NewHiresTable
-            rows={newHires}
+            rows={visible}
             showManager={user.role === "hr_admin"}
-            emptyText={user.role === "hr_admin" ? ONBOARDING_TEXT.emptyHr : ONBOARDING_TEXT.emptyManager}
+            emptyText={
+              newHires.length > 0
+                ? ONBOARDING_TEXT.emptyOverdue
+                : user.role === "hr_admin"
+                  ? ONBOARDING_TEXT.emptyHr
+                  : ONBOARDING_TEXT.emptyManager
+            }
           />
         </VStack>
       ) : null}
-    </VStack>
+    </Page>
   );
 }

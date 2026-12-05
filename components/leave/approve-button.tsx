@@ -1,38 +1,27 @@
 "use client";
 
-import { useActionState } from "react";
-import type { DecisionState } from "@/app/(app)/approvals/actions";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
-import { VStack } from "@astryxdesign/core/VStack";
-import { APPROVALS_TEXT, messageText } from "@/components/leave/text";
+import { ApproveDialog, type DecisionFrom, type RequestFacts } from "@/components/leave/request-dialogs";
 
 type Props = {
-  action: (previous: DecisionState, formData: FormData) => Promise<DecisionState>;
-  /** The requester's full name, for the screen reader label. */
-  fullName: string;
-  /** What sits beside the button: the row's "Reject" link. */
+  /** The request: the confirm shows its facts, and warns when `leftAfter` is below zero. Pass requestFacts(row). */
+  request: RequestFacts;
+  /** The page the confirm sends the person back to after Approve. */
+  from?: DecisionFrom;
+  /** What sits beside the button: the row's "Reject" dialog. */
   children: React.ReactNode;
 };
 
-/** "Approve" for one row, with "Reject" beside it. It posts at once; a refusal shows under both. */
-export function ApproveButton({ action, fullName, children }: Props) {
-  const [state, formAction, isPending] = useActionState(action, { values: {}, fieldErrors: {} });
-
+/**
+ * "Approve" for one waiting request (006 Story 11 check 38; LV-5 red line of 5 Dec 2026): it opens
+ * a short confirm with the request, an optional note and "Not enough days" when the days would run
+ * short. Reject sits beside it. A refusal shows inside the confirm.
+ */
+export function ApproveButton({ request, from, children }: Props) {
   return (
-    <form action={formAction}>
-      <VStack gap={2}>
-        <HStack gap={3} vAlign="center" wrap="wrap">
-          <Button label={APPROVALS_TEXT.approveLabel(fullName)} type="submit" variant="primary" isLoading={isPending}>
-            {APPROVALS_TEXT.approve}
-          </Button>
-          {children}
-        </HStack>
-        {state.formError ? (
-          <Banner status="error" role="alert" title={messageText(state.formError, state.details)} />
-        ) : null}
-      </VStack>
-    </form>
+    <HStack gap={2} vAlign="center" hAlign="end" wrap="wrap">
+      <ApproveDialog request={request} from={from ?? "approvals"} />
+      {children}
+    </HStack>
   );
 }

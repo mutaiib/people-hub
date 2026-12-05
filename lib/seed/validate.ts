@@ -1,7 +1,12 @@
 // Checks a generated sample company before it is loaded (contracts/seed.md, step 5).
 // Pure: no database, no clock. The expected numbers come from data-model.md, "Sample data".
 
-import type { Company, EmployeeRow, LeaveRequestRow } from "@/lib/seed/generate";
+import { LOG_KINDS } from "@/lib/domain/activity";
+import { RESET_ACTION } from "@/lib/domain/demo-reset";
+import { EXIT_NOTE_MAX, isExitReason } from "@/lib/domain/exit-input";
+import { daysGiven } from "@/lib/domain/leave-balance";
+import { countWorkingDays } from "@/lib/domain/leave-days";
+import type { Company, EmployeeRow } from "@/lib/seed/generate";
 
 /** The six sign-in users, in sign-in order. */
 const SIGN_IN_USERS = [
@@ -23,7 +28,9 @@ export function validateCompany(company: Company): string[] {
     ...loopProblems(company),
     ...signInProblems(company),
     ...edgeCaseProblems(company),
+    ...exitProblems(company),
     ...leaveProblems(company),
+    ...logProblems(company),
     ...bannedFieldProblems(company),
   ];
 }
@@ -45,11 +52,10 @@ function countProblems(company: Company): string[] {
     ["leave types", leave_types.length, 4],
     // Everyone for 2026, and everyone not Exited for 2027.
     ["leave allocations", leave_allocations.length, paidTypes * (2 * employees.length - exited)],
-    ["leave requests", company.leave_requests.length, 20],
     ["template tasks", templates, 8],
-    ["checklist tasks", onboarding_tasks.length - templates, 40],
+    // Eight for each of the five onboarding people and for the one who just finished (006 T135).
+    ["checklist tasks", onboarding_tasks.length - templates, 48],
     ["policy documents", company.policy_documents.length, 1],
-    ["activity log rows", company.activity_log.length, 0],
   ];
 
   return counts
@@ -133,10 +139,63 @@ function edgeCaseProblems(company: Company): string[] {
   return problems;
 }
 
+/**
+ * Every exit says why (006 Story 11 check 36): an Exited person has one of the five reasons, a note
+ * of at most 500 characters, and a note when the reason is "other". Nobody else has either.
+ */
+function exitProblems(company: Company): string[] {
+  return company.employees.flatMap((e) => {
+    if (e.status !== "exited") {
+      return e.exit_reason !== null || e.exit_note !== null ? [`${e.full_name} has not exited but has an exit reason or note.`] : [];
+    }
+    const problems: string[] = [];
+    if (!isExitReason(e.exit_reason)) problems.push(`${e.full_name} has exited with no known reason.`);
+    if (e.exit_note !== null && [...e.exit_note].length > EXIT_NOTE_MAX) {
+      problems.push(`${e.full_name}'s exit note is over ${EXIT_NOTE_MAX} characters.`);
+    }
+    if (e.exit_reason === "other" && !e.exit_note?.trim()) problems.push(`${e.full_name} left for another reason with no note.`);
+    return problems;
+  });
+}
+
+/**
+ * Every request keeps the domain rules (006 Story 11 check 20): no one decides their own; a decided
+ * request names its approver (the person's manager, or an HR Admin when they have none) and a waiting
+ * or cancelled one names nobody; it starts on or after the person joined and takes at least one
+ * working day; one person's waiting and approved leave never overlap; and the days fit the days
+ * given, cut for a late joiner (lib/domain/leave-balance.ts).
+ */
 function leaveProblems(company: Company): string[] {
-  const problems = company.leave_requests
-    .filter((r) => r.decided_by === r.employee_id)
-    .map((r) => `Leave request ${r.id} was decided by the person who asked.`);
+  const byId = new Map(company.employees.map((e) => [e.id, e]));
+  const hrAdmins = new Set(company.employees.filter((e) => e.role === "hr_admin").map((e) => e.id));
+  const holidays = new Set(company.holidays.map((h) => h.holiday_date));
+  const problems: string[] = [];
+
+  for (const r of company.leave_requests) {
+    const requester = byId.get(r.employee_id);
+    if (r.decided_by === r.employee_id) {
+      problems.push(`Leave request ${r.id} was decided by the person who asked.`);
+    }
+    const decided = r.status === "approved" || r.status === "rejected";
+    if (decided) {
+      const approverOk =
+        r.decided_by !== null &&
+        r.decided_by !== r.employee_id &&
+        (requester?.manager_id ? r.decided_by === requester.manager_id : hrAdmins.has(r.decided_by));
+      if (!approverOk) problems.push(`Leave request ${r.id} was decided by someone who is not its approver.`);
+    } else if (r.decided_by !== null || r.decided_at !== null) {
+      problems.push(`Leave request ${r.id} is ${r.status === "pending" ? "waiting" : r.status} but names a decider.`);
+    }
+    if (requester && r.start_date < requester.join_date) {
+      problems.push(`Leave request ${r.id} starts before ${requester.full_name} joined.`);
+    }
+    if (r.end_date < r.start_date || r.start_date.slice(0, 4) !== r.end_date.slice(0, 4)) {
+      problems.push(`Leave request ${r.id} does not stay inside one year.`);
+    }
+    if (countWorkingDays(r.start_date, r.end_date, r.half_day, holidays) === 0) {
+      problems.push(`Leave request ${r.id} takes no working days.`);
+    }
+  }
 
   // Rejected and cancelled requests take no days.
   const live = company.leave_requests.filter(
@@ -155,7 +214,6 @@ function leaveProblems(company: Company): string[] {
     if (clash) problems.push(`Leave request ${request.id} overlaps another for the same person.`);
   });
 
-  const holidays = new Set(company.holidays.map((h) => h.holiday_date));
   const used = new Map<string, number>();
   for (const request of live) {
     const type = company.leave_types.find((t) => t.id === request.leave_type_id);
@@ -163,14 +221,24 @@ function leaveProblems(company: Company): string[] {
     if (type?.days_per_year === null) continue;
     const year = Number(request.start_date.slice(0, 4));
     const key = `${request.employee_id} ${request.leave_type_id} ${year}`;
-    used.set(key, (used.get(key) ?? 0) + daysTaken(request, holidays));
+    used.set(key, (used.get(key) ?? 0) + countWorkingDays(request.start_date, request.end_date, request.half_day, holidays));
   }
 
   for (const [key, days] of used) {
-    const allowance = company.leave_allocations.find(
-      (a) => `${a.employee_id} ${a.leave_type_id} ${a.year}` === key,
+    const [employeeId, leaveTypeId, yearText] = key.split(" ");
+    const year = Number(yearText);
+    const own = company.leave_allocations.find(
+      (a) => a.employee_id === employeeId && a.leave_type_id === leaveTypeId && a.year === year,
     );
-    if (days > (allowance?.days ?? 0)) {
+    const type = company.leave_types.find((t) => t.id === leaveTypeId);
+    const given = daysGiven(
+      own ? { leaveTypeId, year, days: own.days } : null,
+      // A year with no allocation row has nothing given.
+      own ? (type?.days_per_year ?? null) : 0,
+      byId.get(employeeId)?.join_date ?? null,
+      year,
+    ).days;
+    if (given !== null && days > given) {
       problems.push(`Leave for employee, type and year ${key} is above the allowance.`);
     }
   }
@@ -178,16 +246,15 @@ function leaveProblems(company: Company): string[] {
   return problems;
 }
 
-/** Days a request takes: weekends and holidays are free, and a half day counts as 0.5 (LV-3). */
-function daysTaken(request: LeaveRequestRow, holidays: Set<string>): number {
-  let days = 0;
-  const day = new Date(`${request.start_date}T00:00:00Z`);
-  for (let date = request.start_date; date <= request.end_date; date = day.toISOString().slice(0, 10)) {
-    const weekend = day.getUTCDay() === 0 || day.getUTCDay() === 6;
-    if (!weekend && !holidays.has(date)) days += request.half_day ? 0.5 : 1;
-    day.setUTCDate(day.getUTCDate() + 1);
-  }
-  return days;
+/** Every log row is a kind the log knows, never a reset, by a person who exists. */
+function logProblems(company: Company): string[] {
+  const people = new Set(company.employees.map((e) => e.id));
+  return company.activity_log.flatMap((row) => [
+    ...(LOG_KINDS.includes(row.action) && row.action !== RESET_ACTION
+      ? []
+      : [`Log row ${row.entity_type} ${row.entity_id} has the action ${row.action}, which the sample may not write.`]),
+    ...(people.has(row.actor_id) ? [] : [`Log row ${row.action} ${row.entity_id} names an actor who is nobody.`]),
+  ]);
 }
 
 function bannedFieldProblems(company: Company): string[] {

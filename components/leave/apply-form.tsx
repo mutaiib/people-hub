@@ -1,67 +1,83 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
 import type { ApplyFormState } from "@/app/(app)/my-leave/actions";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import type { ISODateString } from "@astryxdesign/core/Calendar";
+import { FormActions, FormGroup, useAnswerCount, type Problem } from "@/components/ui/form";
+import { ApplySummary } from "@/components/leave/apply-summary";
+import { Card } from "@astryxdesign/core/Card";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
-import { DateInput } from "@astryxdesign/core/DateInput";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Link } from "@astryxdesign/core/Link";
 import { Selector } from "@astryxdesign/core/Selector";
-import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { VStack } from "@astryxdesign/core/VStack";
-import { APPLY_TEXT, formatDate, messageText, workingDaysLine, type MessageDetails } from "@/components/leave/text";
-import { FORM_TEXT } from "@/components/people/text";
-import { isCalendarDate } from "@/lib/domain/dates";
+import {
+  APPLY_TEXT,
+  PENDING_TEXT,
+  messageText,
+  workingDaysLine,
+  type MessageDetails,
+} from "@/components/leave/text";
+import type { AvailableByYear } from "@/components/leave/available-by-year";
+import { DateField } from "@/components/ui/date-field";
+import { addDays, isCalendarDate } from "@/lib/domain/dates";
+import type { DateMarks } from "@/components/ui/date-field";
 import { countWorkingDays, yearOf } from "@/lib/domain/leave-days";
 import type { LeaveField, LeaveMessageKey } from "@/lib/domain/leave-input";
+import { findOverlap } from "@/lib/domain/leave-overlap";
 
-// DateInput passes `name` on to its input, but its props type leaves form attributes out.
-const START_DATE_NAME = { name: "startDate" satisfies LeaveField };
-const END_DATE_NAME = { name: "endDate" satisfies LeaveField };
 
 type Props = {
-  action: (previous: ApplyFormState, formData: FormData) => Promise<ApplyFormState>;
-  leaveTypes: { id: string; name: string; available: number | null }[];
-  /** Holiday dates of this year and next. */
-  holidays: string[];
+  action: (
+    previous: ApplyFormState,
+    formData: FormData,
+  ) => Promise<ApplyFormState>;
+  /** The active leave types. */
+  leaveTypes: { id: string; name: string }[];
+  /** Days available per leave type, this year and next: the form shows the year the dates fall in. */
+  available: AvailableByYear;
+  /** The waiting and approved requests, to warn of an overlap before Send. */
+  taken: { startDate: string; endDate: string }[];
+  /** Holidays of this year and next, with their names. */
+  holidays: { date: string; name: string }[];
+  /** This year: leave can start this year or next, and ends in the year it starts. */
+  thisYear: number;
   cancelHref: string;
+  /** HR's "Record leave" (006 Story 10 check 6): the reason is required, and words change. */
+  record?: { first: string; submit: string; reason: string; reasonHelp: string };
 };
 
-/** The apply form. The server checks every value; the count here is only a preview. */
-export function ApplyForm({ action, leaveTypes, holidays, cancelHref }: Props) {
-  const [state, formAction, isPending] = useActionState(action, { values: {}, fieldErrors: {} });
-  const attempt = useAttempt(state);
+/** The apply form. The server checks every value; the count and the warnings here are only a preview. */
+export function ApplyForm({
+  action,
+  leaveTypes,
+  available,
+  taken,
+  holidays,
+  thisYear,
+  cancelHref,
+  record,
+}: Props) {
+  const [state, formAction] = useActionState(action, {
+    values: {},
+    fieldErrors: {},
+  });
+  const attempt = useAnswerCount(state);
 
   return (
     <form action={formAction} noValidate>
-      <VStack gap={4} maxWidth={560}>
-        <LeaveErrorSummary state={state} />
-        <Fields key={attempt} state={state} leaveTypes={leaveTypes} holidays={holidays} />
-        <HStack gap={3} vAlign="center" wrap="wrap">
-          <Button label={APPLY_TEXT.submit} type="submit" variant="primary" isLoading={isPending} />
-          <Link href={cancelHref} isStandalone hasUnderline>
-            {APPLY_TEXT.cancel}
-          </Link>
-        </HStack>
-      </VStack>
+        <Fields
+          key={attempt}
+          state={state}
+          leaveTypes={leaveTypes}
+          available={available}
+          taken={taken}
+          holidays={holidays}
+          thisYear={thisYear}
+          record={record}
+          cancelHref={cancelHref}
+        />
     </form>
   );
-}
-
-/** Counts the action's answers. Used as a key, so the fields start again from the returned values. */
-export function useAttempt(state: object): number {
-  const [seen, setSeen] = useState(state);
-  const [attempt, setAttempt] = useState(0);
-  if (seen !== state) {
-    setSeen(state);
-    setAttempt(attempt + 1);
-  }
-  return attempt;
 }
 
 type ErrorState = {
@@ -70,105 +86,267 @@ type ErrorState = {
   details?: MessageDetails;
 };
 
-/** The messages above a leave form. Focus moves here each time the action answers with errors. */
-export function LeaveErrorSummary({ state }: { state: ErrorState }) {
-  const hasFieldErrors = Object.keys(state.fieldErrors ?? {}).length > 0;
-  const hasErrors = hasFieldErrors || state.formError !== undefined;
+/** A leave form's problems for the line under its buttons, each field named by `labels`. */
+export function leaveProblems(state: ErrorState, labels: Record<string, string>): Problem[] {
+  const fields: Problem[] = Object.entries(state.fieldErrors ?? {}).flatMap(([field, key]) =>
+    key ? [{ message: messageText(key, state.details), fieldId: field, label: labels[field] ?? field }] : [],
+  );
+  return state.formError ? [...fields, messageText(state.formError, state.details)] : fields;
+}
 
-  const summary = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (hasErrors) summary.current?.focus();
-  }, [state, hasErrors]);
+type FieldsProps = Pick<Props, "leaveTypes" | "available" | "taken" | "holidays" | "thisYear" | "record" | "cancelHref"> & {
+  state: ApplyFormState;
+};
 
-  if (!hasErrors) return null;
+function Fields({ state, leaveTypes, available, taken, holidays, thisYear, record, cancelHref }: FieldsProps) {
+  const [values, setValues] = useState(state.values);
+  // A field the person has changed since Send no longer shows its error (the server checks again on the next Send).
+  const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
+  const touch = (...fields: LeaveField[]) => setChanged((current) => new Set([...current, ...fields]));
+
+  const value = (field: LeaveField) => values[field] ?? "";
+  const set = (field: LeaveField) => (next: string) => {
+    touch(field);
+    setValues((current) => ({ ...current, [field]: next }));
+  };
+  const status = (field: LeaveField) => {
+    const key = changed.has(field) ? undefined : state.fieldErrors[field];
+    return key
+      ? { type: "error" as const, message: messageText(key, state.details) }
+      : undefined;
+  };
+  // Start and end move together: an end before the start (or in another year) is set to the start,
+  // and a half day stays only while both are the same day. The server refuses the same cases.
+  const setDates = (next: { startDate: string; endDate: string }) => {
+    touch("startDate", "endDate", "halfDay");
+    setValues((current) => ({
+      ...current,
+      ...next,
+      halfDay:
+        next.startDate !== "" && next.startDate === next.endDate
+          ? (current.halfDay ?? "")
+          : "",
+    }));
+  };
+  const changeStart = (start: string) => {
+    const end = value("endDate");
+    // The end may be in the next year (006 Story 10 check 18): it is sent as one request per year.
+    const endFits = end !== "" && end >= start;
+    setDates({
+      startDate: start,
+      endDate: start !== "" && !endFits ? start : end,
+    });
+  };
+  const changeEnd = (end: string) =>
+    setDates({ startDate: value("startDate"), endDate: end });
+
+  const sameDay =
+    value("startDate") !== "" && value("startDate") === value("endDate");
+  const halfDay = sameDay && value("halfDay") === "on";
+  const holidayDates = holidays.map(({ date }) => date);
+  const count = previewCount(
+    value("startDate"),
+    value("endDate"),
+    halfDay,
+    holidayDates,
+  );
+
+  // The year the dates fall in: its balance is the one that counts (006 Story 10 check 3).
+  const start = value("startDate");
+  const year = isCalendarDate(start) && yearOf(start) === thisYear + 1 ? thisYear + 1 : thisYear;
+  const daysLeft = year === thisYear ? available.thisYear : available.nextYear;
+  const chosen = leaveTypes.find(({ id }) => id === value("leaveTypeId"));
+  const left = chosen ? daysLeft[chosen.id] ?? null : null;
+  // Warnings before Send. The server makes the final check, and refuses the same cases.
+  const overlap =
+    count !== null && count > 0
+      ? findOverlap(
+          start,
+          value("endDate"),
+          taken.map((t, i) => ({ id: String(i), ...t, status: "approved" as const })),
+        )
+      : null;
+  // Across New Year (006 Story 10 check 18): one part per year, each against its own year's days.
+  const end = value("endDate");
+  const crosses = count !== null && count > 0 && yearOf(end) === yearOf(start) + 1;
+  const parts = crosses
+    ? [
+        { year: yearOf(start), count: countWorkingDays(start, `${yearOf(start)}-12-31`, false, new Set(holidayDates)) },
+        { year: yearOf(end), count: countWorkingDays(`${yearOf(end)}-01-01`, end, false, new Set(holidayDates)) },
+      ]
+    : count !== null
+      ? [{ year, count }]
+      : [];
+  const leftIn = (partYear: number) =>
+    chosen ? ((partYear === thisYear ? available.thisYear : available.nextYear)[chosen.id] ?? null) : null;
+  const shortPart = chosen
+    ? parts.find((part) => {
+        const partLeft = leftIn(part.year);
+        return partLeft !== null && part.count > partLeft;
+      })
+    : undefined;
+  const short = shortPart !== undefined;
+  // Send is off for the same two cases the server refuses (006 Story 11 checks 9 and 17).
+  // The reason beside Send says it once, with the numbers; there is no second warning above (check 15).
+  const blockedReason = overlap
+    ? APPLY_TEXT.blockedOverlap(overlap.startDate, overlap.endDate, record?.first)
+    : shortPart && chosen
+      ? APPLY_TEXT.blockedShort(chosen.name, leftIn(shortPart.year) ?? 0, shortPart.year, shortPart.count, record?.first)
+      : null;
+  // The calendar marks weekends, holidays and days the person already has leave on.
+  const marks = useMemo<DateMarks>(
+    () => ({
+      weekends: true,
+      holidays: Object.fromEntries(holidays.map(({ date, name }) => [date, name])),
+      booked: bookedDays(taken),
+    }),
+    [holidays, taken],
+  );
+  const skipped =
+    count === null ? [] : holidays.filter(({ date }) => date >= start && date <= value("endDate") && isWeekday(date));
+
+  const previewFull =
+    count === null
+      ? ""
+      : [
+          workingDaysLine(count),
+          crosses ? APPLY_TEXT.splitNote(parts) : null,
+          chosen && left !== null && count > 0 && !short && !crosses && !overlap ? APPLY_TEXT.leftAfter(chosen.name, left - count, year, record?.first) : null,
+          skipped.length > 0 ? APPLY_TEXT.skippedHolidays(skipped) : null,
+        ]
+          .filter(Boolean)
+          .join(" ");
+
+  const summary = (
+    <ApplySummary
+      typeName={chosen?.name ?? null}
+      start={start}
+      end={end}
+      halfDay={halfDay}
+      count={count}
+      previewFull={previewFull}
+      left={!crosses && chosen ? left : undefined}
+      year={year}
+      crosses={crosses}
+      parts={parts}
+      skipped={skipped}
+      warning={blockedReason}
+      first={record?.first}
+    />
+  );
+  const actions = (
+    <FormActions
+      submitLabel={record?.submit ?? APPLY_TEXT.submit}
+      pendingLabel={record ? PENDING_TEXT.record : PENDING_TEXT.send}
+      cancelLabel={APPLY_TEXT.cancel}
+      cancelHref={cancelHref}
+      isDisabled={!!blockedReason}
+      reason={blockedReason ? APPLY_TEXT.blockedSeeSummary : undefined}
+      problems={leaveProblems({ ...state, fieldErrors: Object.fromEntries(Object.entries(state.fieldErrors).filter(([field]) => !changed.has(field))) }, {
+        leaveTypeId: APPLY_TEXT.leaveType,
+        startDate: APPLY_TEXT.startDate,
+        endDate: APPLY_TEXT.endDate,
+        halfDay: APPLY_TEXT.halfDay,
+        reason: record?.reason ?? APPLY_TEXT.reasonName,
+      })}
+      answer={state}
+    />
+  );
+
+  // Two columns on a wide screen: the form (about 480 px) and the summary beside it, which stays in
+  // view. On a phone the summary sits under the fields, above the pinned action bar. Only one of the
+  // two summaries is drawn at a time (the other is display: none), so each fact is read once.
   return (
-    <div ref={summary} tabIndex={-1}>
-      <VStack gap={2}>
-        {hasFieldErrors ? <Banner status="error" role="alert" title={FORM_TEXT.checkFields} /> : null}
-        {state.formError ? (
-          <Banner status="error" role="alert" title={messageText(state.formError, state.details)} />
-        ) : null}
-      </VStack>
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,480px)_minmax(0,1fr)]">
+      <Card padding={5}>
+        <VStack gap={0}>
+          <FormLayout defaultOptionality="required">
+            <FormGroup title={APPLY_TEXT.groupDates}>
+              <Selector
+                label={APPLY_TEXT.leaveType}
+                htmlName={"leaveTypeId" satisfies LeaveField}
+                options={[
+                  { value: "", label: APPLY_TEXT.chooseType },
+                  ...leaveTypes.map(({ id, name }) => ({
+                    value: id,
+                    label: APPLY_TEXT.typeOption(name, daysLeft[id] ?? null),
+                  })),
+                ]}
+                value={value("leaveTypeId")}
+                onChange={set("leaveTypeId")}
+                status={status("leaveTypeId")}
+                width="100%"
+              />
+              <div className="ph-date-pair grid grid-cols-2 gap-x-3">
+                <DateField
+                  label={APPLY_TEXT.startDate}
+                  name={"startDate" satisfies LeaveField}
+                  value={value("startDate")}
+                  onChange={changeStart}
+                  min={`${thisYear}-01-01`}
+                  max={`${thisYear + 1}-12-31`}
+                  marks={marks}
+                  status={status("startDate")}
+                />
+                <DateField
+                  label={APPLY_TEXT.endDate}
+                  name={"endDate" satisfies LeaveField}
+                  value={value("endDate")}
+                  onChange={changeEnd}
+                  min={value("startDate") || `${thisYear}-01-01`}
+                  max={`${thisYear + 1}-12-31`}
+                  marks={marks}
+                  status={status("endDate")}
+                />
+              </div>
+              <div className="ph-half-day mb-6">
+                <CheckboxInput
+                  label={APPLY_TEXT.halfDay}
+                  description={sameDay ? APPLY_TEXT.halfDayHelp : APPLY_TEXT.halfDayOff}
+                  htmlName={"halfDay" satisfies LeaveField}
+                  value={halfDay}
+                  onChange={(checked) => set("halfDay")(checked ? "on" : "")}
+                  isDisabled={!sameDay}
+                  status={status("halfDay")}
+                />
+              </div>
+            </FormGroup>
+            <FormGroup title={APPLY_TEXT.groupAbout}>
+              <TextArea
+                label={record?.reason ?? APPLY_TEXT.reason}
+                description={record?.reasonHelp}
+                isRequired={record !== undefined}
+                htmlName={"reason" satisfies LeaveField}
+                value={value("reason")}
+                onChange={set("reason")}
+                status={status("reason")}
+                rows={3}
+              />
+            </FormGroup>
+          </FormLayout>
+          <div className="mb-5 lg:hidden">{summary}</div>
+          {actions}
+        </VStack>
+      </Card>
+      <div className="hidden lg:sticky lg:top-6 lg:block">{summary}</div>
     </div>
   );
 }
 
-type FieldsProps = Pick<Props, "leaveTypes" | "holidays"> & { state: ApplyFormState };
+/** Every day the person already has leave on, by date, for the calendar's marks. */
+function bookedDays(taken: { startDate: string; endDate: string }[]): Record<string, string> {
+  const days: Record<string, string> = {};
+  for (const { startDate, endDate } of taken) {
+    // A span of more than a year is not marked: the form only offers two years.
+    for (let day = startDate, n = 0; day <= endDate && n < 400; day = addDays(day, 1), n++) days[day] = APPLY_TEXT.bookedMark;
+  }
+  return days;
+}
 
-function Fields({ state, leaveTypes, holidays }: FieldsProps) {
-  const [values, setValues] = useState(state.values);
-
-  const value = (field: LeaveField) => values[field] ?? "";
-  const set = (field: LeaveField) => (next: string) => setValues((current) => ({ ...current, [field]: next }));
-  const status = (field: LeaveField) => {
-    const key = state.fieldErrors[field];
-    return key ? { type: "error" as const, message: messageText(key, state.details) } : undefined;
-  };
-  const date = (field: "startDate" | "endDate") => ({
-    presentation: "native" as const,
-    format: formatDate,
-    placeholder: "",
-    value: (value(field) || undefined) as ISODateString | undefined,
-    onChange: (next: ISODateString | undefined) => set(field)(next ?? ""),
-    status: status(field),
-  });
-
-  const halfDay = value("halfDay") === "on";
-  const count = previewCount(value("startDate"), value("endDate"), halfDay, holidays);
-
-  return (
-    <VStack gap={4}>
-      <FormLayout defaultOptionality="required">
-        <Selector
-          label={APPLY_TEXT.leaveType}
-          htmlName={"leaveTypeId" satisfies LeaveField}
-          options={[
-            { value: "", label: APPLY_TEXT.chooseType },
-            ...leaveTypes.map(({ id, name, available }) => ({ value: id, label: APPLY_TEXT.typeOption(name, available) })),
-          ]}
-          value={value("leaveTypeId")}
-          onChange={set("leaveTypeId")}
-          status={status("leaveTypeId")}
-          width="100%"
-        />
-        <DateInput label={APPLY_TEXT.startDate} {...START_DATE_NAME} {...date("startDate")} />
-        <DateInput
-          label={APPLY_TEXT.endDate}
-          description={APPLY_TEXT.endDateHelp}
-          {...END_DATE_NAME}
-          {...date("endDate")}
-        />
-      </FormLayout>
-      {/* Always on the page, so a screen reader hears the count when it first appears. */}
-      <div aria-live="polite">
-        {count === null ? null : (
-          <VStack gap={1}>
-            <Text as="p">{workingDaysLine(count)}</Text>
-            <Text as="p" type="supporting">
-              {APPLY_TEXT.countHelp}
-            </Text>
-          </VStack>
-        )}
-      </div>
-      <FormLayout>
-        <CheckboxInput
-          label={APPLY_TEXT.halfDay}
-          description={APPLY_TEXT.halfDayHelp}
-          htmlName={"halfDay" satisfies LeaveField}
-          value={halfDay}
-          onChange={(checked) => set("halfDay")(checked ? "on" : "")}
-          status={status("halfDay")}
-        />
-        <TextArea
-          label={APPLY_TEXT.reason}
-          htmlName={"reason" satisfies LeaveField}
-          value={value("reason")}
-          onChange={set("reason")}
-          status={status("reason")}
-        />
-      </FormLayout>
-    </VStack>
-  );
+/** Saturday and Sunday are never counted, so a holiday on one is not named. */
+function isWeekday(isoDate: string): boolean {
+  const day = new Date(`${isoDate}T00:00:00Z`).getUTCDay();
+  return day !== 0 && day !== 6;
 }
 
 /**
@@ -176,7 +354,12 @@ function Fields({ state, leaveTypes, holidays }: FieldsProps) {
  * passes through years such as 0002 while one is typed, so a span of many years is not counted: it
  * would stall the page, and the server refuses it anyway.
  */
-function previewCount(start: string, end: string, halfDay: boolean, holidays: string[]): number | null {
+function previewCount(
+  start: string,
+  end: string,
+  halfDay: boolean,
+  holidays: string[],
+): number | null {
   if (!isCalendarDate(start) || !isCalendarDate(end)) return null;
   if (Math.abs(yearOf(end) - yearOf(start)) > 1) return null;
   return countWorkingDays(start, end, halfDay, new Set(holidays));

@@ -1,18 +1,38 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
-import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { VStack } from "@astryxdesign/core/VStack";
+import { Page } from "@/components/ui/page";
 import { NoAccess } from "@/components/no-access";
-import { DepartmentList } from "@/components/people/department-list";
+import { PeopleEmpty } from "@/components/people/empty";
 import { DirectoryFilters } from "@/components/people/directory-filters";
+import { DirectoryPager } from "@/components/people/directory-pager";
+import { OrgChart } from "@/components/people/org-chart";
+import { Switch } from "@/components/ui/switch";
 import { DirectoryTable } from "@/components/people/directory-table";
-import { DIRECTORY_TEXT } from "@/components/people/text";
+import { DIRECTORY_TEXT, ORG_TEXT, PAGE_SIZES, directoryHelp } from "@/components/people/text";
+import { companyToday } from "@/components/ui/today";
 import { authorize } from "@/lib/auth/guard";
-import { listDepartmentCounts, listDepartments, listDirectory } from "@/lib/data/people";
-import { parseDirectoryQuery } from "@/lib/domain/directory-query";
+import { listDepartmentCounts, listDirectory, listOrgChart } from "@/lib/data/people";
+import { directoryLastPage, parseDirectoryPage, parseDirectoryQuery } from "@/lib/domain/directory-query";
 
 export const metadata: Metadata = { title: DIRECTORY_TEXT.title };
+
+function PeopleViewSwitch({ value }: { value: "list" | "org" }) {
+  return (
+    <Switch
+      label={ORG_TEXT.switchLabel}
+      param="view"
+      defaultValue="list"
+      value={value}
+      choices={[
+        { value: "list", label: ORG_TEXT.list },
+        { value: "org", label: ORG_TEXT.orgChart },
+      ]}
+    />
+  );
+}
 
 export default async function PeoplePage({
   searchParams,
@@ -24,36 +44,86 @@ export default async function PeoplePage({
   const listGate = await authorize("employee.list", { kind: "none" });
   if (!listGate.ok) return <NoAccess />;
 
-  // Only decides whether the button shows: /people/new and its action ask the guard again.
+  // Decides whether the buttons show (/people/new and its action ask the guard again), and lets the
+  // list carry why an Exited person left, which only HR sees (006 Story 11 check 36).
   const addGate = await authorize("employee.create", { kind: "none" });
 
-  const departments = await listDepartments(listGate.grant);
+  const params = await searchParams;
+  const isOrg = params.view === "org";
+  if (isOrg) {
+    // The org chart has no search, filters or pages: everyone who has not left, under their manager.
+    const chart = await listOrgChart(listGate.grant);
+    return (
+      <Page title={DIRECTORY_TEXT.title} help={ORG_TEXT.help} action={addGate.ok ? <Button label={DIRECTORY_TEXT.addButton} href="/people/new" variant="primary" /> : undefined}>
+        <VStack gap={3}>
+          <PeopleViewSwitch value="org" />
+          <OrgChart rows={chart} />
+        </VStack>
+      </Page>
+    );
+  }
+  const departments = await listDepartmentCounts(listGate.grant);
   const query = parseDirectoryQuery(
-    await searchParams,
+    params,
     departments.map(({ id }) => id),
   );
-  // With no search or filter the page lists nobody, so it reads only the department numbers (B12).
-  const results = query.isFiltered ? (
-    <DirectoryTable {...await listDirectory(listGate.grant, query)} />
-  ) : (
-    <DepartmentList departments={await listDepartmentCounts(listGate.grant)} />
+  const window = parseDirectoryPage(params, PAGE_SIZES);
+  // Everyone, A to Z, a page at a time; search and filters narrow the same list (Story 11 check 1).
+  // Why an Exited person left shows to HR only (006 Story 11 check 36): HR's grant goes beside the list's.
+  const { rows, total } = await listDirectory(
+    listGate.grant,
+    query,
+    { offset: window.offset, limit: window.pageSize },
+    addGate.ok ? addGate.grant : undefined,
   );
 
+  // The CSV link carries the same search and filters. /people/export asks the guard again.
+  const exportParams = new URLSearchParams();
+  if (query.q !== null) exportParams.set("q", query.q);
+  if (query.departmentId !== null) exportParams.set("department", query.departmentId);
+  if (query.status !== null) exportParams.set("status", query.status);
+  const exportHref = `/people/export${exportParams.size > 0 ? `?${exportParams}` : ""}`;
+
+  // A page past the last one (an old link, or a shorter list) goes to the last page.
+  const lastPage = directoryLastPage(total, window.pageSize);
+  if (window.page > lastPage) {
+    const back = new URLSearchParams(exportParams);
+    if (lastPage > 1) back.set("page", String(lastPage));
+    if (window.pageSize !== PAGE_SIZES[0]) back.set("size", String(window.pageSize));
+    redirect(back.size > 0 ? `/people?${back}` : "/people");
+  }
+
+  const everyone = departments.reduce((sum, { count }) => sum + count, 0);
+  const hasPeople = query.isFiltered || everyone > 0;
+
   return (
-    <VStack gap={4} padding={6}>
-      <HStack gap={3} hAlign="between" vAlign="center" wrap="wrap">
-        <Heading level={1}>{DIRECTORY_TEXT.title}</Heading>
-        {addGate.ok ? <Button label={DIRECTORY_TEXT.addButton} href="/people/new" variant="primary" /> : null}
-      </HStack>
-      <DirectoryFilters
-        key={JSON.stringify(query)}
-        departments={departments.map(({ id, name }) => ({ id, name }))}
-        q={query.q}
-        departmentId={query.departmentId}
-        status={query.status}
-        isFiltered={query.isFiltered}
-      />
-      {results}
-    </VStack>
+    <Page
+      title={DIRECTORY_TEXT.title}
+      help={directoryHelp(total, query.isFiltered)}
+      action={
+        <HStack gap={2} vAlign="center" wrap="wrap">
+          {addGate.ok ? <Button label={DIRECTORY_TEXT.downloadCsv} href={exportHref} variant="secondary" isDisabled={total === 0} /> : null}
+          {addGate.ok ? <Button label={DIRECTORY_TEXT.addButton} href="/people/new" variant="primary" /> : null}
+        </HStack>
+      }
+    >
+      {hasPeople ? (
+        <VStack gap={3}>
+          <PeopleViewSwitch value="list" />
+          <DirectoryFilters
+            departments={departments}
+            q={query.q}
+            departmentId={query.departmentId}
+            status={query.status}
+            // The empty answer has its own "Clear search and filters", so the toolbar one steps aside (it keeps its room).
+            isFiltered={query.isFiltered && rows.length > 0}
+          />
+          <DirectoryTable rows={rows} searched={query.q} today={companyToday()} />
+          {total > 0 ? <DirectoryPager page={window.page} pageSize={window.pageSize} totalItems={total} /> : null}
+        </VStack>
+      ) : (
+        <PeopleEmpty title={DIRECTORY_TEXT.empty} />
+      )}
+    </Page>
   );
 }

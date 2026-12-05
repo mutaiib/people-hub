@@ -1,7 +1,9 @@
 // Screen text for the People screens, word for word from specs/002-people/contracts/routes.md.
 
-import { isCalendarDate } from "@/lib/domain/dates";
+import { formatShortDate } from "@/components/ui/format";
+import { VOCAB } from "@/components/ui/text";
 import type { MessageKey } from "@/lib/domain/employee-input";
+import type { ExitReason } from "@/lib/domain/exit-input";
 import type { MessageNames } from "@/lib/domain/people-decisions";
 import type { EmployeeStatus, Role } from "@/lib/types";
 
@@ -17,18 +19,24 @@ export const STATUS_LABELS: Record<EmployeeStatus, string> = {
   exited: "Exited",
 };
 
-/**
- * A calendar date written YYYY-MM-DD, shown as "3 December 2026". Text that is not a real date, as
- * a refused join date can be, comes back as it is: it never throws and never shows another date.
- */
-export function formatDate(isoDate: string): string {
-  if (!isCalendarDate(isoDate)) return isoDate;
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${isoDate}T00:00:00Z`));
+/** Why someone left, in the HR team's words, in the order the exit form shows them (006 Story 11 check 36). */
+export const EXIT_REASON_LABELS: Record<ExitReason, string> = {
+  resigned: "Resigned",
+  let_go: "Let go",
+  retired: "Retired",
+  contract_ended: "Contract ended",
+  other: "Other",
+};
+
+/** "Fri 4 Dec · Let go": the last working day and why. An exit saved before the reason was asked has the day only. */
+export function exitWhen(exitDate: string, reason: ExitReason | null, today: string): string {
+  const day = formatShortDate(exitDate, today);
+  return reason === null ? day : `${day} \u00b7 ${EXIT_REASON_LABELS[reason] ?? reason}`;
+}
+
+/** "Left on Fri 4 Dec · Let go", for an Exited person on People (006 Story 11 check 36). */
+export function exitLine(exitDate: string, reason: ExitReason | null, today: string): string {
+  return `Left on ${exitWhen(exitDate, reason, today)}`;
 }
 
 /** The first word of the full name. */
@@ -45,10 +53,10 @@ export function worksHere(n: number): string {
   return n === 1 ? "1 person works here" : `${n} people work here`;
 }
 
-/** The directory's count line: `shown` rows in the table, `total` people who match (B12). */
-export function directoryCount(shown: number, total: number): string {
-  if (total <= shown) return peopleCount(shown);
-  return `Showing the first ${shown} of ${total} people. Add more to your search to narrow it down.`;
+/** The line under People's title: how many people match, whether or not a filter is on. */
+export function directoryHelp(total: number, isFiltered: boolean): string {
+  if (isFiltered) return total === 1 ? "1 person matches" : `${total} people match`;
+  return worksHere(total);
 }
 
 export const COMMON_TEXT = {
@@ -64,53 +72,72 @@ export const COMMON_TEXT = {
   pageNotFound: "Page not found",
 };
 
+/** Rows per page in the directory table. */
+export const PAGE_SIZES = [10, 25, 50];
+
 /** Directory: /people */
 export const DIRECTORY_TEXT = {
   title: "People",
   addButton: "Add employee",
-  searchLabel: "Search by name or work email",
+  downloadCsv: "Download CSV",
+  searchLabel: "Search by name or email",
   departmentLabel: "Department",
   allDepartments: "All departments",
   statusLabel: "Status",
-  defaultStatus: "Onboarding and Active",
-  searchButton: "Search",
-  clearSearch: "Clear search",
-  browseHeading: "Browse by department",
+  /** The status filter's first choice: Onboarding and Active people, no status in the address. */
+  statusCurrent: "Current",
+  clearSearchAndFilters: "Clear search and filters",
+  clearFilters: "Clear filters",
+  filtersButton: "Filters",
+  filtersDone: "Show results",
+  filtersSheet: "Filter people",
+  /** Names the department chips for a screen reader. */
+  departmentsLabel: "Department",
+  allPeople: "Everyone",
+  pagesLabel: "Pages of people",
+  
   caption: "People",
   columns: {
     name: "Name",
     jobTitle: "Job title",
     department: "Department",
     manager: "Manager",
+    joined: "Joined",
     status: "Status",
+    // In the CSV only, for Exited people (006 Story 11 check 36); the screen shows one "Left on" line.
+    leftOn: "Left on",
+    why: "Why",
   },
-  noResults: "No people match your search",
-  empty: "There are no people yet.",
+  /** The message when a search finds nobody: it repeats what was typed. */
+  noMatch: (searched: string) => `No one matches \u201c${searched}\u201d`,
+  noMatchFilters: "No one matches these filters",
+  empty: "No people yet. Add the first employee.",
   loadError: "We can't load the directory.",
 };
 
 /** Profile: /people/[id] */
 export const PROFILE_TEXT = {
-  editButton: "Edit",
-  exitButton: "Exit employee",
+  editButton: "Edit details",
+  exitButton: "Record exit\u2026",
   editContactButton: "Edit my contact details",
-  jobDetails: "Job details",
+  // The Activity log about this person (006 Story 10 check 11; DA-2).
+  historyButton: "Change history",
+  jobDetails: "Details",
   workEmail: "Work email",
-  department: "Department",
-  role: "Role",
-  status: "Status",
-  joinDate: "Join date",
-  exitDate: "Exit date",
+  role: "Access",
+  // An Exited person (006 Story 11 check 36): "Left on" Fri 4 Dec · Resigned, and HR's note.
+  leftOn: "Left on",
+  exitNote: "Exit note (only HR sees it)",
   manager: "Manager",
-  contactDetails: "Contact details",
   phone: "Phone",
   emergencyContact: "Emergency contact",
   directReports: "Direct reports",
-  noReports: (first: string) => `Nobody reports to ${first}.`,
-  loadError: "We can't load this profile.",
+  noReports: "None",
+  reportingLine: "Reporting line",
+  noReportsLine: "Nobody reports to them.",
 };
 
-export const NOTICES = ["added", "saved", "exited", "contact_saved"] as const;
+export const NOTICES = ["added", "saved", "exited", "contact_saved", "contact_task_done", "contact_all_done", "contact_unchanged"] as const;
 
 export type Notice = (typeof NOTICES)[number];
 
@@ -121,25 +148,34 @@ export function noticeText(notice: Notice, first: string): string {
     saved: "Changes saved.",
     exited: `${first} has exited.`,
     contact_saved: "Contact details saved.",
+    // The save also did the new hire's own contact-details task (006 Story 10 check 15).
+    contact_task_done: "Contact details saved. That onboarding task is done too.",
+    contact_all_done: "Contact details saved. All your onboarding tasks are done, so your status is now Active.",
+    // A save with nothing changed still says what happened (006 Story 2 check 1; QA T081).
+    contact_unchanged: "Nothing changed, so there was nothing to save.",
   };
   return texts[notice];
 }
 
 /** The fields shared by the add, edit and contact forms. */
 export const FIELD_TEXT = {
+  /** The form's short groups (check 39). */
+  groupPerson: "Person",
+  groupRole: "Role and team",
+  groupStart: "Start",
+  groupContact: "Contact",
   fullName: "Full name",
   workEmail: "Work email",
   jobTitle: "Job title",
   department: "Department",
-  chooseDepartment: "Choose a department",
+  chooseDepartment: VOCAB.choose("a department"),
   manager: "Manager",
-  chooseManager: "Choose a manager",
+  chooseManager: VOCAB.choose("a manager"),
   noManagerOption: "No manager",
   managerOption: (fullName: string, jobTitle: string) => `${fullName}, ${jobTitle}`,
-  managerHelp:
-    "Only managers and HR admins are listed. To choose someone else, change their role first.",
+  promotionNote: (fullName: string) => `${fullName} will also become a Manager.`,
   role: "Role",
-  chooseRole: "Choose a role",
+  chooseRole: VOCAB.choose("a role"),
   /** In the order the Role list shows them. */
   roleOptions: [
     { value: "employee", label: ROLE_LABELS.employee },
@@ -149,18 +185,26 @@ export const FIELD_TEXT = {
   joinDate: "Join date",
   phone: "Phone (optional)",
   emergencyContact: "Emergency contact (optional)",
-  emergencyContactHelp: "The name and phone number of someone to call in an emergency.",
-};
-
-export const FORM_TEXT = {
-  checkFields: "Check the fields below and try again.",
+  emergencyContactHelp: "Name and phone number",
+  /** The optional fields' names in the line of problems under the buttons. */
+  phoneName: "Phone",
+  emergencyContactName: "Emergency contact",
 };
 
 /** Add employee: /people/new */
 export const ADD_TEXT = {
   title: "Add employee",
-  intro: "New employees start as Onboarding.",
+  
   submit: "Add employee",
+  // A join date more than 30 days ago (006 Story 10 check 8; OB-1 red line of 5 Dec 2026).
+  startAs: {
+    label: "New hire, or already working here?",
+    help: "Join date is over 30 days ago",
+    newHire: "New hire",
+    newHireHelp: "Gets a checklist",
+    working: "Already working here",
+    workingHelp: "No checklist",
+  },
 };
 
 /** Edit employee: /people/[id]/edit */
@@ -170,16 +214,45 @@ export const EDIT_TEXT = {
 
 /** Confirm exit: /people/[id]/exit */
 export const EXIT_TEXT = {
-  title: (fullName: string) => `Exit ${fullName}?`,
-  explanation: (first: string) =>
-    `${first} will no longer be able to sign in. Their record stays, and you can find it with the Exited filter. You can't undo this.`,
+  title: (fullName: string) => `Record exit for ${fullName}`,
+  /** Beside the Exit button. What stays is said once, in the "What happens" card above (check 39). */
+  explanation: (first: string) => `You can't undo ${first}'s exit.`,
+  // What the app does today, from people-decisions.ts (decideExit), leave.ts (the approval list leaves
+  // out Exited people), leave-decisions.ts (requester_exited) and onboarding.ts (hire_exited).
+  happensHeading: () => `What happens`,
+  happens: (first: string) => [
+    `${first} becomes Exited, with the last working day you choose as the exit date.`,
+    `${first} can no longer sign in.`,
+    `Waiting leave requests leave the approval lists.`,
+    `Approved leave stays on the record.`,
+    `The exit goes in the Activity log.`,
+  ],
   submit: "Exit employee",
+  // Why and when (006 Story 11 check 36; ER-1 red line of 5 Dec 2026).
+  reasonLabel: "Why are they leaving?",
+  lastDayLabel: "Last working day",
+  lastDayHelp: "Today or an earlier day",
+  noteLabel: "Note (optional; only HR sees it)",
+  noteName: "Note",
+  // Direct reports move first (006 Story 10 check 7; ER-4 red line of 5 Dec 2026).
+  reportsIntro: (first: string, count: number) =>
+    `${count === 1 ? "1 person reports" : `${count} people report`} to ${first}. Move them first.`,
+  reportsHeading: (first: string) => `Who reports to ${first}`,
+  reportsColumns: { name: "Name", jobTitle: "Job title" },
+  moveLabel: "New manager",
+  moveHelp: "Everyone listed moves to this person",
+  moveSubmit: (count: number) => (count === 1 ? "Move 1 person" : `Move all ${count} people`),
+  moved: (first: string) => `${first}'s team has a new manager. You can now exit ${first}.`,
 };
 
-/** Edit my contact details: /people/[id]/contact */
-export const CONTACT_TEXT = {
-  title: "Edit my contact details",
-  back: "Back to my profile",
+/** My profile: /my-profile (006 Story 10 check 17; ER-3). The menu's My profile link opens it. */
+export const MY_PROFILE_TEXT = {
+  detailsHeading: "Details",
+  title: "My profile",
+  notFound: "We can't find that person.",
+  name: "Name",
+  editContact: "Edit contact details",
+  save: "Save contact details",
 };
 
 function hasReports({ first = "", count = 0 }: MessageNames): string {
@@ -200,11 +273,11 @@ const MESSAGES: Record<MessageKey, (names: MessageNames) => string> = {
   job_title_required: () => "Enter a job title",
   job_title_too_long: () => "Job title must be 120 characters or fewer",
   department_required: () => "Choose a department",
-  manager_required: () => 'Choose a manager, or choose "No manager"',
+  manager_required: () => 'Choose a manager, or "No manager"',
   manager_self: () => "A person can't be their own manager",
   manager_loop: ({ first = "", last = "" }) =>
     `This would create a reporting loop: ${first} already reports up to ${last}`,
-  manager_not_allowed: () => "Choose someone who is a manager or an HR admin and has not exited",
+  manager_not_allowed: () => "Choose someone who has not exited",
   role_required: () => "Choose a role",
   role_has_reports: hasReports,
   join_date_required: () => "Enter a join date",
@@ -216,6 +289,21 @@ const MESSAGES: Record<MessageKey, (names: MessageNames) => string> = {
   exited_read_only: ({ first = "" }) => `${first} has exited. Their record can't be changed.`,
   not_found: () => "We can't find this person.",
   no_access: () => "You don't have access to this",
+  // Move all reports before an exit (006 Story 10 check 7): `first` is the person leaving, or for
+  // `move_to_report` the person chosen, with `last` the person leaving.
+  move_manager_required: () => "Choose the new manager",
+  move_same_manager: ({ first = "" }) => `Choose someone other than ${firstName(first)}`,
+  move_to_report: ({ first = "", last = "" }) =>
+    `${first} reports to ${firstName(last)} now. Choose someone outside ${firstName(last)}'s team, or give ${firstName(first)} a new manager first.`,
+  move_no_reports: ({ first = "" }) => `Nobody reports to ${firstName(first)} now.`,
+  start_as_required: () => "Choose new hire or already working here",
+  // The exit form (006 Story 11 check 36).
+  exit_reason_required: () => "Choose why they are leaving",
+  exit_note_required: () => "Add a note to say why",
+  exit_note_too_long: () => "Note must be 500 characters or fewer",
+  last_day_invalid: () => "Enter a real date",
+  last_day_future: () => "Choose today or an earlier day",
+  last_day_before_join: () => "Choose a day on or after their join date",
 };
 
 export const MESSAGE_KEYS = Object.keys(MESSAGES) as MessageKey[];
@@ -223,3 +311,28 @@ export const MESSAGE_KEYS = Object.keys(MESSAGES) as MessageKey[];
 export function messageText(key: MessageKey, names: MessageNames = {}): string {
   return MESSAGES[key](names);
 }
+
+// My team (006 Story 8): a manager's direct reports and who is working today.
+export const MY_TEAM_TEXT = {
+  caption: "Team today",
+  columns: { name: "Name", jobTitle: "Job title", today: "Status", nextLeave: "Next leave" },
+  offNow: "Off now",
+  /** Marks a next leave that still waits for a decision (Story 11 check 4). */
+  waiting: "waiting",
+  halfDay: "half day",
+  sectionTitle: "Team",
+  /** No approved leave ahead (006 Story 10 check 1). */
+  noNextLeave: "None planned",
+  empty: "No one reports to you yet",
+};
+
+/** The People view switch and the org chart (006 Story 11 check 39). */
+export const ORG_TEXT = {
+  switchLabel: "People view",
+  list: "List",
+  orgChart: "Org chart",
+  help: "Everyone who has not left, under their manager.",
+  treeLabel: "Organisation chart",
+  inTeam: (count: number) => `${count} in team`,
+  empty: "No one to show yet.",
+};

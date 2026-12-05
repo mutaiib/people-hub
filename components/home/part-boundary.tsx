@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { HOME_TEXT } from "@/components/home/text";
-import { COMMON_TEXT } from "@/components/people/text";
+import { UI_TEXT } from "@/components/ui/text";
 
 type Props = { children: ReactNode; onRetry: () => void };
 
@@ -30,7 +30,7 @@ class Boundary extends Component<Props, { failed: boolean }> {
         <EmptyState
           title={HOME_TEXT.partError}
           headingLevel={3}
-          actions={<Button label={COMMON_TEXT.tryAgain} onClick={this.retry} />}
+          actions={<Button label={UI_TEXT.tryAgain} onClick={this.retry} />}
         />
       </div>
     );

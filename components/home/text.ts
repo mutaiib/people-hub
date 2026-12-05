@@ -1,71 +1,65 @@
 // Screen text for Home, word for word from specs/004-onboarding/contracts/routes.md, "Home".
-// Texts that phases 2 and 3 or Onboarding already hold are imported from there:
-// APPROVALS_TEXT, APPROVALS_NOTICES.approved, BALANCE_TEXT and waitingCount from
-// components/leave/text.ts; peopleCount and COMMON_TEXT.tryAgain from components/people/text.ts.
-
-import { APPROVALS_TEXT, MY_LEAVE_TEXT, formatDate } from "@/components/leave/text";
-import { CHECKLIST_TEXT, ONBOARDING_TEXT } from "@/components/onboarding/text";
-
-export function seeAllApprovals(n: number): string {
-  return `See all ${n} in Approvals`;
-}
-
-export function onboardingCount(n: number): string {
-  return n === 1 ? "1 person is onboarding" : `${n} people are onboarding`;
-}
-
-/** Both dates are YYYY-MM-DD. */
-export function weekLine(start: string, end: string): string {
-  return `${formatDate(start)} to ${formatDate(end)}`;
-}
 
 export const HOME_TEXT = {
   headings: {
     approvals: "Waiting for your approval",
+    welcome: "Welcome",
     myTasks: "My tasks",
-    balances: "My leave balances",
-    requests: "My leave requests",
-    offWeek: "Off this week",
-    headcount: "Headcount by department",
-    onboarding: "Onboarding in progress",
+    myLeave: "My leave",
+    daysLeft: "Days left",
+    leaveMonth: "Your leave this month",
+    whosOff: "Who's off",
+    onboarding: "Onboarding",
+    yourRequests: "Your requests",
+    holidays: "Coming holidays",
   },
+  notEnoughDays: "Not enough days",
+  waitWithManagers: (n: number) => `None for you. ${n} ${n === 1 ? "waits" : "wait"} with managers.`,
+  openMyLeave: "Open My leave",
+  openOnboarding: "Open Onboarding",
   partError: "Something went wrong",
-};
-
-export const HOME_APPROVALS_TEXT = {
-  openApprovals: "Open Approvals",
 };
 
 export const MY_TASKS_TEXT = {
   columns: { task: "Task", for: "For", due: "Due" },
   you: "You",
-  overdueBadge: CHECKLIST_TEXT.overdueBadge,
   caption: "My tasks",
-  empty: "You have no tasks.",
+  emptySpan: { week: "Nothing due this week", next: "Nothing due next week" },
+  /** An empty week whose other week has tasks says where they are (owner, 5 Dec). */
+  elsewhere: { week: (n: number) => `${n} due next week`, next: (n: number) => `${n} due this week` },
+  spans: { week: "This week", next: "Next week" },
+  /** The main button of a new hire's Home: says what it opens; the task's name sits in the welcome card. */
+  openTask: "Open next task",
 };
 
-export const HOME_LEAVE_TEXT = {
-  forYear: (year: number) => `For ${year}`,
-  caption: "My leave requests",
-  noRequests: MY_LEAVE_TEXT.noRequests,
-  seeAll: "See all my leave",
+/** Home's "My leave" card (Story 11 check 32). */
+export const MY_LEAVE_PART_TEXT = {
+  noLimit: "Your leave types have no yearly limit.",
+  calendarLabel: "Your leave this month",
 };
 
-export const OFF_WEEK_TEXT = {
-  columns: { employee: APPROVALS_TEXT.columns.employee, dates: APPROVALS_TEXT.columns.dates },
-  caption: "Off this week",
-  emptyManager: "Nobody on your team is off this week.",
-  emptyHr: "Nobody is off this week.",
+/** Home's "Who's off" card: today only (006 Story 11 check 38). */
+export const WHOS_OFF_TEXT = {
+  /** Read aloud for the "+ N" link: the names it stands for. */
+  moreNames: (names: string[]) => `Also off: ${names.join(", ")}. Open the team calendar.`,
+  noOne: "No one off for the next two weeks",
+  halfDay: "(half day)",
+  openLabel: "Open the leave calendar",
 };
 
-export const HEADCOUNT_TEXT = {
-  note: "Onboarding and Active employees. Exited employees are not counted.",
-  caption: "Headcount by department",
-  columns: { department: "Department", people: "People" },
-  empty: "There are no departments yet.",
+/** A new hire's welcome on Home (006 Story 11 check 10). */
+export const WELCOME_TEXT = {
+  heading: (firstName: string) => `Welcome, ${firstName}`,
+  progress: (done: number, total: number) => `Your first weeks: ${done} of ${total} done`,
+  next: (title: string) => `Next: ${title}`,
+  barLabel: "Your checklist",
 };
 
-export const HOME_ONBOARDING_TEXT = {
-  open: "Open Onboarding",
-  empty: ONBOARDING_TEXT.emptyHr,
+/** Home's "Your requests" and "Coming holidays" cards for people without Who's off (006 Story 11 check 39). */
+export const EMPLOYEE_HOME_TEXT = {
+  noRequests: "No leave booked yet",
+  apply: "Apply for leave",
+  openRequests: "Open My leave",
+  openHolidays: "Open the leave calendar",
+  noHolidays: "No coming holidays",
 };

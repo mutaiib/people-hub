@@ -1,20 +1,31 @@
 import type { Metadata } from "next";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Heading } from "@astryxdesign/core/Heading";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
-import { VStack } from "@astryxdesign/core/VStack";
+import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/HStack";
+import { formatDateLine, greeting } from "@/components/ui/format";
 import { ApprovalsPart } from "@/app/(app)/_home/approvals-part";
-import { BalancesPart } from "@/app/(app)/_home/balances-part";
-import { HeadcountPart } from "@/app/(app)/_home/headcount-part";
+import { approvalNotice } from "@/app/(app)/approvals/approval-notice";
+import { MyLeavePart } from "@/app/(app)/_home/my-leave-part";
+import { WelcomePart } from "@/app/(app)/_home/welcome-part";
+import { loadMyChecklistProgress } from "@/app/(app)/_home/reads";
 import { MyTasksPart } from "@/app/(app)/_home/my-tasks-part";
-import { OffWeekPart } from "@/app/(app)/_home/off-week-part";
 import { OnboardingPart } from "@/app/(app)/_home/onboarding-part";
-import { RequestsPart } from "@/app/(app)/_home/requests-part";
+import { taskHref } from "@/components/onboarding/text";
 import { Part } from "@/components/home/part";
-import { HOME_TEXT, OFF_WEEK_TEXT } from "@/components/home/text";
-import { APPROVALS_NOTICES } from "@/components/leave/text";
+import { HOME_TEXT, MY_TASKS_TEXT } from "@/components/home/text";
+import { MyRequestsPart } from "@/app/(app)/_home/my-requests-part";
+import { HolidaysPart } from "@/app/(app)/_home/holidays-part";
+import { WhosOffPart } from "@/app/(app)/_home/whos-off-part";
+import { DIRECTORY_TEXT, firstName } from "@/components/people/text";
+import { MY_LEAVE_NOTICES, MY_LEAVE_TEXT } from "@/components/leave/text";
 import { NoAccess } from "@/components/no-access";
+import { Notice } from "@/components/ui/notice";
+import { Page } from "@/components/ui/page";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
+import { listMyTasks } from "@/lib/data/onboarding";
+import { getProfile } from "@/lib/data/people";
+import { HandNote } from "@/components/home/hand-note";
+import { getConfig } from "@/lib/config";
+import { todayInZone } from "@/lib/domain/dates";
 import { SECTIONS } from "@/lib/domain/sections";
 
 // Home: / (contracts/routes.md, "Home"). Each part has its own guard call and gets only that
@@ -30,69 +41,164 @@ export default async function HomePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const gate = await authorize("section.view", { kind: "section", section: "home" });
+  const gate = await authorize("section.view", {
+    kind: "section",
+    section: "home",
+  });
   if (!gate.ok) return <NoAccess />;
   const user = gate.user;
 
-  const approvals = await authorize("leave.list_pending", { kind: "none" });
-  const tasks = await authorize("onboarding.list_my_tasks", { kind: "none" });
-  const target = await employeeTarget(user.id);
-  const leave = target ? await authorize("leave.view", target) : null;
-  const offWeek = await authorize("leave.list_off_week", { kind: "none" });
-  const company = await authorize("home.view_company", { kind: "none" });
-  const onboarding = company.ok ? await authorize("onboarding.list", { kind: "none" }) : null;
+  // Every check below is independent, so they run together rather than one after another.
+  const [approvals, tasks, target, offWeek, company, addGate] =
+    await Promise.all([
+      authorize("leave.list_pending", { kind: "none" }),
+      authorize("onboarding.list_my_tasks", { kind: "none" }),
+      employeeTarget(user.id),
+      authorize("leave.list_off_week", { kind: "none" }),
+      authorize("home.view_company", { kind: "none" }),
+            authorize("employee.create", { kind: "none" }),
+    ]);
+  const [leave, applyGate, onboarding, selfView] = await Promise.all([
+    target ? authorize("leave.view", target) : null,
+    target ? authorize("leave.apply", target) : null,
+    company.ok ? authorize("onboarding.list", { kind: "none" }) : null,
+    target ? authorize("employee.view", target) : null,
+  ]);
 
-  const notice = (await searchParams).notice === "approved" ? APPROVALS_NOTICES.approved : undefined;
+  const searchQuery = await searchParams;
+  // Today in the company's time zone, worked out once and handed to every part.
+  const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
+
+  // A new hire's welcome (their own checklist progress, check 10), my tasks and the notice are
+  // independent reads, so they run together.
+  const isNewHire = user.status === "onboarding";
+  const [progress, myTasks, approval] = await Promise.all([
+    isNewHire && target
+      ? authorize("onboarding.view", target).then((own) => (own.ok ? loadMyChecklistProgress(own.grant, today) : null))
+      : null,
+    tasks.ok ? listMyTasks(tasks.grant, today) : null,
+    approvalNotice(searchQuery, "home"),
+  ]);
+
+  // The one main action. HR adds an employee; an approver approves on each row; a new hire opens
+  // the first task; everyone else applies for leave. Each button only shows: its page asks the guard.
+  const firstTask = myTasks?.[0];
+  const firstHref = firstTask ? (firstTask.own && taskHref(firstTask)) || `/onboarding/${firstTask.employeeId}` : undefined;
+  // A new hire's Welcome names the next task with its button, so My tasks leaves that task out (check 38).
+  const welcomeTask = progress?.nextTitle && firstTask?.title === progress.nextTitle ? firstTask : undefined;
+  const listedTasks = welcomeTask ? (myTasks ?? []).filter((task) => task.taskId !== welcomeTask.taskId) : (myTasks ?? []);
+  let action: React.ReactNode = null;
+  if (addGate.ok) {
+    action = (
+      <HStack gap={2} wrap="wrap">
+        {applyGate?.ok ? (
+          <Button label={MY_LEAVE_TEXT.applyButton} href="/my-leave/apply" />
+        ) : null}
+        <Button
+          label={DIRECTORY_TEXT.addButton}
+          href="/people/new"
+          variant="primary"
+        />
+      </HStack>
+    );
+  } else if (!approvals.ok && firstTask && !welcomeTask) {
+    action = (
+      <Button
+        label={MY_TASKS_TEXT.openTask}
+        href={(firstTask.own && taskHref(firstTask)) || `/onboarding/${firstTask.employeeId}`}
+        variant="primary"
+      />
+    );
+  } else if (applyGate?.ok) {
+    action = (
+      <Button
+        label={MY_LEAVE_TEXT.applyButton}
+        href="/my-leave/apply"
+        variant={approvals.ok ? "secondary" : "primary"}
+      />
+    );
+  }
+
+  // Approved (with its dates and Undo), or an undo's answer (006 Story 10 check 1).
+  const leaveNotice =
+    searchQuery.notice === "cancelled"
+      ? MY_LEAVE_NOTICES.cancelled
+      : searchQuery.notice === "ended"
+        ? MY_LEAVE_NOTICES.ended
+        : undefined;
+  const notice = approval ?? <Notice text={leaveNotice} tone="success" />;
+  // The handwritten note beside the greeting: the person's job title and team (owner, 5 Dec).
+  const self = selfView?.ok ? await getProfile(selfView.grant) : null;
+  const note = self ? `${self.jobTitle} · ${self.departmentName}` : null;
+
   const { headings } = HOME_TEXT;
 
+  // Managers and HR have Who's off beside it, so My leave is one card in the right column. Everyone
+  // else gets two cards, the days left on the left and the month on the right, so no column is empty.
+  const leaveCard = (part: "both" | "days" | "calendar", order: string) =>
+    leave?.ok ? (
+      <Part heading={part === "days" ? headings.daysLeft : part === "calendar" ? headings.leaveMonth : headings.myLeave} isSelfFramed className={`${order} lg:order-none`}>
+        <MyLeavePart grant={leave.grant} today={today} params={searchQuery} part={part} isRoomy />
+      </Part>
+    ) : null;
+
   return (
-    <VStack gap={6} padding={6}>
-      {/* Always on the page, so a screen reader hears a notice that arrives without a new page. */}
-      <VisuallyHidden as="div" role="status">
-        {notice}
-      </VisuallyHidden>
-      <VStack gap={3}>
-        {notice ? <Banner status="success" title={notice} /> : null}
-        <Heading level={1}>{section.label}</Heading>
-      </VStack>
-      {approvals.ok ? (
-        <Part heading={headings.approvals}>
-          <ApprovalsPart grant={approvals.grant} />
-        </Part>
-      ) : null}
-      {tasks.ok ? (
-        <Part heading={headings.myTasks}>
-          <MyTasksPart grant={tasks.grant} />
-        </Part>
-      ) : null}
-      {leave?.ok ? (
-        <>
-          <Part heading={headings.balances}>
-            <BalancesPart grant={leave.grant} />
-          </Part>
-          <Part heading={headings.requests}>
-            <RequestsPart grant={leave.grant} />
-          </Part>
-        </>
-      ) : null}
-      {offWeek.ok ? (
-        <Part heading={headings.offWeek}>
-          <OffWeekPart
-            grant={offWeek.grant}
-            emptyText={user.role === "hr_admin" ? OFF_WEEK_TEXT.emptyHr : OFF_WEEK_TEXT.emptyManager}
-          />
-        </Part>
-      ) : null}
-      {company.ok ? (
-        <Part heading={headings.headcount}>
-          <HeadcountPart grant={company.grant} />
-        </Part>
-      ) : null}
-      {onboarding?.ok ? (
-        <Part heading={headings.onboarding}>
-          <OnboardingPart grant={onboarding.grant} />
-        </Part>
-      ) : null}
-    </VStack>
+    <Page
+      title={`${greeting(new Date(), getConfig().COMPANY_TIME_ZONE)}, ${user.fullName.split(" ")[0]}`}
+      eyebrow={formatDateLine(today)}
+      titleAside={note ? <HandNote text={note} /> : undefined}
+      notice={notice}
+      action={action}
+    >
+      {/*
+        Two columns from desktop width. On a phone the columns dissolve (\`contents\`) and each card's
+        order puts what needs me first: approvals and tasks, then My leave, then Who's off, then the
+        rest (Story 11 check 32). Empty cards stay off Home.
+      */}
+      <div className="flex flex-col gap-4 md:gap-6 lg:grid lg:grid-cols-[2fr_1fr] lg:items-start">
+        <div className="contents lg:flex lg:flex-col lg:gap-6">
+          {approvals.ok ? (
+            <Part heading={headings.approvals} isSelfFramed mayHide className="order-1 lg:order-none">
+              <ApprovalsPart grant={approvals.grant} />
+            </Part>
+          ) : null}
+          {progress ? (
+            <Part heading={headings.welcome} isSelfFramed className="order-2 lg:order-none">
+              <WelcomePart firstName={firstName(user.fullName)} progress={progress} nextHref={welcomeTask ? firstHref : undefined} />
+            </Part>
+          ) : null}
+          {/* Who's off comes before My tasks (owner, 5 Dec); My leave sits on the right for those who see both. */}
+          {offWeek.ok ? (
+            <Part heading={headings.whosOff} isSelfFramed mayHide id="whos-off" className="order-3 lg:order-none">
+              <WhosOffPart grant={offWeek.grant} today={today} />
+            </Part>
+          ) : null}
+          {tasks.ok ? (
+            <Part heading={headings.myTasks} isSelfFramed className="order-3 lg:order-none">
+              <MyTasksPart tasks={listedTasks} selected={typeof searchQuery.tasks === "string" ? searchQuery.tasks : undefined} />
+            </Part>
+          ) : null}
+          {offWeek.ok ? null : leaveCard("days", "order-4")}
+          {offWeek.ok || !leave?.ok ? null : (
+            <Part heading={headings.yourRequests} isSelfFramed className="order-5 lg:order-none">
+              <MyRequestsPart grant={leave.grant} today={today} canApply={applyGate?.ok === true} />
+            </Part>
+          )}
+        </div>
+        <div className="contents lg:flex lg:flex-col lg:gap-6">
+          {onboarding?.ok ? (
+            <Part heading={headings.onboarding} isSelfFramed className="order-7 lg:order-none">
+              <OnboardingPart grant={onboarding.grant} today={today} />
+            </Part>
+          ) : null}
+          {offWeek.ok ? leaveCard("both", "order-4") : leaveCard("calendar", "order-6")}
+          {offWeek.ok || !applyGate?.ok ? null : (
+            <Part heading={headings.holidays} isSelfFramed className="order-7 lg:order-none">
+              <HolidaysPart grant={applyGate.grant} today={today} />
+            </Part>
+          )}
+        </div>
+      </div>
+    </Page>
   );
 }

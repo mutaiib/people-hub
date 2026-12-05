@@ -221,15 +221,41 @@ surprised later:
 
 ## Open Points for the Owner
 
-1. **Release gate and Render. Resolved by constitution 1.0.1 (2026-12-04), which adopts the order
-   below.** The constitution said a release merges into `main` once the exit
-   checks pass on the live URL. But Render deploys only `main`, so the live URL cannot show a
-   release before it merges. Proposed order: test a production build of `release/0.1.0` against the
-   database; merge into `main`; run the quickstart checks on the live URL; tag `v0.1.0` only
-   when they pass.
+All four are settled.
+
+1. **Release gate and Render.** Render deploys only `main`, so the live URL can't show a release
+   before it merges. The constitution's Gates section now sets the order: test the release
+   branch's production build, merge into `main`, run the checks on the live URL, then tag.
 2. **Cold starts.** Render's free plan sleeps after 15 idle minutes. The 2-second target is for a
-   warm app. For the client demo, open the site a minute early or use a paid plan.
-3. **Holiday dates.** The moveable Indian holidays for 2026 and 2027 must come from an official
-   list during the build. The plan does not guess them.
-4. **For the phase 2 spec.** Does giving someone a direct report make them a Manager? Today the
-   role decides, not the tree (`contracts/permissions.md`, Notes).
+   warm app. Before a demo, open the site a minute early or use a paid plan.
+3. **Holiday dates.** The seed uses the official list (see Decisions).
+4. **Does a direct report make someone a Manager?** The role decides, not the tree. Since 006
+   (Story 10, check 9), choosing an Employee as someone's manager makes them a Manager.
+
+## Decisions
+
+Decisions made during the build that the code still relies on. Each is checked against the code.
+
+- **Database client** (2026-12-04): the app uses Supabase's transaction pooler with prepared
+  statements off, at most 5 connections, a 5-second connect limit, a 10-second query limit and
+  one query at a time per connection (`lib/data/db.ts`; research 0 and 10). Change these only
+  with a new stress test.
+- **Encrypted, checked connections** (2026-12-04): every connection checks Supabase's root
+  certificate (`supabase/prod-ca-2021.crt`) and signs in only with SCRAM-SHA-256
+  (`lib/data/connection-security.ts`). Supabase's "Enforce SSL" setting is on.
+- **Client made on first use** (2026-12-04): importing `lib/data/db.ts` reads no settings, so a
+  build needs no secrets.
+- **One database** (owner, 2026-12-04): one Supabase project serves the laptop and the live site.
+  So `db:migrate`, `db:seed` and `db:check` act on live data.
+- **Migrations and the live site** (2026-12-04): a migration must work with the code already
+  live, or it is applied as part of the release.
+- **Lockdown** (2026-12-04): row level security is on for all nine tables. `anon`,
+  `authenticated` and `service_role` have no rights on any table, sequence or function in
+  `public`, now or later. `PUBLIC` can't run functions either (added by 003). `db:check` proves it.
+- **Banned fields** (2026-12-04): the seed's own check refuses any field named like salary,
+  Aadhaar, PAN or passport (`lib/seed/validate.ts`; FR-020).
+- **HR Admins and their own record** (2026-12-04): an HR Admin may edit and exit their own
+  record, and complete an HR or IT task on their own checklist, as PRD §5 allows. They still
+  can't approve their own leave.
+- **Holidays** (2026-12-04): the gazetted holidays for central-government offices in Delhi, from
+  the Department of Personnel and Training, for 2026 and 2027 (`lib/seed/holidays.ts`).

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- PeopleHub's fallback icon: the navy haze with one light corner (check 39). In the app, the tab
+       shows today's date on the same square (components/shell/date-favicon.tsx). -->
+  <defs>
+    <linearGradient id="h" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3B58B8"/>
+      <stop offset=".45" stop-color="#1D3585"/>
+      <stop offset="1" stop-color="#0C1A48"/>
+    </linearGradient>
+    <radialGradient id="b" cx="18%" cy="12%" r="55%">
+      <stop offset="0" stop-color="#9FB2F0" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#9FB2F0" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#h)"/>
+  <rect width="64" height="64" rx="14" fill="url(#b)"/>
+</svg>

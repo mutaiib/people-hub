@@ -2,17 +2,16 @@
 
 import { useActionState, useState } from "react";
 import type { SettingsFormState } from "@/app/(app)/leave-settings/actions";
-import { Button } from "@astryxdesign/core/Button";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Link } from "@astryxdesign/core/Link";
 import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
-import { LeaveErrorSummary, useAttempt } from "@/components/leave/apply-form";
-import { TYPE_FORM_TEXT, messageText } from "@/components/leave/text";
+import { useSettingsErrors } from "@/components/leave/settings-errors";
+import { PENDING_TEXT } from "@/components/leave/text";
+import { FormActions, useAnswerCount } from "@/components/ui/form";
+import { TYPE_FORM_TEXT } from "@/components/leave/settings-text";
 import type { SettingsField } from "@/lib/domain/leave-settings";
 
 type Props = {
@@ -24,42 +23,34 @@ type Props = {
 
 /** The add and edit leave type form. The server checks every value. */
 export function LeaveTypeForm({ mode, action, initial = {}, cancelHref }: Props) {
-  const [state, formAction, isPending] = useActionState(action, { values: initial, fieldErrors: {} });
-  const attempt = useAttempt(state);
+  const [state, formAction] = useActionState(action, { values: initial, fieldErrors: {} });
+  const attempt = useAnswerCount(state);
+  const { onSubmit, status, problems, answer } = useSettingsErrors(state, { name: "type_name_required", isPaid: "paid_required" }, { name: TYPE_FORM_TEXT.name, daysPerYear: TYPE_FORM_TEXT.daysPerYearName, isPaid: TYPE_FORM_TEXT.paidLegend });
 
   return (
-    <form action={formAction} noValidate>
+    <form action={formAction} onSubmit={onSubmit} noValidate>
       <VStack gap={4} maxWidth={560}>
-        <LeaveErrorSummary state={state} />
-        <Fields key={attempt} mode={mode} state={state} />
+        <Fields key={attempt} mode={mode} state={state} status={status} />
         {mode === "edit" ? <Text as="p">{TYPE_FORM_TEXT.editNote}</Text> : null}
-        <HStack gap={3} vAlign="center" wrap="wrap">
-          <Button
-            label={mode === "add" ? TYPE_FORM_TEXT.addSubmit : TYPE_FORM_TEXT.editSubmit}
-            type="submit"
-            variant="primary"
-            isLoading={isPending}
-          />
-          <Link href={cancelHref} isStandalone hasUnderline>
-            {TYPE_FORM_TEXT.cancel}
-          </Link>
-        </HStack>
+        <FormActions
+          submitLabel={mode === "add" ? TYPE_FORM_TEXT.addSubmit : TYPE_FORM_TEXT.editSubmit}
+          pendingLabel={PENDING_TEXT.save}
+          cancelLabel={TYPE_FORM_TEXT.cancel}
+          problems={problems}
+          answer={answer}
+          cancelHref={cancelHref}
+        />
       </VStack>
     </form>
   );
 }
 
-function Fields({ mode, state }: { mode: Props["mode"]; state: SettingsFormState }) {
+function Fields({ mode, state, status }: { mode: Props["mode"]; state: SettingsFormState; status: (field: SettingsField) => { type: "error"; message: string } | undefined }) {
   const [values, setValues] = useState(state.values);
 
   const value = (field: SettingsField | "isActive") => values[field] ?? "";
   const set = (field: SettingsField | "isActive") => (next: string) =>
     setValues((current) => ({ ...current, [field]: next }));
-  const status = (field: SettingsField) => {
-    const key = state.fieldErrors[field];
-    return key ? { type: "error" as const, message: messageText(key, state.details) } : undefined;
-  };
-
   return (
     <VStack gap={4}>
       <FormLayout defaultOptionality="required">
