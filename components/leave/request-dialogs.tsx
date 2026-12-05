@@ -67,13 +67,21 @@ export function RejectDialog({ request, from }: { request: RequestFacts; from: D
 }
 
 /** "Approve with note": an optional note the person will see. */
-export function ApproveNoteDialog({ request, from }: { request: RequestFacts; from: DecisionFrom }) {
+export function ApproveNoteDialog({
+  request,
+  from,
+  isOpen,
+  onOpenChange,
+}: {
+  request: RequestFacts;
+  from: DecisionFrom;
+  /** Opened from the Approve button's menu. */
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+}) {
   const first = firstName(request.fullName);
   return (
-    <ActionDialog
-      title={APPROVE_NOTE_TEXT.title(first)}
-      trigger={{ label: APPROVE_NOTE_TEXT.link, variant: "ghost", size: "sm", accessibleName: APPROVE_NOTE_TEXT.linkLabel(request.fullName) }}
-    >
+    <ActionDialog title={APPROVE_NOTE_TEXT.title(first)} isOpen={isOpen} onOpenChange={onOpenChange}>
       <VStack gap={4}>
         <Summary request={request} withReason />
         <RejectForm action={approveWithNoteAction.bind(null, request.requestId)} first={first} from={from} approve />
@@ -99,6 +107,7 @@ export function CancelDialog({ request, from, forFirst }: { request: RequestFact
           submitLabel={CANCEL_TEXT.submit}
           from={from}
           pendingLabel={PENDING_TEXT.cancel}
+          cancelLabel={CANCEL_TEXT.keep}
         >
           <Text as="p">{forFirst ? CANCEL_TEXT.textFor(forFirst) : CANCEL_TEXT.text}</Text>
         </ConfirmForm>
@@ -120,6 +129,7 @@ export function EndDialog({ request, from, forFirst }: { request: RequestFacts; 
         <ConfirmForm
           action={endLeaveEarlyAction.bind(null, request.requestId)}
           submitLabel={END_TEXT.submit}
+          cancelLabel={END_TEXT.keep}
           from={from}
         >
           <Text as="p">

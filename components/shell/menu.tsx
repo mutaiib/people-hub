@@ -1,9 +1,10 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Icon } from "@astryxdesign/core/Icon";
 import { UserRound } from "lucide-react";
 import { SideNavItem, SideNavSection } from "@astryxdesign/core/SideNav";
+import { readFrom, rootCrumb, PEOPLE_CRUMB } from "@/components/ui/crumbs";
 import { navIcon } from "@/components/ui/nav-icons";
 import type { SectionId } from "@/lib/types";
 
@@ -13,10 +14,14 @@ export type MenuGroup = { title: string; items: Item[] };
 /** The menu links in the design's groups. It marks the page the person is on. */
 export function Menu({ groups }: { groups: MenuGroup[] }) {
   const pathname = usePathname();
-  const isOn = (href: string) =>
-    href === "/"
-      ? pathname === "/"
-      : pathname === href || pathname.startsWith(`${href}/`);
+  // A person's page opened from another menu page (?from=approvals) lights that page, not People
+  // (006 Story 11 check 34). Without `from`, People stays lit.
+  const from = readFrom(useSearchParams().get("from") ?? undefined);
+  const underPerson = pathname.startsWith("/people/") && from !== undefined && from !== "people";
+  const isOn = (href: string) => {
+    if (underPerson && pathname !== href) return href === rootCrumb(from, PEOPLE_CRUMB).href;
+    return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+  };
 
   return groups.map((group) => (
     <SideNavSection

@@ -97,4 +97,5 @@ export const REMOVE_HOLIDAY_TEXT = {
   text: (isoDate: string) =>
     `${formatDateWithWeekday(isoDate)} will count as a working day again. Leave requests across it will use one more day.`,
   submit: "Remove holiday",
+  cancel: "Keep holiday",
 };

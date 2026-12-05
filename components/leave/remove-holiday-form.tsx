@@ -24,6 +24,8 @@ export function RemoveHolidayForm({ action, holidayDate }: Props) {
         <FormActions
           submitLabel={REMOVE_HOLIDAY_TEXT.submit}
           pendingLabel={PENDING_TEXT.remove}
+          cancelLabel={REMOVE_HOLIDAY_TEXT.cancel}
+          closesDialog
           variant="destructive"
           problems={state.formError ? [messageText(state.formError)] : []}
           answer={state}

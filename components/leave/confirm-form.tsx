@@ -13,12 +13,14 @@ type Props = {
   from: string;
   /** The button label while the action runs. */
   pendingLabel?: string;
+  /** The Cancel button's words, for its context ("Keep request"). It closes the dialog. */
+  cancelLabel: string;
   /** What the person is told before they confirm. */
   children: React.ReactNode;
 };
 
 /** The "are you sure" step with one button. The server decides again whether the change may happen. */
-export function ConfirmForm({ action, submitLabel, from, pendingLabel = "Working…", children }: Props) {
+export function ConfirmForm({ action, submitLabel, from, pendingLabel = "Working…", cancelLabel, children }: Props) {
   const [state, formAction] = useActionState(action, {});
 
   // Pressing the button again would only repeat the refusal, so the message is all that is left. The
@@ -37,6 +39,8 @@ export function ConfirmForm({ action, submitLabel, from, pendingLabel = "Working
         <FormActions
           submitLabel={submitLabel}
           pendingLabel={pendingLabel}
+          cancelLabel={cancelLabel}
+          closesDialog
           variant="destructive"
         />
       </VStack>

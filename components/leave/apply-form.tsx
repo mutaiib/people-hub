@@ -234,9 +234,29 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
           marks={marks}
           status={status("endDate")}
         />
+        <div className="min-h-[3.5rem]">
+          <CheckboxInput
+            label={APPLY_TEXT.halfDay}
+            description={APPLY_TEXT.halfDayHelp}
+            htmlName={"halfDay" satisfies LeaveField}
+            value={halfDay}
+            onChange={(checked) => set("halfDay")(checked ? "on" : "")}
+            isDisabled={!sameDay}
+            status={status("halfDay")}
+          />
+        </div>
+        <TextArea
+          label={record?.reason ?? APPLY_TEXT.reason}
+          description={record?.reasonHelp}
+          isRequired={record !== undefined}
+          htmlName={"reason" satisfies LeaveField}
+          value={value("reason")}
+          onChange={set("reason")}
+          status={status("reason")}
+        />
       </FormLayout>
-      {/* The preview and the warnings share one region that keeps its height, so picking dates moves
-          nothing (006 Story 11 check 15). It is always on the page, so a screen reader hears them. */}
+      {/* The preview and the warnings sit just above the buttons, in one region that keeps its height, so
+          picking dates moves nothing (006 Story 11 check 15). It is always on the page, so a screen reader hears them. */}
       <div aria-live="polite" className="flex min-h-[3rem] flex-col gap-3">
       <div className="contents">
         {count === null ? null : (
@@ -269,28 +289,6 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
         ) : null}
       </div>
       </div>
-      <FormLayout>
-        <div className="min-h-[3.5rem]">
-          <CheckboxInput
-            label={APPLY_TEXT.halfDay}
-            description={APPLY_TEXT.halfDayHelp}
-            htmlName={"halfDay" satisfies LeaveField}
-            value={halfDay}
-            onChange={(checked) => set("halfDay")(checked ? "on" : "")}
-            isDisabled={!sameDay}
-            status={status("halfDay")}
-          />
-        </div>
-        <TextArea
-          label={record?.reason ?? APPLY_TEXT.reason}
-          description={record?.reasonHelp}
-          isRequired={record !== undefined}
-          htmlName={"reason" satisfies LeaveField}
-          value={value("reason")}
-          onChange={set("reason")}
-          status={status("reason")}
-        />
-      </FormLayout>
       <FormActions
         submitLabel={record?.submit ?? APPLY_TEXT.submit}
         pendingLabel={record ? PENDING_TEXT.record : PENDING_TEXT.send}

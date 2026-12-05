@@ -7,6 +7,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { AppIcon } from "@/components/ui/app-icon";
+import { useActionDialogClose } from "@/components/ui/action-dialog";
 import { UI_TEXT } from "@/components/ui/text";
 
 type ButtonVariant = "primary" | "secondary" | "destructive";
@@ -54,7 +55,7 @@ export function DecisionTarget({ children }: { children: React.ReactNode }) {
 export type Problem = string | { message: string; fieldId: string; label?: string };
 
 /** The Cancel button and where it goes. Left out in a dialog (it has its own close button) and on a page that already has its own way back, such as My profile. */
-type CancelProps = { cancelLabel: string; cancelHref: string } | { cancelLabel?: undefined; cancelHref?: undefined };
+type CancelProps = { cancelLabel: string; cancelHref: string; closesDialog?: undefined } | { cancelLabel: string; cancelHref?: undefined; /** Inside a dialog: Cancel closes it. */ closesDialog: true } | { cancelLabel?: undefined; cancelHref?: undefined; closesDialog?: undefined };
 
 type ActionsProps = CancelProps & {
   submitLabel: string;
@@ -114,6 +115,7 @@ export function FormActions({
   pendingLabel,
   cancelLabel,
   cancelHref,
+  closesDialog,
   variant = "primary",
   isDisabled = false,
   reason,
@@ -121,6 +123,7 @@ export function FormActions({
   answer,
 }: ActionsProps) {
   const id = useId();
+  const closeDialog = useActionDialogClose();
   const slot = useRef<HTMLDivElement>(null);
   const shown = isDisabled && reason ? reason : "";
   const { fields, others } = summarize(problems);
@@ -144,6 +147,7 @@ export function FormActions({
           <SubmitButton label={submitLabel} pendingLabel={pendingLabel} variant={variant} />
         )}
         {cancelHref ? <Button label={cancelLabel} href={cancelHref} variant="secondary" /> : null}
+        {closesDialog && closeDialog ? <Button type="button" label={cancelLabel ?? ""} variant="secondary" onClick={closeDialog} /> : null}
       </div>
       {/* Always drawn, so a line appearing moves nothing above it. A screen reader hears each answer. */}
       <div ref={slot} className="flex min-h-6 flex-col gap-1" aria-live="polite">

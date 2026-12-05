@@ -11,7 +11,7 @@ import { requestDays } from "@/components/leave/calendar-days";
 import { calendarMonth, calendarNav } from "@/components/ui/calendar-nav";
 import { LeaveCalendar } from "@/components/ui/leave-calendar";
 import { ViewSwitch, readView } from "@/components/ui/view-switch";
-import { ApproveNoteDialog, CancelDialog, EndDialog, RejectDialog, type RequestFacts } from "@/components/leave/request-dialogs";
+import { CancelDialog, EndDialog, RejectDialog, type RequestFacts } from "@/components/leave/request-dialogs";
 import { BalanceCards } from "@/components/leave/balance-cards";
 import { RequestGroups } from "@/components/leave/request-groups";
 import { isInProgress } from "@/components/leave/request-table";
@@ -117,10 +117,10 @@ export default async function PersonLeavePage({
         request.id,
         <ApproveButton
           action={approveFromPersonLeaveAction.bind(null, requestTarget.requestId)}
-          fullName={person.fullName}
+          request={facts}
+          noteFrom="person"
         >
           <RejectDialog request={facts} from="person" />
-          <ApproveNoteDialog request={facts} from="person" />
         </ApproveButton>,
       );
     } else if (inProgress) {
