@@ -354,6 +354,9 @@ earlier the same day.
       and focus; the assistant's next-step buttons have no arrow.
     - The browser tab shows today's date on the grainy navy haze, like a desk calendar; the plain
       haze is the fallback icon.
+    - An employee's Home is never thin: beside Days left and the month it shows Your requests (coming
+      and waiting, with status, or a prompt to apply when there are none) and Coming holidays (the
+      next three). Both read only what the person may already see.
     - Forms are calm and tidy: fields in short labelled groups with an even rhythm, widths that
       fit what goes in them (dates side by side), help under the label, one reserved line for an
       error, and the actions in one bar at the end (pinned to the bottom on a phone). Apply for

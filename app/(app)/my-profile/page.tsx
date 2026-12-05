@@ -15,6 +15,7 @@ import { Notice } from "@/components/ui/notice";
 import { Page } from "@/components/ui/page";
 import { PersonAvatar } from "@/components/ui/person";
 import { SectionCard } from "@/components/ui/section-card";
+import { PetLookSetting } from "@/components/shell/pet-look-setting";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { authorize, employeeTarget, requireUser } from "@/lib/auth/guard";
 import { getContact, getProfile } from "@/lib/data/people";
@@ -97,6 +98,8 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Se
           ) : null}
         </VStack>
       </SectionCard>
+      {/* Biscuit's look, Pup or Orb, kept on this device (check 39). */}
+      <PetLookSetting />
     </Page>
   );
 }
