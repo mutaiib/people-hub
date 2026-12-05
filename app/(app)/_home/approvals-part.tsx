@@ -1,10 +1,12 @@
+import { VStack } from "@astryxdesign/core/VStack";
 import { RequestDates } from "@/components/leave/request-dates";
 import { PersonCell } from "@/components/ui/person";
 import { approveFromHomeAction } from "@/app/(app)/actions";
 import { HOME_TEXT } from "@/components/home/text";
 import { SectionCard } from "@/components/ui/section-card";
 import { LeftAfter, TypeAndReason } from "@/components/leave/approvals-table";
-import { ApproveButton, NoteButton, RejectButton } from "@/components/leave/approve-button";
+import { ApproveButton } from "@/components/leave/approve-button";
+import { ApproveNoteDialog, RejectDialog } from "@/components/leave/request-dialogs";
 import { APPROVALS_TEXT, LABELS } from "@/components/leave/text";
 import { DataList } from "@/components/ui/data-list";
 import { formatDays } from "@/components/ui/format";
@@ -26,10 +28,10 @@ export async function ApprovalsPart({ grant, emphasis }: { grant: Grant; emphasi
   // HR sees the count in the figures above, so an empty card would only repeat it.
   if (isHr && waiting.length === 0) return null;
 
-  const seeAll = { label: HOME_TEXT.seeAll, href: isHr && waiting.length === 0 ? "/approvals?show=all" : "/approvals" };
+  const href = isHr && waiting.length === 0 ? "/approvals?show=all" : "/approvals";
 
   return (
-    <SectionCard title={HOME_TEXT.headings.approvals} count={waiting.length} seeAll={seeAll}>
+    <SectionCard title={HOME_TEXT.headings.approvals} count={waiting.length} href={href} linkLabel={APPROVALS_TEXT.openLabel}>
       {waiting.length === 0 ? (
         <EmptyList title={APPROVALS_TEXT.empty} />
       ) : (
@@ -39,7 +41,6 @@ export async function ApprovalsPart({ grant, emphasis }: { grant: Grant; emphasi
             { key: "employee", label: columns.employee, isMain: true },
             { key: "leaveType", label: columns.leaveType },
             { key: "dates", label: columns.dates },
-            { key: "leftAfter", label: columns.available },
           ]}
           rows={waiting.slice(0, SHOWN)}
           rowKey={(row) => row.requestId}
@@ -50,16 +51,20 @@ export async function ApprovalsPart({ grant, emphasis }: { grant: Grant; emphasi
                 return <PersonCell name={row.fullName} href={`/people/${row.employeeId}`} />;
               case "leaveType":
                 return <TypeAndReason typeName={row.typeName} reason={row.reason} />;
-              case "leftAfter":
-                return <LeftAfter {...row} />;
               default:
-                return <RequestDates {...row} note={formatDays(row.workingDays)} />;
+                // The days left after sit under the dates, so the columns stay roomy.
+                return (
+                  <VStack gap={2}>
+                    <RequestDates {...row} note={formatDays(row.workingDays)} />
+                    <LeftAfter {...row} />
+                  </VStack>
+                );
             }
           }}
           rowAction={(row) => (
             <ApproveButton action={approveFromHomeAction.bind(null, row.requestId)} fullName={row.fullName} emphasis={emphasis}>
-              <RejectButton requestId={row.requestId} fullName={row.fullName} />
-              <NoteButton requestId={row.requestId} fullName={row.fullName} />
+              <RejectDialog request={row} from="home" />
+              <ApproveNoteDialog request={row} from="home" />
             </ApproveButton>
           )}
         />

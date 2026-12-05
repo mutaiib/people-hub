@@ -1,10 +1,10 @@
 import { VStack } from "@astryxdesign/core/VStack";
 import { Text } from "@astryxdesign/core/Text";
-import { Button } from "@astryxdesign/core/Button";
-import { END_TEXT, LABELS, REQUEST_TABLE_TEXT } from "@/components/leave/text";
+import { CancelDialog, EndDialog } from "@/components/leave/request-dialogs";
+import { LABELS, REQUEST_TABLE_TEXT } from "@/components/leave/text";
 import { DataList } from "@/components/ui/data-list";
 import { DateText } from "@/components/ui/date-text";
-import { formatDays, formatRequestDates } from "@/components/ui/format";
+import { formatDays } from "@/components/ui/format";
 import { EmptyList } from "@/components/ui/states";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { companyToday } from "@/components/ui/today";
@@ -41,7 +41,7 @@ type Props = {
   rowAction?: (request: Row) => React.ReactNode;
   /** Draw the table in its own white card; off when it sits in a card already (Home). */
   inCard?: boolean;
-} & ({ showCancel: true; today: string } | { showCancel: false });
+} & ({ showCancel: true; today: string; from?: "home" | "my_leave" } | { showCancel: false });
 
 /** A person's leave requests, as a table, or as stacked blocks on a phone. It decides nothing about access: it shows what it is handed. */
 export function RequestTable(props: Props) {
@@ -98,21 +98,10 @@ export function RequestTable(props: Props) {
           ? (request) => (
               <div className="flex flex-wrap items-center gap-2 md:justify-end">
                 {props.showCancel && canStillCancel(request, props.today) ? (
-                  <Button
-                    label={REQUEST_TABLE_TEXT.cancelLink}
-                    href={`/my-leave/requests/${request.id}/cancel`}
-                    variant="secondary"
-                    size="sm"
-                  />
+                  <CancelDialog request={{ requestId: request.id, fullName: "", ...request }} from={props.from ?? "my_leave"} />
                 ) : null}
                 {props.showCancel && isInProgress(request, props.today) ? (
-                  <Button
-                    label={END_TEXT.link}
-                    aria-label={END_TEXT.linkLabel(request.typeName, formatRequestDates(request.startDate, request.endDate, request.halfDay))}
-                    href={`/my-leave/requests/${request.id}/end`}
-                    variant="secondary"
-                    size="sm"
-                  />
+                  <EndDialog request={{ requestId: request.id, fullName: "", ...request }} from={props.from ?? "my_leave"} />
                 ) : null}
                 {rowAction?.(request)}
               </div>
