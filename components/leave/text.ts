@@ -196,7 +196,7 @@ export const CANCEL_TEXT = {
  */
 export const END_TEXT = {
   keep: "Keep leave",
-  link: "End early",
+  link: "End leave early",
   linkLabel: (typeName: string, dates: string) => `End ${typeName}, ${dates}, early`,
   title: "End this leave early?",
   /** What happens, in one line. The server works out the count. */

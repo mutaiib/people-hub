@@ -81,9 +81,11 @@ function HolidayList({ year, rows, thisYear, today }: { year: number; rows: Holi
       inCard
       caption={SETTINGS_TEXT.holidaysCaption(year)}
       columns={[
-        { key: "date", label: columns.date, isMain: true },
+        // Fixed widths, so this year's table and the next line up column for column.
+        { key: "date", label: columns.date, isMain: true, width: "14rem" },
         { key: "name", label: columns.name },
       ]}
+      actionWidth="10rem"
       rows={rows}
       rowKey={(holiday) => holiday.id}
       renderCell={(holiday, key) => {

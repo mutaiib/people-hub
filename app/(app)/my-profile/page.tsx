@@ -27,6 +27,9 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 // hire's contact task open it. The old contact page is gone (check 18). The save has the same guard
 // (employee.edit_own_contact, self only); for a new hire it also does the contact task (check 15).
 
+/** The label column of the Details lists: wide enough for "Emergency contact" on one line. */
+const DETAIL_LABEL = { position: "start" as const, width: "10rem" };
+
 export const metadata: Metadata = { title: MY_PROFILE_TEXT.title };
 
 /** The notices a contact save lands with. */
@@ -60,8 +63,9 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Se
     >
       <SectionCard title={MY_PROFILE_TEXT.detailsHeading}>
         <VStack gap={4}>
-          <div className="grid grid-cols-1 gap-x-8 md:grid-cols-2">
-            <MetadataList>
+          {/* One label width for both lists, so values line up when they stack on a phone; gap-y-2 keeps the rows' own rhythm. */}
+          <div className="grid grid-cols-1 gap-x-8 gap-y-2 md:grid-cols-2">
+            <MetadataList label={DETAIL_LABEL}>
               <MetadataListItem label={MY_PROFILE_TEXT.name}>{person.fullName}</MetadataListItem>
               <MetadataListItem label={PROFILE_TEXT.manager}>
                 {person.managerId ? (
@@ -73,7 +77,7 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Se
               <MetadataListItem label={VOCAB.joined(person.joinDate, companyToday())}>{formatDate(person.joinDate)}</MetadataListItem>
             </MetadataList>
             {contact ? (
-              <MetadataList>
+              <MetadataList label={DETAIL_LABEL}>
                 <MetadataListItem label={PROFILE_TEXT.phone}>{contact.phone ?? COMMON_TEXT.notAdded}</MetadataListItem>
                 <MetadataListItem label={PROFILE_TEXT.emergencyContact}>{contact.emergencyContact ?? COMMON_TEXT.notAdded}</MetadataListItem>
               </MetadataList>

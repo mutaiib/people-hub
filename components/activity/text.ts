@@ -153,7 +153,7 @@ export const ACTIVITY_TEXT = {
   from: "From",
   to: "To",
   apply: "Apply filters",
-  clear: "Clear",
+  clear: "Clear filters",
   caption: "Activity",
   columns: { when: "When", what: "What happened" },
   changedTo: "changed to",
@@ -162,5 +162,5 @@ export const ACTIVITY_TEXT = {
   page: (n: number) => `Page ${n}`,
   empty: "No activity yet.",
   noMatch: "No matching activity",
-  loadError: "Unable to load the activity log.",
+  loadError: "We can't load the activity log.",
 };

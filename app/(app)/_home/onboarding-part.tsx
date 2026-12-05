@@ -33,7 +33,7 @@ export async function OnboardingPart({ grant, today }: { grant: Grant; today: st
 
   return (
     <SectionCard title={HOME_TEXT.headings.onboarding} href="/onboarding" linkLabel={HOME_TEXT.openOnboarding}>
-      <VStack as="ul" gap={3}>
+      <VStack as="ul" gap={4}>
         {shown.map((row) => (
           <li key={row.employeeId} className="flex items-center gap-3">
             <PersonAvatar name={row.fullName} size="stack" />

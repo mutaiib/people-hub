@@ -33,7 +33,7 @@ export async function WhosOffPart({ grant, today }: { grant: Grant; today: strin
       {people.length === 0 ? (
         <Text type="supporting">{WHOS_OFF_TEXT.noOne}</Text>
       ) : (
-        <VStack as="ul" gap={2}>
+        <VStack as="ul" gap={3}>
           {people.slice(0, SHOWN).map((row) => (
             <li key={row.employeeId}>
               <HStack gap={3} vAlign="center">
@@ -48,7 +48,7 @@ export async function WhosOffPart({ grant, today }: { grant: Grant; today: strin
         </VStack>
       )}
       {people.length > SHOWN ? (
-        <span className="mt-2 inline-block" title={people.slice(SHOWN).map((p) => p.fullName).join(", ")}>
+        <span className="mt-3 inline-block" title={people.slice(SHOWN).map((p) => p.fullName).join(", ")}>
           <Text type="supporting" hasTabularNumbers>{`+ ${people.length - SHOWN}`}</Text>
         </span>
       ) : null}

@@ -45,7 +45,7 @@ export async function ApprovalsPart({ grant }: { grant: Grant }) {
             const facts = [row.typeName, formatShortRange(row.startDate, row.endDate, row.halfDay, today), formatDays(row.workingDays)].join(" · ");
             const isShort = row.leftAfter !== null && row.leftAfter < 0;
             return (
-              <li key={row.requestId} className={`flex flex-col gap-3 py-3 md:flex-row md:items-center md:justify-between ${index > 0 ? "border-t border-[var(--color-border-subtle,#e4e8f1)]" : ""}`}>
+              <li key={row.requestId} className={`flex flex-col gap-3 py-4 md:flex-row md:items-center md:justify-between ${index > 0 ? "border-t border-[var(--color-border-subtle,#e4e8f1)]" : ""}`}>
                 <div className="flex min-w-0 items-start gap-3 md:items-center">
                   <PersonAvatar name={row.fullName} size="md" />
                   <VStack gap={0}>

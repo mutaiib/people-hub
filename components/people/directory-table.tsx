@@ -51,12 +51,12 @@ export function DirectoryTable({ rows, searched, today }: Props) {
         inCard
         caption={DIRECTORY_TEXT.caption}
         columns={[
-          { key: "name", label: columns.name, isMain: true, width: "19%" },
-          { key: "jobTitle", label: columns.jobTitle, width: "17%" },
+          { key: "name", label: columns.name, isMain: true, width: "21%" },
+          { key: "jobTitle", label: columns.jobTitle, width: "22%" },
           { key: "department", label: columns.department, width: "13%" },
-          { key: "manager", label: columns.manager, width: "16%" },
-          { key: "joined", label: columns.joined, width: "16%" },
-          { key: "status", label: columns.status, width: "19%" },
+          { key: "manager", label: columns.manager, width: "17%" },
+          { key: "joined", label: columns.joined, width: "15%" },
+          { key: "status", label: columns.status, width: "12%" },
         ]}
         rows={rows}
         rowKey={(row) => row.id}
