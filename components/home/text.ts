@@ -30,7 +30,7 @@ export const MY_TASKS_TEXT = {
 
 /** Home's "My leave" card (Story 11 check 32). */
 export const MY_LEAVE_PART_TEXT = {
-  noLimit: "No limit",
+  noLimit: "Your leave types have no yearly limit.",
   calendarLabel: "Your leave this month",
 };
 

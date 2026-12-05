@@ -103,7 +103,7 @@ function Crumbs({ crumbs }: { crumbs: Crumb[] }) {
   return (
     <div className="min-h-6">
       <div className="hidden md:block">
-        <Breadcrumbs separator="›" label="You are here">
+        <Breadcrumbs separator="/" label="You are here">
           {crumbs.map((crumb, i) => (
             <BreadcrumbItem key={`${i}-${crumb.label}`} href={crumb.href} isCurrent={!crumb.href}>
               {crumb.label}

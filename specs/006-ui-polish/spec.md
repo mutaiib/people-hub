@@ -323,6 +323,11 @@ earlier the same day.
       changes at once and the title counts that month's days or people off.
     - My profile: one Details card with name, manager, join date, phone and emergency contact;
       "Edit contact details" opens a dialog (the new hire's contact task opens it at once).
+    - Home's My leave shows a donut only for types with a yearly limit; more than fit go behind
+      "+ N more". Dialog buttons sit at the bottom right, Cancel before the main button.
+      Breadcrumbs use "/". A profile's "Leave" link carries no arrow.
+    - Each person keeps one soft colour on their initials everywhere, the same as on sign-in;
+      the menu's name sits on the sign-in navy, and the chosen menu item and switch take it too.
     - Counts change with a short fade; buttons, tabs, dialogs, notices, bars and donuts get short,
       quiet motion.
 

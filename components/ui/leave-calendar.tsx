@@ -23,7 +23,7 @@ export type CalendarNav = { previous?: string; current?: string; next?: string; 
 /** Six weeks tall always, so the calendar keeps its height from one month to the next. */
 const WEEKS = 6;
 
-const CHIP = "block min-w-0 truncate rounded-sm px-1 text-sm leading-4";
+const CHIP = "block min-w-0 truncate rounded-sm px-1 text-xs leading-[18px]";
 
 /**
  * The one month calendar of leave (Story 11 checks 22, 33 and 37): a Monday-first grid, always six

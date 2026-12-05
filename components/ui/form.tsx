@@ -138,50 +138,71 @@ export function FormActions({
     (form.querySelector<HTMLElement>('[aria-invalid="true"]') ?? fieldControl(form, firstField))?.focus();
   }, [answer, firstField]);
 
+  const submit = isDisabled ? (
+    <Button type="submit" label={submitLabel} variant={variant} isDisabled aria-describedby={shown ? id : undefined} />
+  ) : (
+    <SubmitButton label={submitLabel} pendingLabel={pendingLabel} variant={variant} />
+  );
+  const inDialog = Boolean(closesDialog && closeDialog);
+  // Always drawn, so a line appearing moves nothing above it. A screen reader hears each answer.
+  // In a dialog it keeps no height: each field already keeps its own error line, and two empty
+  // lines stacked read as a gap above the buttons.
+  const line = (
+    <div ref={slot} className={`flex flex-col gap-1 ${inDialog ? "" : "min-h-6"}`} aria-live="polite">
+      <Text as="p" type="supporting" id={id}>
+        {shown}
+      </Text>
+      {fields.length > 0 || others.length > 0 ? (
+        <div key={answerCount} className="flex flex-col gap-1">
+          {fields.length > 0 ? (
+            <ProblemLine>
+              {UI_TEXT.fieldsNeedAttention(fields.length)}{" "}
+              {fields.map((field, index) => (
+                <span key={field.fieldId}>
+                  {index > 0 ? ", " : null}
+                  <Link
+                    href={`#${field.fieldId}`}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      const form = slot.current?.closest("form");
+                      if (form) fieldControl(form, field.fieldId)?.focus();
+                    }}
+                  >
+                    {field.label}
+                  </Link>
+                </span>
+              ))}
+            </ProblemLine>
+          ) : null}
+          {others.map((message) => (
+            <ProblemLine key={message}>{message}</ProblemLine>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+
+  // In a dialog: the kept line first, then the buttons at the bottom right, Cancel before the main
+  // button (on a phone they stack, main button on top). Elsewhere: buttons first, then the line.
+  if (inDialog) {
+    return (
+      <div className="flex flex-col gap-2">
+        {line}
+        <div className="flex flex-col-reverse gap-2 md:flex-row md:items-center md:justify-end md:gap-3 [&>*]:w-full md:[&>*]:w-auto">
+          <Button type="button" label={cancelLabel ?? ""} variant="secondary" onClick={closeDialog ?? undefined} />
+          {submit}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-3 [&>*]:w-full md:[&>*]:w-auto">
-        {isDisabled ? (
-          <Button type="submit" label={submitLabel} variant={variant} isDisabled aria-describedby={shown ? id : undefined} />
-        ) : (
-          <SubmitButton label={submitLabel} pendingLabel={pendingLabel} variant={variant} />
-        )}
+        {submit}
         {cancelHref ? <Button label={cancelLabel} href={cancelHref} variant="secondary" /> : null}
-        {closesDialog && closeDialog ? <Button type="button" label={cancelLabel ?? ""} variant="secondary" onClick={closeDialog} /> : null}
       </div>
-      {/* Always drawn, so a line appearing moves nothing above it. A screen reader hears each answer. */}
-      <div ref={slot} className="flex min-h-6 flex-col gap-1" aria-live="polite">
-        <Text as="p" type="supporting" id={id}>
-          {shown}
-        </Text>
-        {fields.length > 0 || others.length > 0 ? (
-          <div key={answerCount} className="flex flex-col gap-1">
-            {fields.length > 0 ? (
-              <ProblemLine>
-                {UI_TEXT.fieldsNeedAttention(fields.length)}{" "}
-                {fields.map((field, index) => (
-                  <span key={field.fieldId}>
-                    {index > 0 ? ", " : null}
-                    <Link
-                      href={`#${field.fieldId}`}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        const form = slot.current?.closest("form");
-                        if (form) fieldControl(form, field.fieldId)?.focus();
-                      }}
-                    >
-                      {field.label}
-                    </Link>
-                  </span>
-                ))}
-              </ProblemLine>
-            ) : null}
-            {others.map((message) => (
-              <ProblemLine key={message}>{message}</ProblemLine>
-            ))}
-          </div>
-        ) : null}
-      </div>
+      {line}
     </div>
   );
 }

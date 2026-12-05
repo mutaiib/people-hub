@@ -9,6 +9,7 @@ import { calendarMonth, calendarNav } from "@/components/ui/calendar-nav";
 import { LeaveCalendar } from "@/components/ui/leave-calendar";
 import { LeaveDonut } from "@/components/ui/leave-donut";
 import { SectionCard } from "@/components/ui/section-card";
+import { MoreRow } from "@/app/(app)/_home/more-row";
 import { EmptyList } from "@/components/ui/states";
 import type { Grant } from "@/lib/auth/guard";
 import { yearOf } from "@/lib/domain/leave-days";
@@ -32,22 +33,23 @@ export async function MyLeavePart({
 }) {
   const { cards, requests } = await loadOverview(grant, yearOf(today));
   const month = calendarMonth(params.month, today);
-  const donuts = (
-    <HStack gap={4} wrap="wrap" vAlign="start">
-      {cards.map((card) =>
-        card.allocated !== null && card.allocated > 0 ? (
-          <LeaveDonut key={card.leaveTypeId} name={card.name} allocated={card.allocated} used={card.used} pending={card.pending} />
-        ) : (
-          <div key={card.leaveTypeId} className="flex min-h-[72px] flex-col items-center justify-center gap-1">
-            <Text type="supporting" weight="medium">
-              {card.name}
-            </Text>
-            <Text type="supporting">{MY_LEAVE_PART_TEXT.noLimit}</Text>
-          </div>
-        ),
-      )}
-    </HStack>
-  );
+  // Only types with a yearly limit get a donut; Unpaid and other unlimited types have nothing to
+  // count down (check 39). A narrow card shows 3, a half-width one 6; more go behind "+ N more".
+  const limited = cards.filter((card) => card.allocated !== null && card.allocated > 0);
+  const cap = part === "both" ? 3 : 6;
+  const donuts =
+    limited.length === 0 ? (
+      <Text type="supporting">{MY_LEAVE_PART_TEXT.noLimit}</Text>
+    ) : (
+      <VStack gap={2}>
+        <HStack gap={4} wrap="wrap" vAlign="start">
+          {limited.slice(0, cap).map((card) => (
+            <LeaveDonut key={card.leaveTypeId} name={card.name} allocated={card.allocated ?? 0} used={card.used} pending={card.pending} />
+          ))}
+        </HStack>
+        {limited.length > cap ? <MoreRow href="/my-leave" count={limited.length - cap} /> : null}
+      </VStack>
+    );
   const calendar = (
     <div className="home-compact-calendar">
       <LeaveCalendar month={month} days={requestDays(requests, month)} today={today} nav={calendarNav("/", params, month, today)} isCompact />
