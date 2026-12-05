@@ -51,6 +51,7 @@ Checked before the design and again after it. All ten pass.
   Dark mode is left out: it would double every check.
 - The owner approves the look on two screens before the rest is built (T019). A change the owner
   asks for is made in a shared part or in theme settings, never on one screen.
+- **Dropped 5 Dec 2026 (owner: Mobbin needs a paid plan):** the Mobbin references, pilot and per-screen runs below did not run and no step uses them. The look was set from the owner's own design and the full-screen critique instead.
 - Reference screens come from the Mobbin plugin the owner installed (`mobbin:redesign-screen`,
   `mobbin:search`, `mobbin:best-practices`). It works on one screen or flow at a time. The
   references decide what to fix. Astryx decides how it looks. The spec decides what is in scope:
@@ -278,7 +279,7 @@ with the Mobbin before and after images in front of them.
 **Done when**: every screen passes the screen checklist (R-5), its browser check (R-4) and its
 group's `better-interface` review. The four groups run side by side after T019.
 
-**Mobbin, for each group task below**: the builder may run `mobbin:redesign-screen` on one screen
+**Mobbin (dropped 5 Dec 2026; kept as a record), for each group task below**: the builder may run `mobbin:redesign-screen` on one screen
 of its group at a time (web platform, 1440 px or 390 px) when that screen has a problem the
 checklist does not settle. It stays inside Astryx, the approved patterns of T019 and R-1. It
 saves the image and report in `specs/006-ui-polish/delivery/mobbin/`, and puts any idea beyond
