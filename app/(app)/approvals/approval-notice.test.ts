@@ -11,12 +11,13 @@ const mocks = vi.hoisted(() => ({
   leaveRequestTarget: vi.fn(),
   authorize: vi.fn(),
   getRequestSummary: vi.fn(),
+  undoApprovalAction: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/guard", () => ({ authorize: mocks.authorize, leaveRequestTarget: mocks.leaveRequestTarget }));
 vi.mock("@/lib/data/leave", () => ({ getRequestSummary: mocks.getRequestSummary }));
 vi.mock("@/lib/config", () => ({ getConfig: () => ({ COMPANY_TIME_ZONE: "Asia/Kolkata" }) }));
-vi.mock("@/app/(app)/approvals/actions", () => ({ undoApprovalAction: vi.fn() }));
+vi.mock("@/app/(app)/approvals/actions", () => ({ undoApprovalAction: mocks.undoApprovalAction }));
 vi.mock("@/components/ui/notice", () => ({ Notice: vi.fn() }));
 
 const PRIYA = "priya";
@@ -41,9 +42,11 @@ function summary(overrides: Record<string, unknown> = {}) {
 }
 
 /** The props the Notice gets for /approvals?notice=approved&request=req-1. */
-async function noticeProps(): Promise<{ undo?: unknown }> {
-  const element = (await approvalNotice({ notice: "approved", request: "req-1" }, "approvals")) as {
-    type: (props: unknown) => Promise<{ props: { undo?: unknown } }>;
+async function noticeProps(
+  from: Parameters<typeof approvalNotice>[1] = "approvals",
+): Promise<{ undo?: { action: (formData: FormData) => unknown } }> {
+  const element = (await approvalNotice({ notice: "approved", request: "req-1" }, from)) as {
+    type: (props: unknown) => Promise<{ props: { undo?: { action: (formData: FormData) => unknown } } }>;
     props: unknown;
   };
   const rendered = await element.type(element.props);
@@ -65,6 +68,14 @@ describe("the Approved notice's Undo", () => {
   it("is not offered on leave HR recorded, even to the HR user who recorded it", async () => {
     mocks.getRequestSummary.mockResolvedValue(summary({ recorded: true }));
     expect((await noticeProps()).undo).toBeUndefined();
+  });
+
+  // Code review, 5 Dec 2026: Undo after approving from "All waiting" went back to the default list.
+  it("from All waiting, Undo goes back to All waiting", async () => {
+    mocks.getRequestSummary.mockResolvedValue(summary());
+    const data = new FormData();
+    await (await noticeProps("approvals_all")).undo?.action(data);
+    expect(mocks.undoApprovalAction).toHaveBeenCalledWith("approvals_all", data);
   });
 });
 

@@ -188,7 +188,7 @@ export const APPLY_TEXT = {
   noTypes: "There are no leave types to choose from. Ask HR.",
 };
 
-/** /my-leave/requests/[id]/cancel */
+/** The "Cancel request" dialog (CancelDialog in components/leave/request-dialogs.tsx). */
 export const CANCEL_TEXT = {
   /** HR cancels someone's leave (006 Story 10 check 6). */
   backToPerson: (first: string) => `Back to ${first}'s leave`,
@@ -202,7 +202,7 @@ export const CANCEL_TEXT = {
 };
 
 /**
- * /my-leave/requests/[id]/end: end leave in progress early (006 Story 10 check 13; LV-6). `first` is
+ * The "End early" dialog: end leave in progress early (006 Story 10 check 13; LV-6). `first` is
  * set when HR ends someone else's leave.
  */
 export const END_TEXT = {
@@ -221,7 +221,7 @@ export const END_TEXT = {
   keep: "Keep leave",
 };
 
-/** /approvals/[id]/approve: approve with an optional note (006 Story 10 check 14; LV-5). */
+/** The "Approve with note" dialog: approve with an optional note (006 Story 10 check 14; LV-5). */
 export const APPROVE_NOTE_TEXT = {
   link: "Approve with note",
   linkLabel: (fullName: string) => `Approve ${fullName}'s request with a note`,
@@ -321,7 +321,7 @@ export function alsoOffText(people: { fullName: string; startDate: string; endDa
   return `Also off: ${each.join("; ")}`;
 }
 
-/** /approvals/[id]/reject */
+/** The "Reject" dialog (RejectDialog in components/leave/request-dialogs.tsx). */
 export const REJECT_TEXT = {
   back: "Back to Approvals",
   title: (first: string) => `Reject ${first}'s request?`,

@@ -1,8 +1,10 @@
+import { nonced } from "@/tests/helpers/nonce";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addHolidayAction,
   editHolidayAction,
   removeHolidayAction,
+  setAllocationAction,
   undoRemoveHolidayAction,
 } from "@/app/(app)/leave-settings/actions";
 
@@ -18,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   editHoliday: vi.fn(),
   removeHoliday: vi.fn(),
   restoreHoliday: vi.fn(),
+  setAllocationForEveryone: vi.fn(),
   getConfig: vi.fn(),
   redirect: vi.fn(),
   revalidatePath: vi.fn(),
@@ -32,7 +35,7 @@ vi.mock("@/lib/data/leave-settings-changes", () => ({
   editLeaveType: vi.fn(),
   removeHoliday: mocks.removeHoliday,
   restoreHoliday: mocks.restoreHoliday,
-  setAllocationForEveryone: vi.fn(),
+  setAllocationForEveryone: mocks.setAllocationForEveryone,
 }));
 vi.mock("@/lib/config", () => ({ getConfig: mocks.getConfig }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
@@ -63,7 +66,7 @@ describe("removeHolidayAction", () => {
 
     expect(mocks.authorize).toHaveBeenCalledWith("leave.configure", { kind: "none" });
     expect(mocks.removeHoliday).toHaveBeenCalledTimes(1);
-    expect(mocks.redirect).toHaveBeenCalledWith("/leave-settings?tab=holidays&year=2026&notice=holiday_removed&date=2026-01-26");
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced("/leave-settings?tab=holidays&year=2026&notice=holiday_removed&date=2026-01-26"));
   });
 
   it("returns a refusal without a redirect", async () => {
@@ -120,7 +123,7 @@ describe("addHolidayAction in a dialog", () => {
 
     expect(mocks.authorize).toHaveBeenCalledWith("leave.configure", { kind: "none" });
     expect(mocks.addHoliday).toHaveBeenCalledWith(GRANT, { holidayDate: "2027-01-26", name: "Republic Day" }, expect.any(String));
-    expect(mocks.redirect).toHaveBeenCalledWith("/leave-settings?tab=holidays&year=2027&notice=holiday_added");
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced("/leave-settings?tab=holidays&year=2027&notice=holiday_added"));
     expect(allAddresses().filter((a) => DELETED.test(a))).toEqual([]);
   });
 
@@ -138,6 +141,22 @@ describe("addHolidayAction in a dialog", () => {
     expect(state).toMatchObject({ values: { holidayDate: "2027-01-26", name: "R" }, fieldErrors: { holidayDate: "holiday_taken" } });
     expect(mocks.redirect).not.toHaveBeenCalled();
   });
+
+  // Code review, 5 Dec 2026: a second holiday of the same year landed on the identical address, so
+  // the dialog stayed open and no message showed. Each save now lands on a new address.
+  it("two adds in a row land on different addresses", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-05T10:00:00Z"));
+      await addHolidayAction(EMPTY, form({ holidayDate: "2026-01-26", name: "Republic Day" }));
+      vi.setSystemTime(new Date("2026-12-05T10:00:05Z"));
+      await addHolidayAction(EMPTY, form({ holidayDate: "2026-08-15", name: "Independence Day" }));
+    } finally {
+      vi.useRealTimers();
+    }
+    const [first, second] = mocks.redirect.mock.calls.map((call) => call[0]);
+    expect(first).not.toBe(second);
+  });
 });
 
 describe("editHolidayAction in a dialog", () => {
@@ -147,14 +166,14 @@ describe("editHolidayAction in a dialog", () => {
 
     expect(mocks.authorize).toHaveBeenCalledWith("leave.configure", { kind: "none" });
     expect(mocks.editHoliday).toHaveBeenCalledWith(GRANT, "h1", { holidayDate: "2026-01-27", name: "Republic Day" }, expect.any(String));
-    expect(mocks.redirect).toHaveBeenCalledWith("/leave-settings?tab=holidays&year=2026&notice=holiday_saved");
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced("/leave-settings?tab=holidays&year=2026&notice=holiday_saved"));
     expect(allAddresses().filter((a) => DELETED.test(a))).toEqual([]);
   });
 
   it("nothing changed: the Holidays tab with no notice", async () => {
     mocks.editHoliday.mockResolvedValue({ ok: true, id: "h1", changed: false });
     await editHolidayAction("h1", EMPTY, form({ holidayDate: "2026-01-26", name: "Republic Day" }));
-    expect(mocks.redirect).toHaveBeenCalledWith("/leave-settings?tab=holidays&year=2026");
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced("/leave-settings?tab=holidays&year=2026"));
   });
 
   it("a refusal comes back as form state, no redirect", async () => {
@@ -185,5 +204,16 @@ describe("removeHolidayAction in a dialog", () => {
   it("names no deleted page", async () => {
     await removeHolidayAction("h1", {}, new FormData());
     expect(allAddresses().filter((a) => DELETED.test(a))).toEqual([]);
+  });
+});
+
+// Leave settings has three tabs (006 spec check 35, owner, 5 Dec 2026): Leave types, Allocations and
+// Holidays. Setting days for everyone happens on the Allocations tab and lands back on it.
+describe("setAllocationAction on the Allocations tab", () => {
+  it("asks the guard first, sets the days, and lands back on the Allocations tab with its notice", async () => {
+    mocks.setAllocationForEveryone.mockResolvedValue({ ok: true });
+    await setAllocationAction({ values: {}, fieldErrors: {} }, form({ leaveTypeId: "t1", year: "2026", days: "12" }));
+    expect(mocks.authorize).toHaveBeenCalledWith("leave.configure", { kind: "none" });
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced("/leave-settings?tab=allocations&notice=days_set"));
   });
 });

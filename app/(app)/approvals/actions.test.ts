@@ -1,3 +1,4 @@
+import { nonced } from "@/tests/helpers/nonce";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   approveLeaveAction,
@@ -148,7 +149,7 @@ describe("approveWithNoteAction", () => {
     expect(mocks.authorize).toHaveBeenCalledWith("leave.approve", TARGET);
     expect(mocks.approveLeave).toHaveBeenCalledWith(GRANT, expect.stringMatching(/T/), { note: "Enjoy" });
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
-    expect(mocks.redirect).toHaveBeenCalledWith(`${base}notice=approved&request=${REQUEST_ID}`);
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced(`${base}notice=approved&request=${REQUEST_ID}`));
     expect(allAddresses().filter((a) => DELETED.test(a))).toEqual([]);
   });
 
@@ -158,7 +159,7 @@ describe("approveWithNoteAction", () => {
 
     await approveWithNoteAction(REQUEST_ID, { values: {}, fieldErrors: {} }, form({ from }));
 
-    expect(mocks.redirect).toHaveBeenCalledWith(`/approvals?notice=approved&request=${REQUEST_ID}`);
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced(`/approvals?notice=approved&request=${REQUEST_ID}`));
   });
 
   it("no `from` at all lands on Approvals", async () => {
@@ -167,7 +168,7 @@ describe("approveWithNoteAction", () => {
 
     await approveWithNoteAction(REQUEST_ID, { values: {}, fieldErrors: {} }, new FormData());
 
-    expect(mocks.redirect).toHaveBeenCalledWith(`/approvals?notice=approved&request=${REQUEST_ID}`);
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced(`/approvals?notice=approved&request=${REQUEST_ID}`));
   });
 
   it("refused by the guard: nothing approved, the typed note comes back as form state", async () => {
@@ -222,7 +223,7 @@ describe("rejectLeaveAction", () => {
     expect(mocks.authorize).toHaveBeenCalledWith("leave.reject", TARGET);
     expect(mocks.rejectLeave).toHaveBeenCalledWith(GRANT, { comment: "Busy week" }, expect.stringMatching(/T/));
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
-    expect(mocks.redirect).toHaveBeenCalledWith(`${base}notice=rejected`);
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced(`${base}notice=rejected`));
     expect(allAddresses().filter((a) => DELETED.test(a))).toEqual([]);
   });
 
@@ -232,7 +233,7 @@ describe("rejectLeaveAction", () => {
 
     await rejectLeaveAction(REQUEST_ID, { values: {}, fieldErrors: {} }, form({ comment: "c", from }));
 
-    expect(mocks.redirect).toHaveBeenCalledWith("/approvals?notice=rejected");
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced("/approvals?notice=rejected"));
   });
 
   it("refused by the guard: nothing rejected, the typed comment comes back as form state", async () => {
@@ -262,7 +263,7 @@ describe("rejectLeaveAction", () => {
     const data = form({ comment: "c", from: "person", employeeId: "someone-else" });
     await rejectLeaveAction(REQUEST_ID, { values: {}, fieldErrors: {} }, data);
 
-    expect(mocks.redirect).toHaveBeenCalledWith(`/people/${SARA_ID}/leave?notice=rejected`);
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced(`/people/${SARA_ID}/leave?notice=rejected`));
   });
 });
 

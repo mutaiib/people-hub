@@ -45,8 +45,9 @@ export default async function ApprovalsPage({
   const rows = narrowApprovalList(listGate.user.id, everything, view);
   const counts = pendingCounts(everything, listGate.user);
   // Approved (with its dates and Undo), rejected, or an undo's answer (006 Story 10 check 1).
-  const notice = (await approvalNotice(params, "approvals", { selected: SELECTED_NOTICE_TEXT })) ?? <Notice tone="success" />;
   const all = view === "all";
+  // Undo goes back to the list it was shown on.
+  const notice = (await approvalNotice(params, all ? "approvals_all" : "approvals", { selected: SELECTED_NOTICE_TEXT })) ?? <Notice tone="success" />;
   const table = (
     <ApprovalsTable
       rows={rows.map((row) => ({ ...row, approve: approveLeaveAction.bind(null, row.requestId) }))}

@@ -19,7 +19,6 @@ export function LeaveTypesTable({ types }: { types: Row[] }) {
     <VStack gap={3}>
       <HStack gap={3} wrap="wrap">
         <Button label={SETTINGS_TEXT.addTypeButton} href="/leave-settings/types/new" variant="primary" />
-        <Button label={SETTINGS_TEXT.setDaysButton} href="/leave-settings/allocations" variant="secondary" />
       </HStack>
       {types.length === 0 ? (
         <EmptyList title={SETTINGS_TEXT.noTypes} icon="calendar" />

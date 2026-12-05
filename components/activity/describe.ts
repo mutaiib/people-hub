@@ -7,6 +7,7 @@ import { REQUEST_STATUS_LABELS } from "@/components/leave/text";
 import { formatDate, formatRequestDates, formatShortDate, formatShortRange } from "@/components/ui/format";
 import { ROLE_LABELS, STATUS_LABELS } from "@/components/people/text";
 import type { LogNames, LogRow } from "@/lib/domain/activity";
+import { todayInZone } from "@/lib/domain/dates";
 
 export type Described = {
   id: string;
@@ -51,7 +52,7 @@ function valueText(key: string, value: unknown, row: LogRow, names: LogNames, ti
     return find<string>(STATUS_LABELS, text) ?? text;
   }
   if (key === "status" && row.entityType === "leave_request") return find<string>(REQUEST_STATUS_LABELS, text) ?? text;
-  if (DATE_KEYS.has(key)) return formatDate(text);
+  if (DATE_KEYS.has(key)) return formatDate(text, timeZone);
   if (MOMENT_KEYS.has(key)) return Number.isNaN(Date.parse(text)) ? text : formatDateTime(text, timeZone);
   if (typeof value === "boolean" && Object.hasOwn(YES_NO, key)) return YES_NO[key][value ? 0 : 1];
   if (key === "previous" && typeof value === "object") return previousText(value as Record<string, unknown>);
@@ -59,7 +60,7 @@ function valueText(key: string, value: unknown, row: LogRow, names: LogNames, ti
 }
 
 /** Who or what the entry is about, by name. */
-function aboutText(row: LogRow, names: LogNames): string {
+function aboutText(row: LogRow, names: LogNames, timeZone: string): string {
   switch (row.entityType) {
     case "employee":
       return find(names.employees, row.entityId) ?? VALUE_TEXT.unknownPerson;
@@ -67,7 +68,7 @@ function aboutText(row: LogRow, names: LogNames): string {
       const request = find(names.requests, row.entityId);
       const fullName = request && find(names.employees, request.employeeId);
       return request && fullName
-        ? ABOUT_TEXT.leaveOf(fullName, formatRequestDates(request.startDate, request.endDate, request.halfDay))
+        ? ABOUT_TEXT.leaveOf(fullName, formatRequestDates(request.startDate, request.endDate, request.halfDay, timeZone))
         : ABOUT_TEXT.noRequest;
     }
     case "leave_type":
@@ -113,18 +114,19 @@ function changeLines(row: LogRow, names: LogNames, timeZone: string): Described[
 }
 
 /** The leave a log row is about: whose it is, and "half day on Mon 7 Dec" or "leave on Tue 8 – Wed 9 Dec". */
-function leaveOf(row: LogRow, names: LogNames): { owner: string; what: string } | null {
+function leaveOf(row: LogRow, names: LogNames, timeZone: string): { owner: string; what: string } | null {
   const request = find(names.requests, row.entityId);
   const owner = request && find(names.employees, request.employeeId);
   if (!request || !owner) return null;
-  const today = new Date().toISOString().slice(0, 10);
+  // Today in the zone shown, not UTC, so the year shows only when it is not this year there.
+  const today = todayInZone(timeZone, new Date());
   if (request.halfDay) return { owner, what: `half day on ${formatShortDate(request.startDate, today)}` };
   return { owner, what: `leave on ${formatShortRange(request.startDate, request.endDate, false, today)}` };
 }
 
 /** One sentence for the whole change. An action or record it can't name reads "Who: What". */
-function sentenceText(row: LogRow, names: LogNames, who: string, what: string, about: string): string {
-  const leave = row.entityType === "leave_request" ? leaveOf(row, names) : null;
+function sentenceText(row: LogRow, names: LogNames, timeZone: string, who: string, what: string, about: string): string {
+  const leave = row.entityType === "leave_request" ? leaveOf(row, names, timeZone) : null;
   const ownerLeave = leave ? `${leave.owner}\u2019s ${leave.what}` : "a leave request";
   switch (row.action) {
     case "employee.create":
@@ -180,14 +182,14 @@ function sentenceText(row: LogRow, names: LogNames, who: string, what: string, a
 export function describeEntry(row: LogRow, names: LogNames, timeZone: string): Described {
   const who = find(names.employees, row.actorId) ?? VALUE_TEXT.unknownPerson;
   const what = logKindLabel(row.action);
-  const about = aboutText(row, names);
+  const about = aboutText(row, names, timeZone);
   return {
     id: row.id,
     when: formatDateTime(row.createdAt, timeZone),
     whenIso: row.createdAt,
     who,
     what,
-    sentence: sentenceText(row, names, who, what, about),
+    sentence: sentenceText(row, names, timeZone, who, what, about),
     about,
     changes: changeLines(row, names, timeZone),
   };

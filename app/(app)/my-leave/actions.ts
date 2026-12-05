@@ -6,6 +6,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { withNonce } from "@/components/ui/one-time";
 import { authorize, employeeTarget, leaveRequestTarget, requireUser } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { getRequestSummary } from "@/lib/data/leave";
@@ -118,7 +119,8 @@ export async function cancelLeaveAction(requestId: string, _previous: ConfirmSta
   const from = readFrom(formData);
   // Home shows no year; My leave and a person's leave open on next year's when the request is in it.
   const yearPart = from !== "home" && yearOf(request.startDate) === nextYear ? `year=${nextYear}&` : "";
-  redirect(backTo(from, target.employeeId, gate.user.id, `${yearPart}notice=cancelled`));
+  // A dialog's save: the nonce makes each landing new, so the dialog closes and the message shows.
+  redirect(withNonce(backTo(from, target.employeeId, gate.user.id, `${yearPart}notice=cancelled`)));
 }
 
 /**
@@ -144,5 +146,5 @@ export async function endLeaveEarlyAction(requestId: string, _previous: ConfirmS
   revalidatePath("/", "layout");
   // Ended on its first day, the whole request is cancelled, and the notice says so.
   const notice = result.outcome === "cancelled" ? "cancelled" : "ended";
-  redirect(backTo(readFrom(formData), target.employeeId, gate.user.id, `notice=${notice}`));
+  redirect(withNonce(backTo(readFrom(formData), target.employeeId, gate.user.id, `notice=${notice}`)));
 }

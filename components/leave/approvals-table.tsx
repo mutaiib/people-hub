@@ -5,6 +5,7 @@ import type { DecisionState } from "@/app/(app)/approvals/actions";
 import { TickBox } from "@/components/leave/approval-batch";
 import { ApproveButton } from "@/components/leave/approve-button";
 import { ApproveNoteDialog, RejectDialog } from "@/components/leave/request-dialogs";
+import { requestFacts } from "@/components/leave/request-facts";
 import { withFrom } from "@/components/ui/crumbs";
 import { PersonCell } from "@/components/ui/person";
 import { RequestDates } from "@/components/leave/request-dates";
@@ -115,8 +116,8 @@ export function ApprovalsTable({
         rowAction={(row) => (
           <div className="md:flex md:justify-end">
             <ApproveButton action={row.approve} fullName={row.fullName}>
-              <RejectDialog request={row} from={from} />
-              <ApproveNoteDialog request={row} from={from} />
+              <RejectDialog request={requestFacts(row)} from={from} />
+              <ApproveNoteDialog request={requestFacts(row)} from={from} />
             </ApproveButton>
           </div>
         )}

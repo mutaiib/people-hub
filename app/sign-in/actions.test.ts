@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetDemoData, signIn, switchUser } from "@/app/sign-in/actions";
 import type { Company } from "@/lib/seed/generate";
-import { generateCompany } from "@/lib/seed/generate";
+const realGenerate = (await vi.importActual<typeof import("@/lib/seed/generate")>("@/lib/seed/generate")).generateCompany;
 import type { EmployeeStatus } from "@/lib/types";
 
 // The sign-in actions (contracts/routes.md "Actions", research.md section 1; T050, phase-us1 R1).
@@ -27,7 +27,8 @@ const mocks = vi.hoisted(() => {
     readSessionEmployeeId: vi.fn(),
     listDemoUsers: vi.fn<() => Promise<{ id: string; status: EmployeeStatus }[]>>(),
     getSessionUser: vi.fn(),
-    resetSampleData: vi.fn<(company: Company) => Promise<{ outcome: "done" } | { outcome: "too_soon"; waitSeconds: number }>>(),
+    resetSampleData: vi.fn<(makeCompany: () => Company) => Promise<{ outcome: "done" } | { outcome: "too_soon"; waitSeconds: number }>>(),
+    generateCompany: vi.fn(),
   };
 });
 
@@ -46,6 +47,18 @@ vi.mock("@/lib/data/employees", () => ({
 
 // The reset's database work is mocked: no test here touches a database.
 vi.mock("@/lib/data/write", () => ({ resetSampleData: mocks.resetSampleData }));
+
+// The real generator, watched, so a test can see whether the reset made the company at all.
+vi.mock("@/lib/seed/generate", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/seed/generate")>();
+  return { ...actual, generateCompany: mocks.generateCompany };
+});
+
+/** A stand-in for the database's reset that allows it: it makes the company, as the real one does. */
+async function allowReset(makeCompany: () => Company): Promise<{ outcome: "done" }> {
+  makeCompany();
+  return { outcome: "done" };
+}
 
 const PRIYA_ID = "6f1c2a4e-3b7d-4c9a-8e21-5d0f9b3a7c11";
 const SARA_ID = "c3e5a7b9-2d4f-4b6c-8d8e-3f5a7b9c1d33";
@@ -77,6 +90,7 @@ async function redirectedTo(action: Promise<unknown>): Promise<string> {
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.redirect.mockImplementation(mocks.throwRedirect);
+  mocks.generateCompany.mockImplementation(realGenerate);
   mocks.listDemoUsers.mockResolvedValue([
     { id: PRIYA_ID, status: "active" },
     { id: SARA_ID, status: "active" },
@@ -166,19 +180,20 @@ describe("resetDemoData", () => {
   });
 
   it("puts back exactly what the seed generator makes today (150 people, India's date)", async () => {
-    mocks.resetSampleData.mockResolvedValue({ outcome: "done" });
+    mocks.resetSampleData.mockImplementation(allowReset);
     await redirectedTo(resetDemoData());
 
     expect(mocks.resetSampleData).toHaveBeenCalledTimes(1);
-    expect(mocks.resetSampleData.mock.calls[0][0]).toEqual(generateCompany({ size: 150, today: "2026-12-05" }));
+    expect(mocks.generateCompany).toHaveBeenCalledTimes(1);
+    expect(mocks.resetSampleData.mock.calls[0][0]()).toEqual(realGenerate({ size: 150, today: "2026-12-05" }));
   });
 
   it("uses India's date when it is already tomorrow there", async () => {
     vi.setSystemTime(new Date("2026-12-05T19:00:00Z")); // 00:30 on the 6th in India
-    mocks.resetSampleData.mockResolvedValue({ outcome: "done" });
+    mocks.resetSampleData.mockImplementation(allowReset);
     await redirectedTo(resetDemoData());
 
-    expect(mocks.resetSampleData.mock.calls[0][0]).toEqual(generateCompany({ size: 150, today: "2026-12-06" }));
+    expect(mocks.resetSampleData.mock.calls[0][0]()).toEqual(realGenerate({ size: 150, today: "2026-12-06" }));
   });
 
   it("after a reset, goes back to the sign-in page with the notice", async () => {
@@ -189,6 +204,21 @@ describe("resetDemoData", () => {
   it("refused within a minute: says how long to wait, and goes nowhere", async () => {
     mocks.resetSampleData.mockResolvedValue({ outcome: "too_soon", waitSeconds: 42 });
     await expect(resetDemoData()).resolves.toEqual({ formError: "too_soon", waitSeconds: 42 });
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it("refused: never makes or checks the sample company (the expensive part)", async () => {
+    // The database's reset refuses before it asks for the company.
+    mocks.resetSampleData.mockResolvedValue({ outcome: "too_soon", waitSeconds: 42 });
+    await resetDemoData();
+    expect(mocks.generateCompany).not.toHaveBeenCalled();
+  });
+
+  it("when the sample data fails its checks: says it didn't work, and goes nowhere", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.generateCompany.mockReturnValue({ ...realGenerate({ size: 150, today: "2026-12-05" }), employees: [] });
+    mocks.resetSampleData.mockImplementation(allowReset);
+    await expect(resetDemoData()).resolves.toEqual({ formError: "failed" });
     expect(mocks.redirect).not.toHaveBeenCalled();
   });
 
