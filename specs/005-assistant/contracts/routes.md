@@ -105,7 +105,7 @@ The added sentence follows the first text after one space.
 | `empty` | "Type a question first." | Under the box, as the box's error (`role="alert"`) |
 | `too_long` | "Your question is too long. Keep it under 500 characters." | The same place |
 | `limited` | "You have asked a lot of questions. Try again in a while, or ask the HR team." | As the reply to that question |
-| `unavailable` | "The HR assistant isn't available right now. You can see your balances in My leave, or ask the HR team." | In an alert under the form, with the button "Try again" |
+| `unavailable` | "Biscuit isn't available right now. You can see your balances in My leave, or ask the HR team." | In an alert under the form, with the button "Try again" |
 | `no_access` | "You don't have access to this" | In the alert under the form |
 
 - "Try again" sends the text that is in the box again. The question stays in the box after

@@ -20,7 +20,8 @@ type Props = {
 };
 
 const TOP: SectionId[] = ["home"];
-const YOU: SectionId[] = ["my_leave", "assistant"];
+// The assistant is reached from Biscuit, the pet at the bottom-right, not the menu (check 39).
+const YOU: SectionId[] = ["my_leave"];
 const TEAM: SectionId[] = ["approvals", "my_team", "people", "onboarding"];
 const ADMIN: SectionId[] = ["leave_settings", "activity_log"];
 

@@ -5,12 +5,12 @@ import type { FixedKind, NextStep, SourceKey } from "@/lib/domain/assistant";
 import type { Role } from "@/lib/types";
 
 export const ASSISTANT_TEXT = {
-  heading: "HR assistant",
-  intro: "Your leave, holidays and the leave policy. It sees only your own data.",
+  heading: "Biscuit",
+  intro: "Biscuit answers about your leave, holidays and the leave policy. It sees only your own data.",
   boxLabel: "Your question",
   examplesHeading: "Try asking",
   lookingUp: "Looking that up…",
-  loadError: "We can't load the HR assistant.",
+  loadError: "We can't load Biscuit.",
 };
 
 export const EXAMPLES: readonly string[] = [
@@ -74,7 +74,7 @@ export function questionErrorText(error: "empty" | "too_long"): string {
 export const limitedText = "You have asked a lot of questions. Try again in a while, or ask the HR team.";
 
 export const unavailableText =
-  "The HR assistant isn't available right now. You can see your balances in My leave, or ask the HR team.";
+  "Biscuit isn't available right now. You can see your balances in My leave, or ask the HR team.";
 
 export const noAccessText = "You don't have access to this";
 

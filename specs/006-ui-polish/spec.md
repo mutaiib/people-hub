@@ -333,8 +333,8 @@ earlier the same day.
       opening tree (Astryx TreeList) with avatar, name and job title, each a link to the profile;
       the same people the List shows. A profile shows a Reporting line card: manager above, the
       person, direct reports below. The work email stays on one line.
-    - The HR assistant has a pet (AI-1 red line): our own small yellow dog at the bottom-right of
-      every page. It is a button, "Ask the HR assistant", that opens the assistant in a chat bubble
+    - The HR assistant is Biscuit (AI-1 red line), a pet at the bottom-right of every page, and the
+      menu no longer lists it. Biscuit is a button, "Ask Biscuit", that opens the chat in a bubble
       beside it (a sheet on a phone), with the same server check. It turns its head and eyes toward
       the pointer, perks up when the pointer comes near, greets the person once per visit, blinks,
       wags over buttons and links, naps when idle, perks up at a message and hops at a success. It

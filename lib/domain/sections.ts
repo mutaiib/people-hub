@@ -54,7 +54,7 @@ export const SECTIONS: readonly Section[] = [
   },
   {
     id: "assistant",
-    label: "HR assistant",
+    label: "Biscuit",
     href: "/assistant",
   },
 ];

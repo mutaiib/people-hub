@@ -63,7 +63,7 @@ describe("fixedReplyText", () => {
 describe("unavailableText", () => {
   it("is the sentence in spec FR-028", () => {
     expect(unavailableText).toBe(
-      "The HR assistant isn't available right now. You can see your balances in My leave, or ask the HR team.",
+      "Biscuit isn't available right now. You can see your balances in My leave, or ask the HR team.",
     );
   });
 });

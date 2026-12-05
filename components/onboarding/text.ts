@@ -97,7 +97,7 @@ export function taskHref(task: { owner: OnboardingOwner; sortOrder: number }): s
 /** The leave policy shown above the HR assistant when the new hire opens their policy task. */
 export const POLICY_TASK_TEXT = {
   heading: "Leave policy",
-  doneLead: "Read it? Ask the assistant below if anything is unclear, then",
+  doneLead: "Read it? Ask Biscuit below if anything is unclear, then",
   doneLink: "mark the task done on your checklist",
 };
 
