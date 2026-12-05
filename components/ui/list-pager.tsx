@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Pagination } from "@astryxdesign/core/Pagination";
 import { playCountIn } from "@/components/ui/animated-count";
 import { withoutOneTime } from "@/components/ui/one-time";
+import { useViewChange, ViewLinks } from "@/components/ui/view-change";
 
 type Props = {
   page: number;
@@ -16,6 +17,8 @@ type Props = {
   label: string;
   /** Sizes to pick from, the first the default (People). Without it there is no size picker. */
   pageSizes?: readonly number[];
+  /** The PendingRegion of the list, which dims while the next page loads (check 35). */
+  region?: string;
 };
 
 /**
@@ -24,8 +27,8 @@ type Props = {
  * in the address next to the list's filters; each page is a link, so it opens in a new tab and Back
  * returns to it. The count has a fixed-width slot, so nothing beside it moves when it changes.
  */
-export function ListPager({ page, pageSize, totalItems, label, pageSizes }: Props) {
-  const router = useRouter();
+export function ListPager({ page, pageSize, totalItems, label, pageSizes, region }: Props) {
+  const { go } = useViewChange(region);
   const pathname = usePathname();
   const current = useSearchParams();
   const box = useRef<HTMLElement>(null);
@@ -52,16 +55,18 @@ export function ListPager({ page, pageSize, totalItems, label, pageSizes }: Prop
 
   return (
     <HStack ref={box} hAlign="end" className="[&_.astryx-pagination-list_.astryx-text]:inline-block [&_.astryx-pagination-list_.astryx-text]:min-w-[112px] [&_.astryx-pagination-list_.astryx-text]:text-end">
+      <ViewLinks region={region}>
       <Pagination
         page={page}
         pageSize={pageSize}
         totalItems={totalItems}
-        {...(pageSizes ? { pageSizeOptions: [...pageSizes], onPageSizeChange: (size: number) => router.push(href(1, size), { scroll: false }) } : {})}
+        {...(pageSizes ? { pageSizeOptions: [...pageSizes], onPageSizeChange: (size: number) => go(href(1, size), { scroll: false }) } : {})}
         variant="count"
         getPageHref={(next, size) => href(next, size ?? pageSize)}
         onChange={() => {}}
         label={label}
       />
+      </ViewLinks>
     </HStack>
   );
 }

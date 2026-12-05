@@ -15,6 +15,7 @@ import { companyToday } from "@/components/ui/today";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyList } from "@/components/ui/states";
 import type { listMyTasks } from "@/lib/data/onboarding";
+import { PendingRegion } from "@/components/ui/view-change";
 
 type Task = Awaited<ReturnType<typeof listMyTasks>>[number];
 
@@ -128,12 +129,13 @@ export function MyTasksPart({ tasks, selected }: { tasks: Task[]; selected?: str
       linkLabel={HOME_TEXT.openOnboarding}
       tools={
         <span className="hidden md:inline-flex">
-          <Switch label={HOME_TEXT.headings.myTasks} param="tasks" defaultValue={first} value={shown} choices={choices} size="sm" />
+          <Switch label={HOME_TEXT.headings.myTasks} param="tasks" defaultValue={first} value={shown} choices={choices} size="sm" region="tasks" />
         </span>
       }
     >
       {phoneList}
-      {list}
+      {/* This week | Next week drives the list: it dims while the other week loads (check 35). */}
+      <PendingRegion region="tasks">{list}</PendingRegion>
     </SectionCard>
   );
 }

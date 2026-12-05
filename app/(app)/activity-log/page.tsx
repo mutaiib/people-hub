@@ -10,6 +10,7 @@ import { getConfig } from "@/lib/config";
 import { PAGE_SIZE as ACTIVITY_PAGE_SIZE, listActivity, listLogActors, listLogPeople } from "@/lib/data/activity";
 import { parseLogFilters } from "@/lib/domain/activity";
 import { SECTIONS } from "@/lib/domain/sections";
+import { PendingRegion } from "@/components/ui/view-change";
 
 // Activity log: /activity-log (contracts/routes.md, "Activity log"). Read only.
 
@@ -44,7 +45,10 @@ export default async function ActivityLogPage({
         people={people}
         filters={filters}
       />
-      <LogTable entries={entries} page={filters.page} hasOlder={log.hasOlder} filters={filters} timeZone={timeZone} total={log.total} pageSize={ACTIVITY_PAGE_SIZE} />
+      {/* The filters and the pager drive the log: it dims while it loads (check 35). */}
+      <PendingRegion>
+        <LogTable entries={entries} page={filters.page} hasOlder={log.hasOlder} filters={filters} timeZone={timeZone} total={log.total} pageSize={ACTIVITY_PAGE_SIZE} />
+      </PendingRegion>
     </Page>
   );
 }
