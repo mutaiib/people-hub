@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authorize, employeeTarget, leaveRequestTarget } from "@/lib/auth/guard";
 import { applyForLeave, approveLeave, cancelLeave, endLeaveEarly, recordLeave, undoApproval } from "@/lib/data/leave-changes";
+import { undoSelectedAction } from "@/app/(app)/approvals/actions";
 import type { Action, CurrentUser, EmployeeStatus } from "@/lib/types";
 
 // Two corrections to leave, and HR's cancel (006 Story 10 checks 1 and 6; PRD LV-5, LV-6 and §5 red
@@ -46,6 +47,9 @@ vi.mock("@/lib/data/employees", () => ({
 }));
 vi.mock("@/lib/data/leave-facts", () => ({ getLeaveRequestFacts: mocks.getLeaveRequestFacts }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
+// The batch Undo (below) revalidates the pages, and reads the company's time zone for today.
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/config", () => ({ getConfig: () => ({ COMPANY_TIME_ZONE: "Asia/Kolkata" }) }));
 vi.mock("react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react")>()),
   cache: <T>(fn: T): T => fn,
@@ -235,6 +239,69 @@ describe("undoApproval: one transaction", () => {
     const result = await undoApproval(grant, TODAY);
     expect(result).toMatchObject({ ok: false, formError: "not_found" });
     expect(writes()).toEqual([]);
+  });
+});
+
+// Undo after Approve selected (006 Story 12 check 8; LV-5; task T158), end to end on the fake
+// database: the real action, the real guard and the real undoApproval. Arjun undoes two of his
+// approvals; the second has started. Each is its own undo: its own can() check, transaction and log
+// row. The first goes back to waiting; the second is refused under the lock, writes nothing and
+// stays approved.
+describe("undoSelectedAction: one undone, one that has started", () => {
+  const STARTED_ID = "7b1d3f5a-9c2e-4d6f-8a0b-1c3e5a7b9d02";
+
+  it("undoes the first in its own transaction with its own log row, and keeps the second approved", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(NOW));
+    try {
+      mocks.readSessionEmployeeId.mockResolvedValue(arjun.id);
+      mocks.getSessionUser.mockResolvedValue(arjun);
+      // Each request's row is queued when the guard looks it up, just before its own undo.
+      mocks.getLeaveRequestFacts.mockImplementation(async (requestId: string) => {
+        fake.queueRows(
+          REQUESTS_READ,
+          [requestId === REQUEST_ID ? storedRequest() : storedRequest({ id: STARTED_ID, startDate: "2026-12-01", endDate: "2026-12-09" })],
+        );
+        return { requestId, employeeId: SARA_ID, managerId: ARJUN_ID };
+      });
+      const data = new FormData();
+      data.append("request", REQUEST_ID);
+      data.append("request", STARTED_ID);
+
+      await expect(undoSelectedAction("approvals", data)).rejects.toThrow(
+        `redirect(/approvals?notice=selected_undone&undone=${REQUEST_ID}&kept=${STARTED_ID}.undo_leave_started)`,
+      );
+
+      expect(fake.transactions.map((t) => t.state)).toEqual(["committed", "rolled_back"]);
+      for (const transaction of fake.transactions) {
+        const own = fake.queries.filter((q) => q.handle === transaction.handle);
+        expect(own[0].text).toContain(LOCK);
+      }
+      const updates = fake.queriesWith(REQUEST_UPDATE);
+      expect(updates).toHaveLength(1);
+      expect(updates[0].values).toEqual(["pending", REQUEST_ID, "approved", ARJUN_ID]);
+      const logs = fake.queriesWith(LOG_INSERT);
+      expect(logs).toHaveLength(1);
+      expect(logs[0].values.slice(0, 4)).toEqual([ARJUN_ID, "leave.undo_approve", "leave_request", REQUEST_ID]);
+      // The change and its log row share the first transaction; nothing is written in the second.
+      expect(writes().every((q) => q.handle === fake.transactions[0].handle)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("someone else's approval, or his own leave, is refused by the guard and begins nothing", async () => {
+    mocks.readSessionEmployeeId.mockResolvedValue(arjun.id);
+    mocks.getSessionUser.mockResolvedValue(arjun);
+    mocks.getLeaveRequestFacts.mockImplementation(async (requestId: string) => ({ requestId, employeeId: ARJUN_ID, managerId: PRIYA_ID }));
+    const data = new FormData();
+    data.append("request", REQUEST_ID);
+
+    await expect(undoSelectedAction("approvals", data)).rejects.toThrow(
+      `redirect(/approvals?notice=selected_undone&undone=&kept=${REQUEST_ID}.no_access)`,
+    );
+    expect(fake.transactions).toHaveLength(0);
+    expect(fake.queries).toHaveLength(0);
   });
 });
 

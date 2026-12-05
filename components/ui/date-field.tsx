@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { ISODateString } from "@astryxdesign/core/Calendar";
 import { VOCAB } from "@/components/ui/text";
 import { DateInput } from "@astryxdesign/core/DateInput";
@@ -14,9 +14,11 @@ export type DateMarks = {
   holidays?: Record<string, string>;
   /** Days the person already has leave on, by date, with a short label. */
   booked?: Record<string, string>;
+  /** Days after `after` can't be picked (the field's `max`); each says why, in `label`. */
+  limit?: { after: string; label: string };
 };
 
-export type DayMark = { kinds: ("weekend" | "holiday" | "booked")[]; spoken: string };
+export type DayMark = { kinds: ("weekend" | "holiday" | "booked" | "limit")[]; spoken: string };
 
 /** The marks for one day, and the words a screen reader gets for them. Never colour alone. */
 export function dayMarks(date: string, marks: DateMarks): DayMark {
@@ -37,6 +39,10 @@ export function dayMarks(date: string, marks: DateMarks): DayMark {
     kinds.push("booked");
     spoken.push(`already booked, ${booked}`);
   }
+  if (marks.limit && date > marks.limit.after) {
+    kinds.push("limit");
+    spoken.push(marks.limit.label);
+  }
   return { kinds, spoken: spoken.join(", ") };
 }
 
@@ -54,18 +60,34 @@ type Props = {
   width?: number | string;
   /** Weekends dimmed; holidays and booked days marked with a dot and a spoken label. */
   marks?: DateMarks;
+  /** Days after `limit.after` can't be picked (pass the same date as `max`); each says why. */
+  limit?: { after: string; label: string };
+  /** The id of a line that describes the field, such as the days left over the dates. */
+  describedBy?: string;
 };
 
+/** The day buttons of this field's own calendar: inside the field, or in the popup its input controls. */
+function ownDays(field: HTMLElement | null): HTMLElement[] {
+  if (!field) return [];
+  const popupId = field.querySelector("[aria-controls]")?.getAttribute("aria-controls");
+  const popup = popupId ? document.getElementById(popupId) : null;
+  const days = [...field.querySelectorAll<HTMLElement>("button[data-date]")];
+  if (popup && !field.contains(popup)) days.push(...popup.querySelectorAll<HTMLElement>("button[data-date]"));
+  return days;
+}
+
 /**
- * Decorates the calendar's day buttons (`button[data-date]`) with the marks, as the calendar opens
- * and as the month changes. Astryx's calendar has no per-day hook, so this sets `data-ph-mark` (the
- * dot and dimming come from `app/globals.css`) and adds the words to the button's accessible name.
+ * Decorates the day buttons (`button[data-date]`) of this field's calendar with the marks, as the
+ * calendar opens and as the month changes. Astryx's calendar has no per-day hook, so this sets
+ * `data-ph-mark` (the dot and dimming come from `app/globals.css`) and adds the words to the
+ * button's accessible name. Only this field's calendar, so two fields can mark different days.
  */
-function useCalendarMarks(marks: DateMarks | undefined) {
+function useCalendarMarks(field: React.RefObject<HTMLElement | null>, given: DateMarks | undefined, limitAfter?: string, limitLabel?: string) {
   useEffect(() => {
-    if (!marks) return;
+    if (!given) return;
+    const marks: DateMarks = limitAfter && limitLabel ? { ...given, limit: { after: limitAfter, label: limitLabel } } : given;
     const apply = () => {
-      document.querySelectorAll<HTMLElement>("button[data-date]").forEach((button) => {
+      ownDays(field.current).forEach((button) => {
         const date = button.dataset.date ?? "";
         const original = button.dataset.phLabel ?? button.getAttribute("aria-label") ?? "";
         button.dataset.phLabel = original;
@@ -76,7 +98,9 @@ function useCalendarMarks(marks: DateMarks | undefined) {
         const label = spoken ? `${original}, ${spoken}` : original;
         if (button.getAttribute("aria-label") !== label) button.setAttribute("aria-label", label);
         // A sighted person hovering over a marked day sees its name too (holiday, or "your leave").
-        const hint = [marks.holidays?.[date], marks.booked?.[date]].filter(Boolean).join(", ");
+        const hint = [marks.holidays?.[date], marks.booked?.[date], kinds.includes("limit") ? marks.limit?.label : undefined]
+          .filter(Boolean)
+          .join(", ");
         if (hint) button.title = hint;
         else button.removeAttribute("title");
       });
@@ -85,7 +109,7 @@ function useCalendarMarks(marks: DateMarks | undefined) {
     watcher.observe(document.body, { childList: true, subtree: true });
     apply();
     return () => watcher.disconnect();
-  }, [marks]);
+  }, [field, given, limitAfter, limitLabel]);
 }
 
 /**
@@ -103,14 +127,18 @@ export function DateField({
   status,
   width,
   marks,
+  limit,
+  describedBy,
 }: Props) {
-  useCalendarMarks(marks);
+  const field = useRef<HTMLDivElement>(null);
+  useCalendarMarks(field, marks, limit?.after, limit?.label);
   // The form posts the date as YYYY-MM-DD from a hidden input. DateInput's own text input shows
   // the date as words ("29 December 2026"), so it takes no name: the server would get the words.
   return (
-    <>
+    <div ref={field} className="contents">
       <input type="hidden" name={name} value={value} />
       <DateInput
+        aria-describedby={describedBy}
         label={label}
         description={description}
         placeholder={VOCAB.choose("a date")}
@@ -124,6 +152,6 @@ export function DateField({
         status={status}
         width={width}
       />
-    </>
+    </div>
   );
 }

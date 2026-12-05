@@ -406,6 +406,11 @@ earlier the same day.
     bubble fits on screen, and the chat fills the screen with the box above the keyboard.
 11. Given a phone, then each card shows one main fact and one main action at a glance. Extra
     detail moves behind "+ N more" or a link, and legends that only the desktop needs are dropped.
+12. Given an approver opens Home, then "Waiting for your approval" lists the leave that starts
+    soonest first (the same start: sent first), so a request for this week is in view, not behind
+    "+ N more". Each row's dates read in the main text colour, and Approve and Reject name the
+    person and the dates ("Approve Sara Khan's leave, Thu 10 – Fri 11 Dec"). Approvals keeps oldest
+    first (003 FR-016). (LV-5)
 
 Throughout Story 12: prevent the mistake rather than refuse it. An action that commits several
 things, or is hard to undo, asks first or offers Undo, and a disabled button says why, next to it.

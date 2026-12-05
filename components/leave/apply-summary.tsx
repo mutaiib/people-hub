@@ -23,8 +23,6 @@ type Props = {
   crosses: boolean;
   parts: { year: number; count: number }[];
   skipped: { date: string; name: string }[];
-  /** Why Send is off, with the numbers, or null. */
-  warning: string | null;
   first?: string;
 };
 
@@ -33,10 +31,13 @@ type Props = {
  * it on a phone. It shows only what the form already worked out; the server checks again on Send.
  * Each value fades in when it changes (keyed by its words), and stays still under reduced motion.
  */
-export function ApplySummary({ typeName, start, end, halfDay, count, previewFull, left, year, crosses, parts, skipped, warning }: Props) {
+export function ApplySummary({ typeName, start, end, halfDay, count, previewFull, left, year, crosses, parts, skipped }: Props) {
   const hasDates = count !== null;
   const empty = !typeName && !hasDates;
   const after = left !== undefined && left !== null && count !== null ? left - count : null;
+  // Over the balance (006 Story 12 check 9): the row shows the days they have, never a number below
+  // zero. The days asked for are on the row above; why Send is off sits beside Send.
+  const over = after !== null && after < 0;
 
   return (
     <Card padding={5}>
@@ -64,14 +65,20 @@ export function ApplySummary({ typeName, start, end, halfDay, count, previewFull
               <>
                 <dt>
                   <Text as="span" type="supporting">
-                    {APPLY_TEXT.summaryLeft(year)}
+                    {over ? APPLY_TEXT.summaryHave(year) : APPLY_TEXT.summaryLeft(year)}
                   </Text>
                 </dt>
                 <dd className="m-0 flex items-center gap-2">
-                  {left !== null && after !== null ? <TinyRing left={Math.max(0, after)} of={left} /> : null}
+                  {over ? (
+                    <span className="inline-flex shrink-0">
+                      <AppIcon name="warning" size="sm" color="warning" />
+                    </span>
+                  ) : left !== null && after !== null ? (
+                    <TinyRing left={after} of={left} />
+                  ) : null}
                   <Text as="span" hasTabularNumbers>
-                    <span key={String(after)} className="ph-summary-value">
-                      {left === null || after === null ? APPLY_TEXT.summaryNoLimit : formatDays(after)}
+                    <span key={`${over}-${after}`} className="ph-summary-value">
+                      {left === null || after === null ? APPLY_TEXT.summaryNoLimit : formatDays(over ? Math.max(0, left) : after)}
                     </span>
                   </Text>
                 </dd>
@@ -84,14 +91,6 @@ export function ApplySummary({ typeName, start, end, halfDay, count, previewFull
           <Text as="p" type="supporting">
             {APPLY_TEXT.splitNote(parts)}
           </Text>
-        ) : null}
-        {warning ? (
-          <div className="flex items-start gap-1.5" role="status">
-            <span className="mt-0.5 inline-flex shrink-0">
-              <AppIcon name="warning" size="sm" color="warning" />
-            </span>
-            <Text as="p">{warning}</Text>
-          </div>
         ) : null}
       </VStack>
     </Card>
