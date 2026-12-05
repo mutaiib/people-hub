@@ -338,7 +338,7 @@ export const RECORD_TEXT = {
 
 /** The one addition to /people/[id]. */
 export const PROFILE_LINK_TEXT = {
-  viewLeave: "Leave ↗",
+  viewLeave: "Leave and days left",
 };
 
 /** What a message needs besides its key: the rules' own `details` (contracts/changes.md §1). */

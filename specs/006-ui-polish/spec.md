@@ -328,6 +328,11 @@ earlier the same day.
       Breadcrumbs use "/". A profile's "Leave" link carries no arrow.
     - Each person keeps one soft colour on their initials everywhere, the same as on sign-in;
       the menu's name sits on the sign-in navy, and the chosen menu item and switch take it too.
+    - Empty lists show a small grainy illustration above one line of words.
+    - People has List | Org chart (ER-3 red line): everyone not Exited under their manager, as an
+      opening tree (Astryx TreeList) with avatar, name and job title, each a link to the profile;
+      the same people the List shows. A profile shows a Reporting line card: manager above, the
+      person, direct reports below. The work email stays on one line.
     - Counts change with a short fade; buttons, tabs, dialogs, notices, bars and donuts get short,
       quiet motion.
 

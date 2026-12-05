@@ -23,7 +23,7 @@ export type CalendarNav = { previous?: string; current?: string; next?: string; 
 /** Six weeks tall always, so the calendar keeps its height from one month to the next. */
 const WEEKS = 6;
 
-const CHIP = "block min-w-0 truncate rounded-sm px-1 text-xs leading-[18px]";
+const CHIP = "block min-w-0 truncate rounded-sm px-1 text-sm leading-[18px]";
 
 /**
  * The one month calendar of leave (Story 11 checks 22, 33 and 37): a Monday-first grid, always six
@@ -137,7 +137,7 @@ export function LeaveCalendar({
                         const words = `${e.halfDay ? "½ " : ""}${e.short ?? e.label}${e.waiting ? " · waiting" : ""}`;
                         return (
                           // A bar on a phone; the words in it from tablet width up. Waiting is dashed, approved solid.
-                          <span key={e.id} className={`${CHIP} h-2 md:h-5 ${e.waiting ? OUTLINED : `${FILLED} text-[var(--color-on-accent)]`}`}>
+                          <span key={e.id} className={`${CHIP} h-2 md:h-6 ${e.waiting ? OUTLINED : `${FILLED} text-[var(--color-on-accent)]`}`}>
                             <span className="hidden md:inline">{words}</span>
                           </span>
                         );
