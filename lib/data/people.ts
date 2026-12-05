@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { sql } from "./db";
 import { assertGrant, grantedEmployeeId, type Grant } from "@/lib/auth/guard";
+import type { ExitReason } from "@/lib/domain/exit-input";
 import type { EmployeeStatus, Role } from "@/lib/types";
 
 // The People reads (002 contracts/changes.md section 4). Each takes a grant first and checks it.
@@ -31,6 +32,13 @@ type DirectoryRow = {
   status: EmployeeStatus;
   /** YYYY-MM-DD, so People can say "Joined" or "Joins" (006 Story 11, T152); the profile shows it too. */
   joinDate: string;
+  /** The last working day, YYYY-MM-DD, for an Exited person (006 Story 11 check 36); else null. */
+  exitDate: string | null;
+  /**
+   * Why an Exited person left: only with HR's reason grant (listDirectory). Null for everyone
+   * else, for anyone not Exited, and for exits saved before it was asked.
+   */
+  exitReason: ExitReason | null;
   departmentName: string;
   managerId: string | null;
   managerName: string | null;
@@ -54,14 +62,20 @@ const FIRST_PAGE: DirectoryWindow = { offset: 0, limit: DIRECTORY_LIMIT };
  * defaults to the first DIRECTORY_LIMIT people; its limit is never above that, except for the CSV
  * export (`isExport`), which reads up to EXPORT_LIMIT in one read. A window past the last
  * match gives no rows and the total from one count with the same filters.
- * No contact details: this list goes to everyone who is signed in.
+ * No contact details and no exit note: this list goes to everyone who is signed in. Why an Exited
+ * person left is HR's only (006 Story 11 check 36): it is read only when `reasonGrant`, HR's
+ * `employee.create` grant (HR Admin, no target, as the CSV export asks), is given; otherwise the
+ * database is asked for null, and the rows carry null all the same.
  */
 export async function listDirectory(
   grant: Grant,
   { q, departmentId, status }: DirectoryFilter,
   window: DirectoryWindow = FIRST_PAGE,
+  reasonGrant?: Grant,
 ): Promise<{ rows: DirectoryRow[]; total: number }> {
   assertGrant(grant, "employee.list");
+  if (reasonGrant !== undefined) assertGrant(reasonGrant, "employee.create");
+  const showReason = reasonGrant !== undefined;
   const most = window.isExport ? EXPORT_LIMIT : DIRECTORY_LIMIT;
   const limit = Number.isInteger(window.limit) && window.limit >= 1 && window.limit <= most ? window.limit : DIRECTORY_LIMIT;
   const offset = Number.isInteger(window.offset) && window.offset >= 0 ? window.offset : 0;
@@ -75,6 +89,8 @@ export async function listDirectory(
       e.job_title as "jobTitle",
       e.status,
       e.join_date::text as "joinDate",
+      e.exit_date::text as "exitDate",
+      case when ${showReason}::boolean then e.exit_reason end as "exitReason",
       d.name as "departmentName",
       m.id as "managerId",
       m.full_name as "managerName",
@@ -108,7 +124,7 @@ export async function listDirectory(
   }
   const total = Number(found[0]?.total ?? 0);
   const rows = found.map((match): DirectoryRow => {
-    const row: DirectoryRow & { total?: string } = { ...match };
+    const row: DirectoryRow & { total?: string } = { ...match, exitReason: showReason ? match.exitReason : null };
     delete row.total;
     return row;
   });
@@ -152,7 +168,8 @@ type Profile = ProfileFields & { directReports: DirectReport[] };
 /**
  * The granted person's job details and direct reports, or null if there is no such person.
  * Exited people are not direct reports (B3); an Exited person's own manager is still named.
- * No phone or emergency contact: getContact reads those, with its own grant.
+ * No phone or emergency contact: getContact reads those, with its own grant. Not why they left nor
+ * the exit note: getExitDetails reads those, with its own grant.
  */
 export async function getProfile(grant: Grant): Promise<Profile | null> {
   return loadProfile(grantedEmployeeId(grant, "employee.view"));
@@ -213,6 +230,23 @@ export async function getContact(grant: Grant): Promise<Contact | null> {
     where id = ${id}
   `;
   return rows[0] ?? null;
+}
+
+type ExitDetails = { reason: ExitReason | null; note: string | null };
+
+/**
+ * Why the granted person left and HR's note on it (006 Story 11 check 36; ER-1 red line of 5 Dec
+ * 2026). Both null when there are none or there is no such person. Only HR sees them: it takes an
+ * `employee.exit` grant, which can() gives HR Admins alone.
+ */
+export async function getExitDetails(grant: Grant): Promise<ExitDetails> {
+  const id = grantedEmployeeId(grant, "employee.exit");
+  const rows = await sql<ExitDetails[]>`
+    select exit_reason as reason, exit_note as note
+    from employees
+    where id = ${id}
+  `;
+  return rows[0] ?? { reason: null, note: null };
 }
 
 /**

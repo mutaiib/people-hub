@@ -44,6 +44,7 @@ const FIELD_LABELS: Record<string, string> = {
   employee_status: "Status",
   join_date: "Join date",
   exit_date: "Exit date",
+  exit_reason: "Why they left",
   phone: "Phone",
   emergency_contact: "Emergency contact",
   checklist_tasks: "Checklist tasks",
@@ -76,6 +77,8 @@ export const HIDDEN_KEYS: ReadonlySet<string> = new Set([
   "sort_order",
   "demo_login_order",
   "demo_login_note",
+  // Only HR sees an exit note, and the log never records it (006 Story 11 check 36). Hidden all the same.
+  "exit_note",
   // The system fills these in when someone decides or completes: the sentence already says who.
   "decided_by",
   "decided_at",

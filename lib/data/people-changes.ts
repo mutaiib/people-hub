@@ -110,6 +110,8 @@ async function loadEmployeeRow(tx: WriteTx, id: string): Promise<EmployeeRow | n
       status,
       join_date::text as join_date,
       exit_date::text as exit_date,
+      exit_reason,
+      exit_note,
       phone,
       emergency_contact,
       demo_login_order,
@@ -295,13 +297,15 @@ export async function editEmployee(grant: Grant, input: RawInput): Promise<Chang
 
 /**
  * HR exits one employee (contracts/changes.md section 2 "exitEmployee"; research.md section 8;
- * FR-019 to FR-022). The person is the grant's target: there is no id parameter. `today` is the
- * company's date, from the caller (todayInZone with COMPANY_TIME_ZONE). One `update employees`
- * sets the status, the exit date and the cleared sign-in list fields, with one `employee.exit` log
- * row, together or not at all. No other table is touched: leave, allocations and checklist tasks
+ * FR-019 to FR-022; 006 Story 11 check 36). The person is the grant's target: there is no id
+ * parameter. `today` is the company's date, from the caller (todayInZone with COMPANY_TIME_ZONE).
+ * `input` is the exit form as plain text; only `exitReason`, `exitNote` and `lastDay` are read. One
+ * `update employees` sets the status, the exit date (the last working day), why, the note and the
+ * cleared sign-in list fields, with one `employee.exit` log row that carries why but never the
+ * note, together or not at all. No other table is touched: leave, allocations and checklist tasks
  * stay (FR-022). A refusal writes nothing.
  */
-export async function exitEmployee(grant: Grant, today: string): Promise<ChangeResult> {
+export async function exitEmployee(grant: Grant, today: string, input: RawInput): Promise<ChangeResult> {
   const id = grantedEmployeeId(grant, "employee.exit");
 
   return saveChange<ChangeResult>(grant, async (tx) => {
@@ -312,10 +316,14 @@ export async function exitEmployee(grant: Grant, today: string): Promise<ChangeR
       current === null ? 0 : countDirectReports(current.id, await loadPeopleReportingTo(tx, current.id));
 
     // 2. The rules decide: a refusal, or exactly which columns to set.
-    const decision = decideExit(current, reportCount, today);
+    const decision = decideExit(current, reportCount, today, {
+      exitReason: input.exitReason,
+      exitNote: input.exitNote,
+      lastDay: input.lastDay,
+    });
     if (!decision.ok) return { outcome: "refused", result: decision };
 
-    // 3. The four exit columns, named by the keys of `set`, and updated_at.
+    // 3. The six exit columns, named by the keys of `set`, and updated_at.
     const { set, log } = decision;
     await tx`
       update employees

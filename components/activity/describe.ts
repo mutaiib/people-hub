@@ -5,7 +5,7 @@ import { ABOUT_TEXT, HIDDEN_KEYS, VALUE_TEXT, fieldLabel, logKindLabel, previous
 import { formatDateTime } from "@/components/ui/format";
 import { REQUEST_STATUS_LABELS } from "@/components/leave/text";
 import { formatDate, formatRequestDates, formatShortDate, formatShortRange } from "@/components/ui/format";
-import { ROLE_LABELS, STATUS_LABELS } from "@/components/people/text";
+import { EXIT_REASON_LABELS, ROLE_LABELS, STATUS_LABELS } from "@/components/people/text";
 import type { LogNames, LogRow } from "@/lib/domain/activity";
 import { todayInZone } from "@/lib/domain/dates";
 
@@ -48,6 +48,7 @@ function valueText(key: string, value: unknown, row: LogRow, names: LogNames, ti
   if (key === "department_id") return find(names.departments, text) ?? VALUE_TEXT.unknownDepartment;
   if (key === "leave_type_id") return find(names.leaveTypes, text) ?? VALUE_TEXT.unknownLeaveType;
   if (key === "role") return find<string>(ROLE_LABELS, text) ?? text;
+  if (key === "exit_reason") return find<string>(EXIT_REASON_LABELS, text) ?? text;
   if (key === "employee_status" || (key === "status" && row.entityType === "employee")) {
     return find<string>(STATUS_LABELS, text) ?? text;
   }
@@ -133,8 +134,16 @@ function sentenceText(row: LogRow, names: LogNames, timeZone: string, who: strin
       return `${who} added ${about}`;
     case "employee.edit":
       return `${who} edited ${about}\u2019s details`;
-    case "employee.exit":
-      return `${who} recorded ${about}\u2019s exit`;
+    case "employee.exit": {
+      // "Priya Nair exited Rahul Verma (Resigned), last day Fri 4 Dec" (006 Story 11 check 36). An
+      // exit saved before the reason was asked has no reason; one with no date keeps the old words.
+      const lastDay = row.after?.exit_date;
+      if (typeof lastDay !== "string") return `${who} recorded ${about}\u2019s exit`;
+      const reason = row.after?.exit_reason;
+      const why = typeof reason === "string" ? ` (${find<string>(EXIT_REASON_LABELS, reason) ?? reason})` : "";
+      const today = todayInZone(timeZone, new Date());
+      return `${who} exited ${about}${why}, last day ${formatShortDate(lastDay, today)}`;
+    }
     case "employee.edit_own_contact":
       return `${who} changed their contact details`;
     case "leave.apply":

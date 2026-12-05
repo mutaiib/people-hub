@@ -3,6 +3,7 @@
 
 import { LOG_KINDS } from "@/lib/domain/activity";
 import { RESET_ACTION } from "@/lib/domain/demo-reset";
+import { EXIT_NOTE_MAX, isExitReason } from "@/lib/domain/exit-input";
 import { daysGiven } from "@/lib/domain/leave-balance";
 import { countWorkingDays } from "@/lib/domain/leave-days";
 import type { Company, EmployeeRow } from "@/lib/seed/generate";
@@ -27,6 +28,7 @@ export function validateCompany(company: Company): string[] {
     ...loopProblems(company),
     ...signInProblems(company),
     ...edgeCaseProblems(company),
+    ...exitProblems(company),
     ...leaveProblems(company),
     ...logProblems(company),
     ...bannedFieldProblems(company),
@@ -135,6 +137,25 @@ function edgeCaseProblems(company: Company): string[] {
   }
 
   return problems;
+}
+
+/**
+ * Every exit says why (006 Story 11 check 36): an Exited person has one of the five reasons, a note
+ * of at most 500 characters, and a note when the reason is "other". Nobody else has either.
+ */
+function exitProblems(company: Company): string[] {
+  return company.employees.flatMap((e) => {
+    if (e.status !== "exited") {
+      return e.exit_reason !== null || e.exit_note !== null ? [`${e.full_name} has not exited but has an exit reason or note.`] : [];
+    }
+    const problems: string[] = [];
+    if (!isExitReason(e.exit_reason)) problems.push(`${e.full_name} has exited with no known reason.`);
+    if (e.exit_note !== null && [...e.exit_note].length > EXIT_NOTE_MAX) {
+      problems.push(`${e.full_name}'s exit note is over ${EXIT_NOTE_MAX} characters.`);
+    }
+    if (e.exit_reason === "other" && !e.exit_note?.trim()) problems.push(`${e.full_name} left for another reason with no note.`);
+    return problems;
+  });
 }
 
 /**

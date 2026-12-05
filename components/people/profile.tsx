@@ -13,8 +13,10 @@ import {
   COMMON_TEXT,
   PROFILE_TEXT,
   ROLE_LABELS,
+  exitWhen,
 } from "@/components/people/text";
-import { formatDate } from "@/components/ui/format";
+import { DEFAULT_COMPANY_TIME_ZONE, todayInZone } from "@/lib/domain/dates";
+import type { ExitReason } from "@/lib/domain/exit-input";
 import type { EmployeeStatus, Role } from "@/lib/types";
 
 type Person = {
@@ -37,10 +39,12 @@ type Props = {
   contact?: { phone: string | null; emergencyContact: string | null };
   /** "Working" or "On leave" shows beside each direct report only when this is given. */
   onLeaveIds?: string[];
+  /** Why they left and HR's note. The page gives them only to HR (getExitDetails, employee.exit grant). */
+  exitDetails?: { reason: ExitReason | null; note: string | null };
 };
 
 /** One person's profile. It decides nothing about access: it shows what it is handed. */
-export function Profile({ person, contact, onLeaveIds }: Props) {
+export function Profile({ person, contact, onLeaveIds, exitDetails }: Props) {
   return (
     <>
       <VStack gap={3}>
@@ -53,9 +57,7 @@ export function Profile({ person, contact, onLeaveIds }: Props) {
               {ROLE_LABELS[person.role]}
             </MetadataListItem>
             {person.status === "exited" && person.exitDate ? (
-              <MetadataListItem label={PROFILE_TEXT.exitDate}>
-                {formatDate(person.exitDate)}
-              </MetadataListItem>
+              <ExitDetails exitDate={person.exitDate} details={exitDetails} />
             ) : null}
             <MetadataListItem label={PROFILE_TEXT.manager}>
               {person.managerId ? (
@@ -101,6 +103,21 @@ export function Profile({ person, contact, onLeaveIds }: Props) {
           </SectionCard>
         )}
       </VStack>
+    </>
+  );
+}
+
+/**
+ * "Left on Fri 4 Dec" for everyone; " · Resigned" and HR's note only when the page handed them over,
+ * which it does for HR alone (006 Story 11 check 36; ER-1 red line of 5 Dec 2026).
+ */
+function ExitDetails({ exitDate, details }: { exitDate: string; details?: { reason: ExitReason | null; note: string | null } }) {
+  // The same today formatDate uses, so the year shows only when it is not this year.
+  const today = todayInZone(DEFAULT_COMPANY_TIME_ZONE, new Date());
+  return (
+    <>
+      <MetadataListItem label={PROFILE_TEXT.leftOn}>{exitWhen(exitDate, details?.reason ?? null, today)}</MetadataListItem>
+      {details?.note ? <MetadataListItem label={PROFILE_TEXT.exitNote}>{details.note}</MetadataListItem> : null}
     </>
   );
 }

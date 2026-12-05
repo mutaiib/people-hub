@@ -74,6 +74,44 @@ describe("describeEntry", () => {
     expect(describeRow({ action, entityType, entityId }).sentence).toBe(sentence);
   });
 
+  // 006 Story 11 check 36: the exit names why and the last working day.
+  it("an exit says why and the last working day", () => {
+    const result = describeRow({
+      action: "employee.exit",
+      before: { status: "active", exit_date: null, exit_reason: null },
+      after: { status: "exited", exit_date: "2026-12-04", exit_reason: "resigned" },
+    });
+    expect(result.sentence).toBe("Priya Nair exited Sara Khan (Resigned), last day Fri 4 Dec");
+    expect(result.changes).toEqual([
+      { label: "Status", before: "Active", after: "Exited" },
+      { label: "Exit date", before: "Empty", after: "Fri 4 Dec" },
+      { label: "Why they left", before: "Empty", after: "Resigned" },
+    ]);
+  });
+
+  it.each([
+    ["let_go", "Let go"],
+    ["retired", "Retired"],
+    ["contract_ended", "Contract ended"],
+    ["other", "Other"],
+  ])("writes the reason %s in words", (reason, words) => {
+    const result = describeRow({ action: "employee.exit", after: { status: "exited", exit_date: "2026-11-20", exit_reason: reason } });
+    expect(result.sentence).toBe(`Priya Nair exited Sara Khan (${words}), last day Fri 20 Nov`);
+  });
+
+  it("an exit saved before the reason was asked says the last day only", () => {
+    const result = describeRow({ action: "employee.exit", after: { status: "exited", exit_date: "2026-11-20" } });
+    expect(result.sentence).toBe("Priya Nair exited Sara Khan, last day Fri 20 Nov");
+  });
+
+  it("an exit never shows a note, even if one were logged", () => {
+    const result = describeRow({
+      action: "employee.exit",
+      after: { status: "exited", exit_date: "2026-11-20", exit_reason: "other", exit_note: "Private words" },
+    });
+    expect(JSON.stringify(result)).not.toContain("Private words");
+  });
+
   it("names a holiday from its old values", () => {
     const result = describeRow({ action: "holiday.delete", entityType: "holiday", entityId: GONE, before: { name: "Founders Day", holiday_date: "2027-01-26" } });
     expect(result.sentence).toBe("Priya Nair removed the holiday Founders Day");

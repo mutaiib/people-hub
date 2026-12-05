@@ -324,6 +324,8 @@ function row(id: string, overrides: Partial<EmployeeRow> = {}): EmployeeRow {
     status: p.status,
     join_date: "2024-01-15",
     exit_date: p.status === "exited" ? "2026-06-30" : null,
+    exit_reason: p.status === "exited" ? "resigned" : null,
+    exit_note: null,
     phone: null,
     emergency_contact: null,
     demo_login_order: null,
@@ -632,21 +634,24 @@ describe("decideEdit", () => {
   });
 });
 
-// decideExit(current, directReportCount, today): HR exits one person (contracts/changes.md §2
+// decideExit(current, directReportCount, today, raw): HR exits one person (contracts/changes.md §2
 // "exitEmployee" and §3; research.md 8; data-model.md "employees: what each change sets" and
-// "activity_log"; FR-019 to FR-022; ER-1, ER-4, DA-2). The count is the one countDirectReports
-// gives (Exited reports left out, B3); here it is passed in. `today` is passed in too: a date that
-// is not today shows the clock is never read.
+// "activity_log"; FR-019 to FR-022; ER-1, ER-4, DA-2; 006 Story 11 check 36). The count is the one
+// countDirectReports gives (Exited reports left out, B3); here it is passed in. `today` is passed in
+// too: a date that is not today shows the clock is never read. `raw` is the exit form: why they
+// are leaving, the note and the last working day (lib/domain/exit-input.ts).
 
 const EXIT_DAY = "2027-03-15";
+/** The exit form with only a reason: the last working day is today. */
+const RESIGNED = { exitReason: "resigned" };
 
 describe("decideExit", () => {
   it("refuses when there is no such person: not_found", () => {
-    expect(decideExit(null, 0, EXIT_DAY)).toEqual({ ok: false, fieldErrors: {}, formError: "not_found" });
+    expect(decideExit(null, 0, EXIT_DAY, RESIGNED)).toEqual({ ok: false, fieldErrors: {}, formError: "not_found" });
   });
 
   it("refuses a person who is already Exited: already_exited with the full name", () => {
-    expect(decideExit(row("ravi"), 0, EXIT_DAY)).toEqual({
+    expect(decideExit(row("ravi"), 0, EXIT_DAY, RESIGNED)).toEqual({
       ok: false,
       fieldErrors: {},
       formError: "already_exited",
@@ -655,7 +660,7 @@ describe("decideExit", () => {
   });
 
   it("refuses an Exited person with 2 reports as already_exited, not exit_has_reports (B2 order)", () => {
-    expect(decideExit(row("ravi"), 2, EXIT_DAY)).toEqual({
+    expect(decideExit(row("ravi"), 2, EXIT_DAY, RESIGNED)).toEqual({
       ok: false,
       fieldErrors: {},
       formError: "already_exited",
@@ -667,7 +672,7 @@ describe("decideExit", () => {
     ["1 report", "arjun", 1, "Arjun Mehta"],
     ["12 reports", "meera", 12, "Meera Iyer"],
   ])("refuses a person with %s: exit_has_reports with the full name and the count", (_name, id, count, fullName) => {
-    expect(decideExit(row(id), count, EXIT_DAY)).toEqual({
+    expect(decideExit(row(id), count, EXIT_DAY, RESIGNED)).toEqual({
       ok: false,
       fieldErrors: {},
       formError: "exit_has_reports",
@@ -675,46 +680,103 @@ describe("decideExit", () => {
     });
   });
 
-  it("exits a person with 0 reports: status, exit date today, the two sign-in list fields cleared", () => {
-    expect(decideExit(sara, 0, EXIT_DAY)).toEqual({
+  it("refuses with reports before it looks at the form", () => {
+    expect(decideExit(row("arjun"), 1, EXIT_DAY, {})).toMatchObject({ ok: false, fieldErrors: {}, formError: "exit_has_reports" });
+  });
+
+  it("exits a person with 0 reports: status, exit date today, the reason, the two sign-in list fields cleared", () => {
+    expect(decideExit(sara, 0, EXIT_DAY, RESIGNED)).toEqual({
       ok: true,
-      set: { status: "exited", exit_date: EXIT_DAY, demo_login_order: null, demo_login_note: null },
+      set: {
+        status: "exited",
+        exit_date: EXIT_DAY,
+        exit_reason: "resigned",
+        exit_note: null,
+        demo_login_order: null,
+        demo_login_note: null,
+      },
       log: {
         action: "employee.exit",
         entityType: "employee",
         entityId: "sara",
         // Not on the sign-in list: the two cleared fields did not change, so the log leaves them out.
-        before: { status: "active", exit_date: null },
-        after: { status: "exited", exit_date: EXIT_DAY },
+        before: { status: "active", exit_date: null, exit_reason: null },
+        after: { status: "exited", exit_date: EXIT_DAY, exit_reason: "resigned" },
       },
     });
+  });
+
+  it("the exit date is the last working day HR chose, and the note is saved but never logged", () => {
+    const decision = decideExit(sara, 0, EXIT_DAY, { exitReason: "other", exitNote: " Moved abroad ", lastDay: "2027-03-12" });
+
+    expect(decision).toEqual({
+      ok: true,
+      set: {
+        status: "exited",
+        exit_date: "2027-03-12",
+        exit_reason: "other",
+        exit_note: "Moved abroad",
+        demo_login_order: null,
+        demo_login_note: null,
+      },
+      log: {
+        action: "employee.exit",
+        entityType: "employee",
+        entityId: "sara",
+        before: { status: "active", exit_date: null, exit_reason: null },
+        after: { status: "exited", exit_date: "2027-03-12", exit_reason: "other" },
+      },
+    });
+    expect(JSON.stringify(decision.ok && decision.log)).not.toContain("Moved abroad");
+    expect(JSON.stringify(decision.ok && decision.log)).not.toContain("exit_note");
+  });
+
+  it.each([
+    ["no reason", {}, { exitReason: "exit_reason_required" }],
+    ["other without a note", { exitReason: "other" }, { exitNote: "exit_note_required" }],
+    ["a note over 500 characters", { exitReason: "resigned", exitNote: "a".repeat(501) }, { exitNote: "exit_note_too_long" }],
+    ["a day after today", { exitReason: "resigned", lastDay: "2027-03-16" }, { lastDay: "last_day_future" }],
+    // sara joined on 2024-01-15 (row()).
+    ["a day before the join date", { exitReason: "resigned", lastDay: "2024-01-14" }, { lastDay: "last_day_before_join" }],
+  ])("refuses %s with the field error and sets nothing", (_name, raw, fieldErrors) => {
+    expect(decideExit(sara, 0, EXIT_DAY, raw)).toEqual({ ok: false, fieldErrors });
   });
 
   it("logs the sign-in list fields when they were set, and does not change the stored row", () => {
     const current = Object.freeze(row("sara", { demo_login_order: 3, demo_login_note: "Employee" }));
     const copy = { ...current };
 
-    expect(decideExit(current, 0, EXIT_DAY)).toEqual({
+    expect(decideExit(current, 0, EXIT_DAY, RESIGNED)).toEqual({
       ok: true,
-      set: { status: "exited", exit_date: EXIT_DAY, demo_login_order: null, demo_login_note: null },
+      set: {
+        status: "exited",
+        exit_date: EXIT_DAY,
+        exit_reason: "resigned",
+        exit_note: null,
+        demo_login_order: null,
+        demo_login_note: null,
+      },
       log: {
         action: "employee.exit",
         entityType: "employee",
         entityId: "sara",
-        before: { status: "active", exit_date: null, demo_login_order: 3, demo_login_note: "Employee" },
-        after: { status: "exited", exit_date: EXIT_DAY, demo_login_order: null, demo_login_note: null },
+        before: { status: "active", exit_date: null, exit_reason: null, demo_login_order: 3, demo_login_note: "Employee" },
+        after: { status: "exited", exit_date: EXIT_DAY, exit_reason: "resigned", demo_login_order: null, demo_login_note: null },
       },
     });
     expect(current).toEqual(copy);
   });
 
   it("exits an Onboarding person with 0 reports", () => {
-    const decision = decideExit(row("kiran", { status: "onboarding" }), 0, EXIT_DAY);
+    const decision = decideExit(row("kiran", { status: "onboarding" }), 0, EXIT_DAY, { exitReason: "contract_ended" });
 
     expect(decision).toMatchObject({
       ok: true,
-      set: { status: "exited", exit_date: EXIT_DAY },
-      log: { before: { status: "onboarding", exit_date: null }, after: { status: "exited", exit_date: EXIT_DAY } },
+      set: { status: "exited", exit_date: EXIT_DAY, exit_reason: "contract_ended" },
+      log: {
+        before: { status: "onboarding", exit_date: null, exit_reason: null },
+        after: { status: "exited", exit_date: EXIT_DAY, exit_reason: "contract_ended" },
+      },
     });
   });
 });
