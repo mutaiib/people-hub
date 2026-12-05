@@ -31,7 +31,7 @@ export function PetEye({ cx, cy, side, size, lid, hasWhite = false, brow, ink }:
   const clip = `pet-eye-${side}-${useId().replace(/:/g, "")}`;
   const rx = size;
   const ry = size * 1.12;
-  const iris = hasWhite ? size * 0.74 : size * 0.78;
+  const iris = hasWhite ? size * 0.92 : size * 0.84;
   return (
     <g className={`pet-eye pet-eye-${side}`}>
       <defs>
@@ -46,13 +46,14 @@ export function PetEye({ cx, cy, side, size, lid, hasWhite = false, brow, ink }:
           <ellipse cx={cx} cy={cy + size * 0.5} rx={iris * 0.72} ry={iris * 0.5} fill={hasWhite ? IRIS_GLOW : "#6B4430"} opacity="0.55" />
           <ellipse className="pet-pupil-core" cx={cx} cy={cy + size * 0.16} rx={iris * 0.5} ry={iris * 0.58} fill={DARK} />
           <ellipse cx={cx - size * 0.05} cy={cy + size * 0.62} rx={iris * 0.8} ry={size * 0.28} fill={SHEEN} opacity="0.42" />
-          <circle cx={cx + size * 0.36} cy={cy - size * 0.38} r={size * 0.38} fill="#fff" />
-          <circle cx={cx - size * 0.36} cy={cy + size * 0.36} r={size * 0.17} fill="#fff" opacity="0.95" />
+          <circle cx={cx + size * 0.32} cy={cy - size * 0.36} r={size * 0.42} fill="#fff" />
+          <circle cx={cx - size * 0.36} cy={cy + size * 0.4} r={size * 0.2} fill="#fff" opacity="0.95" />
           <circle cx={cx + size * 0.5} cy={cy + size * 0.3} r={size * 0.08} fill="#fff" opacity="0.8" />
         </g>
         {/* The lids: the upper one comes down for a blink or a sleepy look, the lower one rises for a squint. */}
-        <rect className="pet-lid-up" x={cx - rx - 1} y={cy - ry - 1} width={rx * 2 + 2} height={ry * 2 + 2} fill={lid} />
-        <rect className="pet-lid-down" x={cx - rx - 1} y={cy - ry - 1} width={rx * 2 + 2} height={ry * 2 + 2} fill={lid} />
+        {/* Round lids that wait just outside the eye and slide in, so a closing lid has a soft curved edge. */}
+        <ellipse className="pet-lid-up" cx={cx} cy={cy - ry * 2.2} rx={rx * 1.5} ry={ry * 1.2} fill={lid} />
+        <ellipse className="pet-lid-down" cx={cx} cy={cy + ry * 2.2} rx={rx * 1.5} ry={ry * 1.2} fill={lid} />
       </g>
       {/* Closed for a nap: a soft lash line. */}
       <path

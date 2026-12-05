@@ -33,6 +33,9 @@ const PLAYS: Play[] = [
   { label: "Tap bounce", flags: { tap: "true" }, ms: 600 },
   { label: "Unread dot and wiggle", flags: { news: "true", wiggle: "true" }, ms: 3_000 },
   { label: "Look swap", flags: { swap: "true" }, ms: 800 },
+  { label: "Tired (lies down, leaf droops)", flags: { tired: "true" }, ms: 4_000 },
+  { label: "Happy wag with crumbs", flags: { mood: "wag" }, ms: 1_800 },
+  { label: "Wave (nub hands)", flags: { hover: "true", long: "true" }, ms: 2_500 },
   { label: "Evening blinks", flags: { evening: "true", sleepy: "true" }, ms: 3_000 },
 ];
 
