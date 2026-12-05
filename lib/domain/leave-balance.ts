@@ -148,6 +148,26 @@ export function balance(
   return { allocated, used, pending, available };
 }
 
+/**
+ * Days left after (006 Story 11 check 2; LV-5): the person's days of this request's type, in the
+ * year it starts, once it is approved. The days given (`allocated`), less the approved days of that
+ * type and year, less this request's working days. Waiting requests are not taken off: each is
+ * decided on its own. It is the approval's own balance check (decideApprove, step 5) as a number:
+ * below 0 exactly when that check refuses the approval. Null when the type has no limit. A request
+ * in `requests` with this request's id is not counted twice.
+ */
+export function daysLeftAfter(
+  allocated: number | null,
+  requests: BalanceRequest[],
+  request: { id?: string; leaveTypeId: string; startDate: string; endDate: string; halfDay: boolean },
+  holidays: ReadonlySet<string>,
+): number | null {
+  if (allocated === null) return null;
+  const others = request.id === undefined ? requests : requests.filter((other) => other.id !== request.id);
+  const { used } = balance(allocated, others, request.leaveTypeId, yearOf(request.startDate), holidays);
+  return allocated - used - countWorkingDays(request.startDate, request.endDate, request.halfDay, holidays);
+}
+
 /** The approved and pending requests of one type that start in `year`, oldest first, with their days. */
 export function cardRequests(
   requests: BalanceRequest[],

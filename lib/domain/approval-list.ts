@@ -5,6 +5,8 @@
 // in. This narrows a list only: who may approve stays with can() (leave.approve).
 // Pure: no database, clock or network.
 
+import { UUID_PATTERN } from "@/lib/domain/sign-in";
+
 /** "mine": the requests that are yours to decide. "all": every request you may decide. */
 export type ApprovalView = "mine" | "all";
 
@@ -25,6 +27,18 @@ export function narrowApprovalList<T extends { managerId: string | null }>(
 ): T[] {
   if (view === "all") return [...rows];
   return rows.filter((row) => row.managerId === null || row.managerId === viewerId);
+}
+
+/** How many requests wait: those that are yours to decide, and all you may decide (006 Story 11 check 6). */
+export type PendingCounts = { mine: number; all: number };
+
+/**
+ * How many wait (006 Story 11 check 6; LV-5), from one list: `rows` must be every request the
+ * viewer may decide (filterDecidable, the "all" view). "mine" counts the default list
+ * (narrowApprovalList), so the count and the list always agree. For a manager both are the same.
+ */
+export function pendingCounts(rows: readonly { managerId: string | null }[], user: { id: string }): PendingCounts {
+  return { mine: narrowApprovalList(user.id, rows, "mine").length, all: rows.length };
 }
 
 /** One waiting or approved leave of someone on a requester's team. */
@@ -65,4 +79,62 @@ export function alsoOffFor(
     seen.add(other.employeeId);
     return true;
   });
+}
+
+/** The most requests one "Approve selected" may approve (006 Story 11 check 3; LV-5). */
+export const APPROVE_SELECTED_MAX = 50;
+
+/**
+ * Why one ticked request was not approved: approveLeave's own refusal, the guard's "no_access", or
+ * "failed" when the database gave an error. Only these keys go in the address.
+ */
+export type SelectedRefusal =
+  | "no_access"
+  | "not_found"
+  | "not_pending"
+  | "requester_exited"
+  | "approve_over_balance"
+  | "failed";
+
+export const SELECTED_REFUSALS: readonly SelectedRefusal[] = [
+  "no_access",
+  "not_found",
+  "not_pending",
+  "requester_exited",
+  "approve_over_balance",
+  "failed",
+];
+
+/** What Approve selected did, as its landing address names it. */
+export type SelectedResult = { approved: string[]; refused: { requestId: string; why: SelectedRefusal }[] };
+
+function firstText(value: string | string[] | undefined): string {
+  return (Array.isArray(value) ? value[0] : value) ?? "";
+}
+
+/**
+ * The approved and refused ids from Approve selected's landing address
+ * (?approved=<id>,<id>&refused=<id>.<reason>,…). Anyone can type an address, so only well-formed ids
+ * and known reasons are kept, each id once (approved wins), at most APPROVE_SELECTED_MAX of each.
+ * This only cleans the address: the notice still asks the guard about every id.
+ */
+export function readSelectedResult(params: Record<string, string | string[] | undefined>): SelectedResult {
+  const seen = new Set<string>();
+  const approved: string[] = [];
+  for (const id of firstText(params.approved).split(",")) {
+    if (approved.length >= APPROVE_SELECTED_MAX) break;
+    if (!UUID_PATTERN.test(id) || seen.has(id)) continue;
+    seen.add(id);
+    approved.push(id);
+  }
+  const refused: SelectedResult["refused"] = [];
+  for (const item of firstText(params.refused).split(",")) {
+    if (refused.length >= APPROVE_SELECTED_MAX) break;
+    const [requestId = "", why, ...rest] = item.split(".");
+    const reason = SELECTED_REFUSALS.find((key) => key === why);
+    if (rest.length > 0 || !reason || !UUID_PATTERN.test(requestId) || seen.has(requestId)) continue;
+    seen.add(requestId);
+    refused.push({ requestId, why: reason });
+  }
+  return { approved, refused };
 }

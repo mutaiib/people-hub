@@ -133,6 +133,95 @@ describe("listDirectory (amendment B11)", () => {
   });
 });
 
+// People lists everyone by default (006 Story 11 check 1; task T097): with no search and no filter,
+// current people (Onboarding and Active) A to Z by name, each with their manager, a page at a time,
+// under the same grant (employee.list) and with the same fields as a search. Exited people show only
+// when that status is chosen. Without a window it gives the first 50, as before (the CSV route).
+describe("listDirectory: everyone, a page at a time (006 Story 11)", () => {
+  it("with no search and no filter: Onboarding and Active only, A to Z by name, each with their manager", async () => {
+    await listDirectory(await grantFor("employee.list"), NO_FILTER, { offset: 0, limit: 10 });
+
+    const [query] = fake.queries;
+    expect(query.text).toContain("e.status in ('onboarding', 'active')");
+    expect(query.text).toContain("order by e.full_name, e.work_email");
+    expect(query.text).toContain('m.full_name as "managerName"');
+    // No search, department or status: the three filter values are empty.
+    expect(query.values.slice(0, 5)).toEqual([null, null, null, null, null]);
+  });
+
+  it("gives the same fields as a search, and no contact details", async () => {
+    fake.queueRows("from employees e", [row("Asha", 500)]);
+
+    const { rows } = await listDirectory(await grantFor("employee.list"), NO_FILTER, { offset: 0, limit: 10 });
+
+    expect(Object.keys(rows[0]).sort()).toEqual(
+      ["departmentName", "fullName", "id", "jobTitle", "managerId", "managerName", "status"].sort(),
+    );
+    const [query] = fake.queries;
+    expect(query.text).not.toMatch(/phone|emergency|work_email as/);
+  });
+
+  it("one page: the window's limit and offset go in the one query, and the total counts every match", async () => {
+    fake.queueRows("from employees e", [row("Kiran", "500")]);
+
+    const result = await listDirectory(await grantFor("employee.list"), NO_FILTER, { offset: 50, limit: 25 });
+
+    expect(fake.queries).toHaveLength(1);
+    const [query] = fake.queries;
+    expect(query.text).toMatch(/limit \$\d+ offset \$\d+$/);
+    expect(query.values.slice(-2)).toEqual([25, 50]);
+    expect(result.total).toBe(500);
+  });
+
+  it("without a window: the first 50, as before", async () => {
+    await listDirectory(await grantFor("employee.list"), NO_FILTER);
+
+    expect(fake.queries[0].values.slice(-2)).toEqual([50, 0]);
+  });
+
+  it.each([
+    [{ offset: -5, limit: 10 }, [10, 0]],
+    [{ offset: 2.5, limit: 10 }, [10, 0]],
+    [{ offset: 0, limit: 500 }, [50, 0]],
+    [{ offset: 0, limit: 0 }, [50, 0]],
+    [{ offset: Number.NaN, limit: Number.NaN }, [50, 0]],
+  ])("a window out of bounds (%j) is read safely", async (window, values) => {
+    await listDirectory(await grantFor("employee.list"), NO_FILTER, window);
+
+    expect(fake.queries[0].values.slice(-2)).toEqual(values);
+  });
+
+  it("past the last page: no rows, and the total from one count with the same filters", async () => {
+    fake.queueRows("count(*) as total", [{ total: "42" }]);
+    const filter = { q: "an", departmentId: null, status: "exited" as const };
+
+    const result = await listDirectory(await grantFor("employee.list"), filter, { offset: 100, limit: 50 });
+
+    expect(result).toEqual({ rows: [], total: 42 });
+    expect(fake.queries).toHaveLength(2);
+    const [page, count] = fake.queries;
+    expect(count.text).toContain("count(*) as total");
+    expect(count.text).not.toContain("limit");
+    // The same filter values, in the same order, as the page's query.
+    expect(count.values).toEqual(page.values.slice(0, -2));
+  });
+
+  it("Exited people only when that status is chosen", async () => {
+    await listDirectory(await grantFor("employee.list"), { q: null, departmentId: null, status: "exited" }, { offset: 0, limit: 10 });
+
+    const [query] = fake.queries;
+    expect(query.text).toContain("else e.status::text =");
+    expect(query.values).toContain("exited");
+  });
+
+  it("the same grant: any other action throws before any query", async () => {
+    await expect(
+      listDirectory(await grantFor("employee.create"), NO_FILTER, { offset: 0, limit: 10 }),
+    ).rejects.toThrow();
+    expect(fake.queries).toHaveLength(0);
+  });
+});
+
 describe("listDepartmentCounts (amendment B12)", () => {
   it("runs one query", async () => {
     await listDepartmentCounts(await grantFor("employee.list"));

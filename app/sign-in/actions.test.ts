@@ -116,7 +116,9 @@ describe("signIn", () => {
 });
 
 describe("switchUser", () => {
-  it("ends the session, then goes to /sign-in", async () => {
+  it("with no session: ends it anyway, then goes to /sign-in", async () => {
+    mocks.readSessionEmployeeId.mockResolvedValue(null);
+
     await expect(redirectedTo(switchUser())).resolves.toBe("/sign-in");
 
     expect(mocks.clearSession).toHaveBeenCalledTimes(1);
@@ -124,6 +126,27 @@ describe("switchUser", () => {
       mocks.redirect.mock.invocationCallOrder[0],
     );
     expect(mocks.setSession).not.toHaveBeenCalled();
+  });
+
+  // 006 Story 11 check 5 (task T098 a): the sign-in page can say "Signed out of Priya Nair." It reads
+  // who was signed in before it ends the session, and puts only their id in the address. The page
+  // shows a name only when that id is on its own sign-in list.
+  it("reads who was signed in, ends the session, then goes to /sign-in naming them", async () => {
+    mocks.readSessionEmployeeId.mockResolvedValue(PRIYA_ID);
+
+    await expect(redirectedTo(switchUser())).resolves.toBe(`/sign-in?notice=signed_out&who=${PRIYA_ID}`);
+
+    expect(mocks.readSessionEmployeeId.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.clearSession.mock.invocationCallOrder[0],
+    );
+    expect(mocks.clearSession).toHaveBeenCalledTimes(1);
+    expect(mocks.setSession).not.toHaveBeenCalled();
+  });
+
+  it("puts nothing but a well-formed id in the address", async () => {
+    mocks.readSessionEmployeeId.mockResolvedValue("not-an-id&notice=reset_done");
+
+    await expect(redirectedTo(switchUser())).resolves.toBe("/sign-in");
   });
 });
 

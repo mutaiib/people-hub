@@ -9,6 +9,7 @@ import { revalidatePath } from "next/cache";
 import { authorize, leaveRequestTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { approveLeave, rejectLeave, undoApproval } from "@/lib/data/leave-changes";
+import { APPROVE_SELECTED_MAX, readApprovalView, SELECTED_REFUSALS, type SelectedRefusal } from "@/lib/domain/approval-list";
 import { todayInZone } from "@/lib/domain/dates";
 import type { LeaveRefusal } from "@/lib/domain/leave-decisions";
 import type { LeaveMessageKey } from "@/lib/domain/leave-input";
@@ -100,6 +101,63 @@ export async function approveWithNoteAction(
 
   revalidatePath("/", "layout");
   redirect(`${undoBase(from, target.employeeId)}?notice=approved&request=${target.requestId}`);
+}
+
+/** The ticked ids, as text, each once, in the order ticked. Anything that is not text is ignored. */
+function readTicked(formData: unknown): string[] {
+  if (!(formData instanceof FormData)) return [];
+  const ids = formData.getAll("request").filter((value): value is string => typeof value === "string");
+  return [...new Set(ids)];
+}
+
+/**
+ * Approve selected (006 Story 11 check 3; LV-5 line of 5 Dec 2026). The form posts each ticked
+ * request id as `request`. Each id is used only to ask leaveRequestTarget() which request it is;
+ * then the guard asks can() for leave.approve on that request, and the existing approveLeave runs
+ * once with that grant: its own balance check, transaction and activity_log row, exactly as a
+ * single approval. A refusal leaves that request waiting and never undoes another. More than
+ * APPROVE_SELECTED_MAX different ids approves none. It lands on the Approvals list it came from
+ * (`show`), with the ids approved and the ids refused with the reason's key; the notice reads each
+ * one through the guard again.
+ */
+export async function approveSelectedAction(formData: FormData): Promise<void> {
+  // Back to the list it was sent from: the form posts `show` ("all", else the default list).
+  const view = formData instanceof FormData && readApprovalView(formData.get("show")) === "all" ? "/approvals?show=all&" : "/approvals?";
+  const ticked = readTicked(formData);
+  if (ticked.length === 0) return redirect(`${view}notice=selected_refused&why=none_chosen`);
+  if (ticked.length > APPROVE_SELECTED_MAX) return redirect(`${view}notice=selected_refused&why=too_many`);
+
+  const approved: string[] = [];
+  const refused: string[] = [];
+  const done = new Set<string>();
+  for (const id of ticked) {
+    const target = await leaveRequestTarget(id);
+    // No such request: nothing to name. The id as stored drops a repeat in another letter case.
+    if (!target || done.has(target.requestId)) continue;
+    done.add(target.requestId);
+
+    const gate = await authorize("leave.approve", target);
+    if (!gate.ok) {
+      refused.push(`${target.requestId}.no_access`);
+      continue;
+    }
+    let why: SelectedRefusal | null;
+    try {
+      // No id goes in: approveLeave acts on the request in the grant, in its own transaction.
+      const result = await approveLeave(gate.grant, new Date().toISOString());
+      why = result.ok ? null : (SELECTED_REFUSALS.find((key) => key === result.formError) ?? "not_found");
+    } catch (error) {
+      // That one rolled back on its own; the ones before it stay approved, the rest go on.
+      console.error("Approve selected: one approval failed:", error instanceof Error ? error.message : error);
+      why = "failed";
+    }
+    if (why === null) approved.push(target.requestId);
+    else refused.push(`${target.requestId}.${why}`);
+  }
+
+  if (approved.length > 0) revalidatePath("/", "layout");
+  const address = new URLSearchParams({ notice: "approved_selected", approved: approved.join(","), refused: refused.join(",") });
+  redirect(`${view}${address}`);
 }
 
 /** Where Undo goes back to: the page whose notice offered it. Anything else counts as Approvals. */

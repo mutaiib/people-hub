@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { approveLeaveAction, approveWithNoteAction, undoApprovalAction } from "@/app/(app)/approvals/actions";
+import {
+  approveLeaveAction,
+  approveSelectedAction,
+  approveWithNoteAction,
+  undoApprovalAction,
+} from "@/app/(app)/approvals/actions";
 import type { Grant } from "@/lib/auth/guard";
+import { APPROVE_SELECTED_MAX } from "@/lib/domain/approval-list";
 
 // Undo an approval from its notice (006 Story 10 check 1; LV-5 red line of 5 Dec 2026; task T071).
 // The action takes the request from leaveRequestTarget(), asks the guard for leave.undo_approve, and
@@ -144,5 +150,204 @@ describe("approveWithNoteAction", () => {
 
     expect(state.fieldErrors).toEqual({ comment: "note_too_long" });
     expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+});
+
+// Approve selected (006 Story 11 check 3; LV-5 line of 5 Dec 2026; task T092). The form posts the
+// ticked request ids as `request`. Each id goes through leaveRequestTarget() and authorize() on its
+// own, then the existing approveLeave once, so each has its own can() check, balance check,
+// transaction and activity_log row. A refusal leaves that one waiting and never undoes another.
+describe("approveSelectedAction", () => {
+  const IDS = [
+    "7b1d3f5a-9c2e-4d6f-8a0b-1c3e5a7b9d11",
+    "7b1d3f5a-9c2e-4d6f-8a0b-1c3e5a7b9d12",
+    "7b1d3f5a-9c2e-4d6f-8a0b-1c3e5a7b9d13",
+    "7b1d3f5a-9c2e-4d6f-8a0b-1c3e5a7b9d14",
+  ];
+
+  function ticked(...ids: string[]): FormData {
+    const data = new FormData();
+    for (const id of ids) data.append("request", id);
+    return data;
+  }
+
+  /** One grant per request, so a test can see which grant each approveLeave got. */
+  const grantFor = (requestId: string) => ({ standIn: requestId }) as unknown as Grant;
+
+  function targetFor(requestId: string) {
+    return { kind: "leave_request", requestId, employeeId: SARA_ID, managerId: "arjun" };
+  }
+
+  /** Where the action sent the browser, read back as its notice, approved ids and refused ids. */
+  function landing(): { path: string; notice: string | null; approved: string[]; refused: string[] } {
+    const url = new URL(mocks.redirect.mock.calls.at(-1)?.[0] as string, "http://x");
+    const list = (name: string) => (url.searchParams.get(name) ?? "").split(",").filter(Boolean);
+    return { path: url.pathname, notice: url.searchParams.get("notice"), approved: list("approved"), refused: list("refused") };
+  }
+
+  beforeEach(() => {
+    mocks.leaveRequestTarget.mockImplementation(async (id: string) => (IDS.includes(id) ? targetFor(id) : null));
+    mocks.authorize.mockImplementation(async (_action: string, target: { requestId: string }) => ({
+      ok: true,
+      grant: grantFor(target.requestId),
+    }));
+    mocks.approveLeave.mockImplementation(async (grant: { standIn: string }) => ({ ok: true, requestId: grant.standIn }));
+  });
+
+  it("asks the guard for leave.approve once per ticked request, then approves each once with its own grant", async () => {
+    await approveSelectedAction(ticked(IDS[0], IDS[1], IDS[2]));
+
+    expect(mocks.authorize.mock.calls).toEqual(IDS.slice(0, 3).map((id) => ["leave.approve", targetFor(id)]));
+    expect(mocks.approveLeave.mock.calls.map(([grant]) => grant)).toEqual(IDS.slice(0, 3).map(grantFor));
+    // Approve selected carries no note.
+    for (const call of mocks.approveLeave.mock.calls) expect(call).toHaveLength(2);
+    // Each guard check comes before its own approval.
+    for (let i = 0; i < 3; i += 1) {
+      expect(mocks.authorize.mock.invocationCallOrder[i]).toBeLessThan(mocks.approveLeave.mock.invocationCallOrder[i]);
+    }
+  });
+
+  it("lands on Approvals naming the approved ids", async () => {
+    await approveSelectedAction(ticked(IDS[0], IDS[1]));
+
+    expect(landing()).toEqual({ path: "/approvals", notice: "approved_selected", approved: [IDS[0], IDS[1]], refused: [] });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("drops repeats: an id ticked twice, or in another letter case, is approved once", async () => {
+    mocks.leaveRequestTarget.mockImplementation(async (id: string) =>
+      IDS.includes(id.toLowerCase()) ? targetFor(id.toLowerCase()) : null,
+    );
+
+    await approveSelectedAction(ticked(IDS[0], IDS[0], IDS[0].toUpperCase(), IDS[1]));
+
+    expect(mocks.approveLeave).toHaveBeenCalledTimes(2);
+    expect(landing().approved).toEqual([IDS[0], IDS[1]]);
+  });
+
+  it(`refuses more than ${APPROVE_SELECTED_MAX} requests: nothing is asked or approved`, async () => {
+    expect(APPROVE_SELECTED_MAX).toBe(50);
+    const many = Array.from({ length: 51 }, (_, i) => `7b1d3f5a-9c2e-4d6f-8a0b-${String(i).padStart(12, "0")}`);
+
+    await approveSelectedAction(ticked(...many));
+
+    expect(mocks.leaveRequestTarget).not.toHaveBeenCalled();
+    expect(mocks.authorize).not.toHaveBeenCalled();
+    expect(mocks.approveLeave).not.toHaveBeenCalled();
+    expect(mocks.redirect).toHaveBeenCalledWith("/approvals?notice=selected_refused&why=too_many");
+  });
+
+  it(`takes exactly ${APPROVE_SELECTED_MAX} different requests`, async () => {
+    const fifty = Array.from({ length: 50 }, (_, i) => `7b1d3f5a-9c2e-4d6f-8a0b-${String(i).padStart(12, "0")}`);
+    mocks.leaveRequestTarget.mockImplementation(async (id: string) => targetFor(id));
+
+    await approveSelectedAction(ticked(...fifty, fifty[0]));
+
+    expect(mocks.approveLeave).toHaveBeenCalledTimes(50);
+  });
+
+  it("keeps the list it was sent from: show=all comes back, anything else is the default list", async () => {
+    const fromAll = ticked(IDS[0]);
+    fromAll.append("show", "all");
+    await approveSelectedAction(fromAll);
+    expect(new URL(mocks.redirect.mock.calls.at(-1)?.[0] as string, "http://x").searchParams.get("show")).toBe("all");
+
+    const fromOther = ticked(IDS[0]);
+    fromOther.append("show", "everything");
+    await approveSelectedAction(fromOther);
+    expect(new URL(mocks.redirect.mock.calls.at(-1)?.[0] as string, "http://x").searchParams.has("show")).toBe(false);
+
+    const refusedFromAll = ticked();
+    refusedFromAll.append("show", "all");
+    await approveSelectedAction(refusedFromAll);
+    expect(mocks.redirect).toHaveBeenLastCalledWith("/approvals?show=all&notice=selected_refused&why=none_chosen");
+  });
+
+  it("nothing ticked: nothing is asked or approved, and it says so", async () => {
+    await approveSelectedAction(ticked());
+
+    expect(mocks.authorize).not.toHaveBeenCalled();
+    expect(mocks.approveLeave).not.toHaveBeenCalled();
+    expect(mocks.redirect).toHaveBeenCalledWith("/approvals?notice=selected_refused&why=none_chosen");
+  });
+
+  it("reads only text values named request; files and other fields are ignored", async () => {
+    const data = ticked(IDS[0]);
+    data.append("request", new Blob(["x"]), IDS[1]);
+    data.append("employeeId", IDS[2]);
+
+    await approveSelectedAction(data);
+
+    expect(mocks.leaveRequestTarget.mock.calls).toEqual([[IDS[0]]]);
+  });
+
+  it("a request the guard refuses (not yours, or your own) is not approved, and the others still are", async () => {
+    mocks.authorize.mockImplementation(async (_action: string, target: { requestId: string }) =>
+      target.requestId === IDS[1] ? { ok: false } : { ok: true, grant: grantFor(target.requestId) },
+    );
+
+    await approveSelectedAction(ticked(IDS[0], IDS[1], IDS[2]));
+
+    expect(mocks.approveLeave.mock.calls.map(([grant]) => grant)).toEqual([grantFor(IDS[0]), grantFor(IDS[2])]);
+    expect(landing()).toMatchObject({ approved: [IDS[0], IDS[2]], refused: [`${IDS[1]}.no_access`] });
+  });
+
+  it.each([
+    ["days short", { ok: false, fieldErrors: {}, formError: "approve_over_balance", details: { firstName: "Sara", available: 1, needed: 2 } }, "approve_over_balance"],
+    ["already decided", { ok: false, fieldErrors: {}, formError: "not_pending" }, "not_pending"],
+    ["the person has left", { ok: false, fieldErrors: {}, formError: "requester_exited", details: { firstName: "Sara" } }, "requester_exited"],
+  ])("a request the rule refuses (%s) stays waiting; the one before it stays approved and the one after is still approved", async (_name, refusal, reason) => {
+    mocks.approveLeave.mockImplementation(async (grant: { standIn: string }) =>
+      grant.standIn === IDS[1] ? refusal : { ok: true, requestId: grant.standIn },
+    );
+
+    await approveSelectedAction(ticked(IDS[0], IDS[1], IDS[2]));
+
+    expect(mocks.approveLeave).toHaveBeenCalledTimes(3);
+    expect(mocks.undoApproval).not.toHaveBeenCalled();
+    expect(mocks.rejectLeave).not.toHaveBeenCalled();
+    // Only the id and the reason's key: none of a single refusal's details (days, names) go in the address.
+    expect(landing()).toEqual({
+      path: "/approvals",
+      notice: "approved_selected",
+      approved: [IDS[0], IDS[2]],
+      refused: [`${IDS[1]}.${reason}`],
+    });
+  });
+
+  it("a request that is not there adds nothing: no guard call, not in the address", async () => {
+    await approveSelectedAction(ticked("not-a-request", IDS[0]));
+
+    expect(mocks.authorize).toHaveBeenCalledTimes(1);
+    expect(landing()).toMatchObject({ approved: [IDS[0]], refused: [] });
+  });
+
+  it("an approval that fails on the database stays waiting, says it failed, and the rest go on", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.approveLeave.mockImplementation(async (grant: { standIn: string }) => {
+      if (grant.standIn === IDS[0]) throw new Error("connection lost");
+      return { ok: true, requestId: grant.standIn };
+    });
+
+    await approveSelectedAction(ticked(IDS[0], IDS[1]));
+
+    expect(landing()).toMatchObject({ approved: [IDS[1]], refused: [`${IDS[0]}.failed`] });
+    quiet.mockRestore();
+  });
+
+  it("when none is approved, nothing is revalidated and the address says which were refused", async () => {
+    mocks.approveLeave.mockResolvedValue({ ok: false, fieldErrors: {}, formError: "not_pending" });
+
+    await approveSelectedAction(ticked(IDS[0]));
+
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+    expect(landing()).toMatchObject({ approved: [], refused: [`${IDS[0]}.not_pending`] });
+  });
+
+  it("ignores anything that is not a FormData", async () => {
+    await approveSelectedAction({ request: IDS[0] } as unknown as FormData);
+
+    expect(mocks.approveLeave).not.toHaveBeenCalled();
+    expect(mocks.redirect).toHaveBeenCalledWith("/approvals?notice=selected_refused&why=none_chosen");
   });
 });
