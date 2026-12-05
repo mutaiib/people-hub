@@ -96,7 +96,13 @@ export function PendingRegion({ region = DEFAULT_REGION, className = "", childre
   // stays where it was. Before paint, so nothing jumps.
   useLayoutEffect(() => {
     const before = held.current;
-    if (!before || before.from === children) return;
+    // A change that does not keep the scroll (a new page of a list) starts at the top, so any room
+    // kept by an earlier change goes.
+    if (!before) {
+      if (box.current) box.current.style.minHeight = "";
+      return;
+    }
+    if (before.from === children) return;
     before.from = children;
     const page = scroller();
     const element = box.current;

@@ -26,6 +26,7 @@ import { getConfig } from "@/lib/config";
 import { getLeaveOverview, listHolidaysInMonth } from "@/lib/data/leave";
 import { getProfile } from "@/lib/data/people";
 import { todayInZone } from "@/lib/domain/dates";
+import { yearOf } from "@/lib/domain/leave-days";
 import { parseYear } from "@/lib/domain/leave-input";
 
 type Params = Promise<{ id: string }>;
@@ -103,6 +104,16 @@ export default async function PersonLeavePage({
       workingDays: request.workingDays,
       reason: request.reason,
     };
+    // The days-left line in Approve and Reject, as on Approvals (check 28): read from the card of
+    // the year shown. A waiting request is already in the card's waiting days, so its days left are
+    // the card's; it could still be approved while the days used and this one fit what was given.
+    const card = request.status === "pending" && yearOf(request.startDate) === year
+      ? cards.find((c) => c.leaveTypeId === request.leaveTypeId)
+      : undefined;
+    if (card) {
+      facts.available = card.available;
+      facts.leftAfter = card.allocated === null ? null : card.allocated - card.used - request.workingDays;
+    }
     if (request.status === "pending" && (await authorize("leave.approve", requestTarget)).ok) {
       actions.set(
         request.id,
