@@ -313,7 +313,8 @@ earlier the same day.
     motion stops when the person asks for reduced motion.
     - Sign-in: picture on one side, chooser on the other (a short band on a phone). People show
       as initials in a row; picking one shows their name, role and one line about them, with one
-      "Continue as <first name>" button. No people cards.
+      "Continue as <first name>" button. No people cards. That one line says what the person can
+      try, so it replaces the numbered list of Story 9 check 2.
     - Onboarding list: Status (Overdue or On track) and Waiting on (who, and which task) are two
       columns. The list shows 10 at a time with All | Overdue.
     - Home cards that show a few rows end with "+ N more" when there are more. Who's off shows at

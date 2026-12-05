@@ -29,17 +29,6 @@ export const TRY_AS_ROLE = {
   employee: "Apply for leave and check your balance.",
 } as const;
 
-/** What you can try: the five-minute demo of PRD §9, in its order. */
-export const TRY_TEXT = {
-  heading: "What you can try",
-  steps: [
-    "Sara applies for 2 days",
-    "Arjun approves",
-    "Priya adds a new engineer",
-    "The new engineer signs in",
-  ],
-};
-
 /** Reset demo data: the button, its one confirm step, and what happens after. */
 export const RESET_TEXT = {
   heading: "Start again",
