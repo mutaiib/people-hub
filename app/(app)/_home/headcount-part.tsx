@@ -1,10 +1,10 @@
 import { HStack } from "@astryxdesign/core/HStack";
-import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
 import { HEADCOUNT_TEXT } from "@/components/home/text";
 import { peopleCount } from "@/components/people/text";
+import { DataList } from "@/components/ui/data-list";
+import { EmptyList } from "@/components/ui/states";
 import type { Grant } from "@/lib/auth/guard";
 import { getHeadcount } from "@/lib/data/home";
 
@@ -24,30 +24,27 @@ export async function HeadcountPart({ grant }: { grant: Grant }) {
         </Text>
       </VStack>
       {rows.length === 0 ? (
-        <Text as="p">{HEADCOUNT_TEXT.empty}</Text>
+        <EmptyList title={HEADCOUNT_TEXT.empty} why={HEADCOUNT_TEXT.emptyWhy} />
       ) : (
-        <Table hasHover>
-          <VisuallyHidden as="caption">{HEADCOUNT_TEXT.caption}</VisuallyHidden>
-          <TableHeader>
-            <TableRow>
-              <TableHeaderCell>{columns.department}</TableHeaderCell>
-              <TableHeaderCell>{columns.people}</TableHeaderCell>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow key={row.departmentId}>
-                <TableCell>{row.name}</TableCell>
-                <TableCell>
-                  <HStack gap={3} vAlign="center">
-                    <Bar count={row.count} largest={largest} />
-                    <Text hasTabularNumbers>{row.count}</Text>
-                  </HStack>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <DataList
+          caption={HEADCOUNT_TEXT.caption}
+          columns={[
+            { key: "department", label: columns.department, isMain: true },
+            { key: "people", label: columns.people },
+          ]}
+          rows={rows}
+          rowKey={(row) => row.departmentId}
+          renderCell={(row, key) =>
+            key === "department" ? (
+              row.name
+            ) : (
+              <HStack gap={3} vAlign="center">
+                <Bar count={row.count} largest={largest} />
+                <Text hasTabularNumbers>{row.count}</Text>
+              </HStack>
+            )
+          }
+        />
       )}
     </VStack>
   );

@@ -107,6 +107,12 @@ export const TABLES = [
   "policy_documents",
 ] as const satisfies readonly (keyof Company)[];
 
+/** How many people `npm run db:seed` makes by default, and Reset demo data always makes. */
+export const SEED_SIZE = 150;
+
+/** The time zone whose date is "today" for the sample data. */
+export const SEED_TIME_ZONE = "Asia/Kolkata";
+
 const RANDOM_SEED = 20261203;
 
 function mulberry32(seed: number): () => number {

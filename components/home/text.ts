@@ -4,8 +4,9 @@
 // components/leave/text.ts; peopleCount and COMMON_TEXT.tryAgain from components/people/text.ts.
 
 import { APPROVALS_TEXT, MY_LEAVE_TEXT } from "@/components/leave/text";
-import { formatDate } from "@/components/ui/format";
+import { formatDate, formatRequestDates } from "@/components/ui/format";
 import { CHECKLIST_TEXT, ONBOARDING_TEXT } from "@/components/onboarding/text";
+import type { ChangeLine } from "@/lib/domain/whats-changed";
 
 export function seeAllApprovals(n: number): string {
   return `See all ${n} in Approvals`;
@@ -29,6 +30,7 @@ export const HOME_TEXT = {
     offWeek: "Off this week",
     headcount: "Headcount by department",
     onboarding: "Onboarding in progress",
+    changes: "What's changed",
   },
   partError: "Something went wrong",
 };
@@ -43,6 +45,8 @@ export const MY_TASKS_TEXT = {
   overdueBadge: CHECKLIST_TEXT.overdueBadge,
   caption: "My tasks",
   empty: "You have no tasks.",
+  emptyWhy: "A task shows here when someone gives it to you.",
+  firstTask: "Open my first task",
 };
 
 export const HOME_LEAVE_TEXT = {
@@ -57,6 +61,7 @@ export const OFF_WEEK_TEXT = {
   caption: "Off this week",
   emptyManager: "Nobody on your team is off this week.",
   emptyHr: "Nobody is off this week.",
+  emptyWhy: "Approved leave for the week shows here.",
 };
 
 export const HEADCOUNT_TEXT = {
@@ -64,9 +69,52 @@ export const HEADCOUNT_TEXT = {
   caption: "Headcount by department",
   columns: { department: "Department", people: "People" },
   empty: "There are no departments yet.",
+  emptyWhy: "Add a department and its people are counted here.",
 };
 
 export const HOME_ONBOARDING_TEXT = {
   open: "Open Onboarding",
   empty: ONBOARDING_TEXT.emptyHr,
 };
+
+// "What's changed" (006 Story 9 check 3, task T060).
+export const WHATS_CHANGED_TEXT = {
+  empty: "Nothing new in the last 7 days",
+  emptyWhy: "A decision on your leave, a new task or a change to your team shows here.",
+};
+
+function tasksAreYours(n: number, onTheirChecklist: boolean): string {
+  const where = onTheirChecklist ? " on their checklist" : "";
+  return n === 1 ? `1 task${where} is yours.` : `${n} tasks${where} are yours.`;
+}
+
+/** One line of "What's changed", as a plain sentence. */
+export function changeSentence(line: ChangeLine): string {
+  switch (line.kind) {
+    case "leave_decided":
+      return `Your leave for ${formatRequestDates(line.startDate, line.endDate, line.halfDay)} was ${line.decision}.`;
+    case "your_checklist":
+      return `Your checklist is ready. ${tasksAreYours(line.tasks, false)}`;
+    case "checklist_done":
+      return "Your checklist is finished. You are now Active.";
+    case "joined_team":
+      return line.tasks > 0
+        ? `${line.name} joined your team. ${tasksAreYours(line.tasks, true)}`
+        : `${line.name} joined your team.`;
+    case "left_team":
+      return `${line.name} left your team.`;
+    case "report_active":
+      return `${line.name} finished onboarding and is now Active.`;
+    case "person_added":
+      return line.tasks > 0 ? `${line.name} was added. ${tasksAreYours(line.tasks, true)}` : `${line.name} was added.`;
+    case "person_exited":
+      return `${line.name} left the company.`;
+    case "request_no_manager":
+      return `${line.name} asked for leave for ${formatRequestDates(line.startDate, line.endDate, line.halfDay)}. They have no manager, so you decide.`;
+  }
+}
+
+/** Says how many are shown when the list is cut short; null when every line shows. */
+export function changesShown(shown: number, total: number): string | null {
+  return total > shown ? `Showing the ${shown} newest of ${total} changes.` : null;
+}

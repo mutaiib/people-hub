@@ -11,7 +11,7 @@ import {
 } from "@/lib/types";
 
 /** The facts about the signed-in person that the rule reads. */
-export type PermissionUser = Pick<CurrentUser, "id" | "role" | "status">;
+export type PermissionUser = Pick<CurrentUser, "id" | "role" | "status" | "directReportCount">;
 
 const KNOWN_ACTIONS: readonly string[] = ACTIONS;
 
@@ -31,6 +31,8 @@ export function can(user: PermissionUser, action: Action, target: Target): boole
 
     case "employee.edit":
     case "employee.exit":
+    // Move all of a person's direct reports to one new manager before an exit (006 Story 10, ER-4).
+    case "employee.move_reports":
       return target.kind === "employee" && user.role === "hr_admin";
 
     // People (002). The directory and every profile are open to all roles (ER-2, ER-3).
@@ -56,11 +58,24 @@ export function can(user: PermissionUser, action: Action, target: Target): boole
     case "employee.edit_own_contact":
     case "leave.apply":
       return target.kind === "employee" && isSelf(user, target);
+    // Own leave for every role; an HR Admin also cancels anyone's, as the person could (006 Story 10
+    // check 6; LV-6 and §5 red lines of 5 Dec 2026). The rule in decideCancel is the same for both.
+    // Ending leave in progress early (006 Story 10 check 13; LV-6 red line of 5 Dec 2026) follows
+    // cancel: the person, or an HR Admin for anyone.
     case "leave.cancel":
-      return target.kind === "leave_request" && isSelf(user, target);
+    case "leave.end_early":
+      return target.kind === "leave_request" && (isSelf(user, target) || user.role === "hr_admin");
+
+    // HR records leave for someone, approved at once (006 Story 10 check 6; LV-6 red line of
+    // 5 Dec 2026). Never her own: nobody approves their own leave, so she applies instead.
+    case "leave.record":
+      return target.kind === "employee" && user.role === "hr_admin" && !isSelf(user, target);
 
     case "leave.approve":
     case "leave.reject":
+    // Undo an approval (006 Story 10 check 1; LV-5 red line of 5 Dec 2026): who may approve may ask.
+    // decideUndoApprove then lets only the one who approved it, before the leave starts.
+    case "leave.undo_approve":
       if (target.kind !== "leave_request") return false;
       // Self-approval is refused before the role is checked, so it holds for HR Admins too
       // (FR-011, LV-5).
@@ -113,6 +128,11 @@ export function can(user: PermissionUser, action: Action, target: Target): boole
     case "home.view_company":
       return target.kind === "none" && user.role === "hr_admin";
 
+    // "What's changed" on every Home (006 Story 9 check 3; DA-1, line of 5 Dec 2026). Every role.
+    // Which lines it holds is decided per line by whatChanged in lib/domain/whats-changed.ts.
+    case "home.view_changes":
+      return target.kind === "none";
+
     // HR assistant (005, contracts/permissions.md "New actions"): ask, and read the leave policy and
     // the holiday list for the asker. Every role; none of the three opens anything about a person.
     case "assistant.ask":
@@ -164,6 +184,11 @@ function canCompleteTask(
   return false;
 }
 
+/** At least one direct report. Anything but a whole number above 0 counts as none. */
+function hasDirectReports(user: PermissionUser): boolean {
+  return Number.isInteger(user.directReportCount) && user.directReportCount > 0;
+}
+
 /** The section.view table (FR-007). */
 function canViewSection(user: PermissionUser, section: SectionId): boolean {
   switch (section) {
@@ -177,6 +202,11 @@ function canViewSection(user: PermissionUser, section: SectionId): boolean {
     case "leave_settings":
     case "activity_log":
       return user.role === "hr_admin";
+    // My team (006 Story 8, R-1): a person with at least one direct report, who sees the team facts
+    // their own profile already shows them (employee.view_team_today: HR Admin or Manager). An
+    // Employee with reports left from old data (B6) does not get it.
+    case "my_team":
+      return (user.role === "hr_admin" || user.role === "manager") && hasDirectReports(user);
     case "onboarding":
       return (
         user.role === "hr_admin" ||

@@ -248,13 +248,13 @@ Shared parts. They serve Story 6: one change shows everywhere.
 **Done when**: the owner has approved the look of Home (HR Admin) and Approvals at both widths,
 with the Mobbin before and after images in front of them.
 
-- [ ] T012 [US1] Move Home onto the shared parts: `app/(app)/page.tsx`, `app/(app)/_home/*.tsx`, `components/home/part.tsx`, `components/home/part-boundary.tsx`. Each role's Home has one main action: Priya's is "Add employee", Arjun's is "Approve" on each waiting request, Sara's is "Apply for leave", the new hire's is their first open task. Pass the screen checklist
-- [ ] T013 [US1] Move Approvals onto the shared parts: `app/(app)/approvals/page.tsx`, `loading.tsx`, `error.tsx`, `components/leave/approvals-table.tsx`, `components/leave/approve-button.tsx`. "Approve" is the main action of each row; "Reject" is a plain link. Pass the screen checklist
-- [ ] T014 [US1] Browser check of Home (as Priya, Arjun, Sara and the new hire) and Approvals (as Priya and Arjun) at 1440 px and 390 px; save screenshots in `specs/006-ui-polish/delivery/shots/pilot/`
-- [ ] T015 [P] (owner) The owner signs in to the Mobbin MCP once, with `/mcp` in Claude Code. It can be done any time before T016. The coordinator notes it in `specs/006-ui-polish/delivery/log.md`
+- [x] T012 [US1] Move Home onto the shared parts: `app/(app)/page.tsx`, `app/(app)/_home/*.tsx`, `components/home/part.tsx`, `components/home/part-boundary.tsx`. Each role's Home has one main action: Priya's is "Add employee", Arjun's is "Approve" on each waiting request, Sara's is "Apply for leave", the new hire's is their first open task. Pass the screen checklist
+- [x] T013 [US1] Move Approvals onto the shared parts: `app/(app)/approvals/page.tsx`, `loading.tsx`, `error.tsx`, `components/leave/approvals-table.tsx`, `components/leave/approve-button.tsx`. "Approve" is the main action of each row; "Reject" is a plain link. Pass the screen checklist
+- [x] T014 [US1] Browser check of Home (as Priya, Arjun, Sara and the new hire) and Approvals (as Priya and Arjun) at 1440 px and 390 px; save screenshots in `specs/006-ui-polish/delivery/shots/pilot/`
+- [x] T015 [P] (owner) The owner signs in to the Mobbin MCP once, with `/mcp` in Claude Code. It can be done any time before T016. The coordinator notes it in `specs/006-ui-polish/delivery/log.md`
 - [ ] T016 [US1] Run `mobbin:redesign-screen` four times, one screen at a time: Home as Priya (HR Admin) at 1440 px and at 390 px, and Approvals as Arjun at 1440 px and at 390 px, web platform. Tell it the design system is Astryx (components and neutral theme only) and that spec R-1 holds: no new feature, rule, permission or data. Apply what its references show is wrong, in `components/ui/*` where the fix belongs to a shared part, else in the files of T012 and T013. Save each before and after image and report in `specs/006-ui-polish/delivery/mobbin/`. Put any idea beyond the spec in `specs/006-ui-polish/delivery/parking-lot.md`. Then take the T014 screenshots again
 - [ ] T017 Run a `better-interface` review of Home and Approvals. Fix what it finds in `components/ui/*` where the fix belongs to a shared part. Write the result in `specs/006-ui-polish/delivery/log.md`
-- [ ] T018 [P] [Rule] [US1] Write failing tests in `app/(app)/people/actions.test.ts`, with the mocks used in `app/(app)/assistant/actions.test.ts`: `addEmployeeAction` calls `authorize("employee.create", …)` first, calls `addEmployee` once with the grant, and on success redirects to `/onboarding/<new id>?notice=added`; a refusal returns the typed values and no redirect
+- [x] T018 [P] [Rule] [US1] Write failing tests in `app/(app)/people/actions.test.ts`, with the mocks used in `app/(app)/assistant/actions.test.ts`: `addEmployeeAction` calls `authorize("employee.create", …)` first, calls `addEmployee` once with the grant, and on success redirects to `/onboarding/<new id>?notice=added`; a refusal returns the typed values and no redirect
 - [ ] T019 (owner) Owner checkpoint. The coordinator shows the owner the pilot screenshots in `specs/006-ui-polish/delivery/shots/pilot/` and the Mobbin before and after images and reports in `specs/006-ui-polish/delivery/mobbin/`, for Home (HR Admin) and Approvals at 1440 px and 390 px. The owner approves the look or names changes. The coordinator writes the answer, and the list of approved patterns, in `specs/006-ui-polish/delivery/log.md`. No screen group starts before this
 - [ ] T020 Make the owner's changes in `components/ui/*` or in the theme settings in `app/providers.tsx` only, never on one screen. Take the pilot screenshots again into `specs/006-ui-polish/delivery/shots/pilot/`. Skip if the owner asked for no change
 
@@ -262,7 +262,7 @@ with the Mobbin before and after images in front of them.
 
 **Done when**: US1-1 to US1-4 pass in the three timed walks.
 
-- [ ] T021 [Rule] [US1] In `app/(app)/people/actions.ts`, change the last line of `addEmployeeAction` to redirect to `/onboarding/${result.employeeId}?notice=added`, so the tests in T018 pass. Change nothing else in the file
+- [x] T021 [Rule] [US1] In `app/(app)/people/actions.ts`, change the last line of `addEmployeeAction` to redirect to `/onboarding/${result.employeeId}?notice=added`, so the tests in T018 pass. Change nothing else in the file
 - [ ] T022 [US1] After the screen groups merge: do the three first-use walks at 1440 px, and Arjun's and Sara's at 390 px too. Priya adds a hire and lands on the checklist; Arjun approves from Home, timed, in under 30 seconds; Sara finds her balance and sends a request. Record a short video of each and write times and results in `specs/006-ui-polish/delivery/log.md`. On every screen passed, check that one main action stands out (US1-4)
 
 ### Story 2: I always know what happened (P1)
@@ -300,11 +300,66 @@ the spec in `specs/006-ui-polish/delivery/parking-lot.md`.
 
 - [ ] T035 [US7] After the groups merge: open Exit employee, Reject request, a person's leave, contact details, Cancel request and the Activity log at 1440 px and 390 px. Check that each has no celebration, prompt or tip, and that the notices after exit, reject, cancel and remove use the neutral tone. As Arjun and as Sara, open another person's profile and check that phone and emergency contact show exactly as in `specs/006-ui-polish/delivery/shots/before/`. Save screenshots in `specs/006-ui-polish/delivery/shots/calm/` and the result in `specs/006-ui-polish/delivery/log.md`
 
+### Story 8: Each control fits what it asks (P1) · added 5 Dec 2026 (owner)
+
+- [x] T044 [P] [Rule] [US8] Write failing tests: `can()` shows the `my_team` section only to a person with at least one direct report; a `/my-team` request by anyone else is refused; the page's data holds only the asker's own direct reports with Working or On leave today
+- [x] T045 [Rule] [US8] Implement T044: `my_team` section in `lib/domain/permissions.ts` and `lib/domain/sections.ts` ("My team", `/my-team`, after People), the guard check, and the data read built from the existing direct-reports and on-leave-today reads
+- [x] T046 [US8] `/my-team` page on the shared parts: each report's name (links to the profile), job title and Working or On leave today; empty, loading and error states; 1440 and 390
+- [x] T047 [P] [US8] `components/ui/` gets one date field (Astryx DateInput, `presentation="adaptive-bottom-sheet"`, week starts Monday, the app's date format) and one person picker (Astryx Selector with `hasSearch`). Every date field and every list of people in the app uses them; the consistency test fails on a raw `DateInput` or an unsearchable person list
+- [x] T048 [US8] Leave form: start and end bound together (end can't be before start; picking a start fills an empty end); half day offered only when start and end are the same day, and cleared when they differ; the working-day count follows. Matches `leave-input.ts` (`half_day_two_dates`), which does not change
+- [x] T049 [US8] Sweep every other form (employee add and edit, exit, holiday add and edit, leave type add and edit, allocations, activity log filters, checklist) for the same kind of problem: fields that only apply to one choice, ranges that can run backwards, a person who can't be chosen (yourself as your own manager), dates the server refuses. Fix each on the screen only, and list each fix in the delivery log
+- [ ] T050 [US8] Browser check of T046 to T049 as each role at 1440 and 390, with screenshots in `shots/controls/`
+
+- [x] T051 [P] [Rule] [US8] Write failing tests: HR's pending list by default holds only requests whose requester has no manager; with "all" it holds every pending request HR may decide; a manager's list is unchanged; `can()` is unchanged
+- [x] T052 [Rule] [US8] Implement T051 in the approvals data read, Home's approvals part and `/approvals` (a "See all waiting requests" link, and back); counts and empty states say which list it is
+- [x] T053 [P] [Rule] [US8] Write failing tests: the sign-in list holds the seeded people in their order, then people added in the app (not exited); signing in as an added person gives a session for exactly that person; seeded people who were never on the list stay off it
+- [x] T054 [Rule] [US8] Implement T053 and show the added people on the sign-in page under their own heading
+- [ ] T055 [US8] Browser check: Priya's Home and Approvals (default and "see all"), Arjun's unchanged; Priya adds a hire, signs out, signs in as the hire and sees "Open my first task"; 1440 and 390
+
+### Story 9: Anyone can try it and it holds together (P1) · added 5 Dec 2026 (owner)
+
+- [x] T056 [P] [Rule] [US9] Failing tests: late-joiner days = yearly days × months left counting the join month ÷ 12, rounded down to 0.5, only in the join year, only for limited types; the balance breakdown (days given, the reason, each request that used or holds days)
+- [x] T057 [Rule] [US9] Implement T056 in `lib/domain/leave-balance.ts` and every place a balance is worked out (approvals, apply, Home, the assistant's balance tool); then run `npm run eval:smoke`
+- [x] ~~T058~~ Dropped 5 Dec 2026 (owner): one person's days removed, its migration deleted and its column dropped. Was: [Rule] [US9] Failing tests then code: HR sets one person's days for a type and year with a required reason; one transaction with its activity_log row; guard `allocation.set_person` (HR only); form on `/people/[id]/leave`
+- [x] T059 [US9] Balance cards (Home and My leave) show the breakdown from T056
+- [X] T060 [P] [Rule] [US9] Failing tests then code: "What's changed" read from activity_log for the last 7 days, filtered for the asker (own leave decided, own new tasks, a report joining or leaving their team, own checklist finished; HR adds people added and exited and new no-manager requests); a Home part for every role with its empty state
+- [x] T061 [Rule] [US9] Failing tests then code: Reset demo data puts back the seed generator's data in one transaction and writes one log row; refused within 60 s of the last reset; button and one confirm step on the sign-in page. Tests never touch the real database; the first real reset waits for the owner's OK
+- [x] T062 [US9] Sign-in page: what each person can try, in the order of the PRD §9 demo
+- [x] T063 [P] [US9] `/people` CSV download for HR through the guard: the same people (filters applied) and fields as the screen
+- [x] T064 [P] [US9] Exit screen says first what happens to waiting and approved leave and open tasks, as the app does today
+- [ ] T065 [US9] Browser check of Story 9 as each role at 1440 and 390, with screenshots in `shots/story9/`
+
+### Story 10: Every workflow reaches its end (P1) · added 5 Dec 2026 (owner)
+
+People group (one builder, Opus):
+- [x] T066 [Rule] [US10] Tests then code: move all of a person's direct reports to one new manager in one transaction, each with its log row, refusing loops and exited managers; exit screen lists the reports with the move-all step, then exit (ER-4)
+- [x] T067 [Rule] [US10] Tests then code: Add employee with a join date over 30 days ago asks new hire or already working; "already working" is Active with no checklist; logged (OB-1). Includes T021 (new hire lands on the checklist) so the T018 test passes
+- [x] T068 [Rule] [US10] Tests then code: the manager choices are all active people; picking an Employee makes them a manager in the same transaction, said on screen first (ER-1)
+- [x] T069 [US10] "My profile" link for everyone; the contact task links to the contact form and the policy task to the policy; a stalled checklist says who must act (ER-3, OB-2)
+- [x] T070 [US10] Activity log filter "About this person"; profiles link to their history (DA-2)
+
+Leave group (one builder, Opus, after T056–T059):
+- [ ] T071 [Rule] [US10] Tests then code: undo an approval from its notice (back to waiting, balance restored, one transaction with its log row; only the approver who decided, only while the leave hasn't started) (LV-5)
+- [ ] T072 [Rule] [US10] Tests then code: HR records leave for someone (approved at once, reason required, same day-count and overlap rules) and cancels anyone's leave; one transaction with its log row (LV-6, §5)
+- [ ] T073 [US10] Notices and lists say who decides ("Sent to Arjun Mehta", "Waiting for Arjun Mehta"); approval notice names the dates; My team shows each report's next leave; approval rows say who else on the team is off then (LV-5)
+- [ ] T074 [US10] Leave form: balance of the dates' year, warn before Send on short days and overlaps, name skipped holidays (LV-2, LV-4); approve and reject on a person's leave page (LV-5)
+- [ ] T075 [US10] Assistant: links under balance and leave answers (apply, my leave), outside the answer text; run `npm run eval:smoke` (AI-3)
+- [ ] T077 [Rule] [US10] Tests then code: end leave early (start ≤ today ≤ end): the end becomes yesterday, or the request is cancelled when today is its first day; days from today on return; the person or HR (same guard as cancel); one transaction with its log row; fully ended leave refused (LV-6)
+- [ ] T078 [US10] Optional approval note (tests for the write and its log row first): "Add a note" beside Approve, kept one click without it; shown to the employee on My leave like a rejection comment (LV-5)
+- [ ] T079 [Rule] [US10] Tests then code: saving one's own phone and emergency contact completes one's own open contact-details task in the same transaction, with its log row; that task has no Mark as done; it is found by its template key, not its title (OB-3)
+- [ ] T080 [Rule] [US10] Tests then code: Undo a task marked done, from the "marked done" notice, only by the person who marked it and only while it is still the latest change to that checklist: the task reopens, a person it made Active returns to Onboarding, one transaction with its log rows (OB-3)
+- [ ] T082 [US10] My profile: `/my-profile` (or the signed-in person's own profile) with their details and an inline "Your contact details" form (phone, emergency contact) using the existing contact action and its guard; the menu's My profile link and the new hire's contact task open it; saving there completes the task (T079) (ER-3)
+- [ ] T076 [US10] Browser check of Story 10 as each role at 1440 and 390, screenshots in `shots/story10/`
+
+### QA pass (added 5 Dec 2026, owner: edge cases belong to QA)
+
+- [ ] T081 Browser QA as every role at 1440 and 390 on the production build, trying edge cases on purpose: mistakes and Undo, ticks without the work, today / past / year-end dates, half days, holidays, double submit, back button, opening each page by URL as the wrong role, exited people, two people acting on the same request. Each finding is fixed within the rules and logged (one line); findings that would change what a rule allows go to the owner as one list. Results and screenshots in `specs/006-ui-polish/delivery/qa.md` and `shots/qa/`
+
 ### Finish
 
 - [ ] T036 Plain-language pass on all screen text (`plain-language` skill): `components/ui/text.ts`, `components/{people,leave,onboarding,activity,home,assistant}/text.ts`. The same thing has the same word everywhere (US6-2). Update the text tests that quote a changed line
 - [ ] T037 Check that `NOT_YET` in `tests/ui-consistency.test.ts` is empty, then run `npm test`, `npm run lint` and `npm run build`. All pass
-- [ ] T038 Check R-1: `git diff --stat develop -- lib supabase scripts evals` prints nothing; `git diff develop -- 'app/**/actions.ts'` shows only the two redirects of T021 and T024; `tests/guard-coverage.test.ts`, `tests/write-coverage.test.ts`, `tests/target-source.test.ts` and `tests/assistant-surface.test.ts` pass unedited. This covers the template's `can()` and `activity_log` checks: there is no new read or write. Write the result in `specs/006-ui-polish/delivery/log.md`
+- [ ] T038 Check R-1: `git diff --stat develop -- evals` prints nothing, `supabase/` has no change (the T058 column was added and dropped on 5 Dec), `scripts/` changes only for T061 (the seed and the reset share `loadCompany`), and `git diff develop -- lib` and `git diff develop -- 'app/**/actions.ts'` show only the owner-approved rule work of Stories 8–10 (T045, T052, T054, T057, T060, T061, T066–T068, T071, T072) and the redirects of T021 and T024, each with its tests;  `tests/guard-coverage.test.ts`, `tests/write-coverage.test.ts`, `tests/target-source.test.ts` and `tests/assistant-surface.test.ts` pass unedited. This covers the template's `can()` and `activity_log` checks: there is no new read or write. Write the result in `specs/006-ui-polish/delivery/log.md`
 - [ ] T039 [P] Run `npm run measure`; every page stays under 2 seconds with 500 employees. Write the numbers in `specs/006-ui-polish/delivery/log.md`
 - [ ] T040 Run the `simplify` skill on the module's diff and apply its fixes; run `npm test` again
 - [ ] T041 One review of the module: `code-review` and `security-review` together, on Opus or Fable. It also checks R-1, the two `[Rule]` changes and that "Undo" can add nothing the add form could not. Fix what it finds

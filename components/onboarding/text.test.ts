@@ -7,6 +7,8 @@ import {
   nextTaskText,
   overdueText,
   progressLine,
+  taskHref,
+  waitingText,
 } from "./text";
 
 describe("messageText", () => {
@@ -56,5 +58,40 @@ describe("progress words", () => {
 describe("notices", () => {
   it("names the person who is now Active by first name", () => {
     expect(NOTICE_TEXT.all_done("Kabir Das")).toBe("All tasks are done. Kabir is now Active.");
+  });
+});
+
+// 006 Story 10 check 10 (ER-3, OB-2).
+describe("waitingText: who must act on a stalled checklist", () => {
+  const people = { hireName: "Kabir Singh", managerName: "Arjun Mehta" };
+
+  it("names the new hire and the manager by name, and HR and IT by team", () => {
+    expect(waitingText(["new_hire", "manager", "hr", "it"], people)).toBe(
+      "Waiting for Kabir Singh, Arjun Mehta, HR and IT",
+    );
+    expect(waitingText(["new_hire"], people)).toBe("Waiting for Kabir Singh");
+    expect(waitingText(["manager", "it"], people)).toBe("Waiting for Arjun Mehta and IT");
+  });
+
+  it("a manager task with no manager waits for HR, named once", () => {
+    expect(waitingText(["manager", "hr"], { hireName: "Kabir Singh", managerName: null })).toBe("Waiting for HR");
+  });
+
+  it("says nothing when nobody is late", () => {
+    expect(waitingText([], people)).toBeNull();
+  });
+});
+
+describe("taskHref: the new hire's own tasks link to where they are done", () => {
+  it("links the contact task to the person's contact form", () => {
+    expect(taskHref("Add your phone number and emergency contact", "k1")).toBe("/people/k1/contact");
+  });
+
+  it("links the policy task to the HR assistant, which answers from the policy", () => {
+    expect(taskHref("Read the leave policy", "k1")).toBe("/assistant");
+  });
+
+  it("links no other task", () => {
+    expect(taskHref("Agree goals for the first 90 days", "k1")).toBeUndefined();
   });
 });

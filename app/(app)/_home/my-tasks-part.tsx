@@ -1,51 +1,47 @@
-import { Badge } from "@astryxdesign/core/Badge";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
-import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { MY_TASKS_TEXT } from "@/components/home/text";
+import { taskHref } from "@/components/onboarding/text";
+import { DataList } from "@/components/ui/data-list";
 import { formatDate } from "@/components/ui/format";
-import type { Grant } from "@/lib/auth/guard";
-import { getConfig } from "@/lib/config";
-import { listMyTasks } from "@/lib/data/onboarding";
-import { todayInZone } from "@/lib/domain/dates";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { EmptyList } from "@/components/ui/states";
+import type { listMyTasks } from "@/lib/data/onboarding";
 
-/** Home, "My tasks": the open tasks this person may mark done. */
-export async function MyTasksPart({ grant }: { grant: Grant }) {
-  const tasks = await listMyTasks(grant, todayInZone(getConfig().COMPANY_TIME_ZONE, new Date()));
-  if (tasks.length === 0) return <Text as="p">{MY_TASKS_TEXT.empty}</Text>;
+/** Home, "My tasks": the open tasks this person may mark done. The page loads them. */
+export function MyTasksPart({ tasks }: { tasks: Awaited<ReturnType<typeof listMyTasks>> }) {
+  if (tasks.length === 0) return <EmptyList title={MY_TASKS_TEXT.empty} why={MY_TASKS_TEXT.emptyWhy} />;
 
   const { columns } = MY_TASKS_TEXT;
 
   return (
-    <Table hasHover>
-      <VisuallyHidden as="caption">{MY_TASKS_TEXT.caption}</VisuallyHidden>
-      <TableHeader>
-        <TableRow>
-          <TableHeaderCell>{columns.task}</TableHeaderCell>
-          <TableHeaderCell>{columns.for}</TableHeaderCell>
-          <TableHeaderCell>{columns.due}</TableHeaderCell>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {tasks.map((task) => (
-          <TableRow key={task.taskId}>
-            <TableCell>
-              <Link href={`/onboarding/${task.employeeId}`} hasUnderline>
-                {task.title}
-              </Link>
-            </TableCell>
-            <TableCell>{task.own ? MY_TASKS_TEXT.you : task.hireName}</TableCell>
-            <TableCell>
-              <HStack gap={2} vAlign="center" wrap="wrap">
-                <Text>{formatDate(task.dueDate)}</Text>
-                {task.overdue ? <Badge variant="warning" label={MY_TASKS_TEXT.overdueBadge} /> : null}
-              </HStack>
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+    <DataList
+      caption={MY_TASKS_TEXT.caption}
+      columns={[
+        { key: "task", label: columns.task, isMain: true },
+        { key: "for", label: columns.for },
+        { key: "due", label: columns.due },
+      ]}
+      rows={tasks}
+      rowKey={(task) => task.taskId}
+      renderCell={(task, key) => {
+        if (key === "task") {
+          return (
+            // A new hire's own contact and policy tasks open where they are done (006 Story 10).
+            <Link href={(task.own && taskHref(task.title, task.employeeId)) || `/onboarding/${task.employeeId}`} hasUnderline>
+              {task.title}
+            </Link>
+          );
+        }
+        if (key === "for") return task.own ? MY_TASKS_TEXT.you : task.hireName;
+        return (
+          <HStack gap={2} vAlign="center" wrap="wrap">
+            <Text>{formatDate(task.dueDate)}</Text>
+            {task.overdue ? <StatusBadge kind="task" status="overdue" /> : null}
+          </HStack>
+        );
+      }}
+    />
   );
 }

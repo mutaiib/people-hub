@@ -9,7 +9,7 @@ import { revalidatePath } from "next/cache";
 import { authorize, employeeTarget, leaveRequestTarget, requireUser } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { getRequestSummary } from "@/lib/data/leave";
-import { applyForLeave, cancelLeave } from "@/lib/data/leave-changes";
+import { applyForLeave, cancelLeave, endLeaveEarly } from "@/lib/data/leave-changes";
 import { todayInZone } from "@/lib/domain/dates";
 import { yearOf } from "@/lib/domain/leave-days";
 import type { LeaveRefusal } from "@/lib/domain/leave-decisions";
@@ -69,7 +69,8 @@ export async function applyLeaveAction(_previous: ApplyFormState, formData: Form
 }
 
 /**
- * A person cancels their own request. The page binds `requestId`, but anyone can post any value in
+ * A person cancels their own request, or HR cancels someone's (006 Story 10 check 6, LV-6): the guard
+ * (leave.cancel) and the rule are the same for both. The page binds `requestId`, but anyone can post any value in
  * its place, so it is used only to ask leaveRequestTarget() which request it is. The form has no
  * fields, so neither it nor the previous state is read.
  */
@@ -93,7 +94,37 @@ export async function cancelLeaveAction(requestId: string, _previous: ConfirmSta
 
   revalidatePath("/", "layout");
   const { nextYear } = parseYear(undefined, today);
-  redirect(
-    yearOf(request.startDate) === nextYear ? `/my-leave?year=${nextYear}&notice=cancelled` : "/my-leave?notice=cancelled",
-  );
+  const yearPart = yearOf(request.startDate) === nextYear ? `year=${nextYear}&` : "";
+  // HR cancelling someone else's leave lands back on that person's leave (006 Story 10 check 6).
+  if (target.employeeId !== gate.user.id) {
+    redirect(`/people/${target.employeeId}/leave?${yearPart}notice=cancelled`);
+  }
+  redirect(`/my-leave?${yearPart}notice=cancelled`);
+}
+
+/**
+ * End leave in progress early (006 Story 10 check 13; LV-6 red line of 5 Dec 2026): the person, or HR
+ * for someone, as for cancel. The page binds `requestId`; it is used only to ask leaveRequestTarget()
+ * which request it is. The rule decides again what happens (the end becomes yesterday, or the
+ * request is cancelled on its first day). The form has no fields.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the two form arguments, see above
+export async function endLeaveEarlyAction(requestId: string, _previous: ConfirmState, _formData: FormData): Promise<ConfirmState> {
+  const target = await leaveRequestTarget(typeof requestId === "string" ? requestId : "");
+  if (!target) return { formError: "not_found" };
+  const gate = await authorize("leave.end_early", target);
+  if (!gate.ok) return { formError: "no_access" };
+
+  const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
+  // No id goes in: endLeaveEarly acts on the request in the grant.
+  const result = await endLeaveEarly(gate.grant, today);
+  if (!result.ok) {
+    return { formError: result.formError, ...(result.details !== undefined && { details: result.details }) };
+  }
+
+  revalidatePath("/", "layout");
+  if (target.employeeId !== gate.user.id) {
+    redirect(`/people/${target.employeeId}/leave?notice=ended`);
+  }
+  redirect("/my-leave?notice=ended");
 }

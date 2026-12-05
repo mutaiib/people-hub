@@ -5,8 +5,17 @@ import { Text } from "@astryxdesign/core/Text";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { formatDate } from "@/components/ui/format";
 import { ProgressMeter } from "@/components/onboarding/progress-meter";
-import { ONBOARDING_TEXT, doneOfText, nextTaskText, overdueText, percentText } from "@/components/onboarding/text";
+import { VStack } from "@astryxdesign/core/VStack";
+import {
+  ONBOARDING_TEXT,
+  doneOfText,
+  nextTaskText,
+  overdueText,
+  percentText,
+  waitingText,
+} from "@/components/onboarding/text";
 import type { Progress } from "@/lib/domain/onboarding";
+import type { OnboardingOwner } from "@/lib/types";
 
 type Row = {
   employeeId: string;
@@ -14,6 +23,8 @@ type Row = {
   managerName: string | null;
   joinDate: string;
   progress: Progress;
+  /** Who must act on the overdue tasks. */
+  waitingOn: OnboardingOwner[];
 };
 
 type Props = {
@@ -63,11 +74,25 @@ export function NewHiresTable({ rows, showManager, emptyText }: Props) {
                 </HStack>
               )}
             </TableCell>
-            <TableCell>{overdueText(row.progress.overdue)}</TableCell>
+            <TableCell>
+              <OverdueCell row={row} />
+            </TableCell>
             <TableCell>{nextTaskText(row.progress.nextTask)}</TableCell>
           </TableRow>
         ))}
       </TableBody>
     </Table>
+  );
+}
+
+/** The overdue count and, on a stalled checklist, who must act (006 Story 10 check 10; OB-2). */
+function OverdueCell({ row }: { row: Row }) {
+  const waiting = waitingText(row.waitingOn, { hireName: row.fullName, managerName: row.managerName });
+  if (!waiting) return overdueText(row.progress.overdue);
+  return (
+    <VStack gap={0}>
+      <Text>{overdueText(row.progress.overdue)}</Text>
+      <Text type="supporting">{waiting}</Text>
+    </VStack>
   );
 }

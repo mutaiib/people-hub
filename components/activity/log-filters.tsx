@@ -2,58 +2,65 @@
 
 import { useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
-import type { ISODateString } from "@astryxdesign/core/Calendar";
-import { DateInput } from "@astryxdesign/core/DateInput";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
 import { Selector } from "@astryxdesign/core/Selector";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { ACTIVITY_TEXT, logKindLabel } from "@/components/activity/text";
-import { formatDate } from "@/components/ui/format";
+import { DateField } from "@/components/ui/date-field";
+import { PersonPicker } from "@/components/ui/person-picker";
 import { LOG_KINDS, type LogFilters as Filters } from "@/lib/domain/activity";
 
-// DateInput passes `name` on to its input, but its props type leaves form attributes out.
-const FROM_NAME = { name: "from" };
-const TO_NAME = { name: "to" };
-
-type Props = { actors: { id: string; fullName: string }[]; filters: Filters };
+type Props = {
+  actors: { id: string; fullName: string }[];
+  /** Everyone a change can be about (006 Story 10 check 11). */
+  people: { id: string; fullName: string }[];
+  filters: Filters;
+};
 
 /**
  * The filter form: a plain GET form to /activity-log, so the filters live in the address. It runs
  * in the browser only because Astryx fields hold their value in React state. The caller gives it a
  * new key for each set of filters, so the fields start from the current address.
  */
-export function LogFilters({ actors, filters }: Props) {
+export function LogFilters({ actors, people, filters }: Props) {
   // The database writes ids in lower case; an address may not.
   const [actor, setActor] = useState(filters.actorId?.toLowerCase() ?? "");
+  const [about, setAbout] = useState(filters.aboutId?.toLowerCase() ?? "");
   const [kind, setKind] = useState(filters.kind ?? "");
   const [from, setFrom] = useState(filters.from ?? "");
   const [to, setTo] = useState(filters.to ?? "");
-  const isFiltered = [filters.actorId, filters.kind, filters.from, filters.to].some((value) => value !== null);
-
-  const date = (value: string, set: (next: string) => void) => ({
-    presentation: "native" as const,
-    format: formatDate,
-    placeholder: "",
-    value: (value || undefined) as ISODateString | undefined,
-    onChange: (next: ISODateString | undefined) => set(next ?? ""),
-    width: 180,
-  });
+  const isFiltered = [
+    filters.actorId,
+    filters.aboutId,
+    filters.kind,
+    filters.from,
+    filters.to,
+  ].some((value) => value !== null);
 
   return (
     <form method="get" action="/activity-log">
       <fieldset>
-        <VisuallyHidden as="legend">{ACTIVITY_TEXT.filterLegend}</VisuallyHidden>
+        <VisuallyHidden as="legend">
+          {ACTIVITY_TEXT.filterLegend}
+        </VisuallyHidden>
         <HStack gap={3} wrap="wrap" vAlign="end">
-          <Selector
+          <PersonPicker
             label={ACTIVITY_TEXT.actor}
             htmlName="actor"
-            options={[
-              { value: "", label: ACTIVITY_TEXT.anyone },
-              ...actors.map(({ id, fullName }) => ({ value: id, label: fullName })),
-            ]}
+            leading={[{ value: "", label: ACTIVITY_TEXT.anyone }]}
+            people={actors.map(({ id, fullName }) => ({ id, label: fullName }))}
             value={actor}
             onChange={setActor}
+            width={220}
+          />
+          <PersonPicker
+            label={ACTIVITY_TEXT.about}
+            htmlName="about"
+            leading={[{ value: "", label: ACTIVITY_TEXT.anybody }]}
+            people={people.map(({ id, fullName }) => ({ id, label: fullName }))}
+            value={about}
+            onChange={setAbout}
             width={220}
           />
           <Selector
@@ -61,14 +68,31 @@ export function LogFilters({ actors, filters }: Props) {
             htmlName="kind"
             options={[
               { value: "", label: ACTIVITY_TEXT.anyChange },
-              ...LOG_KINDS.map((value) => ({ value, label: logKindLabel(value) })),
+              ...LOG_KINDS.map((value) => ({
+                value,
+                label: logKindLabel(value),
+              })),
             ]}
             value={kind}
             onChange={setKind}
             width={260}
           />
-          <DateInput label={ACTIVITY_TEXT.from} {...FROM_NAME} {...date(from, setFrom)} />
-          <DateInput label={ACTIVITY_TEXT.to} {...TO_NAME} {...date(to, setTo)} />
+          <DateField
+            label={ACTIVITY_TEXT.from}
+            name="from"
+            value={from}
+            onChange={setFrom}
+            max={to || undefined}
+            width={180}
+          />
+          <DateField
+            label={ACTIVITY_TEXT.to}
+            name="to"
+            value={to}
+            onChange={setTo}
+            min={from || undefined}
+            width={180}
+          />
           <Button label={ACTIVITY_TEXT.apply} type="submit" variant="primary" />
           {isFiltered ? (
             <Link href="/activity-log" isStandalone hasUnderline>

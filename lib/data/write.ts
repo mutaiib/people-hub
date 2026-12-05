@@ -1,15 +1,21 @@
 import "server-only";
 import { assertGrant, type Grant } from "@/lib/auth/guard";
 import type { LogEntry } from "@/lib/domain/change-log";
+import { checkResetWait, RESET_ACTION, resetActorId, resetLogEntry } from "@/lib/domain/demo-reset";
+import type { Company } from "@/lib/seed/generate";
 import { sql } from "./db";
+import { loadCompany } from "./sample-data";
 
 // The one way to save a change: the change and its activity_log row in one transaction
 // (contracts/changes.md section 1; research.md section 3; Principle V). The only code that opens a
 // transaction. Phases 3 and 4 reuse it. LogEntry is written in lib/domain/change-log.ts (B5).
 
-/** What `work` tells saveChange. `saved` can't be returned without a log entry. */
+/**
+ * What `work` tells saveChange. `saved` can't be returned without a log entry. A change that
+ * touches several records gives one entry per record, in order (006 Story 10).
+ */
 export type WorkResult<T> =
-  | { outcome: "saved"; result: T; log: LogEntry }
+  | { outcome: "saved"; result: T; log: LogEntry | readonly [LogEntry, ...LogEntry[]] }
   | { outcome: "no_change"; result: T }
   | { outcome: "refused"; result: T };
 
@@ -28,6 +34,11 @@ const WRITE_TX: unique symbol = Symbol("write-tx");
  */
 export type WriteTx = TransactionHandle & { readonly [WRITE_TX]: true };
 
+/** Whether `work` gave several log entries rather than one. */
+function isLogList(log: LogEntry | readonly LogEntry[]): log is readonly LogEntry[] {
+  return Array.isArray(log);
+}
+
 /** Thrown inside begin() to roll back a change that is not saved, and caught outside it. */
 class NotSaved<T> extends Error {
   constructor(readonly result: T) {
@@ -36,7 +47,7 @@ class NotSaved<T> extends Error {
 }
 
 /**
- * Runs `work` in one transaction. On `saved` it writes one activity_log row with the same handle,
+ * Runs `work` in one transaction. On `saved` it writes one activity_log row per log entry with the same handle,
  * with the signed-in person from the grant as the actor, and commits. On `no_change` or `refused`
  * it writes no row and rolls back. If anything throws, the log insert included, it rolls back and
  * the error goes on to the caller.
@@ -57,19 +68,21 @@ export async function saveChange<T>(
       const done = await work(tx);
       if (done.outcome !== "saved") throw new NotSaved(done.result);
 
-      const { log } = done;
-      // A null value is stored as SQL null, not as the json value null.
-      await tx`
-        insert into activity_log (actor_id, action, entity_type, entity_id, before, after)
-        values (
-          ${grant.user.id},
-          ${log.action},
-          ${log.entityType},
-          ${log.entityId},
-          ${log.before === null ? null : tx.json(log.before)},
-          ${log.after === null ? null : tx.json(log.after)}
-        )
-      `;
+      const logs: readonly LogEntry[] = isLogList(done.log) ? done.log : [done.log];
+      for (const log of logs) {
+        // A null value is stored as SQL null, not as the json value null.
+        await tx`
+          insert into activity_log (actor_id, action, entity_type, entity_id, before, after)
+          values (
+            ${grant.user.id},
+            ${log.action},
+            ${log.entityType},
+            ${log.entityId},
+            ${log.before === null ? null : tx.json(log.before)},
+            ${log.after === null ? null : tx.json(log.after)}
+          )
+        `;
+      }
       return { result: done.result };
     });
     return saved.result;
@@ -77,4 +90,52 @@ export async function saveChange<T>(
     if (error instanceof NotSaved) return error.result as T;
     throw error;
   }
+}
+
+// Any fixed number: the key of the lock that lets one reset run at a time, on every server.
+const RESET_LOCK_KEY = 6_006_061;
+
+export type ResetResult = { outcome: "done" } | { outcome: "too_soon"; waitSeconds: number };
+
+/**
+ * Reset demo data (006 Story 9 check 1, T061): puts back exactly the sample company, removing
+ * everything added since, and writes one `demo.reset` log row, all in one transaction. Refused,
+ * with nothing changed, within 60 seconds of the last reset.
+ *
+ * Anyone on the sign-in page may reset (PRD §5 sign-in line added 5 Dec 2026), so it takes no
+ * grant. It is the only write that does not go through saveChange. The wait is decided from the
+ * database, not from memory: the lock makes a second reset wait until the first commits, and then
+ * the database's own clock says how long ago that one was.
+ */
+export async function resetSampleData(company: Company): Promise<ResetResult> {
+  return sql.begin(async (transaction): Promise<ResetResult> => {
+    const tx = transaction as WriteTx;
+    // Held until this transaction ends.
+    await tx`select pg_advisory_xact_lock(${RESET_LOCK_KEY})`;
+    // As text, so no precision is lost; null when there has never been a reset.
+    const [last] = await tx<{ seconds: string | number | null }[]>`
+      select extract(epoch from clock_timestamp() - max(created_at))::text as seconds
+      from activity_log
+      where action = ${RESET_ACTION}
+    `;
+    const seconds = last?.seconds === null || last?.seconds === undefined ? null : Number(last.seconds);
+    const wait = checkResetWait(seconds);
+    if (!wait.ok) return { outcome: "too_soon", waitSeconds: wait.waitSeconds };
+
+    await loadCompany(tx, company);
+    const log = resetLogEntry(company);
+    // Its actor is a sample person the load above just put back.
+    await tx`
+      insert into activity_log (actor_id, action, entity_type, entity_id, before, after)
+      values (
+        ${resetActorId(company)},
+        ${log.action},
+        ${log.entityType},
+        ${log.entityId},
+        ${log.before === null ? null : tx.json(log.before)},
+        ${log.after === null ? null : tx.json(log.after)}
+      )
+    `;
+    return { outcome: "done" };
+  });
 }

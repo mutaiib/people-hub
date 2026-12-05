@@ -9,7 +9,7 @@ line (all added 5 Dec 2026), applied to the screens of ER-1–4, LV-1–7, OB-1�
 
 Every screen built in phases 1 to 5 reaches the same bar: HR Admins, managers and employees
 (new hires too) finish their main task the first time, without help, on a desktop or a phone.
-Nothing new is added: no feature, rule, permission or data changes. How it looks is decided in
+Stories 1–7 add nothing new; Stories 8 and 9 (added 5 Dec 2026 by the owner) add the controls and features they list. How it looks is decided in
 the plan, not here.
 
 ## User stories
@@ -80,11 +80,86 @@ As HR or a manager, I see sensitive screens in a neutral tone.
 2. Given contact details, when another person's profile opens, then phone and emergency contact
    show only to those already allowed to see them.
 
+### Story 8: Each control fits what it asks (P1) · §6, ER-1, ER-3, LV-2 · added 5 Dec 2026 (owner, from using the app)
+
+As any user, every control behaves the way the question it asks does.
+
+1. Given Arjun manages a team, when he opens the menu, then **My team** lists his direct reports
+   and whether each is working or on leave today (ER-3). People with no direct reports don't see it.
+2. Given a form that asks for a person (a manager, an owner, a filter), when I open it, then I can
+   type part of a name to find them instead of scrolling a long list.
+3. Given any date field, when I open it on a desktop or a phone, then the app's own calendar opens,
+   never the browser's, and days the form would refuse can't be picked.
+4. Given the leave form, when the start and end are the same day, then I can choose a half day;
+   when they differ, the half-day choice is not offered and is cleared.
+5. Given a control that only matters with another (an end date after a start date, a number that
+   only applies to one choice), when I fill the form, then it shows or limits itself to match.
+6. Given Priya is HR, when she opens Home or Approvals, then she sees only requests from people with
+   no manager and from her own team; "See all waiting requests" shows every one so she can step in (LV-5, PRD line added
+   5 Dec 2026). Arjun still sees his team's requests.
+7. Given Priya has just added a new hire, when anyone opens the sign-in page, then the new hire is on
+   the list, so their first day can be shown (§5 sign-in, PRD line added 5 Dec 2026).
+
+### Story 9: Anyone can try it and it holds together (P1) · ER-1, ER-2, LV-1, LV-7, DA-1, §5 · added 5 Dec 2026 (owner: "a workable MVP, not a bunch of features")
+
+1. Given anyone on the sign-in page, when they press **Reset demo data** and confirm, then the sample
+   data is back exactly as first set up, for everyone; a second reset within a minute is refused.
+2. Given the sign-in page, when it opens, then it says what each person can try, in the demo's order.
+3. Given any Home, when it opens, then **What's changed** lists that person's changes from the last
+   7 days (a decision on their leave, a new task, someone joining their team, a checklist finished),
+   only from what they may see.
+4. Given someone who joined this year, when their balance shows, then each limited leave type gives
+   days only for the months left from their join month, rounded down to a half day.
+5. (Dropped 5 Dec 2026, owner decision: no per-person days.)
+6. Given a balance card, when it shows, then it says how its number is worked out: the days given and
+   why (company default, joined this year), and each request that used or holds days.
+7. Given Priya exiting someone, when the exit screen opens, then it says first what happens to their
+   waiting and approved leave and their open tasks (what the app does today; no rule changes).
+8. Given Priya on People, when she downloads the list, then she gets a CSV of the people and fields
+   she sees on screen.
+
+### Story 10: Every workflow reaches its end (P1) · ER-1, ER-3, ER-4, LV-2, LV-4, LV-5, LV-6, OB-1, OB-2, DA-2, AI-3 · added 5 Dec 2026 (owner, after the workflow review in delivery/workflow-review.md)
+
+1. Given Arjun approves Sara's request, then the notice names her dates and offers **Undo**, which
+   puts it back to waiting; My team shows each report's next leave.
+2. Given Sara sends a request, then the notice and her list say who will decide it.
+3. Given the leave form, then it shows the balance of the year the dates fall in, warns before Send
+   when days run short or dates overlap, and names the holidays it skips.
+4. Given an approval row, then it says who else on that team is off on those dates.
+5. Given a waiting request on a person's leave page, then the approver can approve or reject it there.
+6. Given Priya on a person's leave page, then she can record leave for them (approved at once, with a
+   reason) or cancel theirs; both are logged.
+7. Given exiting someone with direct reports, then the screen lists them and Priya can move all of them
+   to one new manager in one step, then exit the person.
+8. Given Add employee with a join date more than 30 days ago, then Priya chooses new hire (checklist)
+   or already working here (Active, no checklist).
+9. Given the manager field, then it searches all active people; picking an Employee says they will
+   become a manager.
+10. Given the new hire's tasks, then the contact task links to their contact form, the policy task
+    to the policy, and everyone has a **My profile** link; a stalled checklist says who must act.
+11. Given the Activity log, then Priya can filter by who a change is about, and each profile links to
+    its history.
+12. Given an assistant answer about balances or leave, then useful links show under it (apply, my
+    leave), outside the answer text.
+13. Given Sara on leave that has started, when she (or Priya for her) ends it early, then the days
+    from today on go back to her balance and the days taken stay used; ended on its first day, the
+    request is cancelled. Leave that has fully ended can't change (LV-6).
+14. Given Arjun approving, when he wants to, then he can add an optional note that Sara sees on My
+    leave; Approve stays one click (LV-5).
+15. Given the new hire's contact-details task, when they save their phone and emergency contact,
+    then the task is done; it has no tick of its own (OB-3).
+16. Given any other task marked done by mistake, when the owner presses Undo on the confirming
+    message, then the task reopens, and a person it had made Active is Onboarding again (OB-3).
+17. Given anyone, when they open **My profile** from the menu, then they see their own details and
+    edit their phone and emergency contact right there; the new hire's contact task opens it (ER-3).
+
 ## Rules
 
 - **R-1**: No rule, permission, number or saved data changes. Every screen shows the same facts to
   exactly the same people. Only two things change where a user lands or what a notice offers:
-  Add employee lands on the new hire's checklist, and removing a holiday offers Undo.
+  Add employee lands on the new hire's checklist, and removing a holiday offers Undo. Managers
+  also get a **My team** menu page with the team facts their own profile already shows them
+  (Story 8, added 5 Dec 2026). HR's default approval list narrows to requests with no manager, and people added in the app join the sign-in list (Story 8, checks 6 and 7); who may approve does not change. Story 9 adds the features in its checks, each traced to a red PRD line of 5 Dec 2026; the new rules are the late-joiner days, the reset and what each Home's changes may show. Story 10 adds the owner-approved changes of 5 Dec 2026: undoing an approval, moving all reports before an exit, HR recording or cancelling leave for someone, choosing new hire or existing employee, and a manager picker over all active people. A control may hide or block only what the server already refuses, or a date range that would run backwards.
 - **R-2**: Undo is offered only where an existing action can put things back: removing a holiday
   (it comes back with the same name and date; the Activity log shows the removal and the add).
   Every other action that changes data keeps one clear confirm step.
@@ -98,7 +173,7 @@ As HR or a manager, I see sensitive screens in a neutral tone.
 
 Sign in · Home (HR Admin, Manager, Employee, new hire) · `/approvals` · `/approvals/[id]/reject` ·
 `/people` · `/people/new` · `/people/[id]` · `/people/[id]/edit` · `/people/[id]/exit` ·
-`/people/[id]/contact` · `/people/[id]/leave` · `/my-leave` · `/my-leave/apply` ·
+`/people/[id]/contact` · `/people/[id]/leave` · `/my-team` · `/my-leave` · `/my-leave/apply` ·
 `/my-leave/requests/[id]/cancel` · `/onboarding` · `/onboarding/[id]` · `/leave-settings` ·
 `/leave-settings/types/new` · `/leave-settings/types/[id]/edit` · `/leave-settings/allocations` ·
 `/leave-settings/holidays/new` · `/leave-settings/holidays/[id]/edit` ·

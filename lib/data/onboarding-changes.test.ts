@@ -111,6 +111,7 @@ const priya: CurrentUser = {
   role: "hr_admin",
   status: "active",
   managerId: null,
+  directReportCount: 0,
 };
 
 const arjun: CurrentUser = {
@@ -119,6 +120,7 @@ const arjun: CurrentUser = {
   role: "manager",
   status: "active",
   managerId: PRIYA_ID,
+  directReportCount: 0,
 };
 
 const kabir: CurrentUser = {
@@ -127,6 +129,7 @@ const kabir: CurrentUser = {
   role: "employee",
   status: "onboarding",
   managerId: ARJUN_ID,
+  directReportCount: 0,
 };
 
 const LOCK = "pg_advisory_xact_lock";

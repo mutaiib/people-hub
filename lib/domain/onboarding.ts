@@ -5,9 +5,22 @@
 // Dates are `YYYY-MM-DD` text and are compared as text. No function here changes what it is given.
 
 import type { LogEntry } from "@/lib/domain/change-log";
+import { addDays } from "@/lib/domain/dates";
 import type { EmployeeStatus, OnboardingOwner } from "@/lib/types";
 
 /** Every message key a task change can return; the words are in contracts/routes.md "Messages". */
+/** How far back a join date may be before Add employee asks new hire or already working here. */
+export const NEW_HIRE_WINDOW_DAYS = 30;
+
+/**
+ * Whether Add employee asks HR to choose new hire (checklist) or already working here (Active, no
+ * checklist): the join date is more than 30 days before `today` (006 Story 10 check 8; OB-1 red
+ * line of 5 Dec 2026). Both dates are real calendar dates, YYYY-MM-DD.
+ */
+export function asksNewHireOrWorking(joinDate: string, today: string): boolean {
+  return joinDate < addDays(today, -NEW_HIRE_WINDOW_DAYS);
+}
+
 export type OnboardingMessageKey =
   | "task_not_found"
   | "task_already_done"
@@ -76,6 +89,18 @@ export function progress(tasks: ChecklistRow[], today: string): Progress {
   else percent = Math.min(99, Math.round((done / total) * 100));
 
   return { total, done, percent, overdue, nextTask };
+}
+
+/** Who acts first on a stalled checklist, in this order. */
+const WAITING_ORDER: readonly OnboardingOwner[] = ["new_hire", "manager", "hr", "it"];
+
+/**
+ * The owners of the overdue tasks, each once, new hire first, then manager, HR and IT (006 Story
+ * 10 check 10; OB-2): who must act on a stalled checklist. Empty when nothing is overdue.
+ */
+export function waitingOn(tasks: ChecklistRow[], today: string): OnboardingOwner[] {
+  const late = new Set(tasks.filter((task) => isOverdue(task, today)).map((task) => task.owner));
+  return WAITING_ORDER.filter((owner) => late.has(owner));
 }
 
 /** A new list of open tasks ordered by due date, then sortOrder, then the new hire's name. */

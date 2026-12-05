@@ -3,6 +3,7 @@ import {
   decideAdd,
   decideEdit,
   decideExit,
+  decideMoveReports,
   decideOwnContact,
   type EmployeeRow,
   type Snapshot,
@@ -69,9 +70,12 @@ const goodInput = {
 
 const NEW_ID = "new-employee-1";
 
+/** The company's date, passed in. The good input's join date is after it. */
+const TODAY = "2026-12-05";
+
 describe("decideAdd", () => {
   it("accepts a good input: status onboarding, one task per template row, and the log entry", () => {
-    const decision = decideAdd(goodInput, snapshot, NEW_ID);
+    const decision = decideAdd(goodInput, snapshot, NEW_ID, TODAY);
 
     const employee = {
       id: NEW_ID,
@@ -108,7 +112,7 @@ describe("decideAdd", () => {
   });
 
   it("refuses an empty form with every required key at once", () => {
-    expect(decideAdd({}, snapshot, NEW_ID)).toEqual({
+    expect(decideAdd({}, snapshot, NEW_ID, TODAY)).toEqual({
       ok: false,
       fieldErrors: {
         fullName: "name_required",
@@ -123,35 +127,60 @@ describe("decideAdd", () => {
   });
 
   it("refuses an email that is taken, in another letter case", () => {
-    expect(decideAdd({ ...goodInput, workEmail: "Arjun.MEHTA@Company.com" }, snapshot, NEW_ID)).toEqual({
+    expect(decideAdd({ ...goodInput, workEmail: "Arjun.MEHTA@Company.com" }, snapshot, NEW_ID, TODAY)).toEqual({
       ok: false,
       fieldErrors: { workEmail: "email_taken" },
     });
   });
 
   it("refuses an email that an Exited person has", () => {
-    expect(decideAdd({ ...goodInput, workEmail: "ravi.nair@company.com" }, snapshot, NEW_ID)).toEqual({
+    expect(decideAdd({ ...goodInput, workEmail: "ravi.nair@company.com" }, snapshot, NEW_ID, TODAY)).toEqual({
       ok: false,
       fieldErrors: { workEmail: "email_taken" },
     });
   });
 
   it("refuses a department that does not exist", () => {
-    expect(decideAdd({ ...goodInput, departmentId: "dept-nowhere" }, snapshot, NEW_ID)).toEqual({
+    expect(decideAdd({ ...goodInput, departmentId: "dept-nowhere" }, snapshot, NEW_ID, TODAY)).toEqual({
       ok: false,
       fieldErrors: { departmentId: "department_required" },
     });
   });
 
-  it("refuses a manager whose role is Employee", () => {
-    expect(decideAdd({ ...goodInput, managerId: "sara" }, snapshot, NEW_ID)).toEqual({
+  it("refuses a manager who is Exited", () => {
+    expect(decideAdd({ ...goodInput, managerId: "ravi" }, snapshot, NEW_ID, TODAY)).toEqual({
       ok: false,
       fieldErrors: { managerId: "manager_not_allowed" },
     });
   });
 
+  // 006 Story 10 check 9 (ER-1 red line of 5 Dec 2026): an Employee chosen as manager becomes a
+  // Manager in the same save, with their own log entry.
+  it("accepts a manager whose role is Employee, and makes them a Manager with their own log entry", () => {
+    const decision = decideAdd({ ...goodInput, managerId: "sara" }, snapshot, NEW_ID, TODAY);
+
+    expect(decision).toMatchObject({ ok: true, employee: { manager_id: "sara" } });
+    if (!decision.ok) return;
+    expect(decision.promotion).toEqual({
+      id: "sara",
+      set: { role: "manager" },
+      log: {
+        action: "employee.edit",
+        entityType: "employee",
+        entityId: "sara",
+        before: { role: "employee" },
+        after: { role: "manager" },
+      },
+    });
+  });
+
+  it("makes nobody a Manager when the manager already is one", () => {
+    const decision = decideAdd(goodInput, snapshot, NEW_ID, TODAY);
+    expect(decision.ok && "promotion" in decision).toBe(false);
+  });
+
   it('accepts "No manager"', () => {
-    const decision = decideAdd({ ...goodInput, managerId: "none" }, snapshot, NEW_ID);
+    const decision = decideAdd({ ...goodInput, managerId: "none" }, snapshot, NEW_ID, TODAY);
 
     expect(decision.ok).toBe(true);
     if (!decision.ok) return;
@@ -160,7 +189,7 @@ describe("decideAdd", () => {
   });
 
   it("accepts an empty template: no tasks and checklist_tasks 0", () => {
-    const decision = decideAdd(goodInput, { ...snapshot, template: [] }, NEW_ID);
+    const decision = decideAdd(goodInput, { ...snapshot, template: [] }, NEW_ID, TODAY);
 
     expect(decision.ok).toBe(true);
     if (!decision.ok) return;
@@ -174,10 +203,10 @@ describe("decideAdd", () => {
       fullName: "",
       workEmail: "sara.khan@company.com",
       departmentId: "dept-nowhere",
-      managerId: "sara",
+      managerId: "ravi",
     };
 
-    expect(decideAdd(raw, snapshot, NEW_ID)).toEqual({
+    expect(decideAdd(raw, snapshot, NEW_ID, TODAY)).toEqual({
       ok: false,
       fieldErrors: {
         fullName: "name_required",
@@ -186,6 +215,63 @@ describe("decideAdd", () => {
         managerId: "manager_not_allowed",
       },
     });
+  });
+});
+
+// 006 Story 10 check 8 (OB-1 red line of 5 Dec 2026): a join date more than 30 days ago asks new
+// hire or already working here.
+describe("decideAdd: new hire or already working here", () => {
+  const longAgo = { ...goodInput, joinDate: "2022-04-01" };
+
+  it("refuses a join date more than 30 days ago with no choice: start_as_required", () => {
+    expect(decideAdd(longAgo, snapshot, NEW_ID, TODAY)).toEqual({
+      ok: false,
+      fieldErrors: { startAs: "start_as_required" },
+    });
+  });
+
+  it("refuses a choice that is neither: start_as_required", () => {
+    expect(decideAdd({ ...longAgo, startAs: "both" }, snapshot, NEW_ID, TODAY)).toEqual({
+      ok: false,
+      fieldErrors: { startAs: "start_as_required" },
+    });
+  });
+
+  it("lists the missing choice with the other field errors", () => {
+    expect(decideAdd({ ...longAgo, fullName: "" }, snapshot, NEW_ID, TODAY)).toEqual({
+      ok: false,
+      fieldErrors: { fullName: "name_required", startAs: "start_as_required" },
+    });
+  });
+
+  it("already working here: Active, no checklist, and the log says so", () => {
+    const decision = decideAdd({ ...longAgo, startAs: "working" }, snapshot, NEW_ID, TODAY);
+
+    expect(decision).toMatchObject({ ok: true, employee: { status: "active", join_date: "2022-04-01" }, tasks: [] });
+    if (!decision.ok) return;
+    expect(decision.log).toEqual({
+      action: "employee.create",
+      entityType: "employee",
+      entityId: NEW_ID,
+      before: null,
+      after: { ...decision.employee, checklist_tasks: 0 },
+    });
+  });
+
+  it("new hire: Onboarding with the checklist, as for a recent join date", () => {
+    const decision = decideAdd({ ...longAgo, startAs: "new_hire" }, snapshot, NEW_ID, TODAY);
+
+    expect(decision).toMatchObject({ ok: true, employee: { status: "onboarding" } });
+    if (!decision.ok) return;
+    expect(decision.tasks).toHaveLength(8);
+  });
+
+  it("a join date 30 days ago or later asks nothing: always a new hire, whatever was sent", () => {
+    const decision = decideAdd({ ...goodInput, joinDate: "2026-11-05", startAs: "working" }, snapshot, NEW_ID, TODAY);
+
+    expect(decision).toMatchObject({ ok: true, employee: { status: "onboarding" } });
+    if (!decision.ok) return;
+    expect(decision.tasks).toHaveLength(8);
   });
 });
 
@@ -393,6 +479,32 @@ describe("decideEdit", () => {
     });
   });
 
+  it("accepts a new manager whose role is Employee, and makes them a Manager (006 Story 10)", () => {
+    const decision = decideEdit(sara, { ...form(sara), managerId: "kiran" }, editSnapshot);
+
+    expect(decision).toMatchObject({ ok: true, changed: true, set: { manager_id: "kiran" } });
+    if (!decision.ok || !decision.changed) return;
+    expect(decision.promotion).toEqual({
+      id: "kiran",
+      set: { role: "manager" },
+      log: {
+        action: "employee.edit",
+        entityType: "employee",
+        entityId: "kiran",
+        before: { role: "employee" },
+        after: { role: "manager" },
+      },
+    });
+  });
+
+  it("makes nobody a Manager when the manager did not change, even if they are an Employee (B6)", () => {
+    const zoe = row("zoe");
+    const decision = decideEdit(zoe, { ...form(zoe), jobTitle: "Lead" }, editSnapshot);
+
+    expect(decision).toMatchObject({ ok: true, changed: true });
+    expect("promotion" in decision).toBe(false);
+  });
+
   it("refuses a role change to Employee while people report to the person: role_has_reports with the count", () => {
     // Arjun, Meera and Tara report to Priya. Ravi has exited, so he is not counted.
     expect(decideEdit(priya, { ...form(priya), role: "employee" }, editSnapshot)).toEqual({
@@ -505,7 +617,7 @@ describe("decideEdit", () => {
       fullName: "",
       workEmail: "kabir.singh@company.com",
       departmentId: "dept-nowhere",
-      managerId: "kiran",
+      managerId: "ravi",
     };
 
     expect(decideEdit(sara, raw, editSnapshot)).toEqual({
@@ -753,5 +865,122 @@ describe("decideOwnContact", () => {
     decideOwnContact(current, { phone: "", emergencyContact: "Ali Khan" });
 
     expect(current).toEqual(copy);
+  });
+});
+
+// decideMoveReports(current, raw, people): HR moves all of a person's direct reports to one new
+// manager before an exit (006 Story 10 check 7; ER-4 red line of 5 Dec 2026). One log entry per
+// person moved; an Employee chosen becomes a Manager with their own entry. Uses the edit company:
+//
+//   Priya ── Arjun ── Sara, Kabir · Meera ── Kiran, Lina ── Zoe, Omar (Exited) · Tara ── Uma (Exited)
+//   Ravi (Exited) ── Nina
+
+describe("decideMoveReports", () => {
+  const meera = row("meera");
+  const moveLog = (id: string, from: string, to: string) => ({
+    action: "employee.edit",
+    entityType: "employee",
+    entityId: id,
+    before: { manager_id: from },
+    after: { manager_id: to },
+  });
+
+  it("moves every direct report who has not exited, each with its own log entry", () => {
+    expect(decideMoveReports(meera, { managerId: "arjun" }, editPeople)).toEqual({
+      ok: true,
+      managerId: "arjun",
+      moves: [
+        { id: "kiran", log: moveLog("kiran", "meera", "arjun") },
+        { id: "lina", log: moveLog("lina", "meera", "arjun") },
+      ],
+    });
+  });
+
+  it("makes an Employee chosen as the new manager a Manager, with their own log entry", () => {
+    const decision = decideMoveReports(meera, { managerId: "sara" }, editPeople);
+
+    expect(decision).toMatchObject({ ok: true, managerId: "sara" });
+    if (!decision.ok) return;
+    expect(decision.promotion).toEqual({
+      id: "sara",
+      set: { role: "manager" },
+      log: { action: "employee.edit", entityType: "employee", entityId: "sara", before: { role: "employee" }, after: { role: "manager" } },
+    });
+  });
+
+  it("refuses when there is no such person: not_found", () => {
+    expect(decideMoveReports(null, { managerId: "arjun" }, editPeople)).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "not_found",
+    });
+  });
+
+  it("refuses for someone who has exited: already_exited", () => {
+    expect(decideMoveReports(row("ravi"), { managerId: "arjun" }, editPeople)).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "already_exited",
+      names: { already_exited: { first: "Ravi Nair" } },
+    });
+  });
+
+  it("refuses when nobody reports to the person now (Exited reports do not count): move_no_reports", () => {
+    expect(decideMoveReports(row("tara"), { managerId: "arjun" }, editPeople)).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "move_no_reports",
+      names: { move_no_reports: { first: "Tara Joshi" } },
+    });
+  });
+
+  it.each([
+    ["nothing chosen", {}],
+    ["empty", { managerId: "  " }],
+    ["No manager", { managerId: "none" }],
+  ])("refuses %s: move_manager_required", (_what, raw) => {
+    expect(decideMoveReports(meera, raw, editPeople)).toEqual({
+      ok: false,
+      fieldErrors: { managerId: "move_manager_required" },
+    });
+  });
+
+  it("refuses the person themselves: move_same_manager", () => {
+    expect(decideMoveReports(meera, { managerId: "meera" }, editPeople)).toEqual({
+      ok: false,
+      fieldErrors: { managerId: "move_same_manager" },
+      names: { move_same_manager: { first: "Meera Iyer" } },
+    });
+  });
+
+  it("refuses one of the people being moved: move_to_report", () => {
+    expect(decideMoveReports(meera, { managerId: "lina" }, editPeople)).toEqual({
+      ok: false,
+      fieldErrors: { managerId: "move_to_report" },
+      names: { move_to_report: { first: "Lina Das", last: "Meera Iyer" } },
+    });
+  });
+
+  it("refuses someone below one of them, which would make a loop: manager_loop", () => {
+    // Zoe reports to Lina, so Lina → Zoe would be a loop.
+    expect(decideMoveReports(meera, { managerId: "zoe" }, editPeople)).toEqual({
+      ok: false,
+      fieldErrors: { managerId: "manager_loop" },
+      names: { manager_loop: { first: "Zoe Fernandes", last: "Lina Das" } },
+    });
+  });
+
+  it("refuses an Exited manager: manager_not_allowed", () => {
+    expect(decideMoveReports(meera, { managerId: "ravi" }, editPeople)).toEqual({
+      ok: false,
+      fieldErrors: { managerId: "manager_not_allowed" },
+    });
+  });
+
+  it("refuses an unknown manager: move_manager_required", () => {
+    expect(decideMoveReports(meera, { managerId: "nobody" }, editPeople)).toEqual({
+      ok: false,
+      fieldErrors: { managerId: "move_manager_required" },
+    });
   });
 });

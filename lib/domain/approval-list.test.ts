@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest";
+import { alsoOffFor, narrowApprovalList, readApprovalView } from "@/lib/domain/approval-list";
+import { can } from "@/lib/domain/permissions";
+import type { CurrentUser } from "@/lib/types";
+
+// Which approval list a person is shown (006 Story 8 check 6; PRD LV-5, line added 5 Dec 2026;
+// task T051). The rows handed in are already the ones the person may decide (filterDecidable).
+// By default each person sees the requests that are theirs to decide as the approver: from people
+// with no manager, and from their own direct reports. "all" keeps every row. can() is not changed.
+
+const PRIYA_ID = "6f1c2a4e-3b7d-4c9a-8e21-5d0f9b3a7c11";
+const ARJUN_ID = "a2d4f6b8-1c3e-4a5b-9c7d-2e4f6a8b0c22";
+const SARA_ID = "c3e5a7b9-2d4f-4b6c-8d8e-3f5a7b9c1d33";
+const OTHER_MANAGER_ID = "d3e4f5a6-7b8c-4d9e-8f1a-2b3c4d5e6f99";
+const NO_MANAGER_ID = "e5f6a7b8-9c0d-4e1f-8a2b-3c4d5e6f7a10";
+const STRANGER_ID = "c2d3e4f5-6a7b-4c8d-9e0f-1a2b3c4d5e88";
+
+type Row = { requestId: string; employeeId: string; managerId: string | null; label: string };
+
+const sarasRow: Row = { requestId: "r-sara", employeeId: SARA_ID, managerId: ARJUN_ID, label: "Sara, Arjun's report" };
+const arjunsRow: Row = { requestId: "r-arjun", employeeId: ARJUN_ID, managerId: PRIYA_ID, label: "Arjun, Priya's report" };
+const noManagerRow: Row = { requestId: "r-none", employeeId: NO_MANAGER_ID, managerId: null, label: "no manager" };
+const strangersRow: Row = {
+  requestId: "r-stranger",
+  employeeId: STRANGER_ID,
+  managerId: OTHER_MANAGER_ID,
+  label: "another manager's report",
+};
+
+/** What filterDecidable gives Priya (HR Admin): every row but her own. */
+const priyasDecidable = [strangersRow, sarasRow, noManagerRow, arjunsRow];
+/** What filterDecidable gives Arjun (Manager): his direct reports only. */
+const arjunsDecidable = [sarasRow];
+
+const priya: CurrentUser = {
+  id: PRIYA_ID,
+  fullName: "Priya Nair",
+  role: "hr_admin",
+  status: "active",
+  managerId: null,
+  directReportCount: 1,
+};
+
+describe("readApprovalView", () => {
+  it('reads "all" as the full list', () => {
+    expect(readApprovalView("all")).toBe("all");
+  });
+
+  it.each([
+    ["nothing", undefined],
+    ["an empty value", ""],
+    ["another word", "everything"],
+    ["a different case", "ALL"],
+    ["a repeated value", ["all", "all"]],
+  ])("reads %s as the default list", (_case, value) => {
+    expect(readApprovalView(value)).toBe("mine");
+  });
+});
+
+describe("narrowApprovalList", () => {
+  it("as HR, by default keeps only requests from people with no manager, and from her own reports", () => {
+    expect(narrowApprovalList(PRIYA_ID, priyasDecidable, "mine").map((row) => row.label)).toEqual([
+      "no manager",
+      "Arjun, Priya's report",
+    ]);
+  });
+
+  it("as HR, leaves out a request whose requester has another manager", () => {
+    const kept = narrowApprovalList(PRIYA_ID, priyasDecidable, "mine");
+    expect(kept).not.toContain(sarasRow);
+    expect(kept).not.toContain(strangersRow);
+  });
+
+  it('as HR, with "all", keeps every request she may decide, in the order given', () => {
+    expect(narrowApprovalList(PRIYA_ID, priyasDecidable, "all")).toEqual(priyasDecidable);
+  });
+
+  it("as a manager, the default list is unchanged: every direct report's request", () => {
+    expect(narrowApprovalList(ARJUN_ID, arjunsDecidable, "mine")).toEqual(arjunsDecidable);
+  });
+
+  it('as a manager, "all" gives the same list as the default', () => {
+    expect(narrowApprovalList(ARJUN_ID, arjunsDecidable, "all")).toEqual(
+      narrowApprovalList(ARJUN_ID, arjunsDecidable, "mine"),
+    );
+  });
+
+  it("keeps the rows themselves and does not change the list it is given", () => {
+    const rows = [...priyasDecidable];
+    const kept = narrowApprovalList(PRIYA_ID, rows, "mine");
+    expect(kept[0]).toBe(noManagerRow);
+    expect(rows).toEqual(priyasDecidable);
+  });
+
+  it("gives an empty list for an empty list", () => {
+    expect(narrowApprovalList(PRIYA_ID, [], "mine")).toEqual([]);
+  });
+});
+
+describe("who may approve does not change", () => {
+  it("HR may still approve a request whose requester has a manager", () => {
+    expect(
+      can(priya, "leave.approve", {
+        kind: "leave_request",
+        requestId: sarasRow.requestId,
+        employeeId: SARA_ID,
+        managerId: ARJUN_ID,
+      }),
+    ).toBe(true);
+  });
+});
+
+// "Also off then" under an approval row (006 Story 10 check 4; LV-5; task T073): the other people
+// with the same manager whose waiting or approved leave shares a date with the request. The leave
+// handed in is already only leave the approver may see (filterLeaveViewable in the guard).
+describe("alsoOffFor", () => {
+  const row = { employeeId: SARA_ID, managerId: ARJUN_ID, startDate: "2026-12-23", endDate: "2026-12-24" };
+  const leave = (employeeId: string, managerId: string | null, startDate: string, endDate: string, status: "pending" | "approved" = "approved") => ({
+    employeeId,
+    fullName: employeeId,
+    managerId,
+    startDate,
+    endDate,
+    halfDay: false,
+    status,
+  });
+
+  it("keeps a teammate's leave that shares a date, both ends included, oldest first", () => {
+    const isha = leave("isha", ARJUN_ID, "2026-12-24", "2026-12-28");
+    const ravi = leave("ravi", ARJUN_ID, "2026-12-21", "2026-12-23", "pending");
+    expect(alsoOffFor(row, [isha, ravi])).toEqual([ravi, isha]);
+  });
+
+  it("drops leave that does not share a date", () => {
+    expect(alsoOffFor(row, [leave("isha", ARJUN_ID, "2026-12-25", "2026-12-26"), leave("ravi", ARJUN_ID, "2026-12-21", "2026-12-22")])).toEqual([]);
+  });
+
+  it("drops the requester's own leave and other teams' leave", () => {
+    expect(alsoOffFor(row, [leave(SARA_ID, ARJUN_ID, "2026-12-23", "2026-12-23"), leave("dev", OTHER_MANAGER_ID, "2026-12-23", "2026-12-23")])).toEqual([]);
+  });
+
+  it("a request with no manager has no team: nothing", () => {
+    const loner = { ...row, managerId: null };
+    expect(alsoOffFor(loner, [leave("lena", null, "2026-12-23", "2026-12-23")])).toEqual([]);
+  });
+
+  it("one line per person: their earliest leave in the dates", () => {
+    const first = leave("isha", ARJUN_ID, "2026-12-23", "2026-12-23");
+    const second = leave("isha", ARJUN_ID, "2026-12-24", "2026-12-24");
+    expect(alsoOffFor(row, [second, first])).toEqual([first]);
+  });
+});

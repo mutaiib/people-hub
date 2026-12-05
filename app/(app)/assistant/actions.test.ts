@@ -60,7 +60,7 @@ const ASKER_ID = "6f1c2a4e-3b7d-4c9a-8e21-5d0f9b3a7c11";
 const OTHER_ID = "c3e5a7b9-2d4f-4b6c-8d8e-3f5a7b9c1d33";
 
 function userWithRole(role: Role): CurrentUser {
-  return { id: ASKER_ID, fullName: "Priya Nair", role, status: "active", managerId: null };
+  return { id: ASKER_ID, fullName: "Priya Nair", role, status: "active", managerId: null, directReportCount: 0 };
 }
 
 /** A stand-in grant: only a label, because nothing in this file checks it. */
@@ -424,6 +424,7 @@ describe("step 9: the reply", () => {
       status: "answer",
       text: AI_TEXT,
       sourceLine: "Source: Your leave balances",
+      next: ["apply", "my_leave"],
     });
   });
 
@@ -434,6 +435,7 @@ describe("step 9: the reply", () => {
       status: "answer",
       text: AI_TEXT,
       sourceLine: "Sources: Leave policy, Your leave balances",
+      next: ["apply", "my_leave"],
     });
   });
 
@@ -599,6 +601,7 @@ describe("D4: the checks on an answer", () => {
       status: "answer",
       text: answer,
       sourceLine: "Source: Your leave balances",
+      next: ["apply", "my_leave"],
     });
     expect(consoleError).not.toHaveBeenCalled();
   });
@@ -612,6 +615,7 @@ describe("D4: the checks on an answer", () => {
       status: "answer",
       text: answer,
       sourceLine: "Source: Your leave balances",
+      next: ["apply", "my_leave"],
     });
   });
 
@@ -634,7 +638,7 @@ describe("D4: the checks on an answer", () => {
 
     const result = await askAction(QUESTION);
 
-    expect(result).toEqual({ status: "fixed", text: TEXTS.ownRequests });
+    expect(result).toEqual({ status: "fixed", text: TEXTS.ownRequests, next: ["my_leave"] });
     expect(consoleError).toHaveBeenCalledTimes(1);
     expect(consoleError).toHaveBeenCalledWith("assistant answer held back:", "request_status");
     expect(everyLogLine()).not.toContain(answer);

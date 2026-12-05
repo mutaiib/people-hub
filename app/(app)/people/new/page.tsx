@@ -8,7 +8,9 @@ import { NoAccess } from "@/components/no-access";
 import { EmployeeForm } from "@/components/people/employee-form";
 import { ADD_TEXT, COMMON_TEXT } from "@/components/people/text";
 import { authorize } from "@/lib/auth/guard";
+import { getConfig } from "@/lib/config";
 import { listDepartments, listManagerChoices } from "@/lib/data/people";
+import { todayInZone } from "@/lib/domain/dates";
 
 export const metadata: Metadata = { title: ADD_TEXT.title };
 
@@ -34,8 +36,9 @@ export default async function AddEmployeePage() {
         mode="add"
         action={addEmployeeAction}
         departments={departments.map(({ id, name }) => ({ id, name }))}
-        managers={managers.map(({ id, fullName, jobTitle }) => ({ id, fullName, jobTitle }))}
+        managers={managers.map(({ id, fullName, jobTitle, role }) => ({ id, fullName, jobTitle, role }))}
         cancelHref="/people"
+        today={todayInZone(getConfig().COMPANY_TIME_ZONE, new Date())}
       />
     </VStack>
   );

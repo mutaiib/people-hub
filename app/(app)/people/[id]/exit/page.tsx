@@ -4,15 +4,19 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { exitEmployeeAction } from "@/app/(app)/people/actions";
+import { exitEmployeeAction, moveReportsAction } from "@/app/(app)/people/actions";
 import { NoAccess } from "@/components/no-access";
 import { ExitConfirm } from "@/components/people/exit-confirm";
+import { MoveReportsForm } from "@/components/people/move-reports-form";
 import { COMMON_TEXT, EXIT_TEXT, firstName, messageText } from "@/components/people/text";
+import { DataList } from "@/components/ui/data-list";
+import { Notice } from "@/components/ui/notice";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
-import { getProfile } from "@/lib/data/people";
+import { getProfile, listManagerChoices } from "@/lib/data/people";
 import { checkExit } from "@/lib/domain/reporting";
 
 type Params = Promise<{ id: string }>;
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 // Confirm exit: /people/[id]/exit (contracts/routes.md, "Confirm exit"). Every target comes from
 // employeeTarget(), and each data function gets only the grant for its own action.
@@ -29,7 +33,13 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return { title: EXIT_TEXT.title(person.fullName) };
 }
 
-export default async function ExitEmployeePage({ params }: { params: Params }) {
+export default async function ExitEmployeePage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: SearchParams;
+}) {
   const { id } = await params;
   const target = await employeeTarget(id);
   if (!target) notFound();
@@ -46,7 +56,20 @@ export default async function ExitEmployeePage({ params }: { params: Params }) {
   // Why the person can't be exited, if they can't: the exit rule itself, on what the page shows.
   // The action decides again when it runs.
   const exit = checkExit(person.status, person.directReports.length);
-  const refusal = exit.ok ? null : messageText(exit.reason, { first: person.fullName, count: exit.count });
+  const refusal =
+    exit.ok || exit.reason === "exit_has_reports"
+      ? null
+      : messageText(exit.reason, { first: person.fullName, count: exit.count });
+
+  // Someone with direct reports: list them and move them all to one new manager first (006 Story
+  // 10 check 7; ER-4 red line). The action asks the guard again.
+  const reports = !exit.ok && exit.reason === "exit_has_reports" ? person.directReports : null;
+  const moveGate = reports ? await authorize("employee.move_reports", target) : null;
+  const leaving = new Set([target.employeeId, ...(reports ?? []).map((report) => report.id)]);
+  const choices = moveGate?.ok
+    ? (await listManagerChoices(moveGate.grant)).filter((choice) => !leaving.has(choice.id))
+    : [];
+  const moved = (await searchParams).notice === "moved" && exit.ok;
 
   return (
     <VStack gap={4} padding={6}>
@@ -54,11 +77,55 @@ export default async function ExitEmployeePage({ params }: { params: Params }) {
         <Link href={profileHref} isStandalone hasUnderline>
           {COMMON_TEXT.backToProfile(first)}
         </Link>
+        <Notice text={moved ? EXIT_TEXT.moved(first) : undefined} tone="success" />
         <Heading level={1}>{EXIT_TEXT.title(person.fullName)}</Heading>
       </VStack>
       {refusal ? (
         <Text as="p">{refusal}</Text>
+      ) : reports ? (
+        <VStack gap={4}>
+          <Text as="p">{EXIT_TEXT.reportsIntro(first, reports.length)}</Text>
+          <Heading level={2}>{EXIT_TEXT.reportsHeading(first)}</Heading>
+          <DataList
+            caption={EXIT_TEXT.reportsHeading(first)}
+            columns={[
+              { key: "name", label: EXIT_TEXT.reportsColumns.name, isMain: true },
+              { key: "jobTitle", label: EXIT_TEXT.reportsColumns.jobTitle },
+            ]}
+            rows={reports}
+            rowKey={(report) => report.id}
+            renderCell={(report, key) =>
+              key === "name" ? (
+                <Link href={`/people/${report.id}`} hasUnderline>
+                  {report.fullName}
+                </Link>
+              ) : (
+                report.jobTitle
+              )
+            }
+          />
+          {moveGate?.ok ? (
+            <MoveReportsForm
+              action={moveReportsAction.bind(null, target.employeeId)}
+              choices={choices}
+              count={reports.length}
+              cancelHref={profileHref}
+            />
+          ) : null}
+        </VStack>
       ) : (
+        <VStack gap={3} maxWidth={560}>
+          <Heading level={2}>{EXIT_TEXT.happensHeading(first)}</Heading>
+          <ul className="list-disc pl-5">
+            {EXIT_TEXT.happens(first).map((line) => (
+              <li key={line}>
+                <Text as="span">{line}</Text>
+              </li>
+            ))}
+          </ul>
+        </VStack>
+      )}
+      {refusal || reports ? null : (
         <ExitConfirm
           action={exitEmployeeAction.bind(null, target.employeeId)}
           first={first}

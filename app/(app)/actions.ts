@@ -34,5 +34,5 @@ export async function approveFromHomeAction(requestId: string, _previous: Decisi
 
   // redirect() works by throwing, so it stays outside any try block.
   revalidatePath("/", "layout");
-  redirect("/?notice=approved");
+  redirect(`/?notice=approved&request=${target.requestId}`);
 }

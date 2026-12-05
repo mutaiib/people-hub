@@ -31,7 +31,14 @@ export type MessageKey =
   | "already_exited"
   | "exited_read_only"
   | "not_found"
-  | "no_access";
+  | "no_access"
+  // Move all reports before an exit (006 Story 10 check 7, ER-4).
+  | "move_manager_required"
+  | "move_same_manager"
+  | "move_to_report"
+  | "move_no_reports"
+  // New hire or already working here, for a join date more than 30 days ago (006 Story 10, OB-1).
+  | "start_as_required";
 
 /** The form fields, named as the form sends them and as field errors are keyed. */
 export type FieldName =
@@ -43,7 +50,9 @@ export type FieldName =
   | "role"
   | "joinDate"
   | "phone"
-  | "emergencyContact";
+  | "emergencyContact"
+  /** Add only, for a join date more than 30 days ago: "new_hire" or "working" (006 Story 10, OB-1). */
+  | "startAs";
 
 export type FieldErrors = Partial<Record<FieldName, MessageKey>>;
 

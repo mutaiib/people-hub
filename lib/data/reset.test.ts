@@ -1,0 +1,170 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetSampleData } from "@/lib/data/write";
+import { resetActorId, resetLogEntry } from "@/lib/domain/demo-reset";
+import { generateCompany, TABLES } from "@/lib/seed/generate";
+
+// Reset demo data (006 Story 9 check 1, T061). The database client is the fake in
+// tests/helpers/fake-tx.ts, so no test here reaches a database: nothing is reset or seeded.
+// The point: one transaction that takes a lock, asks the database how long since the last reset,
+// and only then puts back the seed generator's data (the same loader `npm run db:seed` uses) and
+// writes one log row. A refusal or a failure changes nothing.
+
+const { fake } = await vi.hoisted(async () => {
+  const { createFakeSql } = await import("@/tests/helpers/fake-tx");
+  return { fake: createFakeSql() };
+});
+
+vi.mock("@/lib/data/db", () => ({ sql: fake.sql }));
+
+const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const company = generateCompany({ size: 150, today: "2026-12-05" });
+
+const LOCK = "pg_advisory_xact_lock";
+const LAST_RESET = "from activity_log";
+const TRUNCATE = "truncate";
+const LOG_INSERT = "insert into activity_log";
+
+/** The index of the first query whose text has this fragment. */
+function at(fragment: string): number {
+  return fake.queries.findIndex((q) => q.text.includes(fragment));
+}
+
+/** The rows the fake was given for an insert into this table. */
+function insertedRows(table: string): unknown {
+  const query = fake.queries.find((q) => q.text.startsWith(`insert into ${table} `));
+  const helper = query?.values[0] as { helper: { first: unknown } } | undefined;
+  return helper?.helper.first;
+}
+
+beforeEach(() => {
+  fake.reset();
+});
+
+describe("resetSampleData", () => {
+  it("with no reset before: puts the data back and writes one log row, all in one transaction", async () => {
+    fake.queueRows(LAST_RESET, [{ seconds: null }]);
+
+    await expect(resetSampleData(company)).resolves.toEqual({ outcome: "done" });
+
+    expect(fake.transactions).toHaveLength(1);
+    expect(fake.transactions[0].state).toBe("committed");
+    // Every query ran on the transaction's handle, none on the shared client.
+    const tx = fake.transactions[0].handle;
+    expect(fake.queries.length).toBeGreaterThan(0);
+    expect(fake.queries.every((q) => q.handle === tx)).toBe(true);
+  });
+
+  it("takes the lock, then reads the last reset, then empties the tables, then writes the log row", async () => {
+    fake.queueRows(LAST_RESET, [{ seconds: null }]);
+    await resetSampleData(company);
+
+    expect(at(LOCK)).toBe(0);
+    expect(at(LAST_RESET)).toBe(1);
+    expect(at(TRUNCATE)).toBeGreaterThan(at(LAST_RESET));
+    expect(at(LOG_INSERT)).toBeGreaterThan(at("insert into policy_documents"));
+    expect(fake.queriesWith(LOG_INSERT)).toHaveLength(1);
+  });
+
+  it("asks the database's own clock how long since the last demo.reset row", async () => {
+    fake.queueRows(LAST_RESET, [{ seconds: null }]);
+    await resetSampleData(company);
+
+    const [query] = fake.queriesWith(LAST_RESET);
+    expect(query.text).toContain("clock_timestamp()");
+    expect(query.text).toContain("max(created_at)");
+    expect(query.values).toContain("demo.reset");
+  });
+
+  it("empties all nine tables and loads every row the seed generator made", async () => {
+    fake.queueRows(LAST_RESET, [{ seconds: null }]);
+    await resetSampleData(company);
+
+    const [truncate] = fake.queriesWith(TRUNCATE);
+    expect(truncate.text).toContain("restart identity cascade");
+    const tables = (truncate.values[0] as { helper: { first: unknown } }).helper.first;
+    expect(tables).toEqual(TABLES.map((table) => `public.${table}`));
+
+    expect(insertedRows("departments")).toEqual(company.departments);
+    expect(insertedRows("leave_types")).toEqual(company.leave_types);
+    expect(insertedRows("leave_allocations")).toEqual(company.leave_allocations);
+    expect(insertedRows("leave_requests")).toEqual(company.leave_requests);
+    expect(insertedRows("holidays")).toEqual(company.holidays);
+    expect(insertedRows("onboarding_tasks")).toEqual(company.onboarding_tasks);
+    expect(insertedRows("policy_documents")).toEqual(company.policy_documents);
+    // People first with no manager, then each manager set: a manager may come later in the list.
+    expect(insertedRows("employees")).toEqual(company.employees.map((e) => ({ ...e, manager_id: null })));
+    expect(fake.queriesWith("update employees set manager_id")).toHaveLength(1);
+  });
+
+  it("writes the log row with the sample HR Admin as the actor and the reset's entry", async () => {
+    fake.queueRows(LAST_RESET, [{ seconds: "75.5" }]);
+    await resetSampleData(company);
+
+    const [log] = fake.queriesWith(LOG_INSERT);
+    const entry = resetLogEntry(company);
+    expect(log.values).toEqual([
+      resetActorId(company),
+      entry.action,
+      entry.entityType,
+      entry.entityId,
+      null,
+      { json: entry.after },
+    ]);
+  });
+
+  it.each([
+    [0, 60],
+    [30, 30],
+    ["59.2", 1],
+  ])("refuses %s seconds after the last reset: says to wait %s, and changes nothing", async (seconds, wait) => {
+    fake.queueRows(LAST_RESET, [{ seconds }]);
+
+    await expect(resetSampleData(company)).resolves.toEqual({ outcome: "too_soon", waitSeconds: wait });
+
+    expect(fake.queriesWith(TRUNCATE)).toEqual([]);
+    expect(fake.queriesWith("insert into")).toEqual([]);
+    expect(fake.queriesWith("update")).toEqual([]);
+  });
+
+  it("allows a reset 60 seconds after the last one", async () => {
+    fake.queueRows(LAST_RESET, [{ seconds: "60.000" }]);
+    await expect(resetSampleData(company)).resolves.toEqual({ outcome: "done" });
+    expect(fake.queriesWith(TRUNCATE)).toHaveLength(1);
+  });
+
+  it("rolls back and passes the error on when a load step fails: no log row is kept", async () => {
+    fake.queueRows(LAST_RESET, [{ seconds: null }]);
+    fake.failOn("insert into leave_requests");
+
+    await expect(resetSampleData(company)).rejects.toThrow();
+
+    expect(fake.transactions).toHaveLength(1);
+    expect(fake.transactions[0].state).toBe("rolled_back");
+    expect(fake.queriesWith(LOG_INSERT)).toEqual([]);
+  });
+
+  it("rolls back when the log row fails", async () => {
+    fake.queueRows(LAST_RESET, [{ seconds: null }]);
+    fake.failOn(LOG_INSERT);
+
+    await expect(resetSampleData(company)).rejects.toThrow();
+    expect(fake.transactions[0].state).toBe("rolled_back");
+  });
+});
+
+describe("one seed, not two", () => {
+  it("npm run db:seed loads the data with the same loader as the reset", () => {
+    const script = readFileSync(`${ROOT}scripts/seed.ts`, "utf8");
+    expect(script).toMatch(/import \{[^}]*\bloadCompany\b[^}]*\} from "@\/lib\/data\/sample-data"/);
+    expect(script).not.toMatch(/\btruncate\b/i);
+    expect(script).not.toMatch(/insert into/i);
+  });
+
+  it("the reset makes its data with the seed's own size and time zone", () => {
+    const script = readFileSync(`${ROOT}scripts/seed.ts`, "utf8");
+    expect(script).toContain("SEED_SIZE");
+    expect(script).toContain("SEED_TIME_ZONE");
+  });
+});

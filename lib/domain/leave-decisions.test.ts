@@ -804,6 +804,47 @@ describe("decideApprove: a request that fits", () => {
   });
 });
 
+// An optional note with an approval (006 Story 10 check 14; LV-5 red line of 5 Dec 2026; task
+// T078). It is kept in decision_comment, as a rejection's comment is, and logged with the approval.
+describe("decideApprove: an optional note", () => {
+  it("with a note: decisionComment is the trimmed note, and the log holds it before and after", () => {
+    const request = twoDays("req-9");
+    const result = decided(decideApprove(request, SARA, snapshot([request]), { ...DECIDE, note: "  Enjoy the break  " }));
+    expect(result.set).toEqual({
+      status: "approved",
+      decidedBy: "arjun",
+      decidedAt: "2026-12-04T10:30:00.000Z",
+      decisionComment: "Enjoy the break",
+    });
+    expect(result.log.before).toEqual({ status: "pending", decided_by: null, decided_at: null, decision_comment: null });
+    expect(result.log.after).toEqual({
+      status: "approved",
+      decided_by: "arjun",
+      decided_at: "2026-12-04T10:30:00.000Z",
+      decision_comment: "Enjoy the break",
+    });
+  });
+
+  it.each([["missing", undefined], ["empty", ""], ["only spaces", "   "]])(
+    "a %s note is no note: the set and the log are as for one click",
+    (_name, note) => {
+      const request = twoDays("req-9");
+      const result = decided(decideApprove(request, SARA, snapshot([request]), { ...DECIDE, note }));
+      expect(result.set).toEqual({ status: "approved", decidedBy: "arjun", decidedAt: "2026-12-04T10:30:00.000Z" });
+      expect(result.log.after).toEqual({ status: "approved", decided_by: "arjun", decided_at: "2026-12-04T10:30:00.000Z" });
+    },
+  );
+
+  it("a note over 500 characters is refused with note_too_long; 500 is accepted", () => {
+    const request = twoDays();
+    expect(refused(decideApprove(request, SARA, snapshot([request]), { ...DECIDE, note: "x".repeat(501) }))).toEqual({
+      ok: false,
+      fieldErrors: { comment: "note_too_long" },
+    });
+    expect(decideApprove(request, SARA, snapshot([request]), { ...DECIDE, note: "x".repeat(500) }).ok).toBe(true);
+  });
+});
+
 describe("decideApprove: step 5, the balance (used + this request against allocated)", () => {
   it("accepts exactly the allocation (used 16, allocated 18, request 2)", () => {
     const request = twoDays();
@@ -1036,5 +1077,72 @@ describe("decideReject: the comment", () => {
     const copy = JSON.stringify(request);
     decideReject(request, SARA, { comment: "No" }, DECIDE);
     expect(JSON.stringify(request)).toBe(copy);
+  });
+});
+
+// Late joiners and days set by HR in the apply and approve balance checks (006 Story 9 check 4;
+// PRD LV-7 red line of 5 Dec 2026; specs/006-ui-polish/contracts/balances.md; task T056).
+// Sara joined on 15 July 2026: 6 months left, so Annual 18 → 9 in 2026, and the full 18 in 2027.
+
+describe("late joiners in decideApply and decideApprove", () => {
+  const JOINED_JULY = "2026-07-15";
+  // 2026-08-03 (Mon) to 2026-08-13 (Thu) is 9 working days; to 2026-08-14 is 10.
+  const nine = form("annual", "2026-08-03", "2026-08-13");
+  const ten = form("annual", "2026-08-03", "2026-08-14");
+
+  function joined(
+    joinDate: string | null,
+    requests: RequestRow[] = [],
+    allocations: Allocation[] = [],
+  ): LeaveSnapshot {
+    return { ...snapshot(requests, allocations), joinDate };
+  }
+
+  it("apply: a July joiner with no row has 9 Annual days in 2026: 9 accepted, 10 refused", () => {
+    expect(decideApply(nine, joined(JOINED_JULY), ctx).ok).toBe(true);
+    expect(refusal(decideApply(ten, joined(JOINED_JULY), ctx))).toEqual({
+      ok: false,
+      fieldErrors: { leaveTypeId: "over_balance" },
+      details: { available: 9, needed: 10, typeName: "Annual", ...YEARS },
+    });
+  });
+
+  it("apply: the set-for-everyone row (18, no reason) is cut too", () => {
+    expect(refusal(decideApply(ten, joined(JOINED_JULY, [], ownAllocations), ctx)).details?.available).toBe(9);
+  });
+
+  it("apply: the next year is not cut (2027: the full 18)", () => {
+    // 2027-03-01 (Mon) to 2027-03-12 (Fri) is 10 working days.
+    expect(decideApply(form("annual", "2027-03-01", "2027-03-12"), joined(JOINED_JULY), ctx).ok).toBe(true);
+  });
+
+  it("apply: a company row of 24 is cut too for a July joiner (24 × 6 ÷ 12 = 12), so 10 days fit", () => {
+    const own: Allocation[] = [{ leaveTypeId: "annual", year: 2026, days: 24 }];
+    expect(decideApply(ten, joined(JOINED_JULY, [], own), ctx).ok).toBe(true);
+  });
+
+  it("apply: with no join date in the snapshot nothing is cut", () => {
+    expect(decideApply(ten, joined(null), ctx).ok).toBe(true);
+  });
+
+  it("approve: 10 days for a July joiner are refused against 9, with available 9", () => {
+    const request = earlier("req-1", "annual", "2026-08-03", "2026-08-14", "pending");
+    expect(refused(decideApprove(request, SARA, joined(JOINED_JULY, [request], ownAllocations), DECIDE))).toEqual({
+      ok: false,
+      fieldErrors: {},
+      formError: "approve_over_balance",
+      details: { firstName: "Sara", typeName: "Annual", year: 2026, available: 9, needed: 10 },
+    });
+  });
+
+  it("approve: 9 days for a July joiner are approved", () => {
+    const request = earlier("req-1", "annual", "2026-08-03", "2026-08-13", "pending");
+    expect(decideApprove(request, SARA, joined(JOINED_JULY, [request], ownAllocations), DECIDE).ok).toBe(true);
+  });
+
+  it("approve: a company row of 24 is cut to 12 for a July joiner: 10 days approved", () => {
+    const request = earlier("req-1", "annual", "2026-08-03", "2026-08-14", "pending");
+    const own: Allocation[] = [{ leaveTypeId: "annual", year: 2026, days: 24 }];
+    expect(decideApprove(request, SARA, joined(JOINED_JULY, [request], own), DECIDE).ok).toBe(true);
   });
 });

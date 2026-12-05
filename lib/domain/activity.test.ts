@@ -3,14 +3,15 @@ import { LOG_KINDS, parseLogFilters } from "@/lib/domain/activity";
 
 // The log's kinds and its filters (contracts/changes.md section 1, "activity.ts"; spec FR-037,
 // FR-040, FR-047; DA-2).
-// - LOG_KINDS: every action ever written to the log, 15 of them, in the contract's order.
+// - LOG_KINDS: every action ever written to the log, 16 of them, in the contract's order
+//   (demo.reset added for Reset demo data, 006 T061).
 // - parseLogFilters reads actor, kind, from, to and page. An array gives its first item. Values
 //   are trimmed. Anything it does not accept becomes null (page: 1). It never throws.
 
 const ACTOR = "6f1c2d3e-4b5a-4c6d-8e7f-0a1b2c3d4e5f";
 
 describe("LOG_KINDS", () => {
-  it("has exactly the 15 logged actions, in the contract's order", () => {
+  it("has exactly the 19 logged actions, in the contract's order", () => {
     expect(LOG_KINDS).toEqual([
       "employee.create",
       "employee.edit",
@@ -20,6 +21,10 @@ describe("LOG_KINDS", () => {
       "leave.approve",
       "leave.reject",
       "leave.cancel",
+      // Undo an approval and record leave for someone (006 Story 10 checks 1 and 6).
+      "leave.undo_approve",
+      "leave.end_early",
+      "leave.record",
       "leave_type.create",
       "leave_type.edit",
       "leave_allocation.set",
@@ -27,18 +32,30 @@ describe("LOG_KINDS", () => {
       "holiday.edit",
       "holiday.delete",
       "onboarding.complete_task",
+      "demo.reset",
     ]);
   });
 
   it("has no repeats", () => {
     expect(new Set(LOG_KINDS).size).toBe(LOG_KINDS.length);
-    expect(LOG_KINDS).toHaveLength(15);
+    expect(LOG_KINDS).toHaveLength(19);
   });
 });
 
 describe("parseLogFilters", () => {
   it("gives all null and page 1 for an empty object", () => {
-    expect(parseLogFilters({})).toEqual({ actorId: null, kind: null, from: null, to: null, page: 1 });
+    expect(parseLogFilters({})).toEqual({ actorId: null, aboutId: null, kind: null, from: null, to: null, page: 1 });
+  });
+
+  // 006 Story 10 check 11 (DA-2): who a change is about.
+  describe("about", () => {
+    it("keeps a UUID, trimmed", () => {
+      expect(parseLogFilters({ about: `  ${ACTOR} ` }).aboutId).toBe(ACTOR);
+    });
+
+    it.each([["abc"], [""], [" "]])("drops %j", (about) => {
+      expect(parseLogFilters({ about }).aboutId).toBeNull();
+    });
   });
 
   describe("actor", () => {

@@ -13,7 +13,7 @@ const SHOWN = 5;
 /** Home, "My leave requests": the first few, as My leave orders them. */
 export async function RequestsPart({ grant }: { grant: Grant }) {
   const thisYear = yearOf(todayInZone(getConfig().COMPANY_TIME_ZONE, new Date()));
-  const { requests } = await loadOverview(grant, thisYear);
+  const { requests, approverName } = await loadOverview(grant, thisYear);
 
   return (
     <VStack gap={3}>
@@ -21,6 +21,7 @@ export async function RequestsPart({ grant }: { grant: Grant }) {
         requests={requests.slice(0, SHOWN)}
         caption={HOME_LEAVE_TEXT.caption}
         emptyText={HOME_LEAVE_TEXT.noRequests}
+        waitingFor={{ approverName }}
         showCancel={false}
       />
       <Link href="/my-leave" isStandalone hasUnderline>

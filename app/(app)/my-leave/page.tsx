@@ -25,9 +25,10 @@ const section = SECTIONS.find(({ id }) => id === "my_leave")!;
 
 export const metadata: Metadata = { title: section.label };
 
-/** The notice to show: one of the two known values, or nothing. */
-function readNotice(value: string | string[] | undefined): string | undefined {
-  return value === "applied" || value === "cancelled" ? MY_LEAVE_NOTICES[value] : undefined;
+/** The notice to show: one of the two known values, or nothing. "Sent" names who decides (006 T073). */
+function readNotice(value: string | string[] | undefined, approverName: string | null): string | undefined {
+  if (value === "applied") return MY_LEAVE_NOTICES.applied(approverName);
+  return value === "cancelled" ? MY_LEAVE_NOTICES.cancelled : undefined;
 }
 
 export default async function MyLeavePage({
@@ -48,8 +49,8 @@ export default async function MyLeavePage({
   const query = await searchParams;
   const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
   const { year, thisYear, nextYear } = parseYear(query.year, today);
-  const { cards, requests } = await getLeaveOverview(viewGate.grant, year);
-  const notice = readNotice(query.notice);
+  const { cards, requests, approverName } = await getLeaveOverview(viewGate.grant, year);
+  const notice = readNotice(query.notice, approverName);
 
   return (
     <VStack gap={6} padding={6}>
@@ -77,6 +78,7 @@ export default async function MyLeavePage({
           requests={requests}
           caption={MY_LEAVE_TEXT.caption}
           emptyText={MY_LEAVE_TEXT.noRequests}
+          waitingFor={{ approverName }}
           showCancel
           today={today}
         />

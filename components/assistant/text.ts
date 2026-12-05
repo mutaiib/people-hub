@@ -1,7 +1,7 @@
 // Screen text for the HR assistant, word for word from specs/005-assistant/contracts/routes.md.
 
 import { COMMON_TEXT } from "@/components/people/text";
-import type { FixedKind, SourceKey } from "@/lib/domain/assistant";
+import type { FixedKind, NextStep, SourceKey } from "@/lib/domain/assistant";
 import type { Role } from "@/lib/types";
 
 export const ASSISTANT_TEXT = {
@@ -84,3 +84,13 @@ export const unavailableText =
   "The HR assistant isn't available right now. You can see your balances in My leave, or ask the HR team.";
 
 export const noAccessText = "You don't have access to this";
+
+/** The links under a reply, outside its text (006 Story 10 check 12). */
+export const NEXT_STEP_LINKS: Record<NextStep, { label: string; href: string }> = {
+  apply: { label: "Apply for leave", href: "/my-leave/apply" },
+  my_leave: { label: "My leave", href: "/my-leave" },
+  approvals: { label: "Approvals", href: "/approvals" },
+};
+
+/** Names the group of links for a screen reader. */
+export const NEXT_STEPS_LABEL = "Next steps";

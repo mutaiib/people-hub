@@ -1,7 +1,14 @@
 import "server-only";
 import { sql } from "./db";
 import { assertGrant, filterCompletable, filterNewHires, grantedEmployeeId, type Grant } from "@/lib/auth/guard";
-import { isOverdue, progress, sortOpenTasks, type ChecklistRow, type Progress } from "@/lib/domain/onboarding";
+import {
+  isOverdue,
+  progress,
+  sortOpenTasks,
+  waitingOn,
+  type ChecklistRow,
+  type Progress,
+} from "@/lib/domain/onboarding";
 import type { EmployeeStatus, OnboardingOwner } from "@/lib/types";
 
 // The onboarding reads (004 contracts/changes.md section 3; data-model.md, "What each screen
@@ -49,6 +56,8 @@ type NewHire = {
   managerName: string | null;
   joinDate: string;
   progress: Progress;
+  /** The owners of the overdue tasks: who must act (006 Story 10 check 10; OB-2). */
+  waitingOn: OnboardingOwner[];
 };
 
 /**
@@ -89,13 +98,10 @@ export async function listNewHires(grant: Grant, today: string): Promise<NewHire
     where employee_id in ${sql(kept.map((person) => person.employeeId))}
   `;
 
-  return kept.map((person) => ({
-    ...person,
-    progress: progress(
-      tasks.filter((task) => task.employeeId === person.employeeId).map(toChecklistRow),
-      today,
-    ),
-  }));
+  return kept.map((person) => {
+    const own = tasks.filter((task) => task.employeeId === person.employeeId).map(toChecklistRow);
+    return { ...person, progress: progress(own, today), waitingOn: waitingOn(own, today) };
+  });
 }
 
 type CheckedPerson = {

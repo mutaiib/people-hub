@@ -237,19 +237,22 @@ export async function getEmployeeForEdit(grant: Grant): Promise<EmployeeForEdit 
   return rows[0] ?? null;
 }
 
-type ManagerChoice = { id: string; fullName: string; jobTitle: string };
+type ManagerChoice = { id: string; fullName: string; jobTitle: string; role: Role };
 
-/** Who may be chosen as a manager: Managers and HR admins who have not exited, by name. */
+/**
+ * Who may be chosen as a manager: everyone who has not exited, by name (006 Story 10 check 9; ER-1
+ * red line of 5 Dec 2026). `role` lets the form say first that an Employee will become a Manager.
+ */
 export async function listManagerChoices(grant: Grant): Promise<ManagerChoice[]> {
-  assertGrant(grant, "employee.create", "employee.edit");
+  assertGrant(grant, "employee.create", "employee.edit", "employee.move_reports");
   return sql<ManagerChoice[]>`
     select
       id,
       full_name as "fullName",
-      job_title as "jobTitle"
+      job_title as "jobTitle",
+      role
     from employees
     where status <> 'exited'
-      and role in ('manager', 'hr_admin')
     order by full_name, work_email
   `;
 }

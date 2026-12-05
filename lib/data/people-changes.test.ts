@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGrant, authorize, employeeTarget } from "@/lib/auth/guard";
-import { addEmployee, editEmployee, editOwnContact, exitEmployee } from "@/lib/data/people-changes";
+import { addEmployee, editEmployee, editOwnContact, exitEmployee, moveReports } from "@/lib/data/people-changes";
 import { can } from "@/lib/domain/permissions";
 import type { EmployeeRow } from "@/lib/domain/people-decisions";
 import type { FakeHelper } from "@/tests/helpers/fake-tx";
@@ -45,6 +45,10 @@ vi.mock("@/lib/data/employees", () => ({
 
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 
+// addEmployee reads the company's date itself, for the 30-day question (006 Story 10 check 8).
+// The settings are a stand-in and the clock is fixed below, so no test depends on the real date.
+vi.mock("@/lib/config", () => ({ getConfig: () => ({ COMPANY_TIME_ZONE: "Asia/Kolkata" }) }));
+
 // can() is the real one. It is wrapped only so one test can make authorize() issue an
 // employee.edit grant for a target that is not an employee, which the real can() never allows.
 vi.mock("@/lib/domain/permissions", async (importOriginal) => {
@@ -72,6 +76,7 @@ const priya: CurrentUser = {
   role: "hr_admin",
   status: "active",
   managerId: null,
+  directReportCount: 0,
 };
 
 // The rows the change function's own reads get back, as the queries name their columns.
@@ -131,6 +136,12 @@ function helperIn(values: unknown[]): { rows: Record<string, unknown>[]; columns
 beforeEach(() => {
   vi.clearAllMocks();
   fake.reset();
+  // 5 December 2026 in Asia/Kolkata. The good input's join date is after it.
+  vi.useFakeTimers({ now: new Date("2026-12-05T06:00:00Z"), toFake: ["Date"] });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("addEmployee", () => {
@@ -580,6 +591,240 @@ describe("editEmployee", () => {
 });
 
 // ---------------------------------------------------------------------------------------------
+// An Employee chosen as manager becomes a Manager in the same transaction (006 Story 10 check 9;
+// ER-1 red line of 5 Dec 2026).
+
+/** The update that makes an Employee a Manager. */
+const PROMOTE = "update employees set role = 'manager'";
+
+describe("an Employee chosen as manager (006 Story 10)", () => {
+  it("addEmployee: the new person, then the manager's role, then two log rows, in one transaction", async () => {
+    const grant = await priyasGrant();
+    fake.queueRows("from employees", EDIT_PEOPLE_ROWS);
+    fake.queueRows("from departments", DEPARTMENT_ROWS);
+    fake.queueRows("from onboarding_tasks", TEMPLATE_ROWS);
+
+    const result = await addEmployee(grant, { ...goodInput, managerId: RAVI_ID });
+
+    expect(result).toMatchObject({ ok: true, changed: true });
+    if (!result.ok) throw new Error("unreachable");
+    const promotes = fake.queriesWith(PROMOTE);
+    expect(promotes).toHaveLength(1);
+    expect(promotes[0].text).toBe(
+      "update employees set role = 'manager', updated_at = now() where id = $1 and role = 'employee'",
+    );
+    expect(promotes[0].values).toEqual([RAVI_ID]);
+
+    const logInserts = fake.queriesWith(LOG_INSERT);
+    expect(logInserts.map((q) => q.values.slice(0, 4))).toEqual([
+      [PRIYA_ID, "employee.create", "employee", result.employeeId],
+      [PRIYA_ID, "employee.edit", "employee", RAVI_ID],
+    ]);
+    expect(logInserts[1].values.slice(4)).toEqual([{ json: { role: "employee" } }, { json: { role: "manager" } }]);
+
+    const handle = fake.transactions[0].handle;
+    expect(fake.transactions).toHaveLength(1);
+    expect(fake.queries.every((q) => q.handle === handle)).toBe(true);
+    expect(fake.transactions[0].state).toBe("committed");
+  });
+
+  it("addEmployee with a Manager as manager: no role update, one log row", async () => {
+    const grant = await priyasGrant();
+    queueSnapshot();
+
+    await addEmployee(grant, goodInput);
+
+    expect(fake.queriesWith(PROMOTE)).toHaveLength(0);
+    expect(fake.queriesWith(LOG_INSERT)).toHaveLength(1);
+  });
+
+  it("editEmployee: a loop through an Employee chosen as manager is still refused, and nothing is written", async () => {
+    const grant = await priyasGrantFor(MEERA_ROW);
+    queueEdit(MEERA_ROW);
+
+    // Meera (a Manager) moves under Ravi, who is an Employee and does not report to her line.
+    const result = await editEmployee(grant, { ...formFor(MEERA_ROW), managerId: RAVI_ID });
+
+    // Ravi reports to Meera, so this is a loop: refused, nothing written.
+    expect(result).toMatchObject({ ok: false, fieldErrors: { managerId: "manager_loop" } });
+    expect(fake.queriesWith(PROMOTE)).toHaveLength(0);
+    expect(fake.queriesWith(LOG_INSERT)).toHaveLength(0);
+  });
+
+  it("editEmployee: an Employee from another line as manager is made a Manager, with its own log row", async () => {
+    const OMAR_ID = "3c3c3c3c-3333-4333-8333-333333333333";
+    const grant = await priyasGrantFor(RAVI_ROW);
+    fake.queueRows(CURRENT_ROW, [RAVI_ROW]);
+    fake.queueRows("from employees", [
+      ...EDIT_PEOPLE_ROWS,
+      { id: OMAR_ID, managerId: PRIYA_ID, role: "employee", status: "active", fullName: "Omar Ali", workEmail: "omar@example.com" },
+    ]);
+    fake.queueRows("from departments", DEPARTMENT_ROWS);
+
+    const result = await editEmployee(grant, { ...formFor(RAVI_ROW), managerId: OMAR_ID });
+
+    expect(result).toEqual({ ok: true, employeeId: RAVI_ID, changed: true });
+    const order = fake.queries.map((q) => q.text);
+    const [update] = fake.queriesWith("update employees set $1");
+    const [promote] = fake.queriesWith(PROMOTE);
+    expect(promote.values).toEqual([OMAR_ID]);
+    expect(order.indexOf(update.text)).toBeLessThan(order.indexOf(promote.text));
+    const logInserts = fake.queriesWith(LOG_INSERT);
+    expect(logInserts.map((q) => q.values.slice(0, 4))).toEqual([
+      [PRIYA_ID, "employee.edit", "employee", RAVI_ID],
+      [PRIYA_ID, "employee.edit", "employee", OMAR_ID],
+    ]);
+    expect(fake.transactions[0].state).toBe("committed");
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// addEmployee with a join date more than 30 days ago (006 Story 10 check 8; OB-1 red line of
+// 5 Dec 2026): HR chooses new hire or already working here.
+
+describe("addEmployee: new hire or already working here", () => {
+  const longAgo = { ...goodInput, joinDate: "2022-04-01" };
+
+  it("no choice: refused with start_as_required, nothing written", async () => {
+    const grant = await priyasGrant();
+    queueSnapshot();
+
+    const result = await addEmployee(grant, longAgo);
+
+    expect(result).toEqual({ ok: false, fieldErrors: { startAs: "start_as_required" } });
+    expect(writes()).toEqual([]);
+    expect(fake.transactions[0].state).toBe("rolled_back");
+  });
+
+  it("already working here: inserted as Active, no checklist, one log row, and the result says so", async () => {
+    const grant = await priyasGrant();
+    queueSnapshot();
+
+    const result = await addEmployee(grant, { ...longAgo, startAs: "working" });
+
+    expect(result).toEqual({ ok: true, employeeId: expect.stringMatching(UUID), changed: true, addedAs: "working" });
+    const [insert] = fake.queriesWith(EMPLOYEE_INSERT);
+    expect(insert.values[7]).toBe("active");
+    expect(insert.values[8]).toBe("2022-04-01");
+    expect(fake.queriesWith(CHECKLIST_INSERT)).toHaveLength(0);
+    const logInserts = fake.queriesWith(LOG_INSERT);
+    expect(logInserts).toHaveLength(1);
+    expect(logInserts[0].values[5]).toEqual({ json: expect.objectContaining({ status: "active", checklist_tasks: 0 }) });
+    expect(fake.transactions[0].state).toBe("committed");
+  });
+
+  it("new hire: Onboarding with the checklist", async () => {
+    const grant = await priyasGrant();
+    queueSnapshot();
+
+    const result = await addEmployee(grant, { ...longAgo, startAs: "new_hire" });
+
+    expect(result).toEqual({ ok: true, employeeId: expect.stringMatching(UUID), changed: true });
+    expect(fake.queriesWith(EMPLOYEE_INSERT)[0].values[7]).toBe("onboarding");
+    expect(fake.queriesWith(CHECKLIST_INSERT)).toHaveLength(1);
+  });
+
+  it("the date is the company's today: 30 days before 5 December asks nothing", async () => {
+    const grant = await priyasGrant();
+    queueSnapshot();
+
+    const result = await addEmployee(grant, { ...goodInput, joinDate: "2026-11-05" });
+
+    expect(result).toMatchObject({ ok: true });
+    expect(fake.queriesWith(EMPLOYEE_INSERT)[0].values[7]).toBe("onboarding");
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// moveReports (006 Story 10 check 7; ER-4 red line of 5 Dec 2026): all of a person's direct
+// reports move to one new manager, each with its own log row, in one transaction.
+
+const KAVYA_ID = "4d4d4d4d-4444-4444-8444-444444444444";
+
+/** Meera's team for the move: Ravi (Employee) and Kavya (Employee), and Lee, who has exited. */
+const MOVE_PEOPLE_ROWS = [
+  ...EDIT_PEOPLE_ROWS,
+  { id: KAVYA_ID, managerId: MEERA_ID, role: "employee", status: "onboarding", fullName: "Kavya Rao", workEmail: "kavya@example.com" },
+  { id: "5e5e5e5e-5555-4555-8555-555555555555", managerId: MEERA_ID, role: "employee", status: "exited", fullName: "Lee Wong", workEmail: "lee@example.com" },
+];
+
+function queueMove(current: EmployeeRow | null, people: unknown[] = MOVE_PEOPLE_ROWS) {
+  fake.queueRows(CURRENT_ROW, current === null ? [] : [current]);
+  fake.queueRows("from employees", people);
+  fake.queueRows("from departments", DEPARTMENT_ROWS);
+}
+
+const MOVE = "update employees set manager_id =";
+
+describe("moveReports", () => {
+  it("a grant for another action throws before any query", async () => {
+    const grant = await priyasGrantFor(MEERA_ROW, "employee.exit");
+
+    await expect(moveReports(grant, { managerId: PRIYA_ID })).rejects.toThrow(
+      'A grant for "employee.exit" was used where only [employee.move_reports] is allowed.',
+    );
+    expect(fake.queries).toHaveLength(0);
+  });
+
+  it("a good move: the lock, one update of the reports who have not exited, one log row each, through one handle", async () => {
+    const grant = await priyasGrantFor(MEERA_ROW, "employee.move_reports");
+    queueMove(MEERA_ROW);
+
+    const result = await moveReports(grant, { managerId: PRIYA_ID });
+
+    expect(result).toEqual({ ok: true, employeeId: MEERA_ID, changed: true });
+    expect(fake.queries[0].text).toBe("select pg_advisory_xact_lock(7002)");
+
+    const moves = fake.queriesWith(MOVE);
+    expect(moves).toHaveLength(1);
+    expect(moves[0].text).toBe(
+      "update employees set manager_id = $1, updated_at = now() where id in $2 and manager_id = $3",
+    );
+    expect(moves[0].values[0]).toBe(PRIYA_ID);
+    expect((moves[0].values[1] as FakeHelper).helper.first).toEqual([RAVI_ID, KAVYA_ID]);
+    expect(moves[0].values[2]).toBe(MEERA_ID);
+    expect(fake.queriesWith(PROMOTE)).toHaveLength(0);
+
+    const logInserts = fake.queriesWith(LOG_INSERT);
+    expect(logInserts.map((q) => q.values)).toEqual([
+      [PRIYA_ID, "employee.edit", "employee", RAVI_ID, { json: { manager_id: MEERA_ID } }, { json: { manager_id: PRIYA_ID } }],
+      [PRIYA_ID, "employee.edit", "employee", KAVYA_ID, { json: { manager_id: MEERA_ID } }, { json: { manager_id: PRIYA_ID } }],
+    ]);
+
+    const handle = fake.transactions[0].handle;
+    expect(fake.transactions).toHaveLength(1);
+    expect(fake.queries.every((q) => q.handle === handle)).toBe(true);
+    expect(fake.transactions[0].state).toBe("committed");
+  });
+
+  it("an Employee chosen as the new manager becomes a Manager, with a third log row", async () => {
+    const OMAR_ID = "3c3c3c3c-3333-4333-8333-333333333333";
+    const grant = await priyasGrantFor(MEERA_ROW, "employee.move_reports");
+    queueMove(MEERA_ROW, [
+      ...MOVE_PEOPLE_ROWS,
+      { id: OMAR_ID, managerId: PRIYA_ID, role: "employee", status: "active", fullName: "Omar Ali", workEmail: "omar@example.com" },
+    ]);
+
+    await moveReports(grant, { managerId: OMAR_ID });
+
+    expect(fake.queriesWith(PROMOTE).map((q) => q.values)).toEqual([[OMAR_ID]]);
+    expect(fake.queriesWith(LOG_INSERT).map((q) => q.values[3])).toEqual([RAVI_ID, KAVYA_ID, OMAR_ID]);
+    expect(fake.transactions[0].state).toBe("committed");
+  });
+
+  it("a refusal (one of the reports chosen) writes nothing and rolls back", async () => {
+    const grant = await priyasGrantFor(MEERA_ROW, "employee.move_reports");
+    queueMove(MEERA_ROW);
+
+    const result = await moveReports(grant, { managerId: RAVI_ID });
+
+    expect(result).toMatchObject({ ok: false, fieldErrors: { managerId: "move_to_report" } });
+    expect(writes()).toEqual([]);
+    expect(fake.transactions[0].state).toBe("rolled_back");
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
 // exitEmployee
 
 /** The company's date, passed in by the caller. Not today, so the test shows the clock is not read. */
@@ -818,7 +1063,7 @@ describe("exitEmployee", () => {
 
 /** Who the signed-in person is, as the session lookup returns them, for one stored row. */
 function userFor(row: EmployeeRow): CurrentUser {
-  return { id: row.id, fullName: row.full_name, role: row.role, status: row.status, managerId: row.manager_id };
+  return { id: row.id, fullName: row.full_name, role: row.role, status: row.status, managerId: row.manager_id, directReportCount: 0 };
 }
 
 /** The signed-in person's grant for an action on their own record. */

@@ -3,8 +3,10 @@ import { APPLY_TEXT, MESSAGE_KEYS, messageText, workingDaysLine } from "./text";
 
 describe("messageText", () => {
   it("has text for every message key", () => {
-    // The 40 rows of the "Messages" table in contracts/routes.md.
-    expect(MESSAGE_KEYS).toHaveLength(40);
+    // The 40 rows of the "Messages" table in contracts/routes.md, and the 3 of one person's days
+    // (006 T058, specs/006-ui-polish/contracts/balances.md §3).
+    // 43, less the three of one person's days (removed 5 Dec 2026), plus the seven of 006 Story 10.
+    expect(MESSAGE_KEYS).toHaveLength(51);
 
     for (const key of MESSAGE_KEYS) {
       expect(messageText(key).trim(), key).not.toBe("");

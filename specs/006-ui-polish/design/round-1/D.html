@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>D</title>
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&display=swap">
+<style>
+*{box-sizing:border-box;margin:0}
+html{background:#e9eee6}
+body{font-family:"General Sans",Helvetica,sans-serif;color:#15201b;font-size:16px;line-height:1.5;padding:7vh 0 10vh}
+.top{padding:0 6vw;display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:12px;margin-bottom:8vh}
+.top p:first-child{font-weight:600}
+.top .ask{color:#8f3a10;font-weight:600}
+.line{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);column-gap:3vw;padding:0 6vw;align-items:start}
+.when{font-size:clamp(26px,2.6vw,40px);font-weight:500;line-height:1.05;letter-spacing:-.015em;color:#4b5a53;margin-bottom:.6em}
+.when.you{color:#8f3a10}
+.who{font-weight:600;font-size:18px}
+.what{color:#4b5a53}
+.ask{color:#8f3a10}
+.act{margin-top:.5em;font-weight:600;color:#8f3a10}
+.act span{color:#15201b;font-weight:400;margin-left:1.2em}
+.foot{padding:0 6vw;margin-top:12vh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);column-gap:3vw}
+.foot p{color:#4b5a53}
+.foot b{display:block;font-weight:500;font-size:22px;color:#15201b}
+.apply{font-weight:600;font-size:22px;align-self:end}
+@media(max-width:760px){
+ body{padding:28px 0 64px}
+ .top{padding:0 20px;margin-bottom:36px}
+ .line,.foot{grid-template-columns:minmax(0,1fr);row-gap:34px;padding:0 20px}
+ .foot{margin-top:56px;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:24px}
+ .apply{grid-column:1/-1}
+}
+</style>
+</head>
+<body>
+<div class="top">
+  <p>Home</p>
+  <p class="ask">2 requests are waiting for you</p>
+</div>
+
+<div class="line">
+  <div>
+    <p class="when">7 December 2026 (half day)</p>
+    <p class="who">Manish Sharma</p>
+    <p class="what">Off this week</p>
+  </div>
+  <div>
+    <p class="when">10 December 2026 to 11 December 2026</p>
+    <p class="who">Deepa Kumar</p>
+    <p class="what">Off this week</p>
+  </div>
+  <div>
+    <p class="when you">14 December 2026</p>
+    <p class="who">Isha Pillai</p>
+    <p class="what">Casual&ensp;1 day&ensp;5 days available</p>
+    <p class="ask">Waiting for your approval</p>
+    <p class="act">Approve<span>Reject</span></p>
+  </div>
+  <div>
+    <p class="when you">23 December 2026 to 24 December 2026</p>
+    <p class="who">Sara Khan</p>
+    <p class="what">Annual&ensp;2 days&ensp;16 days available</p>
+    <p class="ask">Waiting for your approval</p>
+    <p class="act">Approve<span>Reject</span></p>
+  </div>
+</div>
+
+<div class="foot">
+  <p>My leave balances</p>
+  <p><b>12 days</b>Annual</p>
+  <p><b>4 days</b>Casual</p>
+  <p><b>6.5 days</b>Sick</p>
+  <p class="apply">Apply for leave</p>
+</div>
+</body>
+</html>

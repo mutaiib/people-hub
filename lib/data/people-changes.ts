@@ -1,17 +1,22 @@
 import "server-only";
 import { assertGrant, grantedEmployeeId, type Grant } from "@/lib/auth/guard";
+import { getConfig } from "@/lib/config";
+import { todayInZone } from "@/lib/domain/dates";
 import type { RawInput } from "@/lib/domain/employee-input";
 import {
   decideAdd,
   decideEdit,
   decideExit,
+  decideMoveReports,
   decideOwnContact,
   type ContactColumns,
   type EmployeeRow,
+  type Promotion,
   type Refusal,
   type Snapshot,
 } from "@/lib/domain/people-decisions";
 import { countDirectReports, type Person } from "@/lib/domain/reporting";
+import type { LogEntry } from "@/lib/domain/change-log";
 import { saveChange, type WriteTx } from "./write";
 
 // The people changes (002 contracts/changes.md section 2; research.md section 4; data-model.md
@@ -20,8 +25,11 @@ import { saveChange, type WriteTx } from "./write";
 // decide function in lib/domain/people-decisions.ts, and writes what that returns. Every query
 // uses `tx`, never the shared client.
 
-/** What every people change returns (contracts/changes.md section 2). */
-export type ChangeResult = { ok: true; employeeId: string; changed: boolean } | Refusal;
+/**
+ * What every people change returns (contracts/changes.md section 2). `addedAs: "working"` only
+ * when Add employee added someone already working here, with no checklist (006 Story 10 check 8).
+ */
+export type ChangeResult = { ok: true; employeeId: string; changed: boolean; addedAs?: "working" } | Refusal;
 
 /** The database's unique index on lower(work_email): the backstop for a taken email. */
 const EMAIL_INDEX = "employees_work_email_lower_key";
@@ -117,6 +125,24 @@ async function loadPeopleReportingTo(tx: WriteTx, id: string): Promise<Person[]>
   return [...rows];
 }
 
+/**
+ * Makes an Employee chosen as someone's manager a Manager (006 Story 10 check 9; ER-1 red line of
+ * 5 Dec 2026). Runs after the change it goes with, in the same transaction, under the people lock.
+ * The role check in the statement keeps it from touching anyone the rules did not name.
+ */
+async function promote(tx: WriteTx, promotion: Promotion): Promise<void> {
+  await tx`
+    update employees
+    set role = 'manager', updated_at = now()
+    where id = ${promotion.id} and role = 'employee'
+  `;
+}
+
+/** The log entries of a change, then its promotion's, if there is one. */
+function logsOf(log: LogEntry, promotion: Promotion | undefined): LogEntry | [LogEntry, LogEntry] {
+  return promotion ? [log, promotion.log] : log;
+}
+
 /** Whether a database error is the unique email index refusing a second copy of an email. */
 function isEmailTaken(error: unknown): boolean {
   if (typeof error !== "object" || error === null) return false;
@@ -138,10 +164,13 @@ export async function addEmployee(grant: Grant, input: RawInput): Promise<Change
     const snapshot = await loadSnapshot(tx);
 
     // 2. The rules decide: every field error, or exactly what to write.
-    const decision = decideAdd(input, snapshot, crypto.randomUUID());
+    // The company's date, for the 30-day question (006 Story 10 check 8). Read here so the action
+    // passes the form's fields and nothing else.
+    const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
+    const decision = decideAdd(input, snapshot, crypto.randomUUID(), today);
     if (!decision.ok) return { outcome: "refused", result: decision };
 
-    // 3. The employee, as Onboarding.
+    // 3. The employee, as Onboarding, or Active when already working here.
     const { employee, tasks, log } = decision;
     try {
       await tx`
@@ -185,8 +214,20 @@ export async function addEmployee(grant: Grant, input: RawInput): Promise<Change
       `;
     }
 
-    // 5. Saved: saveChange writes the log row with the same handle.
-    return { outcome: "saved", result: { ok: true, employeeId: employee.id, changed: true }, log };
+    // 5. An Employee chosen as manager becomes a Manager.
+    if (decision.promotion) await promote(tx, decision.promotion);
+
+    // 6. Saved: saveChange writes the log rows with the same handle.
+    return {
+      outcome: "saved",
+      result: {
+        ok: true,
+        employeeId: employee.id,
+        changed: true,
+        ...(employee.status === "active" && { addedAs: "working" as const }),
+      },
+      log: logsOf(log, decision.promotion),
+    };
   });
 }
 
@@ -230,8 +271,11 @@ export async function editEmployee(grant: Grant, input: RawInput): Promise<Chang
       throw error;
     }
 
-    // 4. Saved: saveChange writes the log row with the same handle.
-    return { outcome: "saved", result: { ok: true, employeeId: id, changed: true }, log };
+    // 4. An Employee chosen as the new manager becomes a Manager.
+    if (decision.promotion) await promote(tx, decision.promotion);
+
+    // 5. Saved: saveChange writes the log rows with the same handle.
+    return { outcome: "saved", result: { ok: true, employeeId: id, changed: true }, log: logsOf(log, decision.promotion) };
   });
 }
 
@@ -267,6 +311,44 @@ export async function exitEmployee(grant: Grant, today: string): Promise<ChangeR
 
     // 4. Saved: saveChange writes the log row with the same handle.
     return { outcome: "saved", result: { ok: true, employeeId: id, changed: true }, log };
+  });
+}
+
+/**
+ * HR moves all of one person's direct reports to one new manager, so the person can then be exited
+ * (006 Story 10 check 7; ER-4 red line of 5 Dec 2026). The person is the grant's target: there is
+ * no id parameter. Only `managerId` is read from `input`. Under the people lock, one update sets the
+ * new manager on every report who has not exited, an Employee chosen becomes a Manager, and every
+ * one of them gets its own log row: together or not at all. A refusal writes nothing.
+ */
+export async function moveReports(grant: Grant, input: RawInput): Promise<ChangeResult> {
+  const id = grantedEmployeeId(grant, "employee.move_reports");
+
+  return saveChange<ChangeResult>(grant, async (tx) => {
+    // 1. Lock, then load the person and everyone.
+    await lockPeople(tx);
+    const current = await loadEmployeeRow(tx, id);
+    const { people } = await loadSnapshot(tx, false);
+
+    // 2. The rules decide: a refusal, or who moves.
+    const decision = decideMoveReports(current, { managerId: input.managerId }, people);
+    if (!decision.ok) return { outcome: "refused", result: decision };
+
+    // 3. Every report at once. The manager check in the statement keeps it to the people the rules
+    // named, who still report to this person under the lock.
+    const { managerId, moves, promotion } = decision;
+    await tx`
+      update employees
+      set manager_id = ${managerId}, updated_at = now()
+      where id in ${tx(moves.map((move) => move.id))} and manager_id = ${id}
+    `;
+
+    // 4. An Employee chosen as the new manager becomes a Manager.
+    if (promotion) await promote(tx, promotion);
+
+    // 5. Saved: one log row per person moved, then the promotion's.
+    const [first, ...rest] = [...moves.map((move) => move.log), ...(promotion ? [promotion.log] : [])];
+    return { outcome: "saved", result: { ok: true, employeeId: id, changed: true }, log: [first, ...rest] };
   });
 }
 

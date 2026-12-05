@@ -56,6 +56,40 @@ export function joinLine(joinDate: string, today: string): string {
   return `${joinDate > today ? "Joins" : "Joined"} on ${formatDate(joinDate)}`;
 }
 
+/**
+ * Who must act on a stalled checklist (006 Story 10 check 10; OB-2): the new hire and the manager
+ * by name, HR and IT by team. A manager task with no manager is HR's (004 Q2). Null when nobody is
+ * late.
+ */
+export function waitingText(
+  owners: readonly OnboardingOwner[],
+  { hireName, managerName }: { hireName: string; managerName: string | null },
+): string | null {
+  const names = owners.map((owner) => {
+    if (owner === "new_hire") return hireName;
+    if (owner === "manager") return managerName ?? OWNER_LABELS.hr;
+    return OWNER_LABELS[owner];
+  });
+  const unique = [...new Set(names)];
+  if (unique.length === 0) return null;
+  const list = unique.length === 1 ? unique[0] : `${unique.slice(0, -1).join(", ")} and ${unique.at(-1)}`;
+  return `Waiting for ${list}`;
+}
+
+/**
+ * Where a new hire does one of their own tasks (006 Story 10 check 10; ER-3): the contact task on
+ * their contact form, the policy task in the HR assistant, which answers from the policy. Matched
+ * on the template's titles (lib/seed/generate.ts); any other task has no link.
+ */
+const TASK_LINKS: Record<string, (hireId: string) => string> = {
+  "Add your phone number and emergency contact": (hireId) => `/people/${hireId}/contact`,
+  "Read the leave policy": () => "/assistant",
+};
+
+export function taskHref(title: string, hireId: string): string | undefined {
+  return Object.hasOwn(TASK_LINKS, title) ? TASK_LINKS[title](hireId) : undefined;
+}
+
 /** Browser tab titles (the root layout adds " · PeopleHub"). They are also the headings. */
 export const TAB_TITLES = {
   checklist: (fullName: string) => `${fullName}'s checklist`,
@@ -110,6 +144,7 @@ export const ONBOARDING_LINK_TEXT = {
 export const NOTICE_TEXT = {
   done: () => "Task marked as done.",
   all_done: (fullName: string) => `All tasks are done. ${firstName(fullName)} is now Active.`,
+  added: (fullName: string) => `${fullName} is added. Here is their onboarding checklist.`,
 };
 
 type MessageDetails = { fullName?: string };

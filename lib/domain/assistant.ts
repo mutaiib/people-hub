@@ -23,10 +23,14 @@ export type Reply =
   | { kind: "answer"; text: string; sources: SourceKey[] } // sources: 1 to 3, in SOURCE_ORDER
   | { kind: "fixed"; key: FixedKind };
 
+/** A link under a reply (006 Story 10 check 12): Apply for leave, My leave, Approvals. */
+export type NextStep = "apply" | "my_leave" | "approvals";
+
 // What the action returns to the page. It lives here so the client component can import it.
+// `next`: the links under the reply, outside its text; left out when there are none.
 export type AskResult =
-  | { status: "answer"; text: string; sourceLine: string }
-  | { status: "fixed"; text: string }
+  | { status: "answer"; text: string; sourceLine: string; next?: NextStep[] }
+  | { status: "fixed"; text: string; next?: NextStep[] }
   | { status: "invalid"; text: string }
   | { status: "limited"; text: string }
   | { status: "unavailable" }
@@ -197,4 +201,24 @@ export function decideReply(input: {
   const check = checkAnswer({ text: reply.text, toolResults: input.toolResults, otherNames: input.otherNames });
   if (check.ok) return { reply, heldBack: null };
   return { reply: { kind: "fixed", key: check.key }, heldBack: check.rule };
+}
+
+/**
+ * The links under a reply (006 Story 10 check 12; AI-3): chosen by the server from the kind of
+ * reply, never from its text. Every answer is about leave, so it gets Apply for leave and My leave.
+ * "Can't change anything" points to My leave, and an approver (Manager, HR Admin) also to
+ * Approvals, as its words do. Replies that point nowhere get none.
+ */
+export function nextSteps(reply: Reply, role: "hr_admin" | "manager" | "employee"): NextStep[] {
+  if (reply.kind === "answer") return ["apply", "my_leave"];
+  switch (reply.key) {
+    case "cannot_change":
+      return role === "employee" ? ["my_leave"] : ["my_leave", "approvals"];
+    case "own_requests":
+      return ["my_leave"];
+    case "working_days":
+      return ["apply"];
+    default:
+      return [];
+  }
 }

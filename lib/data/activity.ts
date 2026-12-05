@@ -95,6 +95,23 @@ async function loadNames(rows: LogRow[]): Promise<LogNames> {
 }
 
 /**
+ * The rows about one person (006 Story 10 check 11; DA-2): their own record, their leave requests,
+ * their checklist tasks and their own leave days. The id is a parameter, as every filter value.
+ */
+function aboutFilter(aboutId: string) {
+  return sql`
+    and (
+      (entity_type = 'employee' and entity_id = ${aboutId})
+      or (entity_type = 'leave_request'
+        and entity_id in (select id::text from leave_requests where employee_id = ${aboutId}))
+      or (entity_type = 'onboarding_task'
+        and entity_id in (select id::text from onboarding_tasks where employee_id = ${aboutId}))
+      or (entity_type = 'leave_allocation' and coalesce(after, before) ->> 'employee_id' = ${aboutId})
+    )
+  `;
+}
+
+/**
  * One page of the log, newest first, with the names its rows mention. The dates of the filters are
  * whole days in `timeZone`.
  */
@@ -104,7 +121,7 @@ export async function listActivity(
   timeZone: string,
 ): Promise<{ rows: LogRow[]; names: LogNames; hasOlder: boolean }> {
   assertGrant(grant, "activity_log.view");
-  const { actorId, kind, from, to, page } = filters;
+  const { actorId, aboutId, kind, from, to, page } = filters;
   // One more than a page, to know whether there is an older one.
   const found = await sql<FoundRow[]>`
     select
@@ -119,6 +136,7 @@ export async function listActivity(
     from activity_log
     where true
       ${actorId === null ? sql`` : sql`and actor_id = ${actorId}`}
+      ${aboutId === null ? sql`` : aboutFilter(aboutId)}
       ${kind === null ? sql`` : sql`and action = ${kind}`}
       ${from === null ? sql`` : sql`and created_at >= (${from})::date::timestamp at time zone ${timeZone}`}
       ${to === null ? sql`` : sql`and created_at < ((${to})::date + 1)::timestamp at time zone ${timeZone}`}
@@ -138,6 +156,17 @@ export async function listLogActors(grant: Grant): Promise<{ id: string; fullNam
     from activity_log a
     join employees e on e.id = a.actor_id
     order by e.full_name
+  `;
+  return [...found];
+}
+
+/** Everyone a change can be about, Exited people included, by name (006 Story 10 check 11). */
+export async function listLogPeople(grant: Grant): Promise<{ id: string; fullName: string }[]> {
+  assertGrant(grant, "activity_log.view");
+  const found = await sql<{ id: string; fullName: string }[]>`
+    select id, full_name as "fullName"
+    from employees
+    order by full_name, work_email
   `;
   return [...found];
 }

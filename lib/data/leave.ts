@@ -3,20 +3,24 @@ import { sql } from "./db";
 import {
   assertGrant,
   filterDecidable,
+  filterLeaveViewable,
   grantedEmployeeId,
   grantedLeaveRequestId,
   type Grant,
 } from "@/lib/auth/guard";
 import {
-  allocatedDays,
   balance,
   buildCards,
+  daysGiven,
   type Allocation,
   type BalanceRequest,
   type Card,
   type LeaveType,
 } from "@/lib/domain/leave-balance";
+import { alsoOffFor, narrowApprovalList, type ApprovalView, type TeamLeave } from "@/lib/domain/approval-list";
 import { countWorkingDays, yearOf } from "@/lib/domain/leave-days";
+import { decideEndEarly, type EndEarlyOutcome } from "@/lib/domain/leave-corrections";
+import type { LeaveMessageKey } from "@/lib/domain/leave-input";
 import type { HolidayRow, LeaveTypeRow } from "@/lib/domain/leave-settings";
 import { UUID_PATTERN } from "@/lib/domain/sign-in";
 import type { LeaveRequestStatus } from "@/lib/types";
@@ -37,7 +41,15 @@ type RequestFields = {
   decisionComment: string | null;
 };
 
-type LeaveOverview = { cards: Card[]; requests: (RequestFields & { workingDays: number })[] };
+type LeaveOverview = {
+  cards: Card[];
+  requests: (RequestFields & { workingDays: number })[];
+  /**
+   * Who decides this person's waiting requests: their manager's full name, or null when they have
+   * no manager (HR decides). The profile already shows the manager to everyone (006 T073).
+   */
+  approverName: string | null;
+};
 
 /** The holiday dates of these years. `years` is never empty. */
 async function loadHolidayDates(years: ReadonlySet<number>): Promise<Set<string>> {
@@ -49,6 +61,16 @@ async function loadHolidayDates(years: ReadonlySet<number>): Promise<Set<string>
   return new Set(rows.map((row) => row.date));
 }
 
+/** One person's join date as YYYY-MM-DD, or null: it cuts a late joiner's days (006 T057). */
+async function loadJoinDate(employeeId: string): Promise<string | null> {
+  const rows = await sql<{ joinDate: string }[]>`
+    select join_date::text as "joinDate"
+    from employees
+    where id = ${employeeId}
+  `;
+  return rows[0]?.joinDate ?? null;
+}
+
 /**
  * The granted person's cards for `year` and every request of theirs, newest start first.
  * No phone, emergency contact or email.
@@ -56,7 +78,7 @@ async function loadHolidayDates(years: ReadonlySet<number>): Promise<Set<string>
 export async function getLeaveOverview(grant: Grant, year: number): Promise<LeaveOverview> {
   const id = grantedEmployeeId(grant, "leave.view");
   // numeric columns come back as text: they are turned into numbers here.
-  const [typeRows, allocationRows, requestRows] = await Promise.all([
+  const [typeRows, allocationRows, requestRows, joinDate, approverRows] = await Promise.all([
     sql<(Omit<LeaveType, "daysPerYear"> & { daysPerYear: string | null })[]>`
       select
         id,
@@ -94,6 +116,13 @@ export async function getLeaveOverview(grant: Grant, year: number): Promise<Leav
       where r.employee_id = ${id}
       order by r.start_date desc, r.created_at desc
     `,
+    loadJoinDate(id),
+    sql<{ fullName: string }[]>`
+      select m.full_name as "fullName"
+      from employees e
+      join employees m on m.id = e.manager_id
+      where e.id = ${id}
+    `,
   ]);
 
   // The holidays of the year shown and of every year the requests touch.
@@ -111,26 +140,35 @@ export async function getLeaveOverview(grant: Grant, year: number): Promise<Leav
   const allocations = allocationRows.map((row) => ({ ...row, days: Number(row.days) }));
 
   return {
-    cards: buildCards(leaveTypes, allocations, requestRows, year, holidays),
+    cards: buildCards(leaveTypes, allocations, requestRows, year, holidays, joinDate),
     requests: requestRows.map((request) => ({
       ...request,
       workingDays: countWorkingDays(request.startDate, request.endDate, request.halfDay, holidays),
     })),
+    approverName: approverRows[0]?.fullName ?? null,
   };
 }
 
 type ApplyChoices = {
   leaveTypes: { id: string; name: string }[];
-  /** Holiday dates of this year and next. */
-  holidays: string[];
+  /** Holidays of this year and next, by date, with their names (006 T074: the form names them). */
+  holidays: { date: string; name: string }[];
   /** The person's cards for this year. */
   cards: Card[];
+  /** The person's cards for next year: the form shows the year the dates fall in (006 T074). */
+  nextCards: Card[];
+  /** The person's waiting and approved requests, so the form can warn of an overlap before Send. */
+  taken: { startDate: string; endDate: string }[];
 };
 
-/** What the apply form needs: the active leave types, the holidays and this year's cards. */
+/**
+ * What the apply form needs: the active leave types, the holidays, this year's and next year's
+ * cards and the dates already taken. Also for HR's "Record leave" form on a person's leave page
+ * (leave.record), which shows the same form for that person.
+ */
 export async function getApplyChoices(grant: Grant, thisYear: number): Promise<ApplyChoices> {
-  const id = grantedEmployeeId(grant, "leave.apply");
-  const [typeRows, allocationRows, requestRows, holidays] = await Promise.all([
+  const id = grantedEmployeeId(grant, "leave.apply", "leave.record");
+  const [typeRows, allocationRows, requestRows, holidayRows, joinDate] = await Promise.all([
     sql<(Omit<LeaveType, "daysPerYear"> & { daysPerYear: string | null })[]>`
       select
         id,
@@ -148,7 +186,7 @@ export async function getApplyChoices(grant: Grant, thisYear: number): Promise<A
         days
       from leave_allocations
       where employee_id = ${id}
-        and year = ${thisYear}
+        and year in ${sql([thisYear, thisYear + 1])}
     `,
     sql<BalanceRequest[]>`
       select
@@ -160,7 +198,13 @@ export async function getApplyChoices(grant: Grant, thisYear: number): Promise<A
       from leave_requests
       where employee_id = ${id}
     `,
-    loadHolidayDates(new Set([thisYear, thisYear + 1])),
+    sql<{ date: string; name: string }[]>`
+      select holiday_date::text as date, name
+      from holidays
+      where extract(year from holiday_date)::text in ${sql([String(thisYear), String(thisYear + 1)])}
+      order by holiday_date
+    `,
+    loadJoinDate(id),
   ]);
 
   const leaveTypes = typeRows.map((row) => ({
@@ -168,11 +212,16 @@ export async function getApplyChoices(grant: Grant, thisYear: number): Promise<A
     daysPerYear: row.daysPerYear === null ? null : Number(row.daysPerYear),
   }));
   const allocations = allocationRows.map((row) => ({ ...row, days: Number(row.days) }));
+  const holidays = new Set(holidayRows.map((row) => row.date));
 
   return {
     leaveTypes: leaveTypes.filter((type) => type.isActive).map(({ id, name }) => ({ id, name })),
-    holidays: [...holidays],
-    cards: buildCards(leaveTypes, allocations, requestRows, thisYear, holidays),
+    holidays: [...holidayRows],
+    cards: buildCards(leaveTypes, allocations, requestRows, thisYear, holidays, joinDate),
+    nextCards: buildCards(leaveTypes, allocations, requestRows, thisYear + 1, holidays, joinDate),
+    taken: requestRows
+      .filter((request) => request.status === "pending" || request.status === "approved")
+      .map(({ startDate, endDate }) => ({ startDate, endDate })),
   };
 }
 
@@ -190,14 +239,19 @@ type PendingRow = {
   reason: string | null;
 };
 
-/** `available` null means no limit. */
-type PendingRequest = PendingRow & { workingDays: number; available: number | null };
+/**
+ * `available` null means no limit. `alsoOff`: others on the requester's team off on those dates,
+ * only leave the approver may see (006 Story 10 check 4).
+ */
+type PendingRequest = PendingRow & { workingDays: number; available: number | null; alsoOff: TeamLeave[] };
 
 /**
  * The pending requests the signed-in person may decide, oldest first, each with the requester's
- * available days for that leave type and year. Exited requesters are left out.
+ * available days for that leave type and year. Exited requesters are left out. "mine" (the
+ * default) keeps only the requests that are theirs as the approver: from people with no manager
+ * and from their own reports; "all" keeps every one they may decide (006 Story 8, LV-5).
  */
-export async function listPendingForApprover(grant: Grant): Promise<PendingRequest[]> {
+export async function listPendingForApprover(grant: Grant, view: ApprovalView = "mine"): Promise<PendingRequest[]> {
   assertGrant(grant, "leave.list_pending");
 
   const pending = await sql<PendingRow[]>`
@@ -221,13 +275,17 @@ export async function listPendingForApprover(grant: Grant): Promise<PendingReque
       and e.status <> 'exited'
     order by r.created_at
   `;
-  const rows = filterDecidable(grant.user, [...pending]);
+  const rows = narrowApprovalList(grant.user.id, filterDecidable(grant.user, [...pending]), view);
   if (rows.length === 0) return [];
 
   const ids = [...new Set(rows.map((row) => row.employeeId))];
   // The holidays of every year in which a listed request starts (amendment C1).
   const years = new Set(rows.map((row) => yearOf(row.startDate)));
-  const [typeRows, allocationRows, requestRows, holidays] = await Promise.all([
+  // "Also off then": the teams of the listed requesters, across the listed dates (006 T073).
+  const managerIds = [...new Set(rows.flatMap((row) => (row.managerId === null ? [] : [row.managerId])))];
+  const firstStart = rows.reduce((min, row) => (row.startDate < min ? row.startDate : min), rows[0].startDate);
+  const lastEnd = rows.reduce((max, row) => (row.endDate > max ? row.endDate : max), rows[0].endDate);
+  const [typeRows, allocationRows, requestRows, holidays, joinRows, teamRows] = await Promise.all([
     sql<{ id: string; daysPerYear: string | null }[]>`
       select
         id,
@@ -256,7 +314,37 @@ export async function listPendingForApprover(grant: Grant): Promise<PendingReque
         and status in ('pending', 'approved')
     `,
     loadHolidayDates(years),
+    // Join dates cut a late joiner's days (006 T057, contracts/balances.md).
+    sql<{ id: string; joinDate: string }[]>`
+      select
+        id,
+        join_date::text as "joinDate"
+      from employees
+      where id in ${sql(ids)}
+    `,
+    managerIds.length === 0
+      ? Promise.resolve([] as TeamLeave[])
+      : sql<TeamLeave[]>`
+          select
+            r.employee_id as "employeeId",
+            e.full_name as "fullName",
+            e.manager_id as "managerId",
+            r.start_date::text as "startDate",
+            r.end_date::text as "endDate",
+            r.half_day as "halfDay",
+            r.status
+          from leave_requests r
+          join employees e on e.id = r.employee_id
+          where e.manager_id in ${sql(managerIds)}
+            and e.status <> 'exited'
+            and r.status in ('pending', 'approved')
+            and r.start_date <= ${lastEnd}::date
+            and r.end_date >= ${firstStart}::date
+          order by r.start_date
+        `,
   ]);
+  // Only leave the approver may already see (leave.view, as on a person's leave page).
+  const teamLeave = filterLeaveViewable(grant.user, [...teamRows]);
 
   return rows.map((row) => {
     const year = yearOf(row.startDate);
@@ -264,17 +352,28 @@ export async function listPendingForApprover(grant: Grant): Promise<PendingReque
       (a) => a.employeeId === row.employeeId && a.leaveTypeId === row.leaveTypeId && a.year === year,
     );
     const typeDays = typeRows.find((type) => type.id === row.leaveTypeId)?.daysPerYear ?? null;
-    const allocated = allocatedDays(own ? Number(own.days) : null, typeDays === null ? null : Number(typeDays));
+    const joinDate = joinRows.find((person) => person.id === row.employeeId)?.joinDate ?? null;
+    const allocated = daysGiven(
+      own ? { ...own, days: Number(own.days) } : undefined,
+      typeDays === null ? null : Number(typeDays),
+      joinDate,
+      year,
+    ).days;
     const theirs = requestRows.filter((request) => request.employeeId === row.employeeId);
     return {
       ...row,
       workingDays: countWorkingDays(row.startDate, row.endDate, row.halfDay, holidays),
       available: balance(allocated, theirs, row.leaveTypeId, year, holidays).available,
+      alsoOff: alsoOffFor(row, teamLeave),
     };
   });
 }
 
 type RequestSummary = {
+  /** Who asked, so a page about the request can link back to them. */
+  employeeId: string;
+  /** Who approved or rejected it, or null: the undo offer checks it is the viewer (006 T071). */
+  decidedBy: string | null;
   fullName: string;
   typeName: string;
   startDate: string;
@@ -285,11 +384,23 @@ type RequestSummary = {
   workingDays: number;
 };
 
-/** The one request in the grant, for the reject and cancel pages. Null if there is none. */
+/**
+ * The one request in the grant, for the reject and cancel pages and the "Approved" notice with its
+ * Undo (006 T071). Null if there is none.
+ */
 export async function getRequestSummary(grant: Grant): Promise<RequestSummary | null> {
-  const requestId = grantedLeaveRequestId(grant, "leave.reject", "leave.cancel");
+  const requestId = grantedLeaveRequestId(
+    grant,
+    "leave.reject",
+    "leave.cancel",
+    "leave.undo_approve",
+    "leave.end_early",
+    "leave.approve",
+  );
   const rows = await sql<Omit<RequestSummary, "workingDays">[]>`
     select
+      r.employee_id as "employeeId",
+      r.decided_by as "decidedBy",
       e.full_name as "fullName",
       t.name as "typeName",
       r.start_date::text as "startDate",
@@ -308,6 +419,46 @@ export async function getRequestSummary(grant: Grant): Promise<RequestSummary | 
   return {
     ...request,
     workingDays: countWorkingDays(request.startDate, request.endDate, request.halfDay, holidays),
+  };
+}
+
+/**
+ * The confirm step of "End leave early" (006 Story 10 check 13; task T077): the request, and what
+ * ending it today would do, from the same rule the change runs (decideEndEarly). Writes nothing.
+ * Null if there is no request.
+ */
+export async function getEndEarlyPreview(
+  grant: Grant,
+  today: string,
+): Promise<{
+  request: RequestSummary;
+  result: { ok: true; outcome: EndEarlyOutcome; daysBack: number } | { ok: false; formError: LeaveMessageKey };
+} | null> {
+  const requestId = grantedLeaveRequestId(grant, "leave.end_early");
+  const request = await getRequestSummary(grant);
+  if (!request) return null;
+  const holidays = await loadHolidayDates(new Set([yearOf(request.startDate)]));
+  const decision = decideEndEarly(
+    {
+      id: requestId,
+      employeeId: request.employeeId,
+      leaveTypeId: "",
+      startDate: request.startDate,
+      endDate: request.endDate,
+      halfDay: request.halfDay,
+      reason: request.reason,
+      status: request.status,
+      decidedBy: request.decidedBy,
+      decidedAt: null,
+      decisionComment: null,
+    },
+    { today, holidays },
+  );
+  return {
+    request,
+    result: decision.ok
+      ? { ok: true, outcome: decision.outcome, daysBack: decision.daysBack }
+      : { ok: false, formError: decision.formError ?? "not_found" },
   };
 }
 
@@ -383,4 +534,32 @@ export async function getHoliday(grant: Grant, holidayId: string): Promise<Holid
     where id = ${holidayId}
   `;
   return rows[0] ?? null;
+}
+
+/** One report's next leave on My team. */
+export type NextLeave = { employeeId: string; startDate: string; endDate: string; halfDay: boolean };
+
+/**
+ * My team's "Next leave" (006 Story 10 check 1; task T073): for each of the granted person's direct
+ * reports, their earliest approved leave that has not ended by `today`. It takes the grant My team
+ * already uses (employee.view_team_today on the asker's own record), and holds only the asker's own
+ * reports, whose leave they may already see (leave.view). Exited people are no one's reports (B3).
+ */
+export async function listTeamNextLeave(grant: Grant, today: string): Promise<NextLeave[]> {
+  const id = grantedEmployeeId(grant, "employee.view_team_today");
+  const rows = await sql<NextLeave[]>`
+    select distinct on (r.employee_id)
+      r.employee_id as "employeeId",
+      r.start_date::text as "startDate",
+      r.end_date::text as "endDate",
+      r.half_day as "halfDay"
+    from leave_requests r
+    join employees e on e.id = r.employee_id
+    where e.manager_id = ${id}
+      and e.status <> 'exited'
+      and r.status = 'approved'
+      and r.end_date >= ${today}::date
+    order by r.employee_id, r.start_date
+  `;
+  return [...rows];
 }

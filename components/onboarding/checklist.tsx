@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { HStack } from "@astryxdesign/core/HStack";
+import { Link } from "@astryxdesign/core/Link";
 import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
@@ -34,10 +35,20 @@ type Props<T extends Task> = {
   timeZone: string;
   /** What goes in the last column. Without it the table has no such column. */
   renderAction?: (task: T) => ReactNode;
+  /** Where a task is done, if it has such a place: its title then links there (006 Story 10). */
+  taskHref?: (task: T) => string | undefined;
 };
 
 /** One person's checklist. It decides nothing about access: it shows what it is handed. */
-export function Checklist<T extends Task>({ tasks, progress, caption, emptyText, timeZone, renderAction }: Props<T>) {
+export function Checklist<T extends Task>({
+  tasks,
+  progress,
+  caption,
+  emptyText,
+  timeZone,
+  renderAction,
+  taskHref,
+}: Props<T>) {
   if (tasks.length === 0) return <Text as="p">{emptyText}</Text>;
 
   const { columns } = CHECKLIST_TEXT;
@@ -73,7 +84,9 @@ export function Checklist<T extends Task>({ tasks, progress, caption, emptyText,
         <TableBody>
           {tasks.map((task) => (
             <TableRow key={task.id}>
-              <TableCell>{task.title}</TableCell>
+              <TableCell>
+                <TaskTitle title={task.title} href={taskHref?.(task)} />
+              </TableCell>
               <TableCell>{ownerLabel(task.owner)}</TableCell>
               <TableCell>{formatDate(task.dueDate)}</TableCell>
               <TableCell>{status(task)}</TableCell>
@@ -83,5 +96,14 @@ export function Checklist<T extends Task>({ tasks, progress, caption, emptyText,
         </TableBody>
       </Table>
     </VStack>
+  );
+}
+
+function TaskTitle({ title, href }: { title: string; href: string | undefined }) {
+  if (!href) return title;
+  return (
+    <Link href={href} hasUnderline>
+      {title}
+    </Link>
   );
 }

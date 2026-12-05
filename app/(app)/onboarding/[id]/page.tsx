@@ -10,7 +10,7 @@ import { completeTaskAction } from "@/app/(app)/onboarding/actions";
 import { NoAccess } from "@/components/no-access";
 import { Checklist } from "@/components/onboarding/checklist";
 import { CompleteButton } from "@/components/onboarding/complete-button";
-import { CHECKLIST_TEXT, NOTICE_TEXT, TAB_TITLES, joinLine } from "@/components/onboarding/text";
+import { CHECKLIST_TEXT, NOTICE_TEXT, TAB_TITLES, joinLine, taskHref } from "@/components/onboarding/text";
 import { COMMON_TEXT } from "@/components/people/text";
 import { authorize, employeeTarget, filterCompletable } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
@@ -37,9 +37,9 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return { title: own ? TAB_TITLES.myChecklist : TAB_TITLES.checklist(checklist.person.fullName) };
 }
 
-/** The notice to show: one of the two known values, or nothing. */
+/** The notice to show: one of the known values, or nothing. "added" comes from Add employee (006 Story 1). */
 function readNotice(value: string | string[] | undefined, fullName: string): string | undefined {
-  return value === "done" || value === "all_done" ? NOTICE_TEXT[value](fullName) : undefined;
+  return value === "done" || value === "all_done" || value === "added" ? NOTICE_TEXT[value](fullName) : undefined;
 }
 
 export default async function ChecklistPage({
@@ -99,6 +99,8 @@ export default async function ChecklistPage({
           person.status === "onboarding" ? CHECKLIST_TEXT.noTasksOnboarding : CHECKLIST_TEXT.noChecklist(person.fullName)
         }
         timeZone={timeZone}
+        // The new hire's own contact and policy tasks link to where they are done (006 Story 10).
+        taskHref={own ? (task) => taskHref(task.title, target.employeeId) : undefined}
         renderAction={
           completable
             ? (task) =>

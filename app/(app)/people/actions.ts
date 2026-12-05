@@ -15,6 +15,7 @@ import {
   editEmployee,
   editOwnContact,
   exitEmployee,
+  moveReports,
   type ChangeResult,
 } from "@/lib/data/people-changes";
 import { todayInZone } from "@/lib/domain/dates";
@@ -39,6 +40,8 @@ const ADD_FIELDS = [
   "managerId",
   "role",
   "joinDate",
+  // Only sent when the join date is more than 30 days ago (006 Story 10 check 8).
+  "startAs",
 ] as const satisfies readonly FieldName[];
 
 /**
@@ -73,9 +76,17 @@ function refused(values: FormState["values"], result: Extract<ChangeResult, { ok
  * The fields on the edit form (contracts/routes.md "Edit employee"): the add form's seven, then
  * phone and emergency contact. Status is not on the form.
  */
-const EDIT_FIELDS = [...ADD_FIELDS, "phone", "emergencyContact"] as const satisfies readonly FieldName[];
+const EDIT_FIELDS = [
+  ...ADD_FIELDS.filter((field) => field !== "startAs"),
+  "phone",
+  "emergencyContact",
+] as const satisfies readonly FieldName[];
 
-/** HR adds an employee. On success, goes to the new person's profile with the "added" notice. */
+/**
+ * HR adds an employee. On success, goes to the new hire's checklist with the "added" notice (006
+ * Story 1 check 1), or to the profile of someone added as already working here, who has no
+ * checklist (006 Story 10 check 8).
+ */
 export async function addEmployeeAction(_previous: FormState, formData: FormData): Promise<FormState> {
   // Not signed in: the guard sends the visitor to /sign-in.
   const gate = await authorize("employee.create", { kind: "none" });
@@ -88,7 +99,11 @@ export async function addEmployeeAction(_previous: FormState, formData: FormData
 
   // redirect() works by throwing, so it stays outside any try block.
   revalidatePath("/people", "layout");
-  redirect(`/people/${result.employeeId}?notice=added`);
+  redirect(
+    result.addedAs === "working"
+      ? `/people/${result.employeeId}?notice=added`
+      : `/onboarding/${result.employeeId}?notice=added`,
+  );
 }
 
 /**
@@ -147,6 +162,36 @@ export async function exitEmployeeAction(employeeId: string, _previous: FormStat
   // redirect() works by throwing, so it stays outside any try block.
   revalidatePath("/people", "layout");
   redirect(`/people/${target.employeeId}?notice=exited`);
+}
+
+/**
+ * HR moves all of one person's direct reports to one new manager, from the exit page (006 Story 10
+ * check 7; ER-4 red line of 5 Dec 2026). On success, goes back to the exit page with the "moved"
+ * notice, where the exit can now go ahead. The page binds `employeeId`, but anyone can post here
+ * with any value in its place, so it is used only to ask employeeTarget() who the person is. Only
+ * the manager field is read from the post.
+ */
+export async function moveReportsAction(
+  employeeId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  // Not signed in: the guard sends the visitor to /sign-in. A posted id that is not text matches
+  // nobody, so it gets the same answer as an unknown id.
+  const target = await employeeTarget(typeof employeeId === "string" ? employeeId : "");
+  const values = readFields(formData, ["managerId"]);
+  if (!target) return { values, fieldErrors: {}, formError: "not_found" };
+  const gate = await authorize("employee.move_reports", target);
+  if (!gate.ok) return { values, fieldErrors: {}, formError: "no_access" };
+
+  // No id goes in: moveReports acts on the person in the grant.
+  const result = await moveReports(gate.grant, { managerId: values.managerId });
+  if (!result.ok) return refused(values, result);
+
+  // The address uses the id as stored, from the guard, not the text that was posted.
+  // redirect() works by throwing, so it stays outside any try block.
+  revalidatePath("/people", "layout");
+  redirect(`/people/${target.employeeId}/exit?notice=moved`);
 }
 
 /** The fields on the contact form (contracts/routes.md "Edit my contact details"): these two only. */

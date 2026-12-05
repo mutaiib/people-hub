@@ -3,8 +3,9 @@ import { directoryCount, MESSAGE_KEYS, messageText, worksHere } from "./text";
 
 describe("messageText", () => {
   it("has text for every message key", () => {
-    // The 23 rows of the "Messages" table in contracts/routes.md.
-    expect(MESSAGE_KEYS).toHaveLength(23);
+    // The 23 rows of the "Messages" table in contracts/routes.md, and the 5 of 006 Story 10
+    // (move all reports before an exit; new hire or already working here).
+    expect(MESSAGE_KEYS).toHaveLength(28);
 
     for (const key of MESSAGE_KEYS) {
       expect(messageText(key, { first: "Sara", last: "Arjun Rao", count: 2 }), key).not.toBe("");
@@ -17,6 +18,12 @@ describe("messageText", () => {
     );
     expect(messageText(key, { first: "Meera", count: 12 })).toBe(
       "12 people report to Meera. Give them a new manager first.",
+    );
+  });
+
+  it("names the person chosen and the person leaving when the choice is one of the reports (006 Story 10)", () => {
+    expect(messageText("move_to_report", { first: "Kabir Singh", last: "Arjun Mehta" })).toBe(
+      "Kabir Singh reports to Arjun now. Choose someone outside Arjun's team, or give Kabir a new manager first.",
     );
   });
 

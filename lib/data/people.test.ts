@@ -53,6 +53,7 @@ const priya: CurrentUser = {
   role: "hr_admin",
   status: "active",
   managerId: null,
+  directReportCount: 0,
 };
 
 const NO_FILTER = { q: null, departmentId: null, status: null };

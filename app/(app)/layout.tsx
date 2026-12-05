@@ -7,7 +7,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const user = await requireUser();
 
   return (
-    <Shell fullName={user.fullName} role={user.role} sections={visibleSections(user)}>
+    <Shell
+      fullName={user.fullName}
+      role={user.role}
+      profileHref={`/people/${user.id}`}
+      sections={visibleSections(user)}
+    >
       <ReloadOnRestore />
       {children}
     </Shell>

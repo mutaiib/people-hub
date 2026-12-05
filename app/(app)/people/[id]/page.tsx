@@ -73,6 +73,7 @@ export default async function ProfilePage({
   const ownContactGate = await authorize("employee.edit_own_contact", target);
   const leaveGate = await authorize("leave.view", target);
   const onboardingGate = await authorize("onboarding.view", target);
+  const historyGate = await authorize("activity_log.view", { kind: "none" });
   const profileHref = `/people/${target.employeeId}`;
   const leaveHref = leaveGate.user.id === target.employeeId ? "/my-leave" : `${profileHref}/leave`;
   const buttons = [
@@ -83,6 +84,7 @@ export default async function ProfilePage({
     onboardingGate.ok && person.status === "onboarding"
       ? { label: ONBOARDING_LINK_TEXT.viewChecklist, href: `/onboarding/${target.employeeId}` }
       : null,
+    historyGate.ok ? { label: PROFILE_TEXT.historyButton, href: `/activity-log?about=${target.employeeId}` } : null,
   ].filter((button) => button !== null);
   const actions =
     buttons.length > 0 ? (

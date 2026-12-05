@@ -12,7 +12,9 @@ type Props = { entries: Described[]; page: number; hasOlder: boolean; filters: L
 
 /** The log, newest first. It only shows: nothing here changes or removes an entry. */
 export function LogTable({ entries, page, hasOlder, filters }: Props) {
-  const isFiltered = [filters.actorId, filters.kind, filters.from, filters.to].some((value) => value !== null);
+  const isFiltered = [filters.actorId, filters.aboutId, filters.kind, filters.from, filters.to].some(
+    (value) => value !== null,
+  );
   const { columns } = ACTIVITY_TEXT;
 
   return (
@@ -92,9 +94,9 @@ function ChangeLine({ label, before, after }: Described["changes"][number]) {
 }
 
 /** The address of a page of the log, with the filters now in use. */
-function pageHref({ actorId, kind, from, to }: LogFilters, page: number): string {
+function pageHref({ actorId, aboutId, kind, from, to }: LogFilters, page: number): string {
   const query = new URLSearchParams();
-  for (const [key, value] of Object.entries({ actor: actorId, kind, from, to })) {
+  for (const [key, value] of Object.entries({ actor: actorId, about: aboutId, kind, from, to })) {
     if (value !== null) query.set(key, value);
   }
   if (page > 1) query.set("page", String(page));

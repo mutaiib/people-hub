@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>H</title>
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=ranade@300,500&display=swap">
+<style>
+*{box-sizing:border-box;margin:0}
+html{background:#e4ecf2}
+body{font-family:Ranade,Verdana,sans-serif;color:#0f2337;font-size:16px;line-height:1.5}
+.halves{display:grid;grid-template-columns:1fr 1fr;min-height:100vh}
+.half{padding:8vh 4vw 10vh 4vw}
+.half+.half{padding-left:4vw}
+.s32{font-size:32px;line-height:1.15;font-weight:300;letter-spacing:-.01em}
+.s64{font-size:64px;line-height:1;font-weight:300;letter-spacing:-.02em}
+.m{font-weight:500}
+.sub{color:#38607f}
+.gap1{margin-top:16px}.gap2{margin-top:32px}.gap4{margin-top:64px}.gap8{margin-top:128px}
+.act{font-weight:500;word-spacing:32px}
+.act span{font-weight:300;color:#38607f}
+@media(max-width:760px){
+ .halves{grid-template-columns:1fr;min-height:0}
+ .half,.half+.half{padding:32px 20px}
+ .s64{font-size:48px}
+ .s32{font-size:24px}
+ .gap8{margin-top:64px}
+}
+</style>
+</head>
+<body>
+<div class="halves">
+  <div class="half">
+    <p class="m">Home</p>
+    <p class="s64 gap4">2 requests are waiting for you</p>
+    <p class="sub gap2">Waiting for your approval</p>
+
+    <p class="s32 gap4">Isha Pillai</p>
+    <p class="gap1">Casual&ensp;14 December 2026&ensp;1 day</p>
+    <p class="sub">5 days available</p>
+    <p class="act gap1">Approve <span>Reject</span></p>
+
+    <p class="s32 gap4">Sara Khan</p>
+    <p class="gap1">Annual&ensp;23 December 2026 to 24 December 2026&ensp;2 days</p>
+    <p class="sub">16 days available</p>
+    <p class="act gap1">Approve <span>Reject</span></p>
+  </div>
+  <div class="half">
+    <p class="sub">My leave balances</p>
+    <p class="s64 gap4">12 days</p><p class="sub">Annual</p>
+    <p class="s32 gap2">4 days</p><p class="sub">Casual</p>
+    <p class="s32 gap2">6.5 days</p><p class="sub">Sick</p>
+
+    <p class="sub gap8">Off this week</p>
+    <p class="gap1"><span class="m">Manish Sharma</span>&ensp;7 December 2026 (half day)</p>
+    <p class="gap1"><span class="m">Deepa Kumar</span>&ensp;10 December 2026 to 11 December 2026</p>
+
+    <p class="s32 m gap8">Apply for leave</p>
+  </div>
+</div>
+</body>
+</html>

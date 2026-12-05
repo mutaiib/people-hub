@@ -10,12 +10,14 @@ import type { Role } from "@/lib/types";
 type Props = {
   fullName: string;
   role: Role;
+  /** The signed-in person's own profile. */
+  profileHref: string;
   sections: Section[];
   children: React.ReactNode;
 };
 
 /** The frame around every signed-in page: app name, menu, person and "Switch user". */
-export function Shell({ fullName, role, sections, children }: Props) {
+export function Shell({ fullName, role, profileHref, sections, children }: Props) {
   return (
     <AppShell
       sideNav={
@@ -23,7 +25,7 @@ export function Shell({ fullName, role, sections, children }: Props) {
           header={<SideNavHeading heading="PeopleHub" />}
           footer={
             <VStack gap={3} padding={2}>
-              <PersonBadge fullName={fullName} role={role} />
+              <PersonBadge fullName={fullName} role={role} profileHref={profileHref} />
               <SwitchUserButton />
             </VStack>
           }

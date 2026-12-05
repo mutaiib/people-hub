@@ -9,6 +9,9 @@ import { HOLIDAY_FORM_TEXT, TAB_TITLES } from "@/components/leave/text";
 import { NoAccess } from "@/components/no-access";
 import { COMMON_TEXT } from "@/components/people/text";
 import { authorize } from "@/lib/auth/guard";
+import { getConfig } from "@/lib/config";
+import { todayInZone } from "@/lib/domain/dates";
+import { yearOf } from "@/lib/domain/leave-days";
 import { getHoliday } from "@/lib/data/leave";
 
 type Params = Promise<{ id: string }>;
@@ -30,6 +33,8 @@ export default async function EditHolidayPage({ params }: { params: Params }) {
   const holiday = await getHoliday(gate.grant, (await params).id);
   if (!holiday) notFound();
 
+
+  const thisYear = yearOf(todayInZone(getConfig().COMPANY_TIME_ZONE, new Date()));
   return (
     <VStack gap={4} padding={6}>
       <VStack gap={3}>
@@ -42,6 +47,7 @@ export default async function EditHolidayPage({ params }: { params: Params }) {
         mode="edit"
         action={editHolidayAction.bind(null, holiday.id)}
         initial={{ holidayDate: holiday.holidayDate, name: holiday.name }}
+        thisYear={thisYear}
         cancelHref="/leave-settings"
       />
     </VStack>

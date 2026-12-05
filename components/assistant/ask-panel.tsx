@@ -3,6 +3,8 @@
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -10,12 +12,14 @@ import { type FormEvent, useRef, useState } from "react";
 import {
   ASSISTANT_TEXT,
   EXAMPLES,
+  NEXT_STEP_LINKS,
+  NEXT_STEPS_LABEL,
   noAccessText,
   questionErrorText,
   tryAgain,
   unavailableText,
 } from "@/components/assistant/text";
-import { type AskResult, checkQuestion, QUESTION_MAX } from "@/lib/domain/assistant";
+import { type AskResult, checkQuestion, type NextStep, QUESTION_MAX } from "@/lib/domain/assistant";
 
 // The HR assistant's box, examples and this visit's questions (contracts/routes.md, "HR
 // assistant"). Everything lives in this component's memory: leaving or reloading clears it.
@@ -24,7 +28,7 @@ import { type AskResult, checkQuestion, QUESTION_MAX } from "@/lib/domain/assist
 /** How long the page waits for a reply before it says the assistant isn't available. */
 const GIVE_UP_MS = 30_000;
 
-type Entry = { question: string; reply: string; sourceLine?: string };
+type Entry = { question: string; reply: string; sourceLine?: string; next?: NextStep[] };
 type Problem = "unavailable" | "no_access";
 
 /** Line breaks are kept, and a very long word wraps instead of widening the page. */
@@ -63,11 +67,11 @@ export function AskPanel({ ask }: { ask: (question: string) => Promise<AskResult
 
     switch (result.status) {
       case "answer":
-        add({ reply: result.text, sourceLine: result.sourceLine });
+        add({ reply: result.text, sourceLine: result.sourceLine, next: result.next });
         startAgain();
         break;
       case "fixed":
-        add({ reply: result.text });
+        add({ reply: result.text, next: result.next });
         startAgain();
         break;
       case "limited":
@@ -124,6 +128,18 @@ export function AskPanel({ ask }: { ask: (question: string) => Promise<AskResult
                     <Text as="p" type="supporting">
                       {entry.sourceLine}
                     </Text>
+                  ) : null}
+                  {/* Links the server chose from the kind of reply, never part of its text. */}
+                  {entry.next && entry.next.length > 0 ? (
+                    <nav aria-label={NEXT_STEPS_LABEL}>
+                      <HStack gap={4} wrap="wrap">
+                        {entry.next.map((step) => (
+                          <Link key={step} href={NEXT_STEP_LINKS[step].href} isStandalone hasUnderline>
+                            {NEXT_STEP_LINKS[step].label}
+                          </Link>
+                        ))}
+                      </HStack>
+                    </nav>
                   ) : null}
                 </VStack>
               ))}

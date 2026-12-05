@@ -82,6 +82,8 @@ function aboutText(row: LogRow, names: LogNames): string {
       const fullName = task && find(names.employees, task.employeeId);
       return task && fullName ? ABOUT_TEXT.task(task.title, fullName) : ABOUT_TEXT.noTask;
     }
+    case "demo_data":
+      return ABOUT_TEXT.sampleData;
     default:
       return ABOUT_TEXT.other;
   }

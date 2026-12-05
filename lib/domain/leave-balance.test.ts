@@ -3,6 +3,9 @@ import {
   allocatedDays,
   balance,
   buildCards,
+  daysGiven,
+  lateJoinerDays,
+  monthsLeftInJoinYear,
   type Allocation,
   type BalanceRequest,
   type LeaveType,
@@ -191,6 +194,8 @@ describe("buildCards", () => {
       used: 0,
       pending: 0,
       available: 18,
+      given: { days: 18, why: "company_default", yearlyDays: 18, monthsLeft: null },
+      requests: [],
     });
     expect(cards[3]).toEqual({
       leaveTypeId: "unpaid",
@@ -199,6 +204,8 @@ describe("buildCards", () => {
       used: 0,
       pending: 0,
       available: null,
+      given: { days: null, why: "company_default", yearlyDays: null, monthsLeft: null },
+      requests: [],
     });
   });
 
@@ -213,6 +220,8 @@ describe("buildCards", () => {
       used: 3,
       pending: 0,
       available: 17,
+      given: { days: 20, why: "company_default", yearlyDays: 20, monthsLeft: null },
+      requests: [{ startDate: "2026-03-02", endDate: "2026-03-04", halfDay: false, status: "approved", days: 3 }],
     });
     expect(cards.find((card) => card.leaveTypeId === "sick")?.allocated).toBe(10);
   });
@@ -245,7 +254,7 @@ describe("buildCards", () => {
       "unpaid",
       "study",
     ]);
-    expect(cards[4]).toEqual({
+    expect(cards[4]).toMatchObject({
       leaveTypeId: "study",
       name: "Study",
       allocated: 5,
@@ -272,5 +281,166 @@ describe("buildCards", () => {
     ];
     const cards = buildCards(fourTypes, allocations, [], 2026, NONE);
     expect(cards.find((card) => card.leaveTypeId === "annual")?.allocated).toBe(18);
+  });
+});
+
+// Late joiners, days set by HR and the breakdown (006 Story 9 checks 4 and 6; PRD LV-1 and LV-7,
+// red lines of 5 Dec 2026; specs/006-ui-polish/contracts/balances.md; task T056).
+// Yearly days: Annual 18, Sick 10, Casual 6, Unpaid no limit.
+
+describe("monthsLeftInJoinYear", () => {
+  it("joined 15 July 2026, year 2026 → 6 (July counts)", () => {
+    expect(monthsLeftInJoinYear("2026-07-15", 2026)).toBe(6);
+  });
+
+  it("joined 1 January 2026 → 12; joined 5 December 2026 → 1", () => {
+    expect(monthsLeftInJoinYear("2026-01-01", 2026)).toBe(12);
+    expect(monthsLeftInJoinYear("2026-12-05", 2026)).toBe(1);
+  });
+
+  it("is null in any other year, before or after the join year", () => {
+    expect(monthsLeftInJoinYear("2026-07-15", 2027)).toBeNull();
+    expect(monthsLeftInJoinYear("2026-07-15", 2025)).toBeNull();
+  });
+
+  it("is null with no join date or one that is not YYYY-MM-DD", () => {
+    expect(monthsLeftInJoinYear(null, 2026)).toBeNull();
+    expect(monthsLeftInJoinYear("2026-13-01", 2026)).toBeNull();
+    expect(monthsLeftInJoinYear("July 2026", 2026)).toBeNull();
+  });
+});
+
+describe("lateJoinerDays: yearly days × months left ÷ 12, rounded down to 0.5", () => {
+  it.each([
+    [18, 6, 9],
+    [10, 5, 4], // 4.17
+    [6, 7, 3.5],
+    [18, 1, 1.5],
+    [10, 1, 0.5], // 0.83
+    [6, 1, 0.5],
+    [18, 12, 18],
+    [20, 6, 10],
+    [18.5, 7, 10.5], // 10.79
+    [7.5, 4, 2.5],
+    [0, 6, 0],
+  ])("%s days, %s months left → %s", (yearly, months, expected) => {
+    expect(lateJoinerDays(yearly, months)).toBe(expected);
+  });
+
+  it("never loses a half day to rounding: 9 days × 8 months ÷ 12 = 6 exactly", () => {
+    expect(lateJoinerDays(9, 8)).toBe(6);
+    expect(lateJoinerDays(1.5, 4)).toBe(0.5);
+  });
+});
+
+describe("daysGiven", () => {
+  it("joined 15 July 2026, no row, Annual 18, year 2026 → 9, joined this year", () => {
+    expect(daysGiven(undefined, 18, "2026-07-15", 2026)).toEqual({
+      days: 9,
+      why: "joined_this_year",
+      yearlyDays: 18,
+      monthsLeft: 6,
+    });
+  });
+
+  it("joined 3 August 2026, Sick 10 → 4", () => {
+    expect(daysGiven(undefined, 10, "2026-08-03", 2026).days).toBe(4);
+  });
+
+  it("joined 1 June 2026, Casual 6 → 3.5", () => {
+    expect(daysGiven(undefined, 6, "2026-06-01", 2026).days).toBe(3.5);
+  });
+
+  it("a row (set for everyone) is the yearly number and is cut too: 20 → 10", () => {
+    const row: Allocation = { leaveTypeId: "annual", year: 2026, days: 20 };
+    expect(daysGiven(row, 18, "2026-07-15", 2026)).toEqual({
+      days: 10,
+      why: "joined_this_year",
+      yearlyDays: 20,
+      monthsLeft: 6,
+    });
+  });
+
+  it("only in the join year: joined July 2026, year 2027 → the full 18", () => {
+    expect(daysGiven(undefined, 18, "2026-07-15", 2027)).toEqual({
+      days: 18,
+      why: "company_default",
+      yearlyDays: 18,
+      monthsLeft: null,
+    });
+  });
+
+  it("a January joiner keeps the full year, as the company default", () => {
+    expect(daysGiven(undefined, 18, "2026-01-10", 2026)).toMatchObject({ days: 18, why: "company_default" });
+  });
+
+  it("only for limited types: Unpaid (no limit) stays no limit for a July joiner", () => {
+    expect(daysGiven(undefined, null, "2026-07-15", 2026)).toEqual({
+      days: null,
+      why: "company_default",
+      yearlyDays: null,
+      monthsLeft: null,
+    });
+  });
+
+  it("someone who joined in an earlier year gets the row's days", () => {
+    const row: Allocation = { leaveTypeId: "annual", year: 2026, days: 18 };
+    expect(daysGiven(row, 18, "2025-03-01", 2026)).toMatchObject({ days: 18, why: "company_default" });
+  });
+});
+
+describe("buildCards: late joiners and the breakdown", () => {
+  const types: LeaveType[] = [
+    { id: "annual", name: "Annual", daysPerYear: 18, isActive: true, sortOrder: 1 },
+    { id: "sick", name: "Sick", daysPerYear: 10, isActive: true, sortOrder: 2 },
+    { id: "unpaid", name: "Unpaid", daysPerYear: null, isActive: true, sortOrder: 3 },
+  ];
+
+  it("a July joiner's cards: Annual 9, Sick 5, Unpaid no limit; available follows", () => {
+    const requests = [request("approved", "2026-08-03", "2026-08-05")];
+    const cards = buildCards(types, [], requests, 2026, NONE, "2026-07-15");
+    expect(cards.map((card) => card.allocated)).toEqual([9, 5, null]);
+    expect(cards[0]).toMatchObject({ used: 3, pending: 0, available: 6 });
+    expect(cards[0]?.given).toEqual({
+      days: 9,
+      why: "joined_this_year",
+      yearlyDays: 18,
+      monthsLeft: 6,
+    });
+  });
+
+  it("with no join date given, nothing is cut (the old behaviour)", () => {
+    const cards = buildCards(types, [], [], 2026, NONE);
+    expect(cards.map((card) => card.allocated)).toEqual([18, 10, null]);
+  });
+
+  it("lists each approved and pending request of that type and year, oldest first, with its days", () => {
+    const requests: BalanceRequest[] = [
+      request("pending", "2026-03-09", "2026-03-10", { id: "r2" }),
+      request("approved", "2026-03-02", "2026-03-04", { id: "r1" }),
+      request("pending", "2026-06-08", "2026-06-08", { id: "r3", halfDay: true }),
+      request("rejected", "2026-04-06", "2026-04-07", { id: "r4" }),
+      request("cancelled", "2026-04-13", "2026-04-14", { id: "r5" }),
+      request("approved", "2027-01-04", "2027-01-05", { id: "r6" }),
+      request("approved", "2026-05-04", "2026-05-04", { id: "r7", leaveTypeId: "sick" }),
+    ];
+    const cards = buildCards(types, [], requests, 2026, NONE);
+    expect(cards[0]?.requests).toEqual([
+      { id: "r1", startDate: "2026-03-02", endDate: "2026-03-04", halfDay: false, status: "approved", days: 3 },
+      { id: "r2", startDate: "2026-03-09", endDate: "2026-03-10", halfDay: false, status: "pending", days: 2 },
+      { id: "r3", startDate: "2026-06-08", endDate: "2026-06-08", halfDay: true, status: "pending", days: 0.5 },
+    ]);
+    expect(cards[1]?.requests.map((r) => r.id)).toEqual(["r7"]);
+    expect(cards[0]).toMatchObject({ used: 3, pending: 2.5 });
+  });
+
+  it("the breakdown adds up: given days − each request's days = available", () => {
+    const requests = [
+      request("approved", "2026-08-03", "2026-08-05"),
+      request("pending", "2026-09-07", "2026-09-07"),
+    ];
+    const [annual] = buildCards(types, [], requests, 2026, NONE, "2026-07-15");
+    const taken = annual!.requests.reduce((sum, r) => sum + r.days, 0);
+    expect((annual!.given.days ?? 0) - taken).toBe(annual!.available);
   });
 });

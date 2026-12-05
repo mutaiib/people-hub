@@ -6,7 +6,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { cancelLeaveAction } from "@/app/(app)/my-leave/actions";
 import { ConfirmForm } from "@/components/leave/confirm-form";
-import { CANCEL_TEXT, TAB_TITLES, messageText } from "@/components/leave/text";
+import { CANCEL_TEXT, TAB_TITLES, firstName, messageText } from "@/components/leave/text";
 import { formatRequestDates } from "@/components/ui/format";
 import { NoAccess } from "@/components/no-access";
 import { COMMON_TEXT } from "@/components/people/text";
@@ -43,12 +43,17 @@ export default async function CancelRequestPage({ params }: { params: Params }) 
   // What the page offers. The rule decides again when the action runs.
   const approved = request.status === "approved";
   const canCancel = request.status === "pending" || (approved && request.startDate > today);
+  // HR cancelling someone else's leave (006 Story 10 check 6): the way back and the words are about
+  // that person. The guard already said HR may.
+  const forSomeone = request.employeeId !== gate.user.id;
+  const first = firstName(request.fullName);
+  const backHref = forSomeone ? `/people/${request.employeeId}/leave` : "/my-leave";
 
   return (
     <VStack gap={4} padding={6}>
       <VStack gap={3}>
-        <Link href="/my-leave" isStandalone hasUnderline>
-          {CANCEL_TEXT.back}
+        <Link href={backHref} isStandalone hasUnderline>
+          {forSomeone ? CANCEL_TEXT.backToPerson(first) : CANCEL_TEXT.back}
         </Link>
         <Heading level={1}>{CANCEL_TEXT.title}</Heading>
       </VStack>
@@ -64,9 +69,9 @@ export default async function CancelRequestPage({ params }: { params: Params }) 
           action={cancelLeaveAction.bind(null, target.requestId)}
           submitLabel={CANCEL_TEXT.submit}
           cancelLabel={CANCEL_TEXT.keep}
-          cancelHref="/my-leave"
+          cancelHref={backHref}
         >
-          <Text as="p">{CANCEL_TEXT.text}</Text>
+          <Text as="p">{forSomeone ? CANCEL_TEXT.textFor(first) : CANCEL_TEXT.text}</Text>
         </ConfirmForm>
       ) : (
         <Text as="p">{messageText(approved ? "leave_started" : "not_cancellable")}</Text>

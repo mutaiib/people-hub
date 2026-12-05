@@ -1,4 +1,5 @@
 // checkSignIn: who may sign in on the demo page (research.md section 1, contracts/routes.md "Actions").
+// arrangeSignInList: who is on that list, and in what order (006 Story 8 check 7).
 // Pure: the caller passes the sign-in list; nothing is read here.
 
 import type { EmployeeStatus } from "@/lib/types";
@@ -30,4 +31,43 @@ export function checkSignIn(
   }
 
   return { ok: true };
+}
+
+/**
+ * A person the sign-in query found: on the seeded list (`demoLoginOrder`), or added in the app
+ * (`addedAt`: when their `employee.create` activity-log row was written, as UTC ISO text).
+ */
+export type SignInCandidate = {
+  id: string;
+  fullName: string;
+  status: EmployeeStatus;
+  demoLoginOrder: number | null;
+  addedAt: string | null;
+};
+
+/**
+ * The sign-in list (006 Story 8 check 7; PRD §5 sign-in, line added 5 Dec 2026): the seeded people
+ * in their set order, then the people added in the app, newest first (same moment: by name).
+ * Exited people never appear; a person with neither an order nor an add row stays off the list.
+ * A seeded person appears once, in the seeded part. Each row says whether it was added in the app.
+ */
+export function arrangeSignInList<T extends SignInCandidate>(
+  rows: readonly T[],
+): (T & { addedInApp: boolean })[] {
+  const present = rows.filter((row) => row.status !== "exited");
+  const seeded = present
+    .filter((row) => row.demoLoginOrder !== null)
+    .sort((a, b) => (a.demoLoginOrder ?? 0) - (b.demoLoginOrder ?? 0));
+  const added = present
+    .filter((row) => row.demoLoginOrder === null && row.addedAt !== null)
+    .sort((a, b) => {
+      // Same-format UTC ISO text sorts the same as the moments it names.
+      const [timeA, timeB] = [a.addedAt ?? "", b.addedAt ?? ""];
+      if (timeA !== timeB) return timeA < timeB ? 1 : -1;
+      return a.fullName.localeCompare(b.fullName);
+    });
+  return [
+    ...seeded.map((row) => ({ ...row, addedInApp: false })),
+    ...added.map((row) => ({ ...row, addedInApp: true })),
+  ];
 }

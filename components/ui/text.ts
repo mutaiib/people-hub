@@ -5,4 +5,6 @@ export const UI_TEXT = {
   tryAgain: "Try again",
   somethingWentWrong: "Something went wrong",
   back: "Back",
+  searchPerson: "Type a name",
+  noPersonFound: "No one with that name",
 } as const;

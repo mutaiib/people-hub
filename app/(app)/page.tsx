@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Heading } from "@astryxdesign/core/Heading";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
-import { VStack } from "@astryxdesign/core/VStack";
+import { Button } from "@astryxdesign/core/Button";
 import { ApprovalsPart } from "@/app/(app)/_home/approvals-part";
+import { approvalNotice } from "@/app/(app)/approvals/approval-notice";
+import { ChangesPart } from "@/app/(app)/_home/changes-part";
 import { BalancesPart } from "@/app/(app)/_home/balances-part";
 import { HeadcountPart } from "@/app/(app)/_home/headcount-part";
 import { MyTasksPart } from "@/app/(app)/_home/my-tasks-part";
@@ -11,10 +10,16 @@ import { OffWeekPart } from "@/app/(app)/_home/off-week-part";
 import { OnboardingPart } from "@/app/(app)/_home/onboarding-part";
 import { RequestsPart } from "@/app/(app)/_home/requests-part";
 import { Part } from "@/components/home/part";
-import { HOME_TEXT, OFF_WEEK_TEXT } from "@/components/home/text";
-import { APPROVALS_NOTICES } from "@/components/leave/text";
+import { HOME_TEXT, MY_TASKS_TEXT, OFF_WEEK_TEXT } from "@/components/home/text";
+import { DIRECTORY_TEXT } from "@/components/people/text";
+import { MY_LEAVE_TEXT } from "@/components/leave/text";
 import { NoAccess } from "@/components/no-access";
+import { Notice } from "@/components/ui/notice";
+import { Page } from "@/components/ui/page";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
+import { listMyTasks } from "@/lib/data/onboarding";
+import { getConfig } from "@/lib/config";
+import { todayInZone } from "@/lib/domain/dates";
 import { SECTIONS } from "@/lib/domain/sections";
 
 // Home: / (contracts/routes.md, "Home"). Each part has its own guard call and gets only that
@@ -41,28 +46,46 @@ export default async function HomePage({
   const offWeek = await authorize("leave.list_off_week", { kind: "none" });
   const company = await authorize("home.view_company", { kind: "none" });
   const onboarding = company.ok ? await authorize("onboarding.list", { kind: "none" }) : null;
+  const changes = await authorize("home.view_changes", { kind: "none" });
 
-  const notice = (await searchParams).notice === "approved" ? APPROVALS_NOTICES.approved : undefined;
+  const myTasks = tasks.ok
+    ? await listMyTasks(tasks.grant, todayInZone(getConfig().COMPANY_TIME_ZONE, new Date()))
+    : null;
+  const applyGate = target ? await authorize("leave.apply", target) : null;
+
+  // The one main action. HR adds an employee; an approver approves on each row; a new hire opens
+  // the first task; everyone else applies for leave. Each button only shows: its page asks the guard.
+  const addGate = await authorize("employee.create", { kind: "none" });
+  const firstTask = myTasks?.[0];
+  let action: React.ReactNode = null;
+  if (addGate.ok) {
+    action = <Button label={DIRECTORY_TEXT.addButton} href="/people/new" variant="primary" />;
+  } else if (!approvals.ok && firstTask) {
+    action = <Button label={MY_TASKS_TEXT.firstTask} href={`/onboarding/${firstTask.employeeId}`} variant="primary" />;
+  } else if (!approvals.ok && applyGate?.ok) {
+    action = <Button label={MY_LEAVE_TEXT.applyButton} href="/my-leave/apply" variant="primary" />;
+  }
+
+  // Approved (with its dates and Undo), or an undo's answer (006 Story 10 check 1).
+  const notice = (await approvalNotice(await searchParams, "home")) ?? <Notice tone="success" />;
   const { headings } = HOME_TEXT;
 
   return (
-    <VStack gap={6} padding={6}>
-      {/* Always on the page, so a screen reader hears a notice that arrives without a new page. */}
-      <VisuallyHidden as="div" role="status">
-        {notice}
-      </VisuallyHidden>
-      <VStack gap={3}>
-        {notice ? <Banner status="success" title={notice} /> : null}
-        <Heading level={1}>{section.label}</Heading>
-      </VStack>
+    <Page title={section.label} notice={notice} action={action}>
       {approvals.ok ? (
         <Part heading={headings.approvals}>
-          <ApprovalsPart grant={approvals.grant} />
+          <ApprovalsPart grant={approvals.grant} emphasis={action ? "secondary" : "primary"} />
+        </Part>
+      ) : null}
+      {/* Near the top, under the page's main action: the button above, or an approver's rows. */}
+      {changes.ok ? (
+        <Part heading={headings.changes}>
+          <ChangesPart grant={changes.grant} />
         </Part>
       ) : null}
       {tasks.ok ? (
         <Part heading={headings.myTasks}>
-          <MyTasksPart grant={tasks.grant} />
+          <MyTasksPart tasks={myTasks ?? []} />
         </Part>
       ) : null}
       {leave?.ok ? (
@@ -93,6 +116,6 @@ export default async function HomePage({
           <OnboardingPart grant={onboarding.grant} />
         </Part>
       ) : null}
-    </VStack>
+    </Page>
   );
 }

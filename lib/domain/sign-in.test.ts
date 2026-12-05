@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkSignIn } from "@/lib/domain/sign-in";
+import { arrangeSignInList, checkSignIn, type SignInCandidate } from "@/lib/domain/sign-in";
 import type { EmployeeStatus } from "@/lib/types";
 
 // checkSignIn(employeeId, demoUsers): research.md section 1, contracts/routes.md "Actions".
@@ -41,5 +41,94 @@ describe("checkSignIn", () => {
 
   it("refuses a listed person whose status is exited", () => {
     expect(checkSignIn(EXITED_ID, demoUsers)).toEqual({ ok: false });
+  });
+});
+
+// arrangeSignInList(rows): the sign-in list (006 Story 8 check 7; PRD §5 sign-in, line added
+// 5 Dec 2026; task T053). The seeded people in their set order, then the people added in the app
+// (they have an employee.create row in the activity log), newest first. Exited people never
+// appear, and a seeded person who was never on the list stays off it.
+describe("arrangeSignInList", () => {
+  type Row = SignInCandidate & { label: string };
+
+  function person(label: string, fields: Partial<SignInCandidate>): Row {
+    return {
+      id: `id-${label}`,
+      fullName: label,
+      status: "active",
+      demoLoginOrder: null,
+      addedAt: null,
+      label,
+      ...fields,
+    };
+  }
+
+  const priya = person("Priya", { demoLoginOrder: 1 });
+  const arjun = person("Arjun", { demoLoginOrder: 2 });
+  const sara = person("Sara", { demoLoginOrder: 3 });
+  const kabir = person("Kabir", { demoLoginOrder: 4, status: "onboarding" });
+  /** Seeded, never on the sign-in list. */
+  const seededOnly = person("Seeded only", {});
+  const firstHire = person("First hire", { status: "onboarding", addedAt: "2026-12-05T09:00:00.000000Z" });
+  const secondHire = person("Second hire", { status: "onboarding", addedAt: "2026-12-05T10:30:00.000000Z" });
+  const activeHire = person("Active hire", { status: "active", addedAt: "2026-12-01T08:00:00.000000Z" });
+  const exitedHire = person("Exited hire", { status: "exited", addedAt: "2026-12-04T08:00:00.000000Z" });
+
+  const labels = (rows: { label: string }[]) => rows.map((row) => row.label);
+
+  it("lists the seeded people in their set order, whatever order they come in", () => {
+    expect(labels(arrangeSignInList([sara, kabir, priya, arjun]))).toEqual(["Priya", "Arjun", "Sara", "Kabir"]);
+  });
+
+  it("puts the people added in the app after the seeded people, newest first", () => {
+    const rows = [firstHire, sara, activeHire, priya, secondHire, arjun];
+    expect(labels(arrangeSignInList(rows))).toEqual([
+      "Priya",
+      "Arjun",
+      "Sara",
+      "Second hire",
+      "First hire",
+      "Active hire",
+    ]);
+  });
+
+  it("marks who was added in the app", () => {
+    const rows = arrangeSignInList([firstHire, priya]);
+    expect(rows.map((row) => [row.label, row.addedInApp])).toEqual([
+      ["Priya", false],
+      ["First hire", true],
+    ]);
+  });
+
+  it("leaves out a seeded person who was never on the list", () => {
+    expect(labels(arrangeSignInList([priya, seededOnly, firstHire]))).toEqual(["Priya", "First hire"]);
+  });
+
+  it("leaves out Exited people, seeded or added", () => {
+    const exitedSeeded = person("Exited seeded", { demoLoginOrder: 9, status: "exited" });
+    expect(labels(arrangeSignInList([priya, exitedSeeded, exitedHire, firstHire]))).toEqual(["Priya", "First hire"]);
+  });
+
+  it("lists a seeded person once, in the seeded part, even with an add row", () => {
+    const both = person("Both", { demoLoginOrder: 5, addedAt: "2026-12-05T11:00:00.000000Z" });
+    const rows = arrangeSignInList([both, firstHire, priya]);
+    expect(rows.map((row) => [row.label, row.addedInApp])).toEqual([
+      ["Priya", false],
+      ["Both", false],
+      ["First hire", true],
+    ]);
+  });
+
+  it("orders two people added at the same moment by name", () => {
+    const same = "2026-12-05T12:00:00.000000Z";
+    const zoe = person("Zoe", { addedAt: same });
+    const ana = person("Ana", { addedAt: same });
+    expect(labels(arrangeSignInList([zoe, ana]))).toEqual(["Ana", "Zoe"]);
+  });
+
+  it("does not change the list it is given", () => {
+    const rows = [sara, priya];
+    arrangeSignInList(rows);
+    expect(labels(rows)).toEqual(["Sara", "Priya"]);
   });
 });

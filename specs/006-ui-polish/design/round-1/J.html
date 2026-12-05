@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>J</title>
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=bespoke-serif@400,401,500&f[]=synonym@400,600&display=swap">
+<style>
+*{box-sizing:border-box;margin:0}
+html{background:#e7e5df}
+body{font-family:"Bespoke Serif",Georgia,serif;color:#22201c;font-size:18px;line-height:1.45;padding:8vh 4vw 12vh}
+.n{font-family:Synonym,Arial,sans-serif;font-variant-numeric:tabular-nums}
+.sheet{max-width:1180px;margin:0 auto}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 7.5em minmax(0,1fr);column-gap:2.4em;align-items:baseline;padding:.55em 0}
+.row>:first-child{text-align:right}
+.row .n{font-size:30px;font-weight:600;color:#1d4a72;text-align:center;letter-spacing:-.01em}
+.sec{margin-top:7vh}
+.sec .l{color:#5b564c;font-style:italic}
+.dim{color:#5b564c}
+.top .n{font-size:clamp(64px,8vw,112px);line-height:.95}
+.top{margin-bottom:2vh}
+.act{color:#a1311e;font-weight:500}
+.act span{color:#22201c;font-weight:400;margin-left:1.4em}
+.apply{text-align:center;margin-top:9vh;font-size:24px;color:#a1311e;font-weight:500}
+@media(max-width:760px){
+ body{padding:28px 16px 64px;font-size:16px}
+ .row{grid-template-columns:minmax(0,1fr) 4.6em minmax(0,1fr);column-gap:.9em}
+ .row .n{font-size:22px}
+ .top .n{font-size:64px}
+}
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="row top"><p>Home</p><p class="n">2</p><p>requests are waiting for you</p></div>
+  <div class="row"><p class="dim">Waiting for your approval</p><p></p><p></p></div>
+
+  <div class="row sec"><p>Isha Pillai<br><span class="dim">Casual, 14 December 2026</span></p><p class="n">1 day</p><p><span class="dim">5 days available</span><br><span class="act">Approve<span>Reject</span></span></p></div>
+  <div class="row"><p>Sara Khan<br><span class="dim">Annual, 23 December 2026 to 24 December 2026</span></p><p class="n">2 days</p><p><span class="dim">16 days available</span><br><span class="act">Approve<span>Reject</span></span></p></div>
+
+  <div class="row sec"><p class="l">My leave balances</p><p></p><p></p></div>
+  <div class="row"><p>Annual</p><p class="n">12 days</p><p></p></div>
+  <div class="row"><p>Casual</p><p class="n">4 days</p><p></p></div>
+  <div class="row"><p>Sick</p><p class="n">6.5 days</p><p></p></div>
+
+  <div class="row sec"><p class="l">Off this week</p><p></p><p></p></div>
+  <div class="row"><p>Manish Sharma</p><p class="n">0.5 days</p><p class="dim">7 December 2026 (half day)</p></div>
+  <div class="row"><p>Deepa Kumar</p><p class="n">2 days</p><p class="dim">10 December 2026 to 11 December 2026</p></div>
+
+  <p class="apply">Apply for leave</p>
+</div>
+</body>
+</html>

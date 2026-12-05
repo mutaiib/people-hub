@@ -12,7 +12,7 @@ import { makeToolRunner } from "@/lib/assistant/tools";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { listEmployeeNames } from "@/lib/data/assistant";
-import { checkQuestion, decideReply, type AskResult } from "@/lib/domain/assistant";
+import { checkQuestion, decideReply, nextSteps, type AskResult } from "@/lib/domain/assistant";
 import { todayInZone } from "@/lib/domain/dates";
 
 /** One question from the signed-in person, answered only from their own sources. */
@@ -80,10 +80,13 @@ export async function askAction(question: string): Promise<AskResult> {
     if (decided.heldBack !== null) console.error("assistant answer held back:", decided.heldBack);
 
     const reply = decided.reply;
+    // The links under the reply, from its kind only (006 Story 10 check 12): outside the text.
+    const next = nextSteps(reply, gate.user.role);
+    const links = next.length > 0 ? { next } : {};
     if (reply.kind === "answer") {
-      return { status: "answer", text: reply.text, sourceLine: sourceLine(reply.sources) };
+      return { status: "answer", text: reply.text, sourceLine: sourceLine(reply.sources), ...links };
     }
-    return { status: "fixed", text: fixedReplyText(reply.key, gate.user.role) };
+    return { status: "fixed", text: fixedReplyText(reply.key, gate.user.role), ...links };
   } catch {
     console.error("assistant unavailable:", "error");
     return { status: "unavailable" };

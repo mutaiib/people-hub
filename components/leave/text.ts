@@ -3,7 +3,7 @@
 // wrong" is written by app/(app)/error.tsx, which the leave form pages render.
 
 import { COMMON_TEXT, firstName } from "@/components/people/text";
-import { formatDateWithWeekday, formatDays, formatNumber, formatRequestDates } from "@/components/ui/format";
+import { formatDate, formatDateWithWeekday, formatDays, formatNumber, formatRequestDates } from "@/components/ui/format";
 import type { LeaveRefusal } from "@/lib/domain/leave-decisions";
 import type { LeaveMessageKey } from "@/lib/domain/leave-input";
 import type { LeaveRequestStatus } from "@/lib/types";
@@ -64,6 +64,13 @@ export const BALANCE_TEXT = {
   pending: "Pending",
   available: "Available",
   noTypes: "There are no leave types yet.",
+  // How a card's number is worked out (006 Story 9 check 6, LV-1; contracts/balances.md §2).
+  givenDefault: "Company days for the year.",
+  givenNoLimit: "No yearly limit.",
+  givenJoined: (yearlyDays: string, monthsLeft: number, days: string) =>
+    `Joined this year: ${yearlyDays} × ${monthsLeft} of 12 months, rounded down to a half day = ${days}.`,
+  requestsUsing: (count: number) => (count === 1 ? "1 request uses days" : `${count} requests use days`),
+  noRequestsUsing: "No request uses days yet.",
 };
 
 export const REQUEST_TABLE_TEXT = {
@@ -76,6 +83,8 @@ export const REQUEST_TABLE_TEXT = {
     decision: "Decision",
   },
   approvedBy: (fullName: string) => `Approved by ${fullName}`,
+  /** A waiting request: who decides it (006 Story 10 check 2). No manager: HR decides. */
+  waitingFor: (approverName: string | null) => `Waiting for ${approverName ?? "HR"}`,
   rejectedBy: (fullName: string, comment: string) => `Rejected by ${fullName}: ${comment}`,
   cancelLink: "Cancel request",
 };
@@ -91,7 +100,8 @@ export const MY_LEAVE_TEXT = {
 };
 
 export const MY_LEAVE_NOTICES = {
-  applied: "Request sent.",
+  /** Says who will decide (006 Story 10 check 2). No manager: HR decides. */
+  applied: (approverName: string | null) => `Request sent to ${approverName ?? "HR"}.`,
   cancelled: "Request cancelled.",
 };
 
@@ -103,6 +113,7 @@ export const APPLY_TEXT = {
   chooseType: "Choose a leave type",
   typeOption: (name: string, available: number | null) =>
     available === null ? `${name} (no limit)` : `${name} (${formatDays(available)} available)`,
+  typeHelp: (year: number) => `Days available in ${year}, the year the dates start in.`,
   startDate: "Start date",
   endDate: "End date",
   endDateHelp: "For one day, use the same date as the start date.",
@@ -110,6 +121,20 @@ export const APPLY_TEXT = {
   halfDayHelp: "Tick this for half of one day. The start and end date must be the same.",
   reason: "Reason (optional)",
   countHelp: "Weekends and company holidays are not counted.",
+  /** The holidays inside the dates that are not counted (006 Story 10 check 3). */
+  skippedHolidays: (holidays: { date: string; name: string }[]) =>
+    `Not counted: ${holidays.map(({ date, name }) => `${formatDate(date)} (${name})`).join(", ")}.`,
+  /**
+   * What is left in the year of the dates once this request is approved. `first` is set when HR
+   * records leave for that person.
+   */
+  leftAfter: (typeName: string, left: number, year: number, first?: string) =>
+    `${first ? `${first} will` : "You'll"} have ${formatDays(left)} of ${typeName} left in ${year}.`,
+  /** Warnings before Send. The server still makes the final check. */
+  shortWarning: (typeName: string, available: number, year: number, needed: number, first?: string) =>
+    `Not enough days: ${first ? `${first} has` : "you have"} ${formatDays(available)} of ${typeName} left in ${year}, and this needs ${formatDays(needed)}.`,
+  overlapWarning: (start: string, end: string, first?: string) =>
+    `${first ? `${first} already has` : "You already have"} leave on ${formatRequestDates(start, end, false)}. Choose other dates.`,
   submit: "Send request",
   cancel: COMMON_TEXT.cancel,
   noTypes: "There are no leave types to choose from. Ask HR.",
@@ -117,6 +142,9 @@ export const APPLY_TEXT = {
 
 /** /my-leave/requests/[id]/cancel */
 export const CANCEL_TEXT = {
+  /** HR cancels someone's leave (006 Story 10 check 6). */
+  backToPerson: (first: string) => `Back to ${first}'s leave`,
+  textFor: (first: string) => `The days go back to ${first}'s balance. You can't undo this, but you can record leave again.`,
   back: "Back to My leave",
   title: "Cancel this request?",
   summary: (typeName: string, dates: string, days: number) => `${typeName}, ${dates}, ${formatDays(days)}`,
@@ -143,13 +171,48 @@ export const APPROVALS_TEXT = {
   rejectLabel: (fullName: string) => `Reject ${fullName}'s request`,
   caption: "Requests waiting for you",
   empty: "No requests are waiting for you.",
+  emptyWhy: "When someone asks for leave, the request shows here.",
   loadError: "We can't load the requests.",
 };
+
+/**
+ * HR's two approval lists (006 Story 8 check 6; LV-5, line added 5 Dec 2026). By default HR sees
+ * the requests that are hers to decide; "all" shows every waiting request, so she can step in.
+ */
+export const HR_APPROVALS_TEXT = {
+  mineHelp: "Requests from people with no manager, and from your own team. Managers decide the rest.",
+  mineEmptyWhy: "Requests from people with no manager show here. Managers decide their own team's requests.",
+  seeAll: "See all waiting requests",
+  allTitle: "All waiting requests",
+  allHelp: "Every request waiting for a decision. Each person's manager decides it, but you can step in.",
+  allCaption: "All waiting requests",
+  allEmpty: "No requests are waiting.",
+  allEmptyWhy: APPROVALS_TEXT.emptyWhy,
+  back: "Back to requests waiting for you",
+};
+
+/** The count over HR's "all" list. */
+export function allWaitingCount(n: number): string {
+  return n === 1 ? "1 request is waiting for a decision" : `${n} requests are waiting for a decision`;
+}
 
 export const APPROVALS_NOTICES = {
   approved: "Request approved.",
   rejected: "Request rejected.",
+  /** The approval notice names the person and the dates (006 Story 10 check 1). */
+  approvedFor: (fullName: string, dates: string) => `Approved. ${fullName} is off ${dates}.`,
+  undo: "Undo",
+  undoLabel: (fullName: string) => `Undo approving ${fullName}'s request`,
+  undone: "Approval undone. The request is waiting again.",
 };
+
+/** "Also off then" under an approval row (006 Story 10 check 4). */
+export function alsoOffText(people: { fullName: string; startDate: string; endDate: string; halfDay: boolean; status: "pending" | "approved" }[]): string {
+  const each = people.map(
+    (p) => `${p.fullName} (${formatRequestDates(p.startDate, p.endDate, p.halfDay)}${p.status === "pending" ? ", waiting" : ""})`,
+  );
+  return `Also off then: ${each.join("; ")}`;
+}
 
 /** /approvals/[id]/reject */
 export const REJECT_TEXT = {
@@ -171,6 +234,23 @@ export const PERSON_LEAVE_TEXT = {
   caption: "Requests",
   noRequests: (first: string) => `${first} has no leave requests yet.`,
   loadError: "We can't load this person's leave.",
+  // 006 Story 10 checks 5 and 6.
+  recordButton: (first: string) => `Record leave for ${first}`,
+  cancelLabel: (typeName: string, dates: string) => `Cancel ${typeName}, ${dates}`,
+  recorded: "Leave recorded and approved.",
+  cancelled: "Request cancelled.",
+};
+
+/** /people/[id]/leave/record: HR records leave for someone (006 Story 10 check 6, LV-6). */
+export const RECORD_TEXT = {
+  title: (first: string) => `Record leave for ${first}`,
+  tabTitle: (fullName: string) => `Record leave for ${fullName}`,
+  back: (first: string) => `Back to ${first}'s leave`,
+  help: (first: string) =>
+    `It is approved at once and uses ${first}'s days, with the same checks as applying. It shows in the Activity log.`,
+  reason: "Reason",
+  reasonHelp: (first: string) => `Required. ${first} will see it with the request.`,
+  submit: "Record leave",
 };
 
 /** The one addition to /people/[id]. */
@@ -189,7 +269,7 @@ export const SETTINGS_TEXT = {
   editLabel: (name: string) => `Edit ${name}`,
   typesCaption: "Leave types",
   noTypes: "There are no leave types yet.",
-  typesNote: "Days per year is what a person gets when they have no days set for that year, for example a new joiner.",
+  typesNote: "Days per year is what a person gets when they have no days set for that year. Someone who joins during the year gets it for the months left, rounded down to a half day.",
   holidaysHeading: (year: number) => `Holidays in ${year}`,
   addHolidayButton: "Add holiday",
   holidayColumns: { date: "Date", name: "Name" },
@@ -238,7 +318,7 @@ export const ALLOCATION_TEXT = {
   year: "Year",
   days: "Days",
   daysHelp: "Half days are allowed, like 7.5.",
-  note: "People added later get the leave type's days per year. Change that too if it should match.",
+  note: "Someone who joined this year gets these days for the months left. People added later get the leave type's days per year. Change that too if it should match.",
   submit: "Set days",
   cancel: COMMON_TEXT.cancel,
 };
@@ -288,12 +368,25 @@ const MESSAGES: Record<LeaveMessageKey, (d: MessageDetails) => string> = {
     `You have ${formatNumber(d.available ?? 0)} ${d.typeName} ${d.available === 1 ? "day" : "days"} available. This request needs ${formatNumber(d.needed ?? 0)}.`,
   comment_required: () => "Enter a comment to say why you are rejecting this request.",
   comment_too_long: () => "Comment must be 500 characters or fewer",
+  note_too_long: () => "Note must be 500 characters or fewer",
+  end_not_approved: () => "Only approved leave can be ended early.",
+  end_not_started: () => "This leave hasn't started. Cancel it instead.",
+  end_leave_over: () => "This leave has already ended, so it can't change.",
   not_pending: () => "This request is no longer pending.",
   requester_exited: (d) => `${d.firstName} has exited. This request can't be decided.`,
   approve_over_balance: (d) =>
     `${d.firstName} has ${formatDays(d.available ?? 0)} of ${d.typeName} left for ${d.year}. This request needs ${formatDays(d.needed ?? 0)}.`,
   leave_started: () => "You can't cancel leave that has already started.",
   not_cancellable: () => "This request can't be cancelled.",
+  not_approved: () => "This request is no longer approved.",
+  not_your_approval: () => "Only the person who approved this request can undo it.",
+  undo_leave_started: () => "This leave has started, so the approval can't be undone.",
+  record_reason_required: () => "Enter a reason",
+  record_overlap: (d) =>
+    `${d.firstName} already has leave on ${formatRequestDates(d.start ?? "", d.end ?? "", false)}. Choose other dates.`,
+  record_over_balance: (d) =>
+    `${d.firstName} has ${formatNumber(d.available ?? 0)} ${d.typeName} ${d.available === 1 ? "day" : "days"} available. This needs ${formatNumber(d.needed ?? 0)}.`,
+  record_person_exited: (d) => `${d.firstName} has exited. Leave can't be recorded.`,
   not_found: () => "We can't find this request.",
   no_access: () => "You don't have access to this",
   type_name_required: () => "Enter a name",

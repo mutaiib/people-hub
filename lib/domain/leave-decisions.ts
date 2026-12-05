@@ -8,7 +8,7 @@
 // snapshot under the leave lock, call these and write the answer.
 
 import type { LogEntry } from "@/lib/domain/change-log";
-import { allocatedDays, balance, type Allocation, type LeaveType } from "@/lib/domain/leave-balance";
+import { balance, daysGiven, type Allocation, type LeaveType } from "@/lib/domain/leave-balance";
 import { countWorkingDays, yearOf } from "@/lib/domain/leave-days";
 import {
   checkLeaveInput,
@@ -44,6 +44,8 @@ export type LeaveSnapshot = {
   requests: RequestRow[];
   /** Holiday dates of this year and next year. */
   holidays: ReadonlySet<string>;
+  /** The requester's join date (YYYY-MM-DD): a late joiner's days are cut in the join year (006 T057). */
+  joinDate?: string | null;
 };
 
 /** A refused change. `details` holds what the message needs (contracts/routes.md "Messages"). */
@@ -112,7 +114,7 @@ export function decideApply(
   // 5. Enough days left in the request's year, when the type has a limit.
   const year = yearOf(input.startDate);
   const own = snapshot.allocations.find((a) => a.leaveTypeId === type.id && a.year === year);
-  const allocated = allocatedDays(own ? own.days : null, type.daysPerYear);
+  const allocated = daysGiven(own, type.daysPerYear, snapshot.joinDate ?? null, year).days;
   if (allocated !== null) {
     const { available } = balance(allocated, snapshot.requests, type.id, year, snapshot.holidays);
     if (available !== null && needed > available) {
@@ -213,18 +215,22 @@ export function decideApprove(
   request: RequestRow | null,
   requester: Requester | null,
   snapshot: LeaveSnapshot,
-  ctx: { deciderId: string; now: string },
+  ctx: { deciderId: string; now: string; note?: string },
 ): Decision {
   // 1 to 4.
   const decidable = checkDecidable(request, requester, ctx.deciderId);
   if (!decidable.ok) return decidable;
   const { request: req, requester: person } = decidable;
 
+  // 4b. The optional note (006 Story 10 check 14, LV-5): trimmed; blank is no note; at most 500.
+  const note = (ctx.note ?? "").trim();
+  if ([...note].length > NOTE_MAX) return { ok: false, fieldErrors: { comment: "note_too_long" } };
+
   // 5. Used + this request within the allocation, when the type has a limit.
   const year = yearOf(req.startDate);
   const type = snapshot.leaveTypes.find((t) => t.id === req.leaveTypeId);
   const own = snapshot.allocations.find((a) => a.leaveTypeId === req.leaveTypeId && a.year === year);
-  const allocated = allocatedDays(own ? own.days : null, type ? type.daysPerYear : null);
+  const allocated = daysGiven(own, type ? type.daysPerYear : null, snapshot.joinDate ?? null, year).days;
   if (allocated !== null) {
     const { used } = balance(allocated, snapshot.requests, req.leaveTypeId, year, snapshot.holidays);
     const needed = countWorkingDays(req.startDate, req.endDate, req.halfDay, snapshot.holidays);
@@ -244,19 +250,40 @@ export function decideApprove(
     }
   }
 
-  // 6. Ok: approved, by the decider, now.
+  // 6. Ok: approved, by the decider, now. A note is kept in decision_comment and logged with it.
+  if (note === "") {
+    return {
+      ok: true,
+      set: { status: "approved", decidedBy: ctx.deciderId, decidedAt: ctx.now },
+      log: {
+        action: "leave.approve",
+        entityType: "leave_request",
+        entityId: req.id,
+        before: { status: req.status, decided_by: req.decidedBy, decided_at: req.decidedAt },
+        after: { status: "approved", decided_by: ctx.deciderId, decided_at: ctx.now },
+      },
+    };
+  }
   return {
     ok: true,
-    set: { status: "approved", decidedBy: ctx.deciderId, decidedAt: ctx.now },
+    set: { status: "approved", decidedBy: ctx.deciderId, decidedAt: ctx.now, decisionComment: note },
     log: {
       action: "leave.approve",
       entityType: "leave_request",
       entityId: req.id,
-      before: { status: req.status, decided_by: req.decidedBy, decided_at: req.decidedAt },
-      after: { status: "approved", decided_by: ctx.deciderId, decided_at: ctx.now },
+      before: {
+        status: req.status,
+        decided_by: req.decidedBy,
+        decided_at: req.decidedAt,
+        decision_comment: req.decisionComment,
+      },
+      after: { status: "approved", decided_by: ctx.deciderId, decided_at: ctx.now, decision_comment: note },
     },
   };
 }
+
+/** The longest approval note, as for a rejection comment. */
+const NOTE_MAX = 500;
 
 /**
  * Reject a request (contracts/changes.md §1 "decideReject"): steps 1 to 4 as for approve, then the

@@ -14,6 +14,9 @@ const KIND_LABELS: Record<string, string> = {
   "leave.approve": "Approved leave",
   "leave.reject": "Rejected leave",
   "leave.cancel": "Cancelled leave",
+  "leave.undo_approve": "Undid an approval",
+  "leave.end_early": "Ended leave early",
+  "leave.record": "Recorded leave for someone",
   "leave_type.create": "Added a leave type",
   "leave_type.edit": "Edited a leave type",
   "leave_allocation.set": "Set days for everyone",
@@ -21,6 +24,7 @@ const KIND_LABELS: Record<string, string> = {
   "holiday.edit": "Changed a holiday",
   "holiday.delete": "Removed a holiday",
   "onboarding.complete_task": "Completed an onboarding task",
+  "demo.reset": "Reset the demo data (sign-in page)",
 };
 
 export function logKindLabel(action: string): string {
@@ -105,6 +109,7 @@ export const ABOUT_TEXT = {
   noHoliday: "A holiday",
   noTask: "An onboarding task",
   other: "Another record",
+  sampleData: "All sample data",
 };
 
 /** The old values of "Set days for everyone": how many people had each. `none` is no row. */
@@ -123,6 +128,9 @@ export const ACTIVITY_TEXT = {
   filterLegend: "Filter the log",
   actor: "Who did it",
   anyone: "Anyone",
+  // Who a change is about (006 Story 10 check 11; DA-2).
+  about: "About this person",
+  anybody: "Anybody",
   kind: "Kind of change",
   anyChange: "Any change",
   from: "From",

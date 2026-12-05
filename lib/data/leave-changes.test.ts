@@ -92,6 +92,7 @@ const sara: CurrentUser = {
   role: "employee",
   status: "active",
   managerId: ARJUN_ID,
+  directReportCount: 0,
 };
 
 // The rows the snapshot reads get back, as the driver gives them: numeric columns as text, and
@@ -298,9 +299,45 @@ describe("applyForLeave: one transaction, one query at a time", () => {
       begin.mockRestore();
     }
 
-    // The lock, four reads, the insert and the log row.
-    expect(fake.queries).toHaveLength(7);
+    // The lock, five reads (the join date added by 006 T057), the insert and the log row.
+    expect(fake.queries).toHaveLength(8);
     expect(mostWaiting).toBe(1);
+  });
+});
+
+describe("applyForLeave: a late joiner (006 Story 9 check 4, task T057)", () => {
+  it("reads the join date in the transaction; joined 1 December 2026 → 1.5 Annual days, so 3 days are refused and nothing is written", async () => {
+    const { grant } = await sarasGrant();
+    queueSnapshot();
+    fake.queueRows("join_date", [{ joinDate: "2026-12-01" }]);
+
+    const result = await applyForLeave(grant, goodInput, TODAY);
+
+    expect(result).toMatchObject({
+      ok: false,
+      fieldErrors: { leaveTypeId: "over_balance" },
+      details: { available: 1.5, needed: 3 },
+    });
+    const joinRead = fake.queriesWith("join_date");
+    expect(joinRead).toHaveLength(1);
+    expect(joinRead[0]?.values).toEqual([SARA_ID]);
+    expect(fake.queriesWith(REQUEST_INSERT)).toHaveLength(0);
+    expect(fake.queriesWith(LOG_INSERT)).toHaveLength(0);
+  });
+
+  it("a company row for Sara is cut too in her join year: 36 × 1 ÷ 12 = 3, so 3 days are accepted", async () => {
+    const { grant } = await sarasGrant();
+    queueSnapshot({ allocations: [{ leaveTypeId: ANNUAL_ID, year: 2026, days: "36.0" }] });
+    fake.queueRows("join_date", [{ joinDate: "2026-12-01" }]);
+
+    await expect(applyForLeave(grant, goodInput, TODAY)).resolves.toMatchObject({ ok: true });
+  });
+
+  it("the allocation read takes no reason: every row is the company's number", async () => {
+    const { grant } = await sarasGrant();
+    queueSnapshot();
+    await applyForLeave(grant, goodInput, TODAY);
+    expect(fake.queriesWith(ALLOCATIONS_READ)[0]?.text).not.toContain("reason");
   });
 });
 
@@ -482,6 +519,7 @@ const arjun: CurrentUser = {
   role: "manager",
   status: "active",
   managerId: PRIYA_ID,
+  directReportCount: 0,
 };
 
 const REQUEST_UPDATE = "update leave_requests";
@@ -1002,14 +1040,14 @@ describe("approveLeave: one transaction, one query at a time", () => {
     expect(fake.queries.every((q) => q.handle === handle)).toBe(true);
   });
 
-  it("after the lock it reads the request, the requester, the four parts of the snapshot, then updates, then logs", async () => {
+  it("after the lock it reads the request, the requester, the five parts of the snapshot, then updates, then logs", async () => {
     const { grant } = await requestGrant(arjun, "leave.approve");
     queueApproval();
 
     await approveLeave(grant, NOW);
 
     const order = fake.queries.map((q) => q.text);
-    expect(order).toHaveLength(9);
+    expect(order).toHaveLength(10);
     expect(order[0]).toContain(LOCK);
     expect(order[1]).toContain(REQUESTS_READ);
     expect(order[1]).toContain("where id = $1");
@@ -1019,16 +1057,19 @@ describe("approveLeave: one transaction, one query at a time", () => {
     expect(order[5]).toContain(REQUESTS_READ);
     expect(order[5]).toContain("where employee_id = $1");
     expect(order[6]).toContain(HOLIDAYS_READ);
-    expect(order[7]).toContain(REQUEST_UPDATE);
-    expect(order[8]).toContain(LOG_INSERT);
+    // The requester's join date, for a late joiner's days (006 T057).
+    expect(order[7]).toContain(EMPLOYEES_READ);
+    expect(order[7]).toContain("join_date");
+    expect(order[8]).toContain(REQUEST_UPDATE);
+    expect(order[9]).toContain(LOG_INSERT);
   });
 
   it.each([
-    ["a pending request that fits (saved)", () => queueApproval(), 9, { ok: true, requestId: SARAS_REQUEST_ID }],
+    ["a pending request that fits (saved)", () => queueApproval(), 10, { ok: true, requestId: SARAS_REQUEST_ID }],
     [
       "a request over the balance (refused)",
       () => queueApproval({ allocations: [{ leaveTypeId: ANNUAL_ID, year: 2026, days: "2.0" }] }),
-      7,
+      8,
       { ok: false, formError: "approve_over_balance" },
     ],
   ])(
@@ -1045,7 +1086,7 @@ describe("approveLeave: one transaction, one query at a time", () => {
         restore();
       }
 
-      // Saved: the lock, the request, the requester, four snapshot reads, the update and the log
+      // Saved: the lock, the request, the requester, five snapshot reads, the update and the log
       // row. Refused: the same reads, and no write.
       expect(fake.queries).toHaveLength(queryCount);
       expect(count.most).toBe(1);

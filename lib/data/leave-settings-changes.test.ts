@@ -85,6 +85,7 @@ const priya: CurrentUser = {
   role: "hr_admin",
   status: "active",
   managerId: null,
+  directReportCount: 0,
 };
 
 // The leave type rows as the driver gives them: numeric columns as text.

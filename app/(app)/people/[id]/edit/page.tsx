@@ -11,6 +11,7 @@ import { COMMON_TEXT, EDIT_TEXT, firstName, messageText } from "@/components/peo
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getEmployeeForEdit, getProfile, listDepartments, listManagerChoices } from "@/lib/data/people";
 import { NO_MANAGER } from "@/lib/domain/employee-input";
+import type { Role } from "@/lib/types";
 
 type Params = Promise<{ id: string }>;
 
@@ -65,7 +66,9 @@ export default async function EditEmployeePage({ params }: { params: Params }) {
 
   // Not the person themselves. Their current manager stays listed even if no longer a valid choice,
   // so opening and saving the form changes nothing.
-  const managers = choices.filter((choice) => choice.id !== target.employeeId);
+  const managers: { id: string; fullName: string; jobTitle: string; role?: Role }[] = choices.filter(
+    (choice) => choice.id !== target.employeeId,
+  );
   const { managerId, managerName, managerJobTitle } = person;
   if (managerId && managerName && managerJobTitle && !managers.some((choice) => choice.id === managerId)) {
     managers.push({ id: managerId, fullName: managerName, jobTitle: managerJobTitle });
@@ -79,7 +82,7 @@ export default async function EditEmployeePage({ params }: { params: Params }) {
         mode="edit"
         action={editEmployeeAction.bind(null, target.employeeId)}
         departments={departments.map(({ id, name }) => ({ id, name }))}
-        managers={managers.map(({ id, fullName, jobTitle }) => ({ id, fullName, jobTitle }))}
+        managers={managers.map(({ id, fullName, jobTitle, role }) => ({ id, fullName, jobTitle, role }))}
         initial={{
           fullName: person.fullName,
           workEmail: person.workEmail,

@@ -4,9 +4,9 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { rejectLeaveAction } from "@/app/(app)/approvals/actions";
+import { rejectFromPersonLeaveAction, rejectLeaveAction } from "@/app/(app)/approvals/actions";
 import { RejectForm } from "@/components/leave/reject-form";
-import { REJECT_TEXT, TAB_TITLES, firstName, messageText } from "@/components/leave/text";
+import { CANCEL_TEXT, REJECT_TEXT, TAB_TITLES, firstName, messageText } from "@/components/leave/text";
 import { formatRequestDates } from "@/components/ui/format";
 import { NoAccess } from "@/components/no-access";
 import { COMMON_TEXT } from "@/components/people/text";
@@ -30,8 +30,16 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return { title: TAB_TITLES.reject(firstName(request.fullName)) };
 }
 
-export default async function RejectPage({ params }: { params: Params }) {
+export default async function RejectPage({
+  params,
+  searchParams,
+}: {
+  params: Params;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { id } = await params;
+  // Opened from a person's leave page (006 Story 10 check 5): back there, and the action lands there.
+  const fromPerson = (await searchParams).from === "person";
   const target = await leaveRequestTarget(id);
   if (!target) notFound();
   const gate = await authorize("leave.reject", target);
@@ -40,12 +48,13 @@ export default async function RejectPage({ params }: { params: Params }) {
   if (!request) notFound();
 
   const first = firstName(request.fullName);
+  const backHref = fromPerson ? `/people/${request.employeeId}/leave` : "/approvals";
 
   return (
     <VStack gap={4} padding={6}>
       <VStack gap={3}>
-        <Link href="/approvals" isStandalone hasUnderline>
-          {REJECT_TEXT.back}
+        <Link href={backHref} isStandalone hasUnderline>
+          {fromPerson ? CANCEL_TEXT.backToPerson(first) : REJECT_TEXT.back}
         </Link>
         <Heading level={1}>{REJECT_TEXT.title(first)}</Heading>
       </VStack>
@@ -60,7 +69,11 @@ export default async function RejectPage({ params }: { params: Params }) {
         <Text as="p">{REJECT_TEXT.reason(request.reason)}</Text>
       </VStack>
       {request.status === "pending" ? (
-        <RejectForm action={rejectLeaveAction.bind(null, target.requestId)} first={first} cancelHref="/approvals" />
+        <RejectForm
+          action={(fromPerson ? rejectFromPersonLeaveAction : rejectLeaveAction).bind(null, target.requestId)}
+          first={first}
+          cancelHref={backHref}
+        />
       ) : (
         <Text as="p">{messageText("not_pending")}</Text>
       )}

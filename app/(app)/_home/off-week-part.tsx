@@ -1,10 +1,10 @@
 import { Link } from "@astryxdesign/core/Link";
-import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
 import { OFF_WEEK_TEXT, weekLine } from "@/components/home/text";
+import { DataList } from "@/components/ui/data-list";
 import { formatRequestDates } from "@/components/ui/format";
+import { EmptyList } from "@/components/ui/states";
 import type { Grant } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { listOffThisWeek } from "@/lib/data/home";
@@ -19,30 +19,27 @@ export async function OffWeekPart({ grant, emptyText }: { grant: Grant; emptyTex
     <VStack gap={3}>
       <Text as="p">{weekLine(week.start, week.end)}</Text>
       {rows.length === 0 ? (
-        <Text as="p">{emptyText}</Text>
+        <EmptyList title={emptyText} why={OFF_WEEK_TEXT.emptyWhy} />
       ) : (
-        <Table hasHover>
-          <VisuallyHidden as="caption">{OFF_WEEK_TEXT.caption}</VisuallyHidden>
-          <TableHeader>
-            <TableRow>
-              <TableHeaderCell>{columns.employee}</TableHeaderCell>
-              <TableHeaderCell>{columns.dates}</TableHeaderCell>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              // One row per request, and a person has no two approved requests that start together.
-              <TableRow key={`${row.employeeId} ${row.startDate}`}>
-                <TableCell>
-                  <Link href={`/people/${row.employeeId}`} hasUnderline>
-                    {row.fullName}
-                  </Link>
-                </TableCell>
-                <TableCell>{formatRequestDates(row.startDate, row.endDate, row.halfDay)}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <DataList
+          caption={OFF_WEEK_TEXT.caption}
+          columns={[
+            { key: "employee", label: columns.employee, isMain: true },
+            { key: "dates", label: columns.dates },
+          ]}
+          rows={rows}
+          // One row per request, and a person has no two approved requests that start together.
+          rowKey={(row) => `${row.employeeId} ${row.startDate}`}
+          renderCell={(row, key) =>
+            key === "employee" ? (
+              <Link href={`/people/${row.employeeId}`} hasUnderline>
+                {row.fullName}
+              </Link>
+            ) : (
+              formatRequestDates(row.startDate, row.endDate, row.halfDay)
+            )
+          }
+        />
       )}
     </VStack>
   );
