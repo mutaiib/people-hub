@@ -617,6 +617,10 @@ earlier the same day.
     - A quiet link, "Questions? Ask Orange" (the pet's name for the look, check 37), closes the
       dialog and opens the pet's chat. With the pet off, it opens the HR assistant page.
     - Anyone can read the same dialog from **My leave** ("Leave policy"), without the button.
+    - The new hire's contact task opens its contact dialog the same way, on the page it shows on;
+      saving does the task and lands on My profile with its notice, as before. Every other task
+      is ticked in place by whoever owns it (HR Admins tick the IT tasks: there is no IT sign-in),
+      with the same notice and Undo; a task the viewer can't tick shows no button.
     - Only a click opens the dialog: no address opens it or marks the task. The HR assistant page is
       the chat only; an old link to it with `?topic=leave_policy` opens the plain chat.
     - Opening and closing the dialog moves nothing behind it.
