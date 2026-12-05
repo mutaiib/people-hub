@@ -6,7 +6,7 @@ import { Checklist } from "@/components/onboarding/checklist";
 import { CompleteButton } from "@/components/onboarding/complete-button";
 import { NewHiresTable } from "@/components/onboarding/new-hires-table";
 import { CHECKLIST_TEXT, ONBOARDING_TEXT, TAB_TITLES } from "@/components/onboarding/text";
-import { HOME_TEXT } from "@/components/home/text";
+import { FIGURES_TEXT } from "@/components/home/text";
 import { Heading } from "@astryxdesign/core/Heading";
 import { VStack } from "@astryxdesign/core/VStack";
 import { InlineBanner } from "@/components/ui/banner";
@@ -71,7 +71,7 @@ export default async function OnboardingPage() {
       {overdueCount > 0 ? (
         <InlineBanner
           status="warning"
-          title={HOME_TEXT.overdueBanner(overdueCount)}
+          title={FIGURES_TEXT.overdueBanner(overdueCount)}
         />
       ) : null}
       {own ? (
