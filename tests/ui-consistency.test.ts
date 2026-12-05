@@ -15,7 +15,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
  * onto the shared parts, so only a file that draws no screen is left.
  */
 const NOT_YET: string[] = [
-  // Shows no screen: it only calls notFound() (MAP.md, "Native elements").
+  // Shows no screen: it only calls notFound().
   "app/(app)/[...rest]/page.tsx",
   // The sign-in page uses its own split layout (components/sign-in/sign-in-layout.tsx): a picture
   // panel (a short band on a phone) that the shared WelcomePage cannot give (006 Story 11 check 5, F14).
@@ -69,7 +69,7 @@ const checked = files.filter((file) => !NOT_YET.includes(file.name));
 /**
  * Native elements that Astryx has a component for: Button, Link, TextInput, Selector, TextArea,
  * Table and Field labels. `<form>` stays plain (Astryx says its FormLayout is only a layout), and a
- * hidden `<input>` carries a value the form posts; both are allowed (MAP.md, "Native elements").
+ * hidden `<input>` carries a value the form posts; both are allowed (components/ui/README.md, first paragraph).
  */
 const NATIVE = new Set(["button", "input", "select", "textarea", "table", "a", "label", "thead", "tbody", "tr", "td", "th"]);
 
