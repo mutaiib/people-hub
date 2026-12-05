@@ -1797,10 +1797,15 @@ form .astryx-field-status span:has(> .astryx-field-status-icon) { height: 1rem !
 }
 
 /* Room under every page for Biscuit, so the last row, a pager or a calendar corner can scroll out
-   from behind the pup (006 review, 5 Dec). Phones already end above the tab bar. */
+   from behind the pet (006 review, 5 Dec). It follows the look's height (--ph-pet-reach) and adds
+   room for the hover and the cheer's stars (Story 12 check 37). Phones already end above the tab bar. */
 @media (min-width: 768px) {
-  #astryx-app-shell-main { padding-bottom: 7rem; }
+  #astryx-app-shell-main { padding-bottom: max(7rem, calc(var(--ph-pet-reach) + 2rem)); }
+  /* A toast stops short of the pet's corner, so the pet never peeks out behind it. */
+  :root:has(.ph-pet-spot) [data-astryx-layer-root][role="region"] { right: calc(var(--ph-pet-wide) + 12px + env(safe-area-inset-right)); }
 }
+:root { --ph-pet-wide: var(--ph-pet-orb); }
+:root:has(.ph-pet-spot[data-variant="dog"]) { --ph-pet-wide: var(--ph-pet-dog); }
 
 /* "Play animations" off on this device (My profile, This device): every animation and transition
    stops, the same as reduced motion. The page then shows each thing in its finished state. */
