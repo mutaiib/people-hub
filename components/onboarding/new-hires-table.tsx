@@ -73,7 +73,7 @@ export function NewHiresTable({ rows, showManager, emptyText }: Props) {
               <Text type="supporting">{ONBOARDING_TEXT.noTasks}</Text>
             ) : (
               <HStack gap={2} vAlign="center">
-                <VStack aria-hidden="true" width={96}>
+                <VStack aria-hidden="true" width={96} className="ph-navy-bar">
                   <ProgressBar label={`${row.progress.percent}%`} isLabelHidden value={row.progress.percent} variant="accent" />
                 </VStack>
                 <Text type="supporting" hasTabularNumbers className="whitespace-nowrap">
@@ -83,7 +83,12 @@ export function NewHiresTable({ rows, showManager, emptyText }: Props) {
             );
           case "status":
             return row.progress.overdue === 0 ? (
-              <Text type="supporting">{ONBOARDING_TEXT.onTrack}</Text>
+              <HStack gap={2} vAlign="center">
+                <span className="ph-dot" aria-hidden="true" />
+                <Text type="supporting" className="whitespace-nowrap">
+                  {ONBOARDING_TEXT.onTrack}
+                </Text>
+              </HStack>
             ) : (
               <StatusBadge kind="task" status="overdue" />
             );
@@ -95,14 +100,14 @@ export function NewHiresTable({ rows, showManager, emptyText }: Props) {
   );
 }
 
-/** Who must act on which overdue task, on one line (006 Story 11; OB-2). Nothing when on track. */
+/** Who must act on which overdue task, on up to two lines (006 Story 11; OB-2; check 39). Nothing when on track. */
 function WaitingCell({ row }: { row: Row }) {
   if (row.progress.overdue === 0) return null;
   // The row already names the hire, so their own part reads "New hire" (each fact once, check 37).
   const line = waitingOnLine(row.waitingOn, row.progress.nextTask?.title ?? null, { hireName: ONBOARDING_TEXT.theHire, managerName: row.managerName });
   if (!line) return null;
   return (
-    <span className="block min-w-0 truncate" title={line}>
+    <span className="line-clamp-2 block min-w-0" title={line}>
       <Text type="supporting">{line}</Text>
     </span>
   );

@@ -3,6 +3,7 @@
 import { Icon } from "@astryxdesign/core/Icon";
 import {
   ArrowLeft,
+  Briefcase,
   CalendarCheck,
   CalendarDays,
   ChevronDown,
@@ -12,12 +13,14 @@ import {
   History,
   Inbox,
   Info,
+  Laptop,
   MessageCircle,
   SearchX,
   SlidersHorizontal,
   TriangleAlert,
   UserMinus,
   UserPlus,
+  UserRound,
   Users,
   UsersRound,
 } from "lucide-react";
@@ -28,6 +31,9 @@ import {
  */
 const ICONS = {
   arrowLeft: ArrowLeft,
+  briefcase: Briefcase,
+  laptop: Laptop,
+  user: UserRound,
   calendar: CalendarDays,
   calendarCheck: CalendarCheck,
   check: CircleCheck,
