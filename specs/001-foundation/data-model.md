@@ -149,6 +149,20 @@ One table holds both the template and each new hire's own checklist.
 
 **Status changes**: a checklist row is open until `done_by` and `done_at` are set (phase 4).
 
+**The 8 template tasks the seed loads**, in this order. A checklist task is due on the join date
+plus the offset, in calendar days (`lib/domain/onboarding-copy.ts`).
+
+| Order | Title | Owner | Due (days after join) |
+|---|---|---|---|
+| 1 | Collect signed offer letter and joining forms | HR | 0 |
+| 2 | Create work email and accounts | IT | 0 |
+| 3 | Hand over laptop and access card | IT | 1 |
+| 4 | Welcome meeting and team introductions | Manager | 1 |
+| 5 | Read the leave policy | New hire | 3 |
+| 6 | Add your phone number and emergency contact | New hire | 3 |
+| 7 | Agree goals for the first 90 days | Manager | 14 |
+| 8 | First month check-in with HR | HR | 30 |
+
 ## 8. `activity_log`
 
 | Column | Type | Rules |

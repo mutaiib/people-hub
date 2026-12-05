@@ -10,7 +10,7 @@ PRD §9 says the product is done when:
 
 Part D is the five-minute demo. Part E is the owner's sign-off.
 
-**Live URL**: https://peoplehub-w1m5.onrender.com **Version shown by `/api/status`**: dda7288
+**Live URL**: the live site (Render) **Version shown by `/api/status`**: dda7288
 **Checked on**: 2026-12-05 **By**: Claude (live checker) for the owner
 
 Fill in "Seen" (a few words on what showed) and "Result" (pass or fail). Change nothing else.
