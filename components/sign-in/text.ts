@@ -1,30 +1,32 @@
 // The words on the sign-in page (006 Story 8 check 7, Story 9 checks 1 and 2).
 
 export const SIGN_IN_TEXT = {
-  title: "Sign in to PeopleHub",
+  title: "Who are you today?",
   tagline: "Leave, people and onboarding in one calm place.",
   demo: "A demo with made-up people. Choose one to sign in as them.",
   signedOut: (name: string) => `Signed out of ${name}.`,
-  signInAs: (name: string) => `Sign in as ${name}`,
+  continueAs: (firstName: string) => `Continue as ${firstName} \u2192`,
+  signingIn: "Signing in\u2026",
+  chooser: "Choose who to sign in as",
   sampleHeading: "Sample people",
   cantSignIn: "That person can't sign in. Choose someone else.",
   empty: "No sample people yet.",
   addedHeading: "Added by HR",
 };
 
-/** What to try as each sample person, by name. Anyone else gets the line for their role. */
+/** One warm line about each sample person, by name: who they are and what to try. Anyone else gets the line for their role. */
 export const TRY_AS: Record<string, string> = {
-  "Priya Nair": "Add a new engineer, then see who has not started their checklist.",
-  "Arjun Mehta": "Approve Sara's request for 2 days.",
-  "Sara Khan": "Apply for 2 days of leave.",
-  "Vikram Rao": "Approve a request that has no manager above it.",
-  "Kabir Das": "Work through the onboarding checklist.",
-  "Meera Iyer": "See a larger team with 12 reports.",
+  "Priya Nair": "Runs the place. Approves leave and welcomes new hires.",
+  "Arjun Mehta": "Leads a team. Has Sara's leave request waiting.",
+  "Sara Khan": "Needs a break. Ask for 2 days off.",
+  "Vikram Rao": "Sits at the top. Approves requests nobody else can.",
+  "Kabir Das": "Just joined. Work through the first-week checklist.",
+  "Meera Iyer": "Looks after a big team of 12. See the full picture.",
 };
 export const TRY_AS_ROLE = {
-  hr_admin: "Manage people, leave rules and onboarding.",
-  manager: "Approve your team's leave.",
-  employee: "Apply for leave and see your balance.",
+  hr_admin: "Looks after people, leave rules and onboarding.",
+  manager: "Leads a team. Approve their leave.",
+  employee: "Apply for leave and check your balance.",
 } as const;
 
 /** What you can try: the five-minute demo of PRD §9, in its order. */

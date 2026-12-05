@@ -99,3 +99,12 @@ form .astryx-field [data-variant="detached"][data-type] {
 .ph-tap-24 { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5rem; min-height: 1.5rem; }
 .ph-tap-24 button { min-width: 1.5rem; min-height: 1.5rem; }
 .ph-tap-btn button { min-height: 1.5rem; min-width: 1.5rem; }
+
+/* Sign-in chooser: the ring glides, the persona line fades. Both stop for reduced motion. */
+.ph-ring { transition: transform 180ms ease-out; }
+.ph-fade-in { animation: ph-fade-in 150ms ease-out; }
+@keyframes ph-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .ph-ring { transition: none; }
+  .ph-fade-in { animation: none; }
+}
