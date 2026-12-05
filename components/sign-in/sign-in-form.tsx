@@ -84,7 +84,7 @@ export function SignInForm({ people }: { people: SignInPerson[] }) {
           ref={rowRef}
           role="radiogroup"
           aria-label={TEXT.chooser}
-          className="relative -ml-1 flex flex-wrap gap-x-2 gap-y-2"
+          className="relative -ml-1 flex flex-wrap gap-x-1 gap-y-2 sm:gap-x-2"
         >
           {ringAt ? (
             <span
@@ -121,12 +121,12 @@ export function SignInForm({ people }: { people: SignInPerson[] }) {
           ))}
         </div>
 
-        <div className="flex h-[96px] flex-col gap-1 overflow-hidden rounded-lg border border-solid px-4 py-3" style={{ borderColor: "var(--color-border)", background: "var(--color-background-card)" }}>
+        <div className="flex h-[96px] flex-col justify-center gap-1 overflow-hidden rounded-lg border border-solid px-4 py-3" style={{ borderColor: "var(--color-border)", background: "var(--color-background-card)" }}>
           <div key={chosen.id} className="ph-persona-in flex flex-col gap-1" aria-live="polite">
             <Text weight="semibold">
               {chosen.fullName} · {ROLE_LABELS[chosen.role]}
             </Text>
-            <Text type="supporting">{line}</Text>
+            <Text type="supporting" textWrap="pretty">{line}</Text>
           </div>
         </div>
 
@@ -154,6 +154,6 @@ function FragmentWithLabel({ label, children }: { label?: string; children: Reac
 function ContinueButton({ firstName }: { firstName: string }) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" variant="primary" width="100%" isDisabled={pending} label={pending ? TEXT.signingIn : TEXT.continueAs(firstName)} />
+    <Button type="submit" variant="primary" size="lg" width="100%" isDisabled={pending} label={pending ? TEXT.signingIn : TEXT.continueAs(firstName)} />
   );
 }
