@@ -182,3 +182,4 @@ One line per event, newest last. Format: `YYYY-MM-DD HH:MM | who | event | detai
 2026-12-04 04:48 | coordinator | correction | T055 evidence above was wrong: deploy finished 23:03:29 UTC (GitHub deployment record), so first reading was 71 s after, and 20-40 s polling cannot bound it. SC-007 'within a minute' NOT verified for 1cc73ad
 2026-12-04 04:48 | coordinator | release 0.1.0 | PRD §7 phase 1 exit 'Live URL shows each role's shell' PASS (t055-live-builder.md); tagged v0.1.0 on main 1cc73ad; release/0.1.0 merged into develop
 2026-12-04 04:48 | coordinator | decision | T055 stays unticked: SC-007 timing re-measured on the 0.2.0 deploy with 2 s polling from the GitHub deployment success time
+2026-12-05 02:4x IST | coordinator | docs | T008 and T054 ticked: the Supabase project (Singapore pooler) and the Render deploy have run since v0.1.0; the live site is up at v1.0.1. They were done but never ticked
