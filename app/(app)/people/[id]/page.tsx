@@ -2,24 +2,17 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
 import { Notice as NoticeToast } from "@/components/ui/notice";
-import { Divider } from "@astryxdesign/core/Divider";
-import { HStack } from "@astryxdesign/core/HStack";
-import { VStack } from "@astryxdesign/core/VStack";
 import { PROFILE_LINK_TEXT } from "@/components/leave/text";
 import { NoAccess } from "@/components/no-access";
 import { ONBOARDING_LINK_TEXT } from "@/components/onboarding/text";
+import { PersonPage } from "@/components/people/person-page";
+import { MoreMenu } from "@/components/ui/more-menu";
 import { Profile } from "@/components/people/profile";
-import { Page } from "@/components/ui/page";
-import { PEOPLE_CRUMB, readFrom, rootCrumb, trail, withFrom } from "@/components/ui/crumbs";
-import { PersonAvatar } from "@/components/ui/person";
-import { StatusBadge } from "@/components/ui/status-badge";
+import { readFrom, withFrom } from "@/components/ui/crumbs";
 import { COMMON_TEXT, NOTICES, PROFILE_TEXT, firstName, noticeText, type Notice } from "@/components/people/text";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { getContact, getProfile, listReportsOnLeave } from "@/lib/data/people";
-import { formatDate } from "@/components/ui/format";
-import { companyToday } from "@/components/ui/today";
-import { VOCAB } from "@/components/ui/text";
 import { todayInZone } from "@/lib/domain/dates";
 
 type Params = Promise<{ id: string }>;
@@ -100,52 +93,31 @@ export default async function ProfilePage({
       : null,
     historyGate.ok ? { label: PROFILE_TEXT.historyButton, href: `/activity-log?about=${target.employeeId}` } : null,
   ].filter((button) => button !== null);
-  const actions =
-    buttons.length > 0 ? (
-      <HStack gap={2} wrap="wrap" vAlign="center">
-        {buttons.map((button, i) => (
-          <Button key={button.href} label={button.label} href={button.href} variant={i === 0 ? "primary" : "secondary"} />
-        ))}
-      </HStack>
-    ) : undefined;
-
-  // Recording an exit sits apart from Edit: a plain button at the end of the page.
-  const exitButton =
-    exitGate.ok && !isExited ? (
-      <VStack gap={3}>
-        <Divider />
-        <HStack>
-          <Button label={PROFILE_TEXT.exitButton} href={withFrom(`${profileHref}/exit`, from)} variant="secondary" />
-        </HStack>
-      </VStack>
-    ) : null;
+  // Record exit sits in "More" beside Edit and History, only when the guard allows it (006 Story 11 check 37).
+  const moreItems = exitGate.ok && !isExited ? [{ label: PROFILE_TEXT.exitButton, href: withFrom(`${profileHref}/exit`, from) }] : [];
+  const actions = (
+    <>
+      {buttons.map((button, i) => (
+        <Button key={button.href} label={button.label} href={button.href} variant={i === 0 ? "primary" : "secondary"} />
+      ))}
+      {moreItems.length > 0 ? <MoreMenu items={moreItems} /> : null}
+    </>
+  );
 
   const ownProfile = leaveGate.user.id === target.employeeId;
-  const tabs =
-    leaveGate.ok && !ownProfile
-      ? {
-          label: "This person",
-          value: "profile",
-          items: [
-            { value: "profile", label: "Profile", href: withFrom(profileHref, from) },
-            { value: "leave", label: "Leave", href: withFrom(`${profileHref}/leave`, from) },
-          ],
-        }
-      : undefined;
+  const showTabs = leaveGate.ok && !ownProfile;
 
   return (
-    <Page
-      tabs={tabs}
-      title={person.fullName}
-      help={`${person.jobTitle} · ${person.departmentName} · ${VOCAB.joined(person.joinDate, companyToday())} ${formatDate(person.joinDate)}`}
-      breadcrumbs={trail(rootCrumb(from, PEOPLE_CRUMB), { label: person.fullName })}
+    <PersonPage
+      personId={target.employeeId}
+      person={person}
+      from={from}
+      active="profile"
+      showTabs={showTabs}
       notice={<NoticeToast tone="success" text={notice ? noticeText(notice, firstName(person.fullName)) : undefined} />}
-      media={<PersonAvatar name={person.fullName} size="lg" />}
-      titleAside={<StatusBadge kind="employee" status={person.status} />}
-      action={actions}
+      action={buttons.length > 0 || moreItems.length > 0 ? actions : undefined}
     >
       <Profile person={person} contact={contact} onLeaveIds={onLeaveIds} />
-      {exitButton}
-    </Page>
+    </PersonPage>
   );
 }

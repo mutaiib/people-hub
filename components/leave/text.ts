@@ -65,7 +65,7 @@ export const BALANCE_TEXT = {
   givenNoLimit: "There is no yearly limit, so no days are counted down.",
   givenJoined: (yearlyDays: string, monthsLeft: number, days: string) =>
     `Joined this year: ${yearlyDays} × ${monthsLeft} of 12 months, rounded down to a half day, gives ${days}. Days given, minus each booking, equals the days left.`,
-  bookedHeading: "Days booked from this balance",
+  bookedHeading: "Details",
   nothingBooked: "Nothing booked yet.",
   /** A booking's status, in the words used for a request everywhere (006 Story 11 check 25). */
   bookingStatus: (status: "pending" | "approved", endDate: string, today: string) =>
@@ -89,13 +89,11 @@ export const REQUEST_TABLE_TEXT = {
     days: "Days",
     reason: "Reason",
     status: "Status",
-    decision: "Decision",
   },
-  approvedBy: (fullName: string, note?: string | null) =>
-    note ? `Approved by ${fullName}: ${note}` : `Approved by ${fullName}`,
+  by: (fullName: string) => `by ${fullName}`,
+  approvedBy: (fullName: string) => `Approved by ${fullName}`,
   /** A waiting request: who decides it (006 Story 10 check 2). No manager: HR decides. */
-  waitingFor: (approverName: string | null) => `Waiting for ${approverName ?? "HR"}`,
-  rejectedBy: (fullName: string, comment: string) => `Rejected by ${fullName}: ${comment}`,
+  waitingFor: (approverName: string | null) => `for ${approverName ?? "HR"}`,
   cancelLink: "Cancel request",
 };
 
@@ -109,17 +107,24 @@ export const MY_LEAVE_TEXT = {
 
 /** My leave and a person's leave: the requests in three groups (006 Story 11 check 24). */
 export const REQUEST_GROUP_TEXT = {
-  coming: { heading: "Coming", empty: "No leave coming up." },
   waiting: { heading: "Waiting", empty: "Nothing waiting for a decision." },
-  past: { heading: "Past", empty: "No past leave this year." },
+  coming: { heading: "Coming", empty: "No leave coming up." },
+  past: { heading: "Past", empty: "No past leave." },
+  /** The Past group folds away when it has more rows than this. */
+  pastFoldsAbove: 3,
+  showPast: (n: number) => `Show past (${n})`,
+};
+
+/** The Requests part of My leave and a person's leave: a title, List | Calendar, and the groups. */
+export const REQUESTS_TEXT = {
+  heading: "Requests",
+  listView: "List",
+  none: "No requests yet.",
 };
 
 /** The year switch on My leave and a person's leave. */
 export const YEAR_TEXT = {
   switchLabel: "Year shown",
-  stripLabel: (year: number) => `Leave in ${year}`,
-  /** The default view's name beside Calendar (Story 11 check 33). */
-  yearView: "Year",
 };
 
 export const MY_LEAVE_NOTICES = {
@@ -312,12 +317,10 @@ export const REJECT_TEXT = {
 
 /** /people/[id]/leave */
 export const PERSON_LEAVE_TEXT = {
-  /** The default view's name beside Calendar (Story 11 check 33). */
-  listView: "Requests",
   back: COMMON_TEXT.backToProfile,
   title: (fullName: string) => `${fullName}'s leave`,
-  // 006 Story 10 checks 5 and 6.
-  recordButton: (first: string) => `Record leave for ${first}`,
+  // 006 Story 10 checks 5 and 6. Short, so the header is the same on both tabs (check 37).
+  recordButton: "Record leave",
   recorded: "Leave recorded and approved.",
   cancelled: "Request cancelled.",
   ended: "Leave ended early. The days from today on are back in the balance.",

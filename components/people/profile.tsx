@@ -5,9 +5,7 @@ import {
   MetadataListItem,
 } from "@astryxdesign/core/MetadataList";
 import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
-import { ListRows } from "@/components/ui/list-row";
-import { PersonAvatar } from "@/components/ui/person";
+import { Grid } from "@astryxdesign/core/Grid";
 import { SectionCard } from "@/components/ui/section-card";
 import {
   COMMON_TEXT,
@@ -39,76 +37,48 @@ type Props = {
   onLeaveIds?: string[];
 };
 
-/** One person's profile. It decides nothing about access: it shows what it is handed. */
+/**
+ * One person's profile (006 Story 11 check 37): one Details card, two columns from tablet width
+ * up and one on a phone. Direct reports is a row of names, not a second card. It decides nothing
+ * about access: it shows what it is handed.
+ */
 export function Profile({ person, contact, onLeaveIds }: Props) {
   return (
-    <>
-      <VStack gap={3}>
-        <SectionCard title={PROFILE_TEXT.jobDetails}>
-          <MetadataList>
-            <MetadataListItem label={PROFILE_TEXT.workEmail}>
-              {person.workEmail}
-            </MetadataListItem>
-            <MetadataListItem label={PROFILE_TEXT.role}>
-              {ROLE_LABELS[person.role]}
-            </MetadataListItem>
-            {person.status === "exited" && person.exitDate ? (
-              <MetadataListItem label={PROFILE_TEXT.exitDate}>
-                {formatDate(person.exitDate)}
-              </MetadataListItem>
-            ) : null}
-            <MetadataListItem label={PROFILE_TEXT.manager}>
-              {person.managerId ? (
-                <TextLink href={`/people/${person.managerId}`}>{person.managerName}</TextLink>
-              ) : (
-                COMMON_TEXT.noManager
-              )}
-            </MetadataListItem>
-            {contact ? (
-              <>
-                <MetadataListItem label={PROFILE_TEXT.phone}>
-                  {contact.phone ?? COMMON_TEXT.notAdded}
-                </MetadataListItem>
-                <MetadataListItem label={PROFILE_TEXT.emergencyContact}>
-                  {contact.emergencyContact ?? COMMON_TEXT.notAdded}
-                </MetadataListItem>
-              </>
-            ) : null}
-          </MetadataList>
-        </SectionCard>
-
-        {person.directReports.length === 0 ? (
-          <Text as="p" type="supporting">
-            {PROFILE_TEXT.noReports}
-          </Text>
-        ) : (
-          <SectionCard title={PROFILE_TEXT.directReports} count={person.directReports.length}>
-            <ListRows
-              rows={person.directReports.map((report) => ({
-                key: report.id,
-                middle: (
-                  <HStack gap={2} vAlign="center">
-                    <PersonAvatar name={report.fullName} />
-                    <HStack gap={2} vAlign="center" wrap="wrap">
-                      <TextLink href={`/people/${report.id}`}>{report.fullName}</TextLink>
-                      <Text type="supporting">{report.jobTitle}</Text>
-                    </HStack>
-                  </HStack>
-                ),
-                end: onLeaveIds ? <Today isOnLeave={onLeaveIds.includes(report.id)} /> : undefined,
-              }))}
-            />
-          </SectionCard>
-        )}
-      </VStack>
-    </>
-  );
-}
-
-function Today({ isOnLeave }: { isOnLeave: boolean }) {
-  return (
-    <Text type="supporting">
-      {isOnLeave ? COMMON_TEXT.onLeave : COMMON_TEXT.working}
-    </Text>
+    <SectionCard title={PROFILE_TEXT.jobDetails}>
+      <Grid columns={{ minWidth: 320 }} gap={6}>
+        <MetadataList>
+          <MetadataListItem label={PROFILE_TEXT.workEmail}>{person.workEmail}</MetadataListItem>
+          <MetadataListItem label={PROFILE_TEXT.role}>{ROLE_LABELS[person.role]}</MetadataListItem>
+          {person.status === "exited" && person.exitDate ? (
+            <MetadataListItem label={PROFILE_TEXT.exitDate}>{formatDate(person.exitDate)}</MetadataListItem>
+          ) : null}
+          <MetadataListItem label={PROFILE_TEXT.manager}>
+            {person.managerId ? <TextLink href={`/people/${person.managerId}`}>{person.managerName}</TextLink> : COMMON_TEXT.noManager}
+          </MetadataListItem>
+        </MetadataList>
+        <MetadataList>
+          {contact ? (
+            <>
+              <MetadataListItem label={PROFILE_TEXT.phone}>{contact.phone ?? COMMON_TEXT.notAdded}</MetadataListItem>
+              <MetadataListItem label={PROFILE_TEXT.emergencyContact}>{contact.emergencyContact ?? COMMON_TEXT.notAdded}</MetadataListItem>
+            </>
+          ) : null}
+          <MetadataListItem label={PROFILE_TEXT.directReports}>
+            {person.directReports.length === 0 ? (
+              PROFILE_TEXT.noReports
+            ) : (
+              <HStack gap={2} wrap="wrap" vAlign="center">
+                {person.directReports.map((report) => (
+                  <span key={report.id}>
+                    <TextLink href={`/people/${report.id}`}>{report.fullName}</TextLink>
+                    {onLeaveIds?.includes(report.id) ? <Text type="supporting"> · {COMMON_TEXT.onLeave}</Text> : null}
+                  </span>
+                ))}
+              </HStack>
+            )}
+          </MetadataListItem>
+        </MetadataList>
+      </Grid>
+    </SectionCard>
   );
 }

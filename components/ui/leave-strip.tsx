@@ -3,7 +3,7 @@ import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
 import { dayLines } from "@/components/ui/day-lines";
 import { DayTip } from "@/components/ui/day-tip";
-import { formatDayMonth, formatMonthShort, formatShortRange, formatWeekday } from "@/components/ui/format";
+import { formatDayMonth, formatShortRange, formatWeekday } from "@/components/ui/format";
 import { PersonAvatar } from "@/components/ui/person";
 import { CALENDAR_TEXT, STRIP_TEXT } from "@/components/ui/text";
 import { addDays } from "@/lib/domain/dates";
@@ -22,9 +22,9 @@ export type StripRow = {
 };
 
 type Props = {
-  /** `week`: Monday to Friday, who is off each day. `weeks`: the coming weeks, one cell a day. `year`: twelve small month calendars. */
-  mode: "week" | "weeks" | "year";
-  /** `week`: the Monday. `weeks`: the first day shown. `year`: any day of that year, such as 2026-01-01. */
+  /** `week`: Monday to Friday, who is off each day. `weeks`: the coming weeks, one cell a day. */
+  mode: "week" | "weeks";
+  /** `week`: the Monday. `weeks`: the first day shown. */
   from: string;
   /** How many weeks `weeks` shows. Four by default. */
   weeks?: number;
@@ -126,8 +126,8 @@ function Cell({ day, rows, today, showDate, className }: { day: string; rows: St
 }
 
 /**
- * One strip part for leave, three ways: a Monday-to-Friday week (who is off each day), the coming
- * weeks, and a whole year as twelve small month calendars. Approved days are filled and waiting days are outlined; today is
+ * One strip part for leave, two ways: a Monday-to-Friday week (who is off each day) and the coming
+ * weeks. Approved days are filled and waiting days are outlined; today is
  * marked; a key in words sits under it. The strip has a text alternative that says the same facts,
  * and fits 390 px with no sideways scroll.
  */
@@ -138,10 +138,8 @@ export function LeaveStrip({ mode, from, weeks = 4, today, rows, label, maxPerDa
         <VisuallyHidden as="p">{stripWords(rows, today)}</VisuallyHidden>
         {mode === "week" ? (
           <WeekDays from={from} today={today} rows={rows} maxPerDay={maxPerDay} />
-        ) : mode === "weeks" ? (
-          <ComingWeeks from={from} weeks={weeks} today={today} rows={rows} />
         ) : (
-          <YearMonths from={from} today={today} rows={rows} />
+          <ComingWeeks from={from} weeks={weeks} today={today} rows={rows} />
         )}
       </div>
       <StripKey />
@@ -200,36 +198,6 @@ function ComingWeeks({ from, weeks, today, rows }: { from: string; weeks: number
               {Array.from({ length: 7 }, (_, d) => {
                 const day = addDays(first, d);
                 return <Cell key={day} day={day} rows={rows} today={today} showDate className="flex h-5 min-w-0 flex-1 items-center justify-center" />;
-              })}
-            </span>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function YearMonths({ from, today, rows }: { from: string; today: string; rows: StripRow[] }) {
-  const year = from.slice(0, 4);
-  return (
-    <div className="grid grid-cols-3 gap-x-3 gap-y-3 sm:grid-cols-4 lg:grid-cols-6">
-      {Array.from({ length: 12 }, (_, m) => {
-        const mm = String(m + 1).padStart(2, "0");
-        const first = `${year}-${mm}-01`;
-        const length = new Date(Date.UTC(Number(year), m + 1, 0)).getUTCDate();
-        const lead = (weekday(first) + 6) % 7; // blank cells so Monday starts each row
-        return (
-          <div key={first} className="min-w-0">
-            <Text type="supporting" weight="semibold">
-              {formatMonthShort(first)}
-            </Text>
-            <span className="mt-1 grid gap-0.5" style={{ gridTemplateColumns: "repeat(7, minmax(0, 1fr))" }}>
-              {Array.from({ length: lead }, (_, i) => (
-                <span key={`b${i}`} />
-              ))}
-              {Array.from({ length }, (_, d) => {
-                const day = `${year}-${mm}-${String(d + 1).padStart(2, "0")}`;
-                return <Cell key={day} day={day} rows={rows} today={today} showDate={false} className="block aspect-square min-w-0" />;
               })}
             </span>
           </div>
