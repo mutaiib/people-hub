@@ -9,8 +9,8 @@
     "model": "gpt-4.1"
   },
   "gate": {
-    "fingerprint": "a32f2bd13805",
-    "when": "2026-12-05 23:00:28 (Asia/Kolkata)",
+    "fingerprint": "cd34cb52df6f",
+    "when": "2026-12-06 00:02:56 (Asia/Kolkata)",
     "cases": 38,
     "runs": 38,
     "passed": 38,
