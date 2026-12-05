@@ -48,8 +48,17 @@ export const CALENDAR_TEXT = {
   keyApproved: "Off",
   keyWaiting: "Waiting",
   keyHoliday: "Holiday",
-  /** "4 people off" on a calendar of people. */
-  peopleOff: (n: number) => `${n} ${n === 1 ? "person" : "people"} off`,
+  /**
+   * A calendar of people, counted as one person's month is (v1.2.1): "3 people off · 2 waiting",
+   * where only someone with approved leave that month is off; "2 people waiting" when nobody is.
+   */
+  peopleOffWaiting: (off: number, waiting: number) =>
+    off === 0
+      ? `${waiting} ${waiting === 1 ? "person" : "people"} waiting`
+      : `${off} ${off === 1 ? "person" : "people"} off${waiting > 0 ? ` · ${waiting} waiting` : ""}`,
+  /** The month's holidays under a phone's grid, where a holiday is a bar with no words (v1.2.1). */
+  holidaysLabel: "Holidays this month",
+  holidayLine: (date: string, name: string) => `${date} · ${name}`,
   /** "December 2026" for a month key written YYYY-MM. */
   title: (key: string) => `${MONTH_NAMES[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`,
   /** "Dec 2026": the title in a narrow calendar, so the count beside it fits on the one line. */

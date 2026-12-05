@@ -110,7 +110,7 @@ export function CalendarShell({ aside, nav, month, children }: { title?: string;
             onClick={() => goTo(shiftMonthKey(target, 1))}
           />
           {aside && target === month ? (
-            <span className="min-w-0 truncate">
+            <span className="hidden min-w-0 truncate @[30rem]:block">
               <Text type="supporting">{aside}</Text>
             </span>
           ) : null}
@@ -119,6 +119,11 @@ export function CalendarShell({ aside, nav, month, children }: { title?: string;
           <Button label={CALENDAR_TEXT.today} onClick={() => todayKey && goTo(todayKey)} isDisabled={!base || target === todayKey} variant="secondary" size="sm" />
         </div>
       </div>
+      {/* A narrow calendar (Home, a phone) puts the count on its own line, so it is never cut off;
+          the line keeps its room while a month loads (v1.2.1). */}
+      <p className="-mt-2 @[30rem]:hidden">
+        <Text type="supporting">{aside && target === month ? aside : "\u00a0"}</Text>
+      </p>
       <div aria-busy={isPending || undefined} className={`transition-opacity ${isPending ? "opacity-50" : ""}`}>
         <div key={month} className={animate ? (slide.dir === 1 ? "ph-month-in [--ph-dir:1]" : "ph-month-in [--ph-dir:-1]") : undefined}>
           {children}

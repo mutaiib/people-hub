@@ -78,7 +78,7 @@ export function stripWords(rows: StripRow[], today: string): string {
 }
 
 /** The key in words, under every strip. */
-export function StripKey({ showToday = true }: { showToday?: boolean }) {
+export function StripKey({ showToday = true, showHoliday = false }: { showToday?: boolean; showHoliday?: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span className="flex items-center gap-1">
@@ -93,6 +93,13 @@ export function StripKey({ showToday = true }: { showToday?: boolean }) {
         <span className="flex items-center gap-1">
           <span aria-hidden="true" className={`inline-block size-3 rounded-sm ${TODAY_RING}`} />
           <Text type="supporting">Today</Text>
+        </span>
+      ) : null}
+      {/* A month calendar of people with a company holiday in it (v1.2.1). */}
+      {showHoliday ? (
+        <span className="flex items-center gap-1">
+          <span aria-hidden="true" className="inline-block size-3 rounded-sm bg-[var(--color-border)]" />
+          <Text type="supporting">Holiday</Text>
         </span>
       ) : null}
     </div>
