@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Caveat } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
-import { MOTION_EARLY_SCRIPT } from "@/components/shell/device-settings";
+import { MOTION_EARLY_SCRIPT, PET_EARLY_SCRIPT } from "@/components/shell/device-settings";
 import { DateFavicon } from "@/components/shell/date-favicon";
 
 export const metadata: Metadata = {
@@ -17,6 +17,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={hand.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: MOTION_EARLY_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: PET_EARLY_SCRIPT }} />
       </head>
       <body>
         <DateFavicon />
