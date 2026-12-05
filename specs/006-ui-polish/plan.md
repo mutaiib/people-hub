@@ -569,3 +569,7 @@ vitest, lint and the production build pass; `npm run eval:smoke` passes if any p
 - [ ] T162 Every claim in the build email is true, with evidence: each write and its activity_log row in one transaction (with a test), prompts tested against the fixed eval set before each change (with a guard), each open PRD decision traced to a spec line. Eval part done: `evals/last-run.json` and its guard test (contracts/evals.md §10).
 - [x] T163 [US12] No link changes data or settings: drop `?pet=` and the reset deep link (`?step=reset`), add `app/robots.ts` disallowing all, keep the Biscuit lab dev-only (check 12).
 - [x] T164 [US12] Home's "Waiting for your approval" lists the soonest leave first; Approve and Reject name the person and dates (check 13). Approvals keeps 003 FR-016's order.
+- [x] T165 [Rule] [US12] Public actions through `can()`: `sign_in.view`, `session.start`, `session.end`, `demo.reset`, `status.read` allow a visitor (null) on no record; `authorizePublic()` and a public grant the reset, the sign-in list and the status check assert; Principle II amended (check 14).
+- [x] T166 [US12] "Added by HR" on the sign-in page counts only adds made in the app, not seed history (check 15).
+- [x] T167 [US12] The reset's log row names no person; the actor filter leaves it out (check 16).
+- [x] T168 [US12] Every date field reads typed dates day first: DateField gives DateInput the app's locale (check 17).
