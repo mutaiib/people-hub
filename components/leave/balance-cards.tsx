@@ -6,6 +6,7 @@ import { InfoTip } from "@astryxdesign/core/InfoTip";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { BALANCE_TEXT, LABELS } from "@/components/leave/text";
+import { companyToday } from "@/components/ui/today";
 import { LeaveMeter } from "@/components/ui/leave-meter";
 import {
   formatDays,
@@ -16,14 +17,15 @@ import type { Card as Balance, DaysGiven } from "@/lib/domain/leave-balance";
 
 /** One compact card per leave type: the days left, a meter of the days left, waiting and used, and one grey line. */
 export function BalanceCards({ cards }: { cards: Balance[] }) {
+  const today = companyToday();
   if (cards.length === 0) return <Text as="p">{BALANCE_TEXT.noTypes}</Text>;
 
   return (
-    <Grid columns={{ minWidth: 200 }} gap={3}>
+    <Grid columns={{ minWidth: 260 }} gap={4}>
       {cards.map((card) => {
         return (
-          <Card key={card.leaveTypeId} padding={3}>
-            <VStack gap={1}>
+          <Card key={card.leaveTypeId} padding={5}>
+            <VStack gap={2}>
               <HStack gap={1} vAlign="center">
                 <Text as="div" weight="semibold">
                   {card.name}
@@ -45,40 +47,25 @@ export function BalanceCards({ cards }: { cards: Balance[] }) {
               {card.allocated !== null && card.allocated > 0 ? (
                 <LeaveMeter name={card.name} allocated={card.allocated} used={card.used} pending={card.pending} />
               ) : null}
-              {card.requests.length > 0 ? (
-                <Collapsible
-                  defaultIsOpen={false}
-                  trigger={
-                    <Text type="supporting">
-                      {BALANCE_TEXT.requestsUsing(card.requests.length)}
-                    </Text>
-                  }
-                >
+              <Collapsible
+                defaultIsOpen={false}
+                trigger={<Text type="supporting">{BALANCE_TEXT.bookedHeading}</Text>}
+              >
+                {card.requests.length === 0 ? (
+                  <Text type="supporting">{BALANCE_TEXT.nothingBooked}</Text>
+                ) : (
                   <VStack as="ul" gap={1}>
                     {card.requests.map((request) => (
-                      <li
-                        key={`${request.startDate} ${request.endDate} ${request.status}`}
-                      >
-                        <HStack gap={2} hAlign="between">
-                          <Text type="supporting">
-                            {formatRequestDates(
-                              request.startDate,
-                              request.endDate,
-                              request.halfDay,
-                            )}
-                          </Text>
-                          <Text type="supporting" hasTabularNumbers>
-                            {formatDays(request.days)}
-                            {request.status === "pending"
-                              ? ` · ${BALANCE_TEXT.pending}`
-                              : ""}
-                          </Text>
-                        </HStack>
+                      <li key={`${request.startDate} ${request.endDate} ${request.status}`}>
+                        <Text type="supporting" hasTabularNumbers>
+                          {formatRequestDates(request.startDate, request.endDate, request.halfDay)} · {formatDays(request.days)} ·{" "}
+                          {BALANCE_TEXT.bookingStatus(request.status, request.endDate, today)}
+                        </Text>
                       </li>
                     ))}
                   </VStack>
-                </Collapsible>
-              ) : null}
+                )}
+              </Collapsible>
             </VStack>
           </Card>
         );

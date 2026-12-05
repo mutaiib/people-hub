@@ -32,6 +32,9 @@ The main design choices (details in [research.md](./research.md)):
 - The log screen reads 50 rows at a time, filters by address, and turns ids into names.
 - No table, column, index, migration, database function or new package.
 
+Module 006 later changed Home, marking a task done and the log. The spec's "Changed later, in
+006" lists what changed.
+
 ## Technical Context
 
 **Language/Version**: TypeScript 5 in strict mode, on Node.js 22 (unchanged)
@@ -51,10 +54,8 @@ database serves the laptop and the live site
 **Scale/Scope**: 1 new address and 4 changed, 2 server actions, 6 new permission actions (24 in
 all) and 1 changed rule, 3 new rule files, 1 change function, 0 schema changes, 0 new npm scripts
 
-**Depends on**: `specs/001-foundation`, `specs/002-people` and `specs/003-leave` being built in
-full. Phases 1 and 2 and the two 002 hotfixes (B11, B12) are on this branch (develop merged in,
-4fc4c3b). Phase 3 is built on `feature/003-leave` and is merged in before phase 4 builds. Phase 4
-uses:
+**Depends on**: `specs/001-foundation`, `specs/002-people` and `specs/003-leave`, built in full.
+Phase 4 uses:
 
 - from 001: `authorize`, `requireUser`, `assertGrant` and `getCurrentUser` in `lib/auth/guard.ts`;
   `can()` in `lib/domain/permissions.ts`; `ACTIONS` and `Target` in `lib/types.ts`; the shell;
@@ -68,7 +69,7 @@ uses:
   `ROLE_LABELS`, `COMMON_TEXT`, `peopleCount`, `firstName` and `formatDate` in
   `components/people/text.ts`; `tests/helpers/fake-tx.ts`; `tests/target-source.test.ts` and
   `tests/write-coverage.test.ts`.
-- from 003, as built (checked name by name in `delivery/sync-check-planner.md`):
+- from 003, as built:
   `leaveRequestTarget(requestId)` and `filterDecidable` in `lib/auth/guard.ts`;
   `approveLeave(grant, now)` in `lib/data/leave-changes.ts`; `getLeaveOverview(grant, year)` and
   `listPendingForApprover(grant)` in `lib/data/leave.ts`; `yearOf` in `lib/domain/leave-days.ts`;
@@ -78,11 +79,9 @@ uses:
   `formatDays`, `waitingCount`, `APPROVALS_TEXT`, `APPROVALS_NOTICES`, `LABELS`,
   `REQUEST_STATUS_LABELS`, `BALANCE_TEXT` and `MY_LEAVE_TEXT`.
 
-Phase 4 tasks start only after 003's tasks T001 to T062 are ticked (T001 checks).
-
 ### What phases 1 to 3 already do, and phase 4 must keep
 
-Found by the sync check against the code as built (`delivery/sync-check-planner.md`).
+Checked against the code of phases 1 to 3 as built.
 
 - **A grant is real only if `authorize()` made it.** `assertGrant` looks the grant up in a
   `WeakSet`, so a cast object or a copy is refused, in tests too. A grant, its user and its
@@ -117,8 +116,9 @@ Found by the sync check against the code as built (`delivery/sync-check-planner.
 - **Every page has a browser tab title** (001 `contracts/routes.md`; 002 FR-041; 003 FR-059):
   `contracts/routes.md`, "Browser tab titles"; spec FR-052.
 - **The directory is search-first** (002 amendment B12). `/people` with no search lists no
-  people: it shows "147 people work here" and each department with its number. The quickstart
-  finds a person by searching, and Home's headcount must match those numbers.
+  people: it shows how many people work here and each department with its number. The quickstart
+  finds a person by searching, and Home's headcount must match those numbers. (006 Story 11,
+  check 1, changes this: People lists everyone A to Z.)
 - **`tests/no-public-env.test.ts`**: no file under `components/`, server components included,
   and no `"use client"` file imports from `lib/data` or `lib/auth`, not even a type.
 - **`tests/guard-coverage.test.ts`**: every `page.tsx` and `actions.ts` calls `authorize(` or
@@ -154,7 +154,7 @@ questions.
 **Principle VI: a noted interpretation.** The principle says "HR MUST be able to change leave
 types, yearly allocations, holidays, the onboarding template and the leave policy as data. None
 of these changes may need new code." This plan reads it as follows, by the owner's decision
-(spec Clarifications, Q1, answer A; `delivery/log.md`, 2026-12-04):
+(spec Clarifications, Q1, answer A, 2026-12-04):
 
 - The onboarding template **is stored as data**: 8 rows in `onboarding_tasks` with no employee.
   No task title, owner or due-date offset is written in code. Changing the template needs **no
@@ -164,10 +164,12 @@ of these changes may need new code." This plan reads it as follows, by the owner
   II says `can()` must match PRD §5 exactly.
 - This is recorded as an interpretation, not a breach. If the owner later reads Principle VI as
   "HR needs a screen", that is a PRD change first (a new §5 row), then a spec.
+- Changed in 006 (Story 10, checks 10 and 15): the app knows two template tasks, the leave policy
+  task and the contact-details task, by their owner and place in the template
+  (`templateTaskKey` in `lib/domain/onboarding.ts`). Titles, owners and due dates stay data.
 
 **Technology constraints**: no new table, package or variable. Nine tables. Render deploys `main`.
-No schema change, so the code already live keeps working on the shared database (001 log, A5 and
-Y1; research 10).
+No schema change, so the code already live keeps working on the shared database (research 10).
 
 **Result**: all gates pass, before and after design, with the one interpretation above. Five
 points are recorded in Complexity Tracking.
@@ -254,7 +256,7 @@ specs/004-onboarding/
 │   ├── changes.md       # The pure rules, the change function, the reads, the log wording
 │   └── routes.md        # Addresses, guard calls, screen text
 ├── checklists/requirements.md
-├── delivery/            # Reports
+├── delivery/            # Local only, not in git
 └── tasks.md             # Made by /speckit-tasks
 ```
 
@@ -351,39 +353,14 @@ No constitution violation. Five points are recorded so nobody is surprised:
 | Six new actions for one phase | Each read needs a grant for its own action (002 research 1). Each is a row of spec FR-031 | Opening Home's data with the `home` section grant: a section grant would then open leave and onboarding data |
 | No real-database race test for the last two tasks | 003 proved the lock pattern on the shared database. A second race test would write to the live site's data again. Unit tests cover the rule and the lock order; quickstart 3 checks the data | A race test: more writes to the one database for a rule with no money attached |
 
-## Open Points for the Owner
+## Decisions
 
-1. **003 must be merged first.** Phases 1 and 2 are on this branch (4fc4c3b). 003's code is on
-   `feature/003-leave`; its tasks T059 to T062 were still open at the sync check. T001 stops if
-   they are not ticked here. Until 003's migration file is on this branch, `npm run db:seed`
-   stops with exit code 2 in this folder (003 `contracts/database.md`).
-2. **`CLAUDE.md` points at `specs/002-people/plan.md` on this branch** (it came with the merge of
-   develop). I may write only under `specs/004-onboarding/`, so the coordinator should change it
-   to `specs/004-onboarding/plan.md` when the build starts.
-3. **Principle VI.** The interpretation above was decided by the coordinator on the owner's
-   behalf and flagged for the owner (`delivery/log.md`). Nothing in the plan depends on a
-   template screen.
-4. **An HR Admin who is a new hire with no manager can mark their own Manager tasks.** The spec
-   gives HR the Manager tasks of anyone with no manager and names no exception. If the owner
-   wants "never your own", as for leave, that is a spec change and one more line in the rule.
-5. **A new hire who never does their own tasks stays Onboarding.** Only they can mark "New hire"
-   tasks (PRD §5). HR's only way out is to exit them. The spec accepts this.
-6. **The log with thousands of rows is not measured.** The sample data starts with an empty log.
-   The page reads 51 rows through the `created_at` index (research 10 and 12).
-7. **Paging is not walked through on the shared database.** It needs more than 50 entries.
-   Quickstart 4 says how it is checked instead.
-8. **Done: `ApproveButton` from 003 takes its action as a prop** (`action`, `fullName`, and the
-   "Reject" link as its child). Home passes its own action. No 003 file changes.
-9. **Phase 5 note.** Nothing here touches the assistant. The log will show nothing for assistant
-   questions, because the assistant changes no record.
-10. **A Manager can't open the checklist of an Exited former report** (sync check). This follows
-    003's change to `employeeTarget()`. The spec's edge case "A new hire is exited" now says so.
-    If the coordinator would rather a Manager keep that view, it is a change to 003's guard rule,
-    not to phase 4.
-11. **Browser tab titles have a requirement of their own, FR-052** (sync check), as 002's FR-041
-    and 003's FR-059, on the coordinator's ruling in the 002 log (04:29).
-12. **Speed is judged on the live URL at size 500** (T045), as for 002 and 003. The local run in
-    T037 only reports.
-13. **"Off this week" is empty with the sample data loaded today.** No Approved request in the
-    seed touches this week. The quickstart has Sara apply for one day in this week and Arjun
-    approve it from Home, so the part is checked with a row in it.
+Decisions the code relies on that the spec and contracts don't already state.
+
+- 2026-12-04 · An HR Admin who is a new hire with no manager can mark their own Manager tasks. The
+  spec gives HR the Manager tasks of anyone with no manager and names no exception.
+- 2026-12-05 · A task's `done_at` takes the app server's clock (`new Date()`); its log row takes the
+  database's `now()`, as 003's `decided_at` does. A checklist's "Done at" and the log's "When" can
+  differ by the gap between the two clocks.
+- 2026-12-05 · Speed is judged on the live URL with 500 people. From a laptop, each query to the
+  shared database takes 240 to 400 ms, so a local run only reports.

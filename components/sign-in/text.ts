@@ -3,17 +3,29 @@
 export const SIGN_IN_TEXT = {
   title: "Sign in to PeopleHub",
   tagline: "Leave, people and onboarding in one calm place.",
-  demo: "A demo with made-up people. Pick anyone to try it as.",
-  personLabel: "Sign in as",
-  personPlaceholder: "Choose a person",
-  searchPlaceholder: "Type a name",
-  submit: "Sign in",
-  signingIn: "Signing in…",
+  demo: "A demo with made-up people. Choose one to sign in as them.",
+  signedOut: (name: string) => `Signed out of ${name}.`,
+  signInAs: (name: string) => `Sign in as ${name}`,
   sampleHeading: "Sample people",
   cantSignIn: "That person can't sign in. Choose someone else.",
   empty: "No sample people yet.",
   addedHeading: "Added by HR",
 };
+
+/** What to try as each sample person, by name. Anyone else gets the line for their role. */
+export const TRY_AS: Record<string, string> = {
+  "Priya Nair": "Add a new engineer, then see who has not started their checklist.",
+  "Arjun Mehta": "Approve Sara's request for 2 days.",
+  "Sara Khan": "Apply for 2 days of leave.",
+  "Vikram Rao": "Approve a request that has no manager above it.",
+  "Kabir Das": "Work through the onboarding checklist.",
+  "Meera Iyer": "See a larger team with 12 reports.",
+};
+export const TRY_AS_ROLE = {
+  hr_admin: "Manage people, leave rules and onboarding.",
+  manager: "Approve your team's leave.",
+  employee: "Apply for leave and see your balance.",
+} as const;
 
 /** What you can try: the five-minute demo of PRD §9, in its order. */
 export const TRY_TEXT = {

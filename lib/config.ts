@@ -1,4 +1,5 @@
 import "server-only";
+import { DEFAULT_COMPANY_TIME_ZONE } from "@/lib/domain/dates";
 
 export type Config = {
   DATABASE_URL: string;
@@ -31,7 +32,7 @@ export function getConfig(): Config {
   config = {
     DATABASE_URL: databaseUrl,
     SESSION_SECRET: sessionSecret,
-    COMPANY_TIME_ZONE: process.env.COMPANY_TIME_ZONE || "Asia/Kolkata",
+    COMPANY_TIME_ZONE: process.env.COMPANY_TIME_ZONE || DEFAULT_COMPANY_TIME_ZONE,
   };
   return config;
 }

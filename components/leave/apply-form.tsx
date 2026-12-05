@@ -1,9 +1,9 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
 import type { ApplyFormState } from "@/app/(app)/my-leave/actions";
 import { InlineBanner } from "@/components/ui/banner";
-import { FormButtons, SubmitButton } from "@/components/leave/form-buttons";
+import { FormActions, useAnswerCount, type Problem } from "@/components/ui/form";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { Selector } from "@astryxdesign/core/Selector";
@@ -19,8 +19,8 @@ import {
 } from "@/components/leave/text";
 import type { AvailableByYear } from "@/components/leave/available-by-year";
 import { DateField } from "@/components/ui/date-field";
-import { FORM_TEXT } from "@/components/people/text";
-import { isCalendarDate } from "@/lib/domain/dates";
+import { addDays, isCalendarDate } from "@/lib/domain/dates";
+import type { DateMarks } from "@/components/ui/date-field";
 import { countWorkingDays, yearOf } from "@/lib/domain/leave-days";
 import type { LeaveField, LeaveMessageKey } from "@/lib/domain/leave-input";
 import { findOverlap } from "@/lib/domain/leave-overlap";
@@ -61,12 +61,11 @@ export function ApplyForm({
     values: {},
     fieldErrors: {},
   });
-  const attempt = useAttempt(state);
+  const attempt = useAnswerCount(state);
 
   return (
     <form action={formAction} noValidate>
       <VStack gap={4} maxWidth={560}>
-        <LeaveErrorSummary state={state} />
         <Fields
           key={attempt}
           state={state}
@@ -76,31 +75,11 @@ export function ApplyForm({
           holidays={holidays}
           thisYear={thisYear}
           record={record}
-        />
-        <FormButtons
-          cancelLabel={APPLY_TEXT.cancel}
           cancelHref={cancelHref}
-          submit={
-            <SubmitButton
-              label={record?.submit ?? APPLY_TEXT.submit}
-              pendingLabel={record ? PENDING_TEXT.record : PENDING_TEXT.send}
-            />
-          }
         />
       </VStack>
     </form>
   );
-}
-
-/** Counts the action's answers. Used as a key, so the fields start again from the returned values. */
-export function useAttempt(state: object): number {
-  const [seen, setSeen] = useState(state);
-  const [attempt, setAttempt] = useState(0);
-  if (seen !== state) {
-    setSeen(state);
-    setAttempt(attempt + 1);
-  }
-  return attempt;
 }
 
 type ErrorState = {
@@ -109,40 +88,19 @@ type ErrorState = {
   details?: MessageDetails;
 };
 
-/** The messages above a leave form. Focus moves here each time the action answers with errors. */
-export function LeaveErrorSummary({ state }: { state: ErrorState }) {
-  const hasFieldErrors = Object.keys(state.fieldErrors ?? {}).length > 0;
-  const hasErrors = hasFieldErrors || state.formError !== undefined;
-
-  const summary = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (hasErrors) summary.current?.focus();
-  }, [state, hasErrors]);
-
-  if (!hasErrors) return null;
-  return (
-    <div ref={summary} tabIndex={-1}>
-      <VStack gap={2}>
-        {hasFieldErrors ? (
-          <InlineBanner status="error" role="alert" title={FORM_TEXT.checkFields} />
-        ) : null}
-        {state.formError ? (
-          <InlineBanner
-            status="error"
-            role="alert"
-            title={messageText(state.formError, state.details)}
-          />
-        ) : null}
-      </VStack>
-    </div>
+/** A leave form's problems for the line under its buttons, each field named by `labels`. */
+export function leaveProblems(state: ErrorState, labels: Record<string, string>): Problem[] {
+  const fields: Problem[] = Object.entries(state.fieldErrors ?? {}).flatMap(([field, key]) =>
+    key ? [{ message: messageText(key, state.details), fieldId: field, label: labels[field] ?? field }] : [],
   );
+  return state.formError ? [...fields, messageText(state.formError, state.details)] : fields;
 }
 
-type FieldsProps = Pick<Props, "leaveTypes" | "available" | "taken" | "holidays" | "thisYear" | "record"> & {
+type FieldsProps = Pick<Props, "leaveTypes" | "available" | "taken" | "holidays" | "thisYear" | "record" | "cancelHref"> & {
   state: ApplyFormState;
 };
 
-function Fields({ state, leaveTypes, available, taken, holidays, thisYear, record }: FieldsProps) {
+function Fields({ state, leaveTypes, available, taken, holidays, thisYear, record, cancelHref }: FieldsProps) {
   const [values, setValues] = useState(state.values);
 
   const value = (field: LeaveField) => values[field] ?? "";
@@ -223,6 +181,17 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
       })
     : undefined;
   const short = shortPart !== undefined;
+  // Send is off for the same two cases the server refuses (006 Story 11 checks 9 and 17).
+  const blockedReason = overlap ? APPLY_TEXT.blockedOverlap : short ? APPLY_TEXT.blockedShort : null;
+  // The calendar marks weekends, holidays and days the person already has leave on.
+  const marks = useMemo<DateMarks>(
+    () => ({
+      weekends: true,
+      holidays: Object.fromEntries(holidays.map(({ date, name }) => [date, name])),
+      booked: bookedDays(taken),
+    }),
+    [holidays, taken],
+  );
   const skipped =
     count === null ? [] : holidays.filter(({ date }) => date >= start && date <= value("endDate") && isWeekday(date));
 
@@ -251,6 +220,7 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
           onChange={changeStart}
           min={`${thisYear}-01-01`}
           max={`${thisYear + 1}-12-31`}
+          marks={marks}
           status={status("startDate")}
         />
         <DateField
@@ -261,17 +231,39 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
           onChange={changeEnd}
           min={value("startDate") || `${thisYear}-01-01`}
           max={`${thisYear + 1}-12-31`}
+          marks={marks}
           status={status("endDate")}
         />
+        <div className="min-h-[3.5rem]">
+          <CheckboxInput
+            label={APPLY_TEXT.halfDay}
+            description={APPLY_TEXT.halfDayHelp}
+            htmlName={"halfDay" satisfies LeaveField}
+            value={halfDay}
+            onChange={(checked) => set("halfDay")(checked ? "on" : "")}
+            isDisabled={!sameDay}
+            status={status("halfDay")}
+          />
+        </div>
+        <TextArea
+          label={record?.reason ?? APPLY_TEXT.reason}
+          description={record?.reasonHelp}
+          isRequired={record !== undefined}
+          htmlName={"reason" satisfies LeaveField}
+          value={value("reason")}
+          onChange={set("reason")}
+          status={status("reason")}
+        />
       </FormLayout>
-      {/* Always on the page, so a screen reader hears the count when it first appears. `contents`
-          keeps an empty region from taking a gap in the stack. */}
-      <div aria-live="polite" className="contents">
+      {/* The preview and the warnings sit just above the buttons, in one region that keeps its height, so
+          picking dates moves nothing (006 Story 11 check 15). It is always on the page, so a screen reader hears them. */}
+      <div aria-live="polite" className="flex min-h-[3rem] flex-col gap-3">
+      <div className="contents">
         {count === null ? null : (
           <VStack gap={1}>
             <Text as="p">{workingDaysLine(count)}</Text>
             {crosses ? <Text as="p">{APPLY_TEXT.splitNote(parts)}</Text> : null}
-            {chosen && left !== null && count > 0 && !short && !crosses ? (
+            {chosen && left !== null && count > 0 && !short && !crosses && !overlap ? (
               <Text as="p">{APPLY_TEXT.leftAfter(chosen.name, left - count, year, record?.first)}</Text>
             ) : null}
             {skipped.length > 0 ? (
@@ -282,8 +274,8 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
           </VStack>
         )}
       </div>
-      {/* Warnings before Send, also announced when they appear. */}
-      <div aria-live="polite" className="contents">
+      {/* Warnings before Send. */}
+      <div className="contents">
         {short || overlap ? (
           <VStack gap={2}>
             {shortPart && chosen ? (
@@ -296,29 +288,35 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
           </VStack>
         ) : null}
       </div>
-      <FormLayout>
-        {sameDay ? (
-          <CheckboxInput
-            label={APPLY_TEXT.halfDay}
-            description={APPLY_TEXT.halfDayHelp}
-            htmlName={"halfDay" satisfies LeaveField}
-            value={halfDay}
-            onChange={(checked) => set("halfDay")(checked ? "on" : "")}
-            status={status("halfDay")}
-          />
-        ) : null}
-        <TextArea
-          label={record?.reason ?? APPLY_TEXT.reason}
-          description={record?.reasonHelp}
-          isRequired={record !== undefined}
-          htmlName={"reason" satisfies LeaveField}
-          value={value("reason")}
-          onChange={set("reason")}
-          status={status("reason")}
-        />
-      </FormLayout>
+      </div>
+      <FormActions
+        submitLabel={record?.submit ?? APPLY_TEXT.submit}
+        pendingLabel={record ? PENDING_TEXT.record : PENDING_TEXT.send}
+        cancelLabel={APPLY_TEXT.cancel}
+        cancelHref={cancelHref}
+        isDisabled={!!blockedReason}
+        reason={blockedReason ?? undefined}
+        problems={leaveProblems(state, {
+          leaveTypeId: APPLY_TEXT.leaveType,
+          startDate: APPLY_TEXT.startDate,
+          endDate: APPLY_TEXT.endDate,
+          halfDay: APPLY_TEXT.halfDay,
+          reason: record?.reason ?? APPLY_TEXT.reasonName,
+        })}
+        answer={state}
+      />
     </VStack>
   );
+}
+
+/** Every day the person already has leave on, by date, for the calendar's marks. */
+function bookedDays(taken: { startDate: string; endDate: string }[]): Record<string, string> {
+  const days: Record<string, string> = {};
+  for (const { startDate, endDate } of taken) {
+    // A span of more than a year is not marked: the form only offers two years.
+    for (let day = startDate, n = 0; day <= endDate && n < 400; day = addDays(day, 1), n++) days[day] = APPLY_TEXT.bookedMark;
+  }
+  return days;
 }
 
 /** Saturday and Sunday are never counted, so a holiday on one is not named. */

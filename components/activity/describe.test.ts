@@ -41,6 +41,59 @@ function entry(over: Partial<LogRow>): LogRow {
 const describeRow = (over: Partial<LogRow>) => describeEntry(entry(over), NAMES, "UTC");
 
 describe("describeEntry", () => {
+  it.each([
+    ["leave.approve", "Priya Nair approved Sara Khan\u2019s leave on Tue 8 \u2013 Wed 9 Dec"],
+    ["leave.reject", "Priya Nair rejected Sara Khan\u2019s leave on Tue 8 \u2013 Wed 9 Dec"],
+    ["leave.cancel", "Priya Nair cancelled Sara Khan\u2019s leave on Tue 8 \u2013 Wed 9 Dec"],
+    ["leave.undo_approve", "Priya Nair undid the approval of Sara Khan\u2019s leave on Tue 8 \u2013 Wed 9 Dec"],
+    ["leave.end_early", "Priya Nair ended Sara Khan\u2019s leave early (Tue 8 \u2013 Wed 9 Dec)"],
+    ["leave.apply", "Priya Nair applied for Sara Khan\u2019s leave on Tue 8 \u2013 Wed 9 Dec"],
+    ["leave.record", "Priya Nair recorded leave for Sara Khan on Tue 8 \u2013 Wed 9 Dec"],
+  ])("writes %s as one sentence", (action, sentence) => {
+    const result = describeRow({ action, entityType: "leave_request", entityId: REQUEST });
+    expect(result.sentence).toBe(sentence);
+  });
+
+  it("says half day for a half day", () => {
+    const names: LogNames = { ...NAMES, requests: { [REQUEST]: { employeeId: SARA, startDate: "2026-12-07", endDate: "2026-12-07", halfDay: true } } };
+    const result = describeEntry(entry({ action: "leave.approve", entityType: "leave_request", entityId: REQUEST }), names, "UTC");
+    expect(result.sentence).toBe("Priya Nair approved Sara Khan\u2019s half day on Mon 7 Dec");
+  });
+
+  it.each([
+    ["employee.create", "employee", SARA, "Priya Nair added Sara Khan"],
+    ["employee.edit", "employee", SARA, "Priya Nair edited Sara Khan\u2019s details"],
+    ["employee.exit", "employee", SARA, "Priya Nair recorded Sara Khan\u2019s exit"],
+    ["employee.edit_own_contact", "employee", PRIYA, "Priya Nair changed their contact details"],
+    ["leave_type.create", "leave_type", ANNUAL, "Priya Nair added the leave type Annual"],
+    ["leave_type.edit", "leave_type", ANNUAL, "Priya Nair edited the leave type Annual"],
+    ["onboarding.complete_task", "onboarding_task", TASK, "Priya Nair completed \u201cRead the leave policy\u201d for Sara Khan"],
+    ["onboarding.undo_task", "onboarding_task", TASK, "Priya Nair undid \u201cRead the leave policy\u201d for Sara Khan"],
+    ["demo.reset", "demo_data", GONE, "Priya Nair reset the demo data"],
+  ])("writes %s as one sentence about a record", (action, entityType, entityId, sentence) => {
+    expect(describeRow({ action, entityType, entityId }).sentence).toBe(sentence);
+  });
+
+  it("names a holiday from its old values", () => {
+    const result = describeRow({ action: "holiday.delete", entityType: "holiday", entityId: GONE, before: { name: "Founders Day", holiday_date: "2027-01-26" } });
+    expect(result.sentence).toBe("Priya Nair removed the holiday Founders Day");
+  });
+
+  it("falls back to who and what for an unknown action", () => {
+    expect(describeRow({ action: "x.y" }).sentence).toBe("Priya Nair: Other change");
+  });
+
+  it("leaves out the fields the system fills in, and an empty value becoming a first value", () => {
+    const result = describeRow({
+      action: "leave.approve",
+      entityType: "leave_request",
+      entityId: REQUEST,
+      before: { status: "pending", decided_by: null, decided_at: null },
+      after: { status: "approved", decided_by: ARJUN, decided_at: "2026-12-04T08:35:00.000Z" },
+    });
+    expect(result.changes).toEqual([{ label: "Status", before: "Waiting for approval", after: "Approved" }]);
+  });
+
   it("shows an edit with both values", () => {
     const result = describeRow({ before: { job_title: "Engineer" }, after: { job_title: "Senior Engineer" } });
     expect(result).toEqual({
@@ -49,6 +102,7 @@ describe("describeEntry", () => {
       whenIso: "2026-12-04T08:35:00.000Z",
       who: "Priya Nair",
       what: "Edited an employee",
+      sentence: "Priya Nair edited Sara Khan\u2019s details",
       about: "Sara Khan",
       changes: [{ label: "Job title", before: "Engineer", after: "Senior Engineer" }],
     });
@@ -96,11 +150,7 @@ describe("describeEntry", () => {
     });
     expect(result.what).toBe("Approved leave");
     expect(result.about).toBe("Sara Khan's leave, Tue 8 – Wed 9 Dec");
-    expect(result.changes).toEqual([
-      { label: "Status", before: "Pending", after: "Approved" },
-      { label: "Decided by", before: "Empty", after: "Arjun Mehta" },
-      { label: "Decided at", before: "Empty", after: "Fri 4 Dec, 08:35" },
-    ]);
+    expect(result.changes).toEqual([{ label: "Status", before: "Waiting for approval", after: "Approved" }]);
   });
 
   it('shows "Set days for everyone" as 003 writes it', () => {
@@ -144,8 +194,7 @@ describe("describeEntry", () => {
       after: { done_by: SARA, done_at: "2026-12-04T08:35:00.000Z" },
     });
     expect(result.about).toBe("Read the leave policy, for Sara Khan");
-    expect(result.changes.map((change) => change.label)).toEqual(["Done by", "Done at"]);
-    expect(result.changes[0].after).toBe("Sara Khan");
+        expect(result.changes).toEqual([]);
   });
 
   it("shows the new status with the last task", () => {
@@ -156,7 +205,7 @@ describe("describeEntry", () => {
       before: { done_by: null, done_at: null, employee_status: "onboarding" },
       after: { done_by: SARA, done_at: "2026-12-04T08:35:00.000Z", employee_status: "active" },
     });
-    expect(result.changes[2]).toEqual({ label: "Status", before: "Onboarding", after: "Active" });
+    expect(result.changes).toEqual([{ label: "Status", before: "Onboarding", after: "Active" }]);
   });
 
   it("shows a leave type switched off with no limit", () => {
@@ -215,5 +264,47 @@ describe("describeEntry", () => {
   it("writes the time in the zone passed in", () => {
     const result = describeEntry(entry({ createdAt: "2026-12-04T20:00:00.000Z" }), NAMES, "Asia/Kolkata");
     expect(result.when).toBe("Sat 5 Dec, 01:30");
+  });
+  // Code review, 5 Dec 2026: whether a date shows its year was decided by the UTC date. At 03:00 on
+  // 1 Jan 2027 in India it is still 31 Dec 2026 in UTC, so this year's dates showed "2027" and last
+  // year's did not. It is decided by the date in the zone passed in.
+  describe("at 03:00 on 1 Jan 2027 in India (still 31 Dec 2026 in UTC)", () => {
+    const at = (fn: () => void) => {
+      vi.setSystemTime(new Date("2026-12-31T21:30:00Z"));
+      try {
+        fn();
+      } finally {
+        vi.setSystemTime(new Date("2026-12-05T10:00:00Z"));
+      }
+    };
+    const names = (startDate: string, endDate: string, halfDay = false): LogNames => ({
+      ...NAMES,
+      requests: { [REQUEST]: { employeeId: SARA, startDate, endDate, halfDay } },
+    });
+    const approve = entry({ action: "leave.approve", entityType: "leave_request", entityId: REQUEST });
+
+    it("a leave in January 2027 is this year: no year", () => {
+      at(() => {
+        expect(describeEntry(approve, names("2027-01-05", "2027-01-06"), "Asia/Kolkata").sentence).toBe(
+          "Priya Nair approved Sara Khan\u2019s leave on Tue 5 \u2013 Wed 6 Jan",
+        );
+      });
+    });
+
+    it("a half day in December 2026 is last year: with its year", () => {
+      at(() => {
+        expect(describeEntry(approve, names("2026-12-21", "2026-12-21", true), "Asia/Kolkata").sentence).toBe(
+          "Priya Nair approved Sara Khan\u2019s half day on Mon 21 Dec 2026",
+        );
+      });
+    });
+
+    it("a date in the changes is shown against India's date too", () => {
+      at(() => {
+        const row = entry({ action: "employee.edit", before: { join_date: "2026-12-01" }, after: { join_date: "2027-01-04" } });
+        const [change] = describeEntry(row, NAMES, "Asia/Kolkata").changes;
+        expect(change).toMatchObject({ before: "Tue 1 Dec 2026", after: "Mon 4 Jan" });
+      });
+    });
   });
 });

@@ -22,6 +22,31 @@ with its log entry, the People screens, the checklist copy on add, and the leave
 approvals. This phase replaces the last three placeholders with real screens: Home, Onboarding and
 Activity log.
 
+## Changed later, in 006
+
+Module 006 changed some rules and screens of this spec (`specs/006-ui-polish/spec.md`), each from
+a red PRD line of 5 December 2026. Where the two differ, 006 holds.
+
+- **Add employee** lands on the new hire's checklist (006 Story 1, check 1). When the join date is
+  more than 30 days ago, HR chooses new hire (checklist) or already working here (Active, no
+  checklist) (Story 10, check 8). This changes FR-001 and SC-003.
+- **The contact-details task** is done by saving the phone and emergency contact, not by a tick
+  (Story 10, check 15). This changes the assumption "Marking is a tick, not a check".
+- **Undo:** a task marked done by mistake can be undone from the message that confirms it. A person
+  it made Active goes back to Onboarding. Both are logged (Story 10, check 16). This changes
+  FR-014, the edge case "Done is final" and the assumption "One click, no undo".
+- **HR's approvals on Home** show only requests from people with no manager and from HR's own
+  team. HR can still open every waiting request (Story 8, check 6). This changes the fourth
+  clarification, FR-022 and Story 3, scenario 16. "Off this week" still covers the whole company.
+- **Every Home** also shows "What's changed" in the last 7 days (Story 9, check 3), and shows its
+  facts as pictures where that reads faster (Story 11, checks 10, 16 and 22).
+- **HR's Home** drops "Headcount by department". People keeps the department counts (Story 11,
+  check 19). This changes FR-018, FR-026 and FR-027.
+- **The Activity log** also filters by who a change is about (Story 10, check 11). Each change
+  reads as one plain sentence (Story 11, check 11). This changes FR-040.
+- **The sample data** has activity log history (Story 11, check 20). This changes Story 4,
+  scenario 12, and the assumption about an empty log.
+
 ## Clarifications
 
 ### Session 2026-12-04
@@ -39,7 +64,7 @@ Activity log.
   this week.
 - Q: How does HR filter the log? → A: Three filters: who did it, kind of change, and a date
   range.
-- The smaller assumed points in `delivery/clarify-questions.md` were all accepted.
+- The smaller points the spec assumed are in Edge Cases and Assumptions below. All were accepted.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -253,7 +278,7 @@ Arjun, then to today. Sign in as Arjun and confirm he can't open the log.
 - **Tasks can be done in any order,** and before the join date. A task can be marked done when it
   is overdue.
 - **Done is final:** a done task can't be reopened, and Active doesn't go back to Onboarding. The
-  PRD names no undo [OB-3].
+  PRD names no undo [OB-3]. (006 adds an undo: see "Changed later, in 006".)
 - **No IT role:** the sample company has no IT sign-in. HR Admins mark IT tasks done, as PRD §5
   says ("HR and IT tasks").
 - **Either HR Admin:** any HR Admin can mark any HR or IT task. Tasks aren't given to one named
@@ -353,7 +378,8 @@ Arjun, then to today. Sign in as Arjun and confirm he can't open the log.
 - **FR-013**: Only an open task of a person whose status is Onboarding can be marked done. A task
   that is already done is refused with "This task is already done." A task of an Exited person
   is refused.
-- **FR-014**: A done task can't be reopened. There is no undo.
+- **FR-014**: A done task can't be reopened. There is no undo. (006 adds an undo: see "Changed
+  later, in 006".)
 - **FR-015**: When the last open task of a checklist is marked done, the person's status MUST
   change from Onboarding to Active in the same step. The task, the status and the log entry MUST
   succeed or fail together [OB-3; constitution, Principles IV and V].
@@ -495,7 +521,7 @@ Arjun, then to today. Sign in as Arjun and confirm he can't open the log.
 
 - **FR-046**: This phase adds no new kind of record. If the plan finds it needs a change to how
   data is stored, that change MUST work with the code already live, because one database serves
-  the laptop and the live site (001 delivery log, decision Y1).
+  the laptop and the live site (001 decision Y1, 2026-12-04).
 
 **Input and screens**
 

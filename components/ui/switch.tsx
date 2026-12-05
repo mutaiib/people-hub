@@ -1,0 +1,71 @@
+"use client";
+
+import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { withoutOneTime } from "@/components/ui/one-time";
+
+export type SwitchChoice = {
+  value: string;
+  label: string;
+  /** Shown in the label ("For you · 0"), in tabular figures, so a change in count moves nothing. */
+  count?: number;
+  /** Greyed and not pickable, such as a span with nothing in it. */
+  isDisabled?: boolean;
+};
+
+type Props = {
+  /** What the switch chooses, for a screen reader ("Approvals shown"). */
+  label: string;
+  /** The page-address parameter that holds the choice, such as `tab` or `year`. */
+  param: string;
+  /** The choice that needs no parameter in the address. */
+  defaultValue: string;
+  /** The choice now in use, read by the server from the address. */
+  value: string;
+  choices: SwitchChoice[];
+  size?: "sm" | "md";
+};
+
+/**
+ * The one switch of the app. Each choice writes its value to the page address, so Back and a shared
+ * link return to it, and the page keeps its scroll place. A change of view drops the one-time
+ * parameters (ONE_TIME_PARAMS), so an old message never shows again. The count sits in the label. Items are
+ * 32 px tall or more (see `.ph-switch` in `app/globals.css`).
+ */
+export function Switch({ label, param, defaultValue, value, choices, size = "md" }: Props) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  // Shows the pick at once while the page loads; the address wins again when it arrives.
+  const [picked, setPicked] = useState(value);
+  const [seen, setSeen] = useState(value);
+  if (seen !== value) {
+    setSeen(value);
+    setPicked(value);
+  }
+
+  const go = (next: string) => {
+    setPicked(next);
+    const query = withoutOneTime(params);
+    if (next === defaultValue) query.delete(param);
+    else query.set(param, next);
+    const text = query.toString();
+    router.push(text ? `${pathname}?${text}` : pathname, { scroll: false });
+  };
+
+  return (
+    <div className="ph-switch">
+      <SegmentedControl label={label} size={size} value={picked} onChange={go}>
+        {choices.map((choice) => (
+          <SegmentedControlItem
+            key={choice.value}
+            value={choice.value}
+            label={choice.count === undefined ? choice.label : `${choice.label} · ${choice.count}`}
+            isDisabled={choice.isDisabled}
+          />
+        ))}
+      </SegmentedControl>
+    </div>
+  );
+}

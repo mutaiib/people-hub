@@ -20,3 +20,31 @@ describe("DateField posts YYYY-MM-DD", () => {
     expect(() => render("29 December 2026")).not.toThrow();
   });
 });
+
+// T091 (b): the calendar's marks.
+import { dayMarks } from "./date-field";
+
+describe("dayMarks", () => {
+  const marks = { weekends: true, holidays: { "2026-12-25": "Christmas Day" }, booked: { "2026-12-29": "Your leave" } };
+
+  it("dims a Saturday and a Sunday and says so", () => {
+    expect(dayMarks("2026-12-26", marks)).toEqual({ kinds: ["weekend"], spoken: "weekend" });
+    expect(dayMarks("2026-12-27", marks).kinds).toEqual(["weekend"]);
+  });
+
+  it("marks a holiday with its name", () => {
+    expect(dayMarks("2026-12-25", marks)).toEqual({ kinds: ["holiday"], spoken: "holiday, Christmas Day" });
+  });
+
+  it("marks a booked day, and a holiday that falls on a weekend gets both", () => {
+    expect(dayMarks("2026-12-29", marks)).toEqual({ kinds: ["booked"], spoken: "already booked, Your leave" });
+    const both = dayMarks("2027-01-01", { weekends: true, holidays: { "2027-01-01": "New Year" } });
+    expect(both.kinds).toEqual(["holiday"]);
+    expect(dayMarks("2027-01-02", { weekends: true, holidays: { "2027-01-02": "Make-up day" } }).kinds).toEqual(["weekend", "holiday"]);
+  });
+
+  it("marks nothing on an ordinary day or without marks", () => {
+    expect(dayMarks("2026-12-30", marks)).toEqual({ kinds: [], spoken: "" });
+    expect(dayMarks("2026-12-26", {})).toEqual({ kinds: [], spoken: "" });
+  });
+});

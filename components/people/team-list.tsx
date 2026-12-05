@@ -5,17 +5,21 @@ import { COMMON_TEXT, MY_TEAM_TEXT } from "@/components/people/text";
 import { DataList } from "@/components/ui/data-list";
 import { DateText } from "@/components/ui/date-text";
 import { SectionCard } from "@/components/ui/section-card";
+import { withFrom } from "@/components/ui/crumbs";
 import { PersonCell } from "@/components/ui/person";
 import { companyToday } from "@/components/ui/today";
+import { StatusBadge } from "@/components/ui/status-badge";
+import type { EmployeeStatus } from "@/lib/types";
 import { PeopleEmpty } from "@/components/people/empty";
 
 export type TeamRow = {
   id: string;
   fullName: string;
   jobTitle: string;
+  status: EmployeeStatus;
   today: "working" | "on_leave";
   /** Their next approved leave, or null (006 Story 10 check 1). */
-  nextLeave: { startDate: string; endDate: string; halfDay: boolean } | null;
+  nextLeave: { startDate: string; endDate: string; halfDay: boolean; waiting: boolean } | null;
 };
 
 const TODAY = {
@@ -48,7 +52,7 @@ export function TeamList({ rows }: { rows: TeamRow[] }) {
               return (
                 <PersonCell
                   name={row.fullName}
-                  href={`/people/${row.id}`}
+                  href={withFrom(`/people/${row.id}`, "my_team")}
                   detail={
                     row.today === "on_leave" ? MY_TEAM_TEXT.offNow : undefined
                   }
@@ -63,6 +67,7 @@ export function TeamList({ rows }: { rows: TeamRow[] }) {
                   end={row.nextLeave.endDate}
                   halfDay={row.nextLeave.halfDay}
                   today={companyToday()}
+                  note={row.nextLeave.waiting ? MY_TEAM_TEXT.waiting : undefined}
                 />
               ) : (
                 <Text type="supporting">{MY_TEAM_TEXT.noNextLeave}</Text>
@@ -71,9 +76,10 @@ export function TeamList({ rows }: { rows: TeamRow[] }) {
               // The dot and the word together: colour never carries the status alone.
               const { variant, label } = TODAY[row.today];
               return (
-                <HStack gap={2} vAlign="center">
+                <HStack gap={2} vAlign="center" wrap="wrap">
                   <StatusDot variant={variant} label={label} />
                   <Text>{label}</Text>
+                  {row.status === "onboarding" ? <StatusBadge kind="employee" status="onboarding" /> : null}
                 </HStack>
               );
             }

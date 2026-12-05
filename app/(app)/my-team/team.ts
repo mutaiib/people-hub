@@ -2,20 +2,26 @@ import "server-only";
 import { assertGrant, authorize, employeeTarget, type Grant } from "@/lib/auth/guard";
 import { listTeamNextLeave } from "@/lib/data/leave";
 import { getProfile, listReportsOnLeave } from "@/lib/data/people";
+import type { EmployeeStatus } from "@/lib/types";
 
 // My team (006 Story 8 check 1, R-1): the asker's own direct reports, each Working or On leave today.
 // It reads what the asker's own profile already shows them, with the same two reads and the same
 // grants as /people/[id]: getProfile (employee.view) for the reports, then listReportsOnLeave
 // (employee.view_team_today) for who is on leave today, and with that grant listTeamNextLeave for
-// each report's next approved leave (006 Story 10 check 1).
+// each report's next approved or waiting leave (006 Story 10 check 1; Story 11 check 4).
 
 export type TeamMember = {
   id: string;
   fullName: string;
   jobTitle: string;
+  /** Onboarding or Active, from the profile's own direct reports read (006 Story 11, T152). */
+  status: EmployeeStatus;
   today: "working" | "on_leave";
-  /** Their next approved leave that has not ended, or null (006 Story 10 check 1). */
-  nextLeave: { startDate: string; endDate: string; halfDay: boolean } | null;
+  /**
+   * Their next approved or waiting leave that has not ended, or null (006 Story 10 check 1). `waiting`
+   * is true while it waits for a decision (006 Story 11 check 4).
+   */
+  nextLeave: { startDate: string; endDate: string; halfDay: boolean; waiting: boolean } | null;
 };
 
 /**
@@ -41,7 +47,8 @@ export async function readMyTeam(grant: Grant, today: string): Promise<TeamMembe
   const teamGate = await authorize("employee.view_team_today", target);
   if (!teamGate.ok) return [];
   const onLeave = new Set(await listReportsOnLeave(teamGate.grant, today));
-  // Next leave: the same grant, the same reports (their leave the asker may already see, leave.view).
+  // Next leave, approved or waiting: the same grant, the same reports (their leave the asker may
+  // already see, leave.view).
   const next = new Map((await listTeamNextLeave(teamGate.grant, today)).map((row) => [row.employeeId, row]));
 
   return person.directReports.map((report) => {
@@ -50,8 +57,11 @@ export async function readMyTeam(grant: Grant, today: string): Promise<TeamMembe
       id: report.id,
       fullName: report.fullName,
       jobTitle: report.jobTitle,
+      status: report.status,
       today: onLeave.has(report.id) ? "on_leave" : "working",
-      nextLeave: leave ? { startDate: leave.startDate, endDate: leave.endDate, halfDay: leave.halfDay } : null,
+      nextLeave: leave
+        ? { startDate: leave.startDate, endDate: leave.endDate, halfDay: leave.halfDay, waiting: leave.waiting }
+        : null,
     };
   });
 }

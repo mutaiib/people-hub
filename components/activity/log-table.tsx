@@ -1,10 +1,10 @@
 import { HStack } from "@astryxdesign/core/HStack";
-import { Link } from "@astryxdesign/core/Link";
-import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
+import { TextLink } from "@/components/ui/link";
 import { Text } from "@astryxdesign/core/Text";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Timestamp } from "@astryxdesign/core/Timestamp";
+import { DataList } from "@/components/ui/data-list";
+import { LogDetails } from "@/components/activity/log-details";
 import { PersonAvatar } from "@/components/ui/person";
 import { SectionCard } from "@/components/ui/section-card";
 import { EmptyList, NoResults } from "@/components/ui/states";
@@ -28,9 +28,9 @@ export function LogTable({ entries, page, hasOlder, filters }: Props) {
           <NoResults
             title={ACTIVITY_TEXT.noMatch}
             action={
-              <Link href="/activity-log" isStandalone hasUnderline>
+              <TextLink href="/activity-log">
                 {ACTIVITY_TEXT.clear}
-              </Link>
+              </TextLink>
             }
           />
         ) : (
@@ -38,75 +38,45 @@ export function LogTable({ entries, page, hasOlder, filters }: Props) {
         )
       ) : (
         <SectionCard title={ACTIVITY_TEXT.changes} count={entries.length}>
-          <Table density="compact" hasHover verticalAlign="top">
-            <VisuallyHidden as="caption">{ACTIVITY_TEXT.caption}</VisuallyHidden>
-            <TableHeader>
-              <TableRow>
-                <TableHeaderCell>{columns.when}</TableHeaderCell>
-                <TableHeaderCell>{columns.who}</TableHeaderCell>
-                <TableHeaderCell>{columns.what}</TableHeaderCell>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {entries.map((entry) => (
-                <TableRow key={entry.id}>
-                  <TableCell>
-                    <Timestamp value={entry.whenIso} format="auto" />
-                  </TableCell>
-                  <TableCell>
-                    <HStack gap={2} vAlign="center">
-                      <PersonAvatar name={entry.who} />
-                      <Text>{entry.who}</Text>
-                    </HStack>
-                  </TableCell>
-                  <TableCell>
-                    <VStack gap={1}>
-                      <Text weight="medium">{entry.what}</Text>
-                      {entry.about ? <Text type="supporting">{entry.about}</Text> : null}
-                      {entry.changes.length > 0 ? (
-                        <VStack gap={0}>
-                          {entry.changes.map((change, index) => (
-                            <ChangeLine key={index} {...change} />
-                          ))}
-                        </VStack>
-                      ) : null}
-                    </VStack>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <DataList
+            caption={ACTIVITY_TEXT.caption}
+            columns={[
+              { key: "what", label: columns.what, isMain: true },
+              { key: "when", label: columns.when },
+            ]}
+            rows={entries}
+            rowKey={(entry) => entry.id}
+            renderCell={(entry, key) =>
+              key === "what" ? (
+                <HStack gap={2} vAlign="center">
+                  <PersonAvatar name={entry.who} size="md" />
+                  <Text>{entry.sentence}</Text>
+                </HStack>
+              ) : (
+                <Timestamp value={entry.whenIso} format="auto" />
+              )
+            }
+            rowAction={(entry) => <LogDetails entry={entry} />}
+            actionLabel={ACTIVITY_TEXT.details}
+          />
         </SectionCard>
       )}
       {page > 1 || hasOlder ? (
         <HStack gap={4} vAlign="center">
           {page > 1 ? (
-            <Link href={pageHref(filters, page - 1)} isStandalone hasUnderline>
+            <TextLink href={pageHref(filters, page - 1)}>
               {ACTIVITY_TEXT.newer}
-            </Link>
+            </TextLink>
           ) : null}
           <Text>{ACTIVITY_TEXT.page(page)}</Text>
           {hasOlder ? (
-            <Link href={pageHref(filters, page + 1)} isStandalone hasUnderline>
+            <TextLink href={pageHref(filters, page + 1)}>
               {ACTIVITY_TEXT.older}
-            </Link>
+            </TextLink>
           ) : null}
         </HStack>
       ) : null}
     </VStack>
-  );
-}
-
-/** "<label>: <before> → <after>", or the one value there is. */
-function ChangeLine({ label, before, after }: Described["changes"][number]) {
-  if (before === null || after === null) return <Text type="supporting">{`${label}: ${before ?? after ?? ""}`}</Text>;
-  return (
-    <Text type="supporting">
-      {`${label}: ${before} `}
-      <Text as="span" aria-hidden="true">→</Text>
-      <VisuallyHidden>{ACTIVITY_TEXT.changedTo}</VisuallyHidden>
-      {` ${after}`}
-    </Text>
   );
 }
 

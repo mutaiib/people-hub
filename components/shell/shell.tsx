@@ -24,14 +24,14 @@ const TEAM: SectionId[] = ["approvals", "my_team", "people", "onboarding"];
 const ADMIN: SectionId[] = ["leave_settings", "activity_log"];
 
 /** The design's groups: Home, You, Team (Company for an employee), Admin. A group with no section is left out. */
-function groupSections(sections: Section[], role: Role): MenuGroup[] {
+function groupSections(sections: Section[], role: Role, profileHref: string): MenuGroup[] {
   const pick = (ids: SectionId[]) =>
     ids
       .flatMap((id) => sections.filter((section) => section.id === id))
       .map(({ id, label, href }) => ({ id, label, href }));
   const groups: MenuGroup[] = [
     { title: "", items: pick(TOP) },
-    { title: "You", items: pick(YOU) },
+    { title: "You", items: [...pick(YOU), { id: "my_profile", label: "My profile", href: profileHref }] },
     { title: role === "employee" ? "Company" : "Team", items: pick(TEAM) },
     { title: "Admin", items: pick(ADMIN) },
   ];
@@ -60,7 +60,7 @@ export function Shell({
             </VStack>
           }
         >
-          <Menu groups={groupSections(sections, role)} />
+          <Menu groups={groupSections(sections, role, profileHref)} />
         </SideNav>
       }
     >

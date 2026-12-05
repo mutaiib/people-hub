@@ -12,7 +12,7 @@ export function ListRows({ rows }: { rows: { key: string; start?: React.ReactNod
       {rows.map((row, index) => (
         <VStack key={row.key} gap={0}>
           {index > 0 ? <Divider /> : null}
-          <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap" padding={2}>
+          <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap" padding={3}>
             {row.start}
             <div className="min-w-0 flex-1">{row.middle}</div>
             {row.end}

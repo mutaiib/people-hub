@@ -10,29 +10,63 @@ All the people and data in it are made up.
 **Employee records and reporting lines**
 
 - HR adds, edits and exits employees. Everyone has a job title, department, manager and role.
-- Anyone signed in can search people by name or work email, and filter by department and status.
-- A profile shows the job details, the manager and the direct reports. You can edit your own
-  phone and emergency contact.
-- PeopleHub refuses a reporting loop, and it won't exit someone who still has direct reports.
+- **People** lists everyone A to Z with their manager, a page at a time. The list narrows as you
+  type a name or work email, with no Enter needed. Department counts and status filter it, and on
+  a phone the filters sit behind one **Filters** button. HR can download every match as a CSV file,
+  with the same columns as the screen, join date included.
+- A profile shows the job details, the manager and the direct reports. On **My profile** you edit
+  your own phone and emergency contact.
+- A manager's **My team** shows each direct report, whether they are working or on leave today,
+  and their next leave.
+- PeopleHub refuses a reporting loop, and it won't exit someone who still has direct reports. The
+  exit screen says first what happens to the person's leave and open tasks, and HR can move all
+  their direct reports to one new manager in one step.
 
 **Leave**
 
-- You see one card per leave type: allocated, used, pending and available.
+- **My leave** opens on your year as a strip, then one card per leave type with days left as a
+  bar, used and waiting days, and how the number is worked out. Then your requests: coming,
+  waiting and past. Someone who joins during the year gets days only for the months left.
 - You apply for leave and see the number of working days before you submit. Weekends and company
-  holidays don't count. A half day counts as 0.5.
-- A manager approves or rejects requests. A rejection needs a comment. Nobody approves their own.
+  holidays don't count, and the calendar marks them and the days you already booked. A half day
+  counts as 0.5. Send stays off when the dates overlap your own leave or ask for more days than you
+  have left. Leave across New Year is saved as one request per year.
+- Your manager approves or rejects your request. Each waiting request shows how many days the
+  person will have left after it. A rejection needs a comment, and an approval can carry a note.
+  Nobody approves their own. A manager can tick several requests and press **Approve selected**:
+  each one is checked as if approved alone, and the message names any that stay waiting and why.
+  An approval can be undone from the message that confirms it.
+- HR approves for people with no manager and for HR's own team. HR can still open every waiting
+  request and step in, record leave for anyone, and cancel anyone's leave.
+- You can cancel a waiting request, or approved leave before it starts. Leave that has started can
+  be ended early: the days from today on go back to your balance.
 - HR sets up leave types, yearly allocations and holidays on screen.
+- Small actions open in a dialog over the page you are on: reject, approve with a note, cancel a
+  request, end leave early, and add, edit or remove a holiday. Closing it leaves you where you were.
 
 **Onboarding**
 
-- Adding an employee creates a checklist of 8 tasks, each with an owner and a due date.
+- Adding an employee creates a checklist of 8 tasks, each with an owner and a due date. If the
+  join date is more than 30 days ago, HR chooses: a new hire (with a checklist) or someone already
+  working here (Active, no checklist).
 - HR and managers see each new hire's progress, overdue tasks and next task.
+- The new hire's contact task is done by saving their phone and emergency contact. A task marked
+  done by mistake can be undone from the message that confirms it.
 - When the last task is done, the new hire's status changes to Active.
 
 **Home page and activity log**
 
-- The home page changes with your role. It can show balances, requests, tasks, approvals, who is
-  off this week, headcount and onboarding in progress.
+- Home is each role's dashboard, with pictures where they read faster than words. Everyone has
+  one My leave card: their balances as bars, the coming weeks as a strip, and their next two
+  requests with their status. Managers and HR see the requests waiting for them and one Who's off
+  card that switches between this week (a Monday-to-Friday strip and the names) and a month
+  calendar. HR also sees how many requests wait with managers and each new hire's checklist as a
+  progress bar. A new hire sees a welcome and how far through their checklist they are. Home also
+  lists what changed for you in the last 7 days. On a phone, what needs you comes first.
+- My leave, a person's leave, Approvals and the Holidays tab can switch to a month calendar. Each
+  day shows its date; point at it, tab to it or tap it to see who is off and whether it is approved.
+- The message after an action shows as a toast that moves nothing on the page. One with Undo stays
+  until you close it; the others close after a few seconds.
 - HR can read and filter a log of changes: who made each one, when, and the values before and after.
 
 **HR assistant**
@@ -53,7 +87,9 @@ mobile apps. Salary and government ID numbers are never stored.
 
 ## Try it
 
-Open <https://peoplehub-w1m5.onrender.com>. The sign-in page lists six sample people.
+Open <https://peoplehub-w1m5.onrender.com>. The sign-in page shows each of the six sample people
+as a card with their role and what to try. One click on a card signs you in as them. Anyone HR
+adds in the app has a card too. **Reset demo data** puts the sample data back for everyone.
 
 | Name | Role | What to try as this person |
 |---|---|---|
@@ -64,7 +100,7 @@ Open <https://peoplehub-w1m5.onrender.com>. The sign-in page lists six sample pe
 | Kabir Das | Employee, new hire on Arjun's team | Mark your own onboarding tasks as done |
 | Meera Iyer | Manager with 12 direct reports | See a larger team's approvals and profiles |
 
-People opens with a search box and a department list, so search for a name to open a profile.
+People lists everyone, so type a name to narrow the list and open a profile.
 
 ## Five-minute walkthrough
 
@@ -144,6 +180,10 @@ saves nothing.
 `npm run test:race` tests two approvals at the same moment. It needs the database, takes several
 minutes and reloads the sample data.
 
+`npm run measure` times every page as each of the six sample people, on
+<http://localhost:3000> or the site you pass with `--url`. Each page must load in under 2 seconds.
+It reads pages only and changes nothing.
+
 ## How permissions work
 
 The server checks every read and write with one function, `can(user, action, target)`. The screen
@@ -153,6 +193,7 @@ only hides what the server would refuse anyway.
 |---|---|---|---|
 | Add, edit, exit employees | Yes | No | No |
 | Apply for and cancel own leave | Yes | Yes | Yes |
+| Record or cancel leave for someone else | Yes | No | No |
 | Approve or reject leave | All | Direct reports | No |
 | View balances and leave history | All | Direct reports | Self |
 | Configure leave types and holidays | Yes | No | No |
@@ -195,7 +236,7 @@ characters.
 
 | Part | Choice |
 |---|---|
-| App | Next.js (App Router) and TypeScript in strict mode |
+| App | Next.js 16 (App Router), React 19 and TypeScript in strict mode, on Node.js 22 |
 | Data | Supabase Postgres |
 | Screens | Astryx design system |
 | Hosting | Render |
@@ -220,7 +261,7 @@ Where things live:
 | `lib/auth/` | The guard that every request passes through |
 | `lib/data/` | The only door to the database |
 | `lib/assistant/` | The only door to the AI |
-| `specs/` | The spec, plan and tasks of each feature |
+| `specs/` | The spec, plan and contracts of each module |
 
 ## Known limits
 
@@ -254,6 +295,9 @@ PeopleHub is built in modules. A module is one part of the product that ships on
   model or tools. The full set runs before a release that changes them.
 - **Every module goes live.** Release branch, deploy, one scripted check per role on the live
   site, then a version tag.
+- **Decisions in the spec.** Each module keeps a delivery log of decisions and checks on the
+  builder's computer; it is not in this repository. Every decision the app relies on is written
+  into the module's spec or plan.
 
 The rules behind this are in `.specify/memory/constitution.md` and `AGENTS.md`.
 The product requirements document is not in this repository.

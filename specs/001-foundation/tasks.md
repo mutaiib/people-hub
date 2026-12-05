@@ -302,7 +302,7 @@ Principle II), the session cookie tests (T023a, Principle III), and the pre-rele
 
 - **Release gate** (plan.md, Open Points 1): resolved by constitution 1.0.1. The release branch
   is checked, merged into `main`, checked on the live URL, and only then tagged.
-- **Render free plan sleeps** (Open Points 2): decide before the client demo whether to warm the
+- **Render free plan sleeps** (Open Points 2): decide before the demo whether to warm the
   site a minute early or use a paid plan.
 - **Who counts as a Manager** (Open Points 4): a question for the phase 2 spec, not this feature.
 - **Holiday dates** (Open Points 3): handled by T040. The owner only answers if no official 2027

@@ -1,8 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useState } from "react";
 import type { FormState } from "@/app/(app)/people/actions";
-import { InlineBanner } from "@/components/ui/banner";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { Grid } from "@astryxdesign/core/Grid";
 import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
@@ -13,14 +12,13 @@ import {
   ADD_TEXT,
   COMMON_TEXT,
   FIELD_TEXT,
-  FORM_TEXT,
   messageText,
 } from "@/components/people/text";
-import { FormButtons } from "@/components/people/form-buttons";
+import { FormActions, useAnswerCount, useRequiredCheck, type Problem } from "@/components/ui/form";
 import { DateField } from "@/components/ui/date-field";
 import { PersonPicker } from "@/components/ui/person-picker";
 import { isCalendarDate } from "@/lib/domain/dates";
-import { NO_MANAGER, type FieldName } from "@/lib/domain/employee-input";
+import { NO_MANAGER, type FieldName, type MessageKey } from "@/lib/domain/employee-input";
 import { asksNewHireOrWorking } from "@/lib/domain/onboarding";
 import type { Role } from "@/lib/types";
 
@@ -48,19 +46,21 @@ export function EmployeeForm({
   cancelHref,
   today,
 }: Props) {
-  const [state, formAction, isPending] = useActionState(action, {
+  const [state, formAction] = useActionState(action, {
     values: initial,
     fieldErrors: {},
   });
 
-  const attempt = useAttempt(state);
+  const attempt = useAnswerCount(state);
+  // The browser checks the empty required fields first, in the server's own words (the server checks again).
+  const { errors, onSubmit } = useRequiredCheck(REQUIRED);
 
   return (
-    <form action={formAction} noValidate>
+    <form action={formAction} onSubmit={onSubmit} noValidate>
       <VStack gap={3} maxWidth={720}>
-        <ErrorSummary state={state} />
         <Fields
           key={attempt}
+          clientErrors={errors}
           mode={mode}
           state={state}
           departments={departments}
@@ -68,71 +68,74 @@ export function EmployeeForm({
           initialManagerId={initial.managerId ?? ""}
           today={today}
         />
-        <FormButtons
+        <FormActions
           submitLabel={mode === "add" ? ADD_TEXT.submit : COMMON_TEXT.saveChanges}
           pendingLabel={mode === "add" ? "Adding…" : "Saving…"}
-          isPending={isPending}
           cancelLabel={COMMON_TEXT.cancel}
           cancelHref={cancelHref}
+          problems={formProblems(state, errors)}
+          answer={Object.keys(errors).length > 0 ? errors : state}
         />
       </VStack>
     </form>
   );
 }
 
-/** Counts the action's answers. Used as a key, so the fields start again from the returned values. */
-export function useAttempt(state: FormState): number {
-  const [seen, setSeen] = useState(state);
-  const [attempt, setAttempt] = useState(0);
-  if (seen !== state) {
-    setSeen(state);
-    setAttempt(attempt + 1);
-  }
-  return attempt;
+/** Each field's name in the line of problems under the buttons. */
+const SUMMARY_LABELS: Partial<Record<FieldName, string>> = {
+  fullName: FIELD_TEXT.fullName,
+  workEmail: FIELD_TEXT.workEmail,
+  jobTitle: FIELD_TEXT.jobTitle,
+  departmentId: FIELD_TEXT.department,
+  managerId: FIELD_TEXT.manager,
+  role: FIELD_TEXT.role,
+  joinDate: FIELD_TEXT.joinDate,
+  startAs: ADD_TEXT.startAs.label,
+  phone: FIELD_TEXT.phoneName,
+  emergencyContact: FIELD_TEXT.emergencyContactName,
+};
+
+/**
+ * The problems for the line under a form's buttons: the browser's own required check when it found a
+ * gap, else the server's field and form errors. Each field problem names its field ("Manager").
+ */
+export function formProblems(state: FormState, clientErrors: Record<string, string> = {}): Problem[] {
+  const found = Object.keys(clientErrors).length > 0;
+  const fields: [string, string][] = found
+    ? Object.entries(clientErrors)
+    : Object.entries(state.fieldErrors).map(([field, key]) => [field, messageText(key as MessageKey, state.names?.[key as MessageKey])]);
+  const problems: Problem[] = fields.map(([field, message]) => ({ message, fieldId: field, label: SUMMARY_LABELS[field as FieldName] ?? field }));
+  if (!found && state.formError) problems.push(messageText(state.formError, state.names?.[state.formError]));
+  return problems;
 }
 
-/** The messages above a form. Focus moves here each time the action answers with errors. */
-export function ErrorSummary({ state }: { state: FormState }) {
-  const hasFieldErrors = Object.keys(state.fieldErrors).length > 0;
-  const hasErrors = hasFieldErrors || state.formError !== undefined;
-
-  const summary = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (hasErrors) summary.current?.focus();
-  }, [state, hasErrors]);
-
-  if (!hasErrors) return null;
-  return (
-    <div ref={summary} tabIndex={-1}>
-      <VStack gap={2}>
-        {hasFieldErrors ? (
-          <InlineBanner status="error" role="alert" title={FORM_TEXT.checkFields} />
-        ) : null}
-        {state.formError ? (
-          <InlineBanner
-            status="error"
-            role="alert"
-            title={messageText(state.formError, state.names?.[state.formError])}
-          />
-        ) : null}
-      </VStack>
-    </div>
-  );
-}
+/** The fields that must not be empty, with the server's words for each. */
+const REQUIRED: Record<string, string> = {
+  fullName: messageText("name_required"),
+  workEmail: messageText("email_required"),
+  jobTitle: messageText("job_title_required"),
+  departmentId: messageText("department_required"),
+  managerId: messageText("manager_required"),
+  role: messageText("role_required"),
+  joinDate: messageText("join_date_required"),
+};
 
 type FieldsProps = Pick<Props, "mode" | "departments" | "managers" | "today"> & {
   state: FormState;
+  /** The messages of the browser's own required check, by field. */
+  clientErrors: Record<string, string>;
   /** The manager the form opened with. Keeping them changes no one's role. */
   initialManagerId: string;
 };
 
-function Fields({ mode, state, departments, managers, initialManagerId, today }: FieldsProps) {
+function Fields({ mode, state, clientErrors, departments, managers, initialManagerId, today }: FieldsProps) {
   const [values, setValues] = useState<Values>(state.values);
 
   const value = (field: FieldName) => values[field] ?? "";
   const set = (field: FieldName) => (next: string) =>
     setValues((current) => ({ ...current, [field]: next }));
   const status = (field: FieldName) => {
+    if (clientErrors[field]) return { type: "error" as const, message: clientErrors[field] };
     const key = state.fieldErrors[field];
     return key
       ? {
@@ -181,6 +184,7 @@ function Fields({ mode, state, departments, managers, initialManagerId, today }:
           label={FIELD_TEXT.manager}
           description={promoted ? FIELD_TEXT.promotionNote(promoted.fullName) : undefined}
           htmlName={"managerId" satisfies FieldName}
+      placeholder={FIELD_TEXT.chooseManager}
           leading={[
             { value: "", label: FIELD_TEXT.chooseManager },
             { value: NO_MANAGER, label: FIELD_TEXT.noManagerOption },

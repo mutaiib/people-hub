@@ -153,16 +153,32 @@ describe("readMyTeam", () => {
     const team = await readMyTeam(await myTeamGrant(), TODAY);
 
     expect(team).toEqual([
-      { id: KABIR_ID, fullName: "Kabir Das", jobTitle: "Engineer", today: "on_leave", nextLeave: null },
-      { id: SARA_ID, fullName: "Sara Khan", jobTitle: "Senior Engineer", today: "working", nextLeave: null },
+      { id: KABIR_ID, fullName: "Kabir Das", jobTitle: "Engineer", status: "onboarding", today: "on_leave", nextLeave: null },
+      { id: SARA_ID, fullName: "Sara Khan", jobTitle: "Senior Engineer", status: "active", today: "working", nextLeave: null },
     ]);
   });
 
-  // 006 Story 10 check 1 (task T073): each report's next approved leave, with the same grant.
-  it("gives each report's next approved leave, read for the asker's own reports", async () => {
+  // 006 Story 11, task T152: each report's status, so My team can show Onboarding. It comes from the
+  // profile's own direct reports read (getProfile), which the manager already sees on their profile.
+  it("gives each report's status from the profile's read, and reads nothing new for it", async () => {
     signedInAs(arjun);
     queueArjunsTeam();
-    fake.queueRows("distinct on", [{ employeeId: SARA_ID, startDate: "2026-12-23", endDate: "2026-12-24", halfDay: false }]);
+
+    const team = await readMyTeam(await myTeamGrant(), TODAY);
+
+    expect(team.map((member) => member.status)).toEqual(["onboarding", "active"]);
+    const [reports] = fake.queriesWith("where manager_id");
+    expect(reports.text).toContain("status");
+  });
+
+  // 006 Story 10 check 1 (task T073): each report's next leave, with the same grant. 006 Story 11
+  // check 4 (task T096): waiting leave counts too, marked `waiting`.
+  it("gives each report's next leave, approved or waiting, read for the asker's own reports", async () => {
+    signedInAs(arjun);
+    queueArjunsTeam();
+    fake.queueRows("distinct on", [
+      { employeeId: SARA_ID, startDate: "2026-12-23", endDate: "2026-12-24", halfDay: false, status: "pending" },
+    ]);
 
     const team = await readMyTeam(await myTeamGrant(), TODAY);
 
@@ -170,9 +186,27 @@ describe("readMyTeam", () => {
       startDate: "2026-12-23",
       endDate: "2026-12-24",
       halfDay: false,
+      waiting: true,
     });
     expect(team.find((member) => member.id === KABIR_ID)?.nextLeave).toBeNull();
     expect(fake.queriesWith("distinct on")[0].values).toEqual([ARJUN_ID, TODAY]);
+  });
+
+  it("an approved next leave is not marked waiting", async () => {
+    signedInAs(arjun);
+    queueArjunsTeam();
+    fake.queueRows("distinct on", [
+      { employeeId: KABIR_ID, startDate: "2026-12-07", endDate: "2026-12-08", halfDay: false, status: "approved" },
+    ]);
+
+    const team = await readMyTeam(await myTeamGrant(), TODAY);
+
+    expect(team.find((member) => member.id === KABIR_ID)?.nextLeave).toEqual({
+      startDate: "2026-12-07",
+      endDate: "2026-12-08",
+      halfDay: false,
+      waiting: false,
+    });
   });
 
   it("reads only about the asker: every query is for the asker's own id", async () => {

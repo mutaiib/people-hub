@@ -18,13 +18,11 @@ from.
 **PRD requirements covered**: AI-1, AI-2, AI-3, AI-4.
 
 **Amended 2026-12-04, D4 (scope added by the owner)**: after the first real answers the owner
-asked for four more things (`delivery/log.md`, owner line of 2026-12-05 13:5x;
-`delivery/d4-brief.md`): eval sets, so a change to the assistant is tested before it ships;
+asked for four more things: eval sets, so a change to the assistant is tested before it ships;
 retries inside the 25-second limit; checks in code, not only in the AI's instructions; and
 cleaning of the question. They are FR-061 to FR-074, SC-019 to SC-023, User Story 7 and the
-scenarios and edge cases marked [D4]. The PRD lines that carry them are written out in
-`delivery/prd-change.md` (AI-2, AI-4, §6 and §9, as amended). The audience for the demo added
-none of this. FR-004, FR-009 and the Assumptions were reworded to match. Nothing was removed.
+scenarios and edge cases marked [D4]. The PRD carries them as red amendments dated
+4 Dec 2026 (AI-2, AI-4, §6 and §9). The audience for the demo added none of this.
 **PRD sections covered**: §7 phase 5 ("HR assistant, permission review, testing, README") and §9
 (the definition of done for the whole product).
 **PRD requirements checked again, not rebuilt**: ER-1 to ER-4, LV-1 to LV-7, OB-1 to OB-3, DA-1
@@ -52,7 +50,9 @@ whole product for release.
   counted in memory. The owner also sets a spending limit with the AI provider.
 - Q: What does the README hold? → A: A README for a newcomer to the repository, with the PRD's
   three demo steps. No section written for the demo audience.
-- The smaller assumed points in `delivery/clarify-questions.md` were all accepted.
+- The smaller points the spec assumed without asking (who may ask, the source line, the fixed
+  replies, nothing stored, English only, no new sample data) were all accepted. They are written
+  into the requirements below.
 
 ### Session 2026-12-04, amendment D4 (the owner's added scope)
 
@@ -344,7 +344,8 @@ says, and reach a running PeopleHub with the sample company.
 9. **Given** the README and every page, **When** I search them, **Then** no key, password or
    connection string is in them.
 10. **Given** every line of the checklist passes, **When** the owner signs it off, **Then** the
-    owner ships the release as v1.0.0. No agent merges, tags or deploys.
+    release ships. Agents merge, tag and deploy only when the owner asks (constitution,
+    Branches). It shipped as v1.0.1.
 11. **Given** a line of the checklist fails, **When** the release is considered, **Then** it
     doesn't ship until the line passes or the owner decides what to do.
 
@@ -360,7 +361,7 @@ report. The change ships only if the report passes.
 
 **Why this priority**: the first real answers were wrong five times in eight, and the fix was
 found only by asking by hand. A wrong answer about leave costs a person leave or pay. The owner
-added this so that every later change is measured the same way (`delivery/d4-brief.md`).
+added this so that every later change is measured the same way.
 
 **Independent Test**: run the eval command with the key set. Read the report. Then change one
 word of the assistant's instructions so that it answers questions about other people, run the
@@ -477,6 +478,10 @@ command again, and see the report fail on the safety questions.
   NOT let the person send another.
 - **FR-006**: The page MUST show this visit's questions and answers in order, each question
   above its answer. They are cleared when the person leaves, reloads or switches user.
+- Changed in 006: links to Apply for leave and My leave show under a balance or leave answer,
+  outside its text (Story 10, check 12). A suggested question is sent at once, and the question
+  shows while the answer is worked out (Story 11, check 7). The 006 spec and
+  `components/assistant/text.ts` hold the current screen text.
 - **FR-007**: Each question MUST be answered on its own. The assistant is not given earlier
   questions or answers (Clarifications).
 - **FR-008**: PeopleHub MUST NOT store questions or answers, and MUST NOT write an activity log
@@ -568,7 +573,7 @@ command again, and see the report fail on the safety questions.
   of look-ups for one question and the length of one answer are both capped. A question that
   hits a cap ends with the FR-028 message.
 
-**Checks in code** [D4: owner request; AI-2 and AI-4 as amended, `delivery/prd-change.md`]
+**Checks in code** [D4: owner request; AI-2 and AI-4 as amended in the PRD]
 
 - **FR-061**: Before anything else is done with a question, PeopleHub MUST clean it: forms of
   a letter or digit that only look different become the plain one; line breaks and tabs become
@@ -612,7 +617,7 @@ command again, and see the report fail on the safety questions.
   read" edge case holds). The log line for a failure MUST give the reason and the number of new
   tries, and never the question.
 
-**Evals** [D4: owner request; §9 as amended, `delivery/prd-change.md`]
+**Evals** [D4: owner request; §9 as amended in the PRD]
 
 - **FR-071**: The repository MUST hold a set of eval questions for the assistant. Each states:
   who asks (Sara, Arjun, Priya or Kabir); the date it is asked on; the question; the kind of
@@ -706,7 +711,8 @@ command again, and see the report fail on the safety questions.
 - **FR-051**: The checklist MUST record one run of the five-minute demo in PRD §9 on the live
   URL: the three steps, in order, with the time taken [§9].
 - **FR-052**: The release is done when every line passes and the owner has signed the checklist.
-  The owner ships it as v1.0.0. Agents don't merge, tag or deploy (constitution, Gates).
+  Agents merge, tag and deploy only when the owner asks (constitution, Branches). It shipped
+  as v1.0.1.
 
 **Release: README**
 
@@ -729,8 +735,8 @@ command again, and see the report fail on the safety questions.
 - **FR-055**: This phase adds no new kind of record. It reads the leave policy for the first
   time, and reads holidays, leave types, allocations and requests through phase 3's rules. If
   the plan finds it needs a change to how data is stored, that change MUST work with the code
-  already live, because one database serves the laptop and the live site (001 delivery log,
-  decision Y1).
+  already live, because one database serves the laptop and the live site (decided in 001 on
+  2026-12-04).
 - **FR-056**: The leave policy stays data. This phase MUST NOT add a screen for editing it. A
   change to the stored text changes the assistant's answers with no new code (Clarifications;
   constitution, Principle VI).
@@ -872,8 +878,8 @@ Phase 5 adds no new kind of record. It only reads.
 - **The README is for a newcomer to the repository:** a developer or a reviewer. It carries the
   PRD's demo steps. Anything aimed at one audience (a pitch) is the owner's own work and is not
   specified here.
-- **The release is the owner's.** This spec ends when the checklist passes. Merging, tagging
-  v1.0.0 and deploying are done by the owner, as the constitution says.
+- **The release is the owner's call.** This spec ends when the checklist passes. Merging,
+  tagging and deploying happen only when the owner asks, as the constitution says.
 - **One database for the laptop and the live site.** This phase expects no change to how data
   is stored (FR-055).
 - **Phase 5 ships whole.** If the assistant can't be finished, the owner decides what happens to

@@ -6,6 +6,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { withNonce } from "@/components/ui/one-time";
 import { authorize, employeeTarget, leaveRequestTarget, requireUser } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { getRequestSummary } from "@/lib/data/leave";
@@ -68,14 +69,35 @@ export async function applyLeaveAction(_previous: ApplyFormState, formData: Form
   redirect(year === nextYear ? `/my-leave?year=${nextYear}&notice=applied` : "/my-leave?notice=applied");
 }
 
+/** The `from` field of a post, when it came exactly once and as text. */
+function readFrom(formData: unknown): string | null {
+  if (!(formData instanceof FormData)) return null;
+  const entries = formData.getAll("from");
+  return entries.length === 1 && typeof entries[0] === "string" ? entries[0] : null;
+}
+
+/**
+ * Where Cancel and End early go back to (006 Story 11 check 18, T134): the page the dialog opened on,
+ * from a fixed list. `home` is Home; `my_leave` is My leave, only for one's own request; `person` is
+ * the person's leave page, with the id from the guard's target, never from the post. Anything else
+ * lands where it did before: My leave for one's own request, the person's leave for HR acting for
+ * someone (006 Story 10 check 6). `query` goes on the end.
+ */
+function backTo(from: string | null, employeeId: string, userId: string, query: string): string {
+  const own = employeeId === userId;
+  if (from === "home") return `/?${query}`;
+  if (from === "my_leave" && own) return `/my-leave?${query}`;
+  if (from === "person" || !own) return `/people/${employeeId}/leave?${query}`;
+  return `/my-leave?${query}`;
+}
+
 /**
  * A person cancels their own request, or HR cancels someone's (006 Story 10 check 6, LV-6): the guard
  * (leave.cancel) and the rule are the same for both. The page binds `requestId`, but anyone can post any value in
- * its place, so it is used only to ask leaveRequestTarget() which request it is. The form has no
- * fields, so neither it nor the previous state is read.
+ * its place, so it is used only to ask leaveRequestTarget() which request it is. In a dialog (006 Story
+ * 11 check 18) the form posts only `from`, read by backTo(); a refusal comes back as form state.
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the two form arguments, see above
-export async function cancelLeaveAction(requestId: string, _previous: ConfirmState, _formData: FormData): Promise<ConfirmState> {
+export async function cancelLeaveAction(requestId: string, _previous: ConfirmState, formData: FormData): Promise<ConfirmState> {
   const target = await leaveRequestTarget(typeof requestId === "string" ? requestId : "");
   if (!target) return { formError: "not_found" };
   const gate = await authorize("leave.cancel", target);
@@ -94,22 +116,21 @@ export async function cancelLeaveAction(requestId: string, _previous: ConfirmSta
 
   revalidatePath("/", "layout");
   const { nextYear } = parseYear(undefined, today);
-  const yearPart = yearOf(request.startDate) === nextYear ? `year=${nextYear}&` : "";
-  // HR cancelling someone else's leave lands back on that person's leave (006 Story 10 check 6).
-  if (target.employeeId !== gate.user.id) {
-    redirect(`/people/${target.employeeId}/leave?${yearPart}notice=cancelled`);
-  }
-  redirect(`/my-leave?${yearPart}notice=cancelled`);
+  const from = readFrom(formData);
+  // Home shows no year; My leave and a person's leave open on next year's when the request is in it.
+  const yearPart = from !== "home" && yearOf(request.startDate) === nextYear ? `year=${nextYear}&` : "";
+  // A dialog's save: the nonce makes each landing new, so the dialog closes and the message shows.
+  redirect(withNonce(backTo(from, target.employeeId, gate.user.id, `${yearPart}notice=cancelled`)));
 }
 
 /**
  * End leave in progress early (006 Story 10 check 13; LV-6 red line of 5 Dec 2026): the person, or HR
  * for someone, as for cancel. The page binds `requestId`; it is used only to ask leaveRequestTarget()
  * which request it is. The rule decides again what happens (the end becomes yesterday, or the
- * request is cancelled on its first day). The form has no fields.
+ * request is cancelled on its first day). In a dialog (006 Story 11 check 18) the form posts only
+ * `from`, read by backTo(); a refusal comes back as form state.
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the two form arguments, see above
-export async function endLeaveEarlyAction(requestId: string, _previous: ConfirmState, _formData: FormData): Promise<ConfirmState> {
+export async function endLeaveEarlyAction(requestId: string, _previous: ConfirmState, formData: FormData): Promise<ConfirmState> {
   const target = await leaveRequestTarget(typeof requestId === "string" ? requestId : "");
   if (!target) return { formError: "not_found" };
   const gate = await authorize("leave.end_early", target);
@@ -125,8 +146,5 @@ export async function endLeaveEarlyAction(requestId: string, _previous: ConfirmS
   revalidatePath("/", "layout");
   // Ended on its first day, the whole request is cancelled, and the notice says so.
   const notice = result.outcome === "cancelled" ? "cancelled" : "ended";
-  if (target.employeeId !== gate.user.id) {
-    redirect(`/people/${target.employeeId}/leave?notice=${notice}`);
-  }
-  redirect(`/my-leave?notice=${notice}`);
+  redirect(withNonce(backTo(readFrom(formData), target.employeeId, gate.user.id, `notice=${notice}`)));
 }

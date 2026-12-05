@@ -1,59 +1,53 @@
 "use client";
 
 import { useEffect } from "react";
-import { Banner } from "@astryxdesign/core/Banner";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
 import { useToast } from "@astryxdesign/core/Toast";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 
 type Props = {
-  /** The message. Without it only the empty status region is drawn. */
+  /** The message. Without it nothing shows. */
   text?: string;
-  /** `success` after a save: a dark toast at the bottom. `neutral` for a sensitive change such as an exit or a rejection: a calm banner. */
+  /** Every message is a toast now, whatever the tone. Callers and the approval notice's tests still pass it. */
   tone: "success" | "neutral";
   /** One "Undo" button. It posts `fields` to `action`. */
   undo?: { label: string; action: (formData: FormData) => void | Promise<void>; fields: Record<string, string> };
 };
 
-function UndoForm({ undo, isOnToast }: { undo: NonNullable<Props["undo"]>; isOnToast: boolean }) {
+function UndoForm({ undo }: { undo: NonNullable<Props["undo"]> }) {
   return (
     <form action={undo.action}>
       {Object.entries(undo.fields).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <Button type="submit" label={undo.label} variant={isOnToast ? "ghost" : "secondary"} size="sm" />
+      <Button type="submit" label={undo.label} variant="ghost" size="sm" />
     </form>
   );
 }
 
 /**
- * The message after an action. The status region is always there, so a screen reader hears a new
- * notice. After a save it shows as a toast with "Undo" (006 look); a sensitive change stays a banner.
+ * The message after an action, as a toast (Story 11 check 27). Nothing in the page moves. The
+ * Astryx toast viewport is a live region, so a screen reader hears it. A toast with Undo stays until
+ * it is closed or the person leaves the page; one without closes after about 6 seconds and pauses
+ * while hovered or focused. A save from a dialog lands with a one-time nonce (`n`, see
+ * `components/ui/one-time.ts`), so the same message shows again after a second save of the same kind.
  */
-export function Notice({ text, tone, undo }: Props) {
+export function Notice({ text, undo }: Props) {
   const showToast = useToast();
-  const isToast = tone === "success" && Boolean(text);
+  const nonce = useSearchParams().get("n") ?? "";
 
   useEffect(() => {
-    if (!isToast || !text) return;
+    if (!text) return;
     return showToast({
       body: text,
-      uniqueID: `notice-${text}`,
+      uniqueID: `notice-${nonce}-${text}`,
       isAutoHide: !undo,
-      endContent: undo ? <UndoForm undo={undo} isOnToast /> : undefined,
+      autoHideDuration: 6000,
+      endContent: undo ? <UndoForm undo={undo} /> : undefined,
     });
-    // The toast is shown once for each message.
+    // The toast is shown once for each message and each landing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isToast, text]);
+  }, [text, nonce]);
 
-  return (
-    <>
-      <VisuallyHidden as="div" role="status">
-        {text}
-      </VisuallyHidden>
-      {text && !isToast ? (
-        <Banner status="info" title={text} endContent={undo ? <UndoForm undo={undo} isOnToast={false} /> : undefined} />
-      ) : null}
-    </>
-  );
+  return null;
 }

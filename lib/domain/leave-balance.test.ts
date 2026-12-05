@@ -4,12 +4,14 @@ import {
   balance,
   buildCards,
   daysGiven,
+  daysLeftAfter,
   lateJoinerDays,
   monthsLeftInJoinYear,
   type Allocation,
   type BalanceRequest,
   type LeaveType,
 } from "@/lib/domain/leave-balance";
+import { decideApprove, type RequestRow } from "@/lib/domain/leave-decisions";
 
 // Allocated, used, pending and available, and one card per leave type
 // (contracts/changes.md §1 "leave-balance.ts"; data-model.md "Worked-out values";
@@ -442,5 +444,131 @@ describe("buildCards: late joiners and the breakdown", () => {
     const [annual] = buildCards(types, [], requests, 2026, NONE, "2026-07-15");
     const taken = annual!.requests.reduce((sum, r) => sum + r.days, 0);
     expect((annual!.given.days ?? 0) - taken).toBe(annual!.available);
+  });
+});
+
+// Days left after, on an approval row (006 Story 11 check 2; task T094): the person's days of that
+// type and year once this request is approved: the days given, less the approved days, less this
+// request. Waiting requests are not taken off: they are still to be decided, each on its own. It is
+// the approval's own balance check written as a number, so it is below 0 exactly when that check
+// would refuse the approval, and never a number of days left that the approval would refuse.
+describe("daysLeftAfter", () => {
+  const thisRequest = { id: "this", leaveTypeId: "annual", startDate: "2026-03-02", endDate: "2026-03-03", halfDay: false };
+
+  it("no limit: null", () => {
+    expect(daysLeftAfter(null, [], thisRequest, NONE)).toBeNull();
+  });
+
+  it("18 given, none used, 2 working days asked: 16 left after", () => {
+    expect(daysLeftAfter(18, [], thisRequest, NONE)).toBe(16);
+  });
+
+  it("takes off approved days of the same type and year", () => {
+    const used = [request("approved", "2026-03-09", "2026-03-10")];
+    expect(daysLeftAfter(18, used, thisRequest, NONE)).toBe(14);
+  });
+
+  it("leaves out other waiting requests, other types, other years and closed requests", () => {
+    const others = [
+      request("pending", "2026-03-09", "2026-03-10"),
+      request("approved", "2026-03-09", "2026-03-10", { leaveTypeId: "sick" }),
+      request("approved", "2025-03-03", "2025-03-04"),
+      request("rejected", "2026-03-04", "2026-03-04"),
+      request("cancelled", "2026-03-05", "2026-03-05"),
+    ];
+    expect(daysLeftAfter(18, others, thisRequest, NONE)).toBe(16);
+  });
+
+  it("the request itself is counted once, even when the list holds it", () => {
+    const listed = [request("pending", "2026-03-02", "2026-03-03", { id: "this" }), request("approved", "2026-03-02", "2026-03-03", { id: "this" })];
+    expect(daysLeftAfter(18, listed, thisRequest, NONE)).toBe(16);
+  });
+
+  it("counts working days only: a holiday and the weekend are not taken off", () => {
+    const fiveDays = { ...thisRequest, startDate: "2026-03-05", endDate: "2026-03-10" };
+    expect(daysLeftAfter(18, [], fiveDays, new Set(["2026-03-09"]))).toBe(15);
+  });
+
+  it("a half day takes off 0.5", () => {
+    expect(daysLeftAfter(18, [], { ...thisRequest, endDate: "2026-03-02", halfDay: true }, NONE)).toBe(17.5);
+  });
+
+  it("an exact balance leaves 0", () => {
+    expect(daysLeftAfter(2, [], thisRequest, NONE)).toBe(0);
+  });
+
+  it("one day short is below 0", () => {
+    expect(daysLeftAfter(1, [], thisRequest, NONE)).toBe(-1);
+  });
+
+  it("goes by the year the request starts in", () => {
+    const acrossNewYear = { ...thisRequest, startDate: "2026-12-31", endDate: "2026-12-31" };
+    const used = [request("approved", "2026-12-30", "2026-12-30"), request("approved", "2027-01-04", "2027-01-04")];
+    expect(daysLeftAfter(3, used, acrossNewYear, NONE)).toBe(1);
+  });
+
+  describe("agrees with the approval's own balance check", () => {
+    const TYPES: LeaveType[] = [
+      { id: "annual", name: "Annual", daysPerYear: 18, isActive: true, sortOrder: 1 },
+      { id: "unpaid", name: "Unpaid", daysPerYear: null, isActive: true, sortOrder: 2 },
+    ];
+
+    function row(id: string, status: RequestRow["status"], startDate: string, endDate: string, halfDay = false, leaveTypeId = "annual"): RequestRow {
+      return { id, employeeId: "sara", leaveTypeId, startDate, endDate, halfDay, reason: null, status, decidedBy: null, decidedAt: null, decisionComment: null };
+    }
+
+    // [name, days given this year, the request, Sara's other requests]
+    const CASES: [string, number, RequestRow, RequestRow[]][] = [
+      ["fits with room", 18, row("r", "pending", "2026-03-02", "2026-03-03"), []],
+      ["exact balance", 2, row("r", "pending", "2026-03-02", "2026-03-03"), []],
+      ["half a day short", 1.5, row("r", "pending", "2026-03-02", "2026-03-03"), []],
+      ["half day into the last half", 0.5, row("r", "pending", "2026-03-02", "2026-03-02", true), []],
+      ["half day with nothing left", 0, row("r", "pending", "2026-03-02", "2026-03-02", true), []],
+      ["approved days fill it", 3, row("r", "pending", "2026-03-02", "2026-03-03"), [row("a", "approved", "2026-03-09", "2026-03-10")]],
+      ["approved days leave just enough", 4, row("r", "pending", "2026-03-02", "2026-03-03"), [row("a", "approved", "2026-03-09", "2026-03-10")]],
+      ["another waiting request does not block it", 2, row("r", "pending", "2026-03-02", "2026-03-03"), [row("w", "pending", "2026-03-09", "2026-03-10")]],
+      ["a weekend-only request takes nothing", 0, row("r", "pending", "2026-03-07", "2026-03-08"), []],
+    ];
+
+    it.each(CASES)("%s", (_name, given, req, others) => {
+      const snapshot = {
+        leaveTypes: TYPES,
+        allocations: [{ leaveTypeId: "annual", year: 2026, days: given }],
+        requests: [req, ...others],
+        holidays: NONE,
+      };
+      const approval = decideApprove(req, { status: "active", fullName: "Sara Khan" }, snapshot, { deciderId: "arjun", now: "2026-03-01T09:00:00Z" });
+      const left = daysLeftAfter(given, [req, ...others], req, NONE);
+
+      expect(left).not.toBeNull();
+      expect(left! >= 0).toBe(approval.ok);
+      if (!approval.ok) {
+        // The refusal's own numbers: what is left, less what this request needs.
+        expect(left).toBe(approval.details!.available! - approval.details!.needed!);
+      }
+    });
+
+    // Review fix (006 T120): across the new year, with a holiday on 1 Jan in the next year.
+    it.each([
+      ["exactly enough across the new year", 6, true],
+      ["half a day short across the new year", 5.5, false],
+    ])("%s", (_name, given, fits) => {
+      const req = row("r", "pending", "2026-12-28", "2027-01-05");
+      const holidays = new Set(["2027-01-01"]);
+      const snapshot = { leaveTypes: TYPES, allocations: [{ leaveTypeId: "annual", year: 2026, days: given }], requests: [req], holidays };
+      const approval = decideApprove(req, { status: "active", fullName: "Sara Khan" }, snapshot, { deciderId: "arjun", now: "2026-12-01T09:00:00Z" });
+      const left = daysLeftAfter(given, [req], req, holidays);
+
+      expect(approval.ok).toBe(fits);
+      expect(left! >= 0).toBe(approval.ok);
+      expect(left).toBe(given - 6);
+    });
+
+    it("a type with no limit: null, and the approval never refuses for days", () => {
+      const req = row("r", "pending", "2026-03-02", "2026-03-31", false, "unpaid");
+      const approval = decideApprove(req, { status: "active", fullName: "Sara Khan" }, { leaveTypes: TYPES, allocations: [], requests: [req], holidays: NONE }, { deciderId: "arjun", now: "2026-03-01T09:00:00Z" });
+      expect(approval.ok).toBe(true);
+      expect(daysLeftAfter(null, [req], req, NONE)).toBeNull();
+    });
   });
 });

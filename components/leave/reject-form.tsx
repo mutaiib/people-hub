@@ -5,15 +5,16 @@ import type { DecisionState } from "@/app/(app)/approvals/actions";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { VStack } from "@astryxdesign/core/VStack";
-import { LeaveErrorSummary, useAttempt } from "@/components/leave/apply-form";
-import { FormButtons, SubmitButton } from "@/components/leave/form-buttons";
+import { leaveProblems } from "@/components/leave/apply-form";
+import { ErrorSummary, FormActions, useAnswerCount } from "@/components/ui/form";
 import { APPROVE_NOTE_TEXT, PENDING_TEXT, REJECT_TEXT, messageText } from "@/components/leave/text";
 
 type Props = {
   action: (previous: DecisionState, formData: FormData) => Promise<DecisionState>;
   /** The requester's first name. */
   first: string;
-  cancelHref: string;
+  /** The page the dialog opened on; the action sends the person back there (approvals, approvals_all, home or person). */
+  from: string;
   /**
    * Approve with an optional note instead (006 Story 10 check 14): the same one field, not required,
    * and the primary button approves.
@@ -25,35 +26,31 @@ type Props = {
  * The comment a rejection needs, or the optional note with an approval. The server checks it, and
  * whether the request can still be decided.
  */
-export function RejectForm({ action, first, cancelHref, approve = false }: Props) {
+export function RejectForm({ action, first, from, approve = false }: Props) {
   const [state, formAction] = useActionState(action, { values: {}, fieldErrors: {} });
-  const attempt = useAttempt(state);
+  const attempt = useAnswerCount(state);
 
-  // The request can't be decided as it stands, so the message is all that is left. The page already
-  // has the way back at the top.
+  // The request can't be decided as it stands, so the message is all that is left. The dialog's
+  // close button is the way back.
   if (state.formError) {
     return (
-      <VStack gap={4} maxWidth={560}>
-        <LeaveErrorSummary state={state} />
-      </VStack>
+      <ErrorSummary message={messageText(state.formError, state.details)} answer={state} />
     );
   }
 
   return (
     <form action={formAction} noValidate>
-      <VStack gap={4} maxWidth={560}>
-        <LeaveErrorSummary state={state} />
+      <VStack gap={4}>
+        <input type="hidden" name="from" value={from} />
         <Comment key={attempt} state={state} first={first} approve={approve} />
-        <FormButtons
-          cancelLabel={REJECT_TEXT.cancel}
-          cancelHref={cancelHref}
-          submit={
-            <SubmitButton
-              label={approve ? APPROVE_NOTE_TEXT.submit : REJECT_TEXT.submit}
-              pendingLabel={approve ? PENDING_TEXT.approve : PENDING_TEXT.reject}
-              variant={approve ? "primary" : "destructive"}
-            />
-          }
+        <FormActions
+          submitLabel={approve ? APPROVE_NOTE_TEXT.submit : REJECT_TEXT.submit}
+          pendingLabel={approve ? PENDING_TEXT.approve : PENDING_TEXT.reject}
+          cancelLabel={approve ? APPROVE_NOTE_TEXT.cancel : REJECT_TEXT.cancel}
+          closesDialog
+          variant={approve ? "primary" : "destructive"}
+          problems={leaveProblems(state, { comment: approve ? APPROVE_NOTE_TEXT.note(first) : REJECT_TEXT.comment(first) })}
+          answer={state}
         />
       </VStack>
     </form>

@@ -4,7 +4,49 @@ export const UI_TEXT = {
   loading: "Loading",
   tryAgain: "Try again",
   somethingWentWrong: "Something went wrong",
-  back: "Back",
   searchPerson: "Type a name",
   noPersonFound: "No one with that name",
+  /** The line under a form's buttons after Send: "3 fields need attention: Manager, Role, Department". */
+  fieldsNeedAttention: (n: number) => `${n} ${n === 1 ? "field needs" : "fields need"} attention:`,
+} as const;
+
+/**
+ * The words every group uses for the same thing (006, T091). A screen text file takes its words
+ * from here, so one idea has one name.
+ */
+export const VOCAB = {
+  /** What a balance is called: "days left", never "available". */
+  daysLeft: (n: number) => `${n} ${n === 1 ? "day" : "days"} left`,
+  /** The first line of an empty picker: "Choose …", never "Select …". */
+  choose: (what: string) => `Choose ${what}`,
+  /** A past date reads "Joined", a coming one "Joins". */
+  joined: (isoDate: string, today: string) => (isoDate > today ? "Joins" : "Joined"),
+  /** A request waiting on a manager reads "Waiting for approval", or "Waiting" where space is tight. Never "Pending". */
+  waiting: { full: "Waiting for approval", short: "Waiting" },
+} as const;
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** The words of the shared month calendar (`leave-calendar.tsx`, Story 11 checks 22 and 33). */
+export const CALENDAR_TEXT = {
+  viewLabel: "Shown as",
+  calendar: "Calendar",
+  previous: "Previous",
+  next: "Next",
+  thisMonth: "This month",
+  /** "December 2026" for a month key written YYYY-MM. */
+  title: (key: string) => `${MONTH_NAMES[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`,
+  more: (n: number) => `+${n} more`,
+  weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+  weekend: "Weekend",
+  nobody: "No one off",
+  /** One line of a day's tip: "Asha Mishra · half day · approved". */
+  entry: (label: string, halfDay: boolean, waiting: boolean) =>
+    `${label}${halfDay ? " · half day" : ""} · ${waiting ? "waiting for approval" : "approved"}`,
+} as const;
+
+/** The words of the leave strips (`leave-strip.tsx`). */
+export const STRIP_TEXT = {
+  /** A day of a person's own leave with no type given. */
+  yourLeave: "Your leave",
 } as const;

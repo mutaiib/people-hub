@@ -4,9 +4,9 @@
 
 import { LABELS, firstName } from "@/components/leave/text";
 import { formatDate } from "@/components/ui/format";
-import { COMMON_TEXT, STATUS_LABELS } from "@/components/people/text";
+import { COMMON_TEXT } from "@/components/people/text";
 import { templateTaskKey, type OnboardingMessageKey, type TemplateTaskKey } from "@/lib/domain/onboarding";
-import type { EmployeeStatus, OnboardingOwner } from "@/lib/types";
+import type { OnboardingOwner } from "@/lib/types";
 
 const OWNER_LABELS: Record<OnboardingOwner, string> = {
   hr: "HR",
@@ -19,36 +19,8 @@ export function ownerLabel(owner: OnboardingOwner): string {
   return OWNER_LABELS[owner];
 }
 
-export function employeeStatusLabel(status: EmployeeStatus): string {
-  return STATUS_LABELS[status];
-}
-
-export function percentText(n: number): string {
-  return `${n}%`;
-}
-
 export function doneOfText(done: number, total: number): string {
   return `${done} of ${total} done`;
-}
-
-export function overdueText(n: number): string {
-  return n === 0 ? "None" : `${n} overdue`;
-}
-
-export function nextTaskText(task: { title: string; owner: OnboardingOwner; dueDate: string } | null): string {
-  if (task === null) return "No tasks left";
-  return `${task.title} (${ownerLabel(task.owner)}, due ${formatDate(task.dueDate)})`;
-}
-
-/** "63%, 5 of 8 done", with ", <n> overdue" when above 0. A checklist with no tasks: "No tasks". */
-export function progressLine(progress: { percent: number | null; done: number; total: number; overdue: number }): string {
-  if (progress.percent === null) return ONBOARDING_TEXT.noTasks;
-  const line = `${percentText(progress.percent)}, ${doneOfText(progress.done, progress.total)}`;
-  return progress.overdue > 0 ? `${line}, ${overdueText(progress.overdue)}` : line;
-}
-
-export function doneByText(fullName: string, isoDate: string): string {
-  return `Done by ${fullName} on ${formatDate(isoDate)}`;
 }
 
 /** Both dates are YYYY-MM-DD. */
@@ -74,6 +46,17 @@ export function waitingText(
   if (unique.length === 0) return null;
   const list = unique.length === 1 ? unique[0] : `${unique.slice(0, -1).join(", ")} and ${unique.at(-1)}`;
   return `Waiting for ${list}`;
+}
+
+/** "Waiting for Kabir Das: Add contact details": who must act, and on which late task. */
+export function lateLine(
+  owners: readonly OnboardingOwner[],
+  taskTitle: string | null,
+  people: { hireName: string; managerName: string | null },
+): string | null {
+  const who = waitingText(owners, people);
+  if (who === null) return null;
+  return taskTitle ? `${who}: ${taskTitle}` : who;
 }
 
 /**
@@ -107,16 +90,16 @@ export const ONBOARDING_TEXT = {
   columns: {
     newHire: "New hire",
     manager: "Manager",
-    joinDate: "Joins",
+    startDate: "Start date",
     progress: "Progress",
     overdue: "Status",
     nextTask: "Next task",
   },
   noManager: COMMON_TEXT.noManager,
   noTasks: "No tasks",
+  onTrack: "On track",
   emptyHr: "Nobody is onboarding.",
   emptyManager: "Nobody on your team is onboarding.",
-  loadError: "We can't load onboarding.",
 };
 
 /** One person's checklist: /onboarding/[id] */
@@ -125,19 +108,17 @@ export const CHECKLIST_TEXT = {
   backToHome: "Back to Home",
   exitedLine: (fullName: string) => `${firstName(fullName)} has left the company. Their checklist can't change.`,
   finishedLine: (fullName: string) => `${firstName(fullName)} has finished onboarding.`,
-  columns: { task: "Task", owner: "Owner", due: "Due", status: "Done" },
+  columns: { task: "Task", owner: "Owner", due: "Due", status: "Status", doneBy: "Done by" },
   actions: LABELS.actions,
   overdueBadge: "Overdue",
   toDo: "To do",
   doneBadge: "Done",
   markDone: "Mark as done",
-  saving: "Saving…",
   /** In place of Mark as done on the new hire's own contact-details task (006 Story 10 check 15). */
   addContact: "Add your contact details",
   markDoneLabel: (title: string) => `Mark ${title} as done`,
   noTasksOnboarding: "No tasks yet.",
   noChecklist: (fullName: string) => `${firstName(fullName)} has no onboarding checklist.`,
-  loadError: "We can't load this checklist.",
 };
 
 /** The one addition to the profile. */

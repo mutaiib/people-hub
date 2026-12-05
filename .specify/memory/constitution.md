@@ -1,41 +1,21 @@
 <!--
 Sync Impact Report
-- Version change: 1.1.0 → 2.0.0
-- Why MAJOR: two principles change meaning (I and IX), one is added (X), and the workflow
-  section is rewritten around modules.
+- Version change: 2.0.0 → 2.1.0
+- Why MINOR: Principles I and X change materially. Delivery logs and evidence stay on disk and
+  are no longer committed, and decisions that shape the app go in the spec or plan.
 - Modified principles:
-  - I. Spec-Driven Development → I. Spec-Driven Development (one short spec and one plan file
-    per module; small questions are decided in place; the spec changes when what users see or
-    what a rule allows changes)
-  - III. Test-First Business Rules → same title (names the full list of rule code; screens get
-    a browser check)
-  - VII. Grounded, Read-Only AI → same title (the server works out dates, numbers and
-    who-can-see-what; answers are checked before they show)
-  - IX. Ship Whole Phases → IX. Ship Whole Modules (Module 0 first; each module ships live;
-    PRD changes are added in red with a date and a reason)
-  - II, IV, V, VI, VIII: text unchanged
-- Added sections: X. Delivery
-- Removed sections: none
-- Modified sections:
-  - Technology & Data Constraints: one line added (database client settings come from
-    Module 0). All other lines unchanged.
-  - Development Workflow & Quality Gates: Models, Branches, Skills by stage and Gates now
-    describe modules, worktrees, one review per module and the delivery log. Every Gitflow
-    rule is kept.
-  - Governance: the role files are named as runtime guidance.
-- Templates and guidance:
-  ✅ .specify/templates/spec-template.md (short spec: PRD IDs, stories, acceptance checks)
-  ✅ .specify/templates/plan-template.md (plan and tasks in one file; Constitution Check I to X)
-  ✅ .specify/templates/tasks-template.md (the shape of the plan's Tasks section)
-  ✅ .claude/skills/speckit-specify/SKILL.md, speckit-plan/SKILL.md, speckit-tasks/SKILL.md,
-     speckit-implement/SKILL.md, speckit-analyze/SKILL.md
-  ✅ AGENTS.md, CLAUDE.md, README.md ("How this was built")
-  ✅ .delivery/roles/_common.md, planner.md, builder.md, reviewer.md
-  ✅ .specify/templates/commands/*.md (not present in this install; nothing to check)
-- Deferred TODOs: none
-- Approval: requested by the owner on 2026-12-05 (.delivery/briefs/mvp-process-brief.md). Not
-  committed; the owner reviews it first.
-- Reports for versions 1.0.0 to 1.1.0 are in this file's git history.
+  - I. Spec-Driven Development: a decision that changes how the app works goes in the module's
+    spec or plan; the delivery log is local.
+  - III. Test-First Business Rules: browser-check screenshots are kept locally.
+  - X. Delivery: the delivery log, screenshots, videos, QA notes and reviews are local only
+    (`specs/*/delivery/` and `.delivery/` are ignored by git). The secrets rule is now complete
+    here; `AGENTS.md` points to it.
+- Modified sections: Governance (the local role files are no longer named as guidance in git).
+- Added or removed sections: none.
+- Templates and guidance: ✅ AGENTS.md (points to this file instead of repeating it), ✅ README.md.
+- Deferred TODOs: none.
+- Approval: owner decision, 2026-12-05.
+- Reports for earlier versions are in this file's git history.
 -->
 
 # PeopleHub Constitution
@@ -62,6 +42,8 @@ every agent that works on it.
   the plan, the tasks and the code.
 - Decide every smaller question in place. The builder or the coordinator decides, writes one line
   in the commit message and one in the module's delivery log, and goes on.
+- Write each decision that the app relies on into the module's spec or plan, not only into the
+  delivery log. The log is local, so the spec and plan are the record.
 - This applies to every agent and subagent.
 
 *Why:* the PRD is our contract with the client. A short spec ties every line of code back to it
@@ -86,7 +68,8 @@ and takes minutes to read.
 - Write the tests for rule code first. Run them and see them fail. Then write the code.
 - Tests MUST cover both sides of every boundary: weekends, holidays, half days, zero working days,
   an exact balance, self-approval, and an employee with no manager.
-- Check every screen in a browser, as each role that uses it, and save screenshots.
+- Check every screen in a browser, as each role that uses it, and save screenshots locally
+  (Principle X).
 
 *Why:* leave maths is where bugs cost money and reach payroll (§6, §9). Tests go where a mistake
 costs most; a browser check shows a screen works.
@@ -182,14 +165,16 @@ keep the risk small (AI-1 to AI-4).
   cases, one run, covering every kind of question and every safety category. Run the full set
   before a release whose model, prompt or tools changed.
 - **Ship each module live.** Cut a release branch, deploy, run one scripted live check per role,
-  then tag. Save screenshots and a short video for each module.
+  then tag. Save screenshots and a short video for each module, locally.
 - **Time-box and report.** Each module has a target time. The coordinator reports progress and a
   revised time every hour.
 - **Delivery log.** Each module keeps `specs/NNN-name/delivery/log.md`: decisions, hourly reports
-  and check results.
-- **Secrets.** Never print a secret or copy one into a transcript. Pass values through shell
-  variables. Mask page snapshots. Keep keys in `.env.local` (file mode 600) and in the host's
-  settings.
+  and check results. Keep it, and the module's screenshots, videos, QA notes and reviews, in
+  `specs/NNN-name/delivery/` on disk. Never commit them: git ignores `specs/*/delivery/` and
+  `.delivery/`. Decisions the app relies on go in the spec or plan (Principle I).
+- **Secrets.** Never print a secret or copy one into a transcript, a report or a commit. Pass
+  values through shell variables. Mask page snapshots and screenshots that show a secret. Keep
+  keys in `.env.local` (file mode 600) and in the host's settings.
 
 *Why:* an MVP earns trust by being live early and staying correct. Settled foundations, parallel
 work and short loops save time; the checks stay where a mistake costs most.
@@ -276,7 +261,7 @@ work and short loops save time; the checks stay where a mistake costs most.
   or expand one materially. PATCH: wording only.
 - Every plan checks compliance through its Constitution Check, and every module review checks it
   again.
-- `AGENTS.md` holds runtime guidance for agents, and `CLAUDE.md` imports it. The role files in
-  `.delivery/roles/` guide each delivery agent. None of them may contradict this file.
+- `AGENTS.md` holds runtime guidance for agents, and `CLAUDE.md` imports it. Neither may
+  contradict this file, and neither repeats it. Local notes in `.delivery/` follow it too.
 
-**Version**: 2.0.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-05
+**Version**: 2.1.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-05

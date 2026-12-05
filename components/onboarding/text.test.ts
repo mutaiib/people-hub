@@ -4,10 +4,8 @@ import {
   NOTICE_TEXT,
   doneOfText,
   messageText,
-  nextTaskText,
-  overdueText,
-  progressLine,
   taskHref,
+  lateLine,
   waitingText,
 } from "./text";
 
@@ -37,22 +35,8 @@ describe("messageText", () => {
 });
 
 describe("progress words", () => {
-  it("counts overdue tasks", () => {
-    expect(overdueText(0)).toBe("None");
-    expect(overdueText(2)).toBe("2 overdue");
-  });
-
   it("counts done tasks", () => {
     expect(doneOfText(5, 8)).toBe("5 of 8 done");
-  });
-
-  it("adds the overdue part only above 0", () => {
-    expect(progressLine({ percent: 63, done: 5, total: 8, overdue: 1 })).toBe("63%, 5 of 8 done, 1 overdue");
-    expect(progressLine({ percent: 63, done: 5, total: 8, overdue: 0 })).toBe("63%, 5 of 8 done");
-  });
-
-  it("says when no task is left", () => {
-    expect(nextTaskText(null)).toBe("No tasks left");
   });
 });
 
@@ -114,5 +98,16 @@ describe("Undo after Mark as done (006 Story 10 check 16)", () => {
     expect(messageText("contact_task")).toBe(
       "This task is done by saving a phone number and emergency contact on My profile.",
     );
+  });
+});
+
+describe("lateLine (006 Story 11)", () => {
+  const people = { hireName: "Kabir Das", managerName: "Arjun Mehta" };
+  it("names who must act and the late task", () => {
+    expect(lateLine(["new_hire"], "Add contact details", people)).toBe("Waiting for Kabir Das: Add contact details");
+  });
+  it("says who without a task, and nothing when nobody is late", () => {
+    expect(lateLine(["it"], null, people)).toBe("Waiting for IT");
+    expect(lateLine([], "x", people)).toBeNull();
   });
 });

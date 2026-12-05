@@ -1,20 +1,7 @@
 // Screen text for Home, word for word from specs/004-onboarding/contracts/routes.md, "Home".
-// Texts that phases 2 and 3 or Onboarding already hold are imported from there:
-// APPROVALS_TEXT, APPROVALS_NOTICES.approved, BALANCE_TEXT and waitingCount from
-// components/leave/text.ts; peopleCount and COMMON_TEXT.tryAgain from components/people/text.ts.
 
-import { APPROVALS_TEXT, MY_LEAVE_TEXT } from "@/components/leave/text";
 import { formatDate, formatRequestDates } from "@/components/ui/format";
-import { CHECKLIST_TEXT, ONBOARDING_TEXT } from "@/components/onboarding/text";
 import type { ChangeLine } from "@/lib/domain/whats-changed";
-
-export function seeAllApprovals(n: number): string {
-  return `See all ${n} in Approvals`;
-}
-
-export function onboardingCount(n: number): string {
-  return n === 1 ? "1 person is onboarding" : `${n} people are onboarding`;
-}
 
 /** Both dates are YYYY-MM-DD. */
 export function weekLine(start: string, end: string): string {
@@ -24,16 +11,15 @@ export function weekLine(start: string, end: string): string {
 export const HOME_TEXT = {
   headings: {
     approvals: "Waiting for your approval",
+    welcome: "Welcome",
     myTasks: "My tasks",
-    balances: "My leave",
-    requests: "My requests",
-    offWeek: "Off this week",
-    headcount: "Headcount",
+    myLeave: "My leave",
+    whosOff: "Who's off",
     onboarding: "Onboarding",
     changes: "What's changed",
   },
-  seeAll: "See all",
-  open: "Open",
+  openMyLeave: "Open My leave",
+  openOnboarding: "Open Onboarding",
   partError: "Something went wrong",
 };
 
@@ -45,62 +31,45 @@ export const FIGURES_TEXT = {
   overdueNote: (n: number) => (n === 0 ? "All on track" : `${n} overdue`),
   offWeek: "Off this week",
   offNote: "Approved leave",
-  headcount: "Headcount",
-  departmentsNote: (n: number) => (n === 1 ? "1 department" : `${n} departments`),
-  overdueBanner: (n: number) => (n === 1 ? "1 new hire has overdue tasks" : `${n} new hires have overdue tasks`),
-  seeOnboarding: "See onboarding",
-};
-
-export const HOME_APPROVALS_TEXT = {
-  openApprovals: "Open Approvals",
+  withManagers: (n: number) => `${n} with managers`,
 };
 
 export const MY_TASKS_TEXT = {
   columns: { task: "Task", for: "For", due: "Due" },
   you: "You",
-  overdueBadge: CHECKLIST_TEXT.overdueBadge,
   caption: "My tasks",
-  empty: "No tasks for you",
   emptySpan: "Nothing due",
-  spans: { overdue: "Overdue", week: "This week", next: "Next week", month: "Next month" },
-  emptyWhy: "",
-  firstTask: "Open my first task",
+  spans: { overdue: "Overdue", week: "This week", next: "Next week", month: "Month", later: "Later" },
+  /** The main button of a new hire's Home: says what it opens; the task's name sits in the welcome card. */
+  openTask: "Open next task",
 };
 
-export const HOME_LEAVE_TEXT = {
-  forYear: (year: number) => `For ${year}`,
-  caption: "My leave requests",
-  noRequests: MY_LEAVE_TEXT.noRequests,
-  seeAll: "See all my leave",
+/** Home's "My leave" card (Story 11 check 32). */
+export const MY_LEAVE_PART_TEXT = {
+  stripLabel: "Your leave, next four weeks",
+  nothingComing: "No leave coming up.",
 };
 
-export const OFF_WEEK_TEXT = {
-  columns: {
-    employee: APPROVALS_TEXT.columns.employee,
-    dates: APPROVALS_TEXT.columns.dates,
-  },
-  caption: "Off this week",
-  emptyManager: "Nobody's off this week",
-  emptyHr: "Nobody's off this week",
-  emptyWhy: "",
+/** Home's "Who's off" card (Story 11 check 32). */
+export const WHOS_OFF_TEXT = {
+  switchLabel: "Who's off, shown by",
+  week: "Week",
+  month: "Month",
+  stripLabel: "Off this week",
+  nobodyThisWeek: "Nobody is off this week.",
+  nobodyThisMonth: "Nobody is off this month.",
 };
 
-export const HEADCOUNT_TEXT = {
-  people: "people",
-  caption: "Headcount by department",
-  columns: { department: "Department", people: "People" },
-  empty: "No departments yet",
-};
-
-export const HOME_ONBOARDING_TEXT = {
-  open: "Open Onboarding",
-  empty: ONBOARDING_TEXT.emptyHr,
-  more: (n: number) => (n === 1 ? "1 more" : `${n} more`),
+/** A new hire's welcome on Home (006 Story 11 check 10). */
+export const WELCOME_TEXT = {
+  heading: (firstName: string) => `Welcome, ${firstName}`,
+  progress: (done: number, total: number) => `Your first weeks: ${done} of ${total} done`,
+  next: (title: string) => `Next: ${title}`,
+  barLabel: "Your checklist",
 };
 
 // "What's changed" (006 Story 9 check 3, task T060).
 export const WHATS_CHANGED_TEXT = {
-  empty: "Nothing new this week",
   /** "3 people added" when several of one kind happen the same day. */
   grouped: {
     person_added: (n: number) => `${n} people added`,
@@ -148,9 +117,3 @@ export function changeSentence(line: ChangeLine): string {
   }
 }
 
-/** Says how many are shown when the list is cut short; null when every line shows. */
-export function changesShown(shown: number, total: number): string | null {
-  return total > shown
-    ? `Showing the ${shown} newest of ${total} changes.`
-    : null;
-}

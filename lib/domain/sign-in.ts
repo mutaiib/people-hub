@@ -1,5 +1,6 @@
 // checkSignIn: who may sign in on the demo page (research.md section 1, contracts/routes.md "Actions").
 // arrangeSignInList: who is on that list, and in what order (006 Story 8 check 7).
+// signedOutName: whom the notice after Switch user names (006 Story 11 check 5).
 // Pure: the caller passes the sign-in list; nothing is read here.
 
 import type { EmployeeStatus } from "@/lib/types";
@@ -70,4 +71,14 @@ export function arrangeSignInList<T extends SignInCandidate>(
     ...seeded.map((row) => ({ ...row, addedInApp: false })),
     ...added.map((row) => ({ ...row, addedInApp: true })),
   ];
+}
+
+/**
+ * The name for "Signed out of …" after Switch user (006 Story 11 check 5): the full name of the person
+ * on the sign-in list whose id is exactly `who` (from the page address). Null for anything else, so
+ * the notice never names someone who is not already on the page.
+ */
+export function signedOutName(who: unknown, signInList: readonly { id: string; fullName: string }[]): string | null {
+  if (typeof who !== "string" || who === "") return null;
+  return signInList.find((person) => person.id === who)?.fullName ?? null;
 }

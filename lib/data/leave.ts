@@ -13,6 +13,7 @@ import {
   balance,
   buildCards,
   daysGiven,
+  daysLeftAfter,
   type Allocation,
   type BalanceRequest,
   type Card,
@@ -20,8 +21,6 @@ import {
 } from "@/lib/domain/leave-balance";
 import { alsoOffFor, narrowApprovalList, type ApprovalView, type TeamLeave } from "@/lib/domain/approval-list";
 import { countWorkingDays, yearOf } from "@/lib/domain/leave-days";
-import { decideEndEarly, type EndEarlyOutcome } from "@/lib/domain/leave-corrections";
-import type { LeaveMessageKey } from "@/lib/domain/leave-input";
 import {
   decideRestoreHoliday,
   type HolidayInput,
@@ -266,9 +265,18 @@ type PendingRow = {
 
 /**
  * `available` null means no limit. `alsoOff`: others on the requester's team off on those dates,
- * only leave the approver may see (006 Story 10 check 4).
+ * only leave the approver may see (006 Story 10 check 4). `leftAfter`: the requester's days of that
+ * type and year once this request is approved (daysLeftAfter; below 0 means the approval would be
+ * refused for days), and `yearDays`: the days given that year, for the row's meter (006 Story 11
+ * check 2). Both null when the type has no limit.
  */
-type PendingRequest = PendingRow & { workingDays: number; available: number | null; alsoOff: TeamLeave[] };
+export type PendingRequest = PendingRow & {
+  workingDays: number;
+  available: number | null;
+  leftAfter: number | null;
+  yearDays: number | null;
+  alsoOff: TeamLeave[];
+};
 
 /**
  * The pending requests the signed-in person may decide, oldest first, each with the requester's
@@ -304,8 +312,10 @@ export async function listPendingForApprover(grant: Grant, view: ApprovalView = 
   if (rows.length === 0) return [];
 
   const ids = [...new Set(rows.map((row) => row.employeeId))];
-  // The holidays of every year in which a listed request starts (amendment C1).
-  const years = new Set(rows.map((row) => yearOf(row.startDate)));
+  // The holidays of every year in which a listed request starts, and of the year after, as the
+  // approval's own check reads them (loadSnapshot: this year and the next), so a request across the
+  // new year counts its days the same way here and on approval (amendment C1; 006 review fix).
+  const years = new Set(rows.flatMap((row) => [yearOf(row.startDate), yearOf(row.startDate) + 1]));
   // "Also off then": the teams of the listed requesters, across the listed dates (006 T073).
   const managerIds = [...new Set(rows.flatMap((row) => (row.managerId === null ? [] : [row.managerId])))];
   const firstStart = rows.reduce((min, row) => (row.startDate < min ? row.startDate : min), rows[0].startDate);
@@ -389,6 +399,8 @@ export async function listPendingForApprover(grant: Grant, view: ApprovalView = 
       ...row,
       workingDays: countWorkingDays(row.startDate, row.endDate, row.halfDay, holidays),
       available: balance(allocated, theirs, row.leaveTypeId, year, holidays).available,
+      leftAfter: daysLeftAfter(allocated, theirs, row, holidays),
+      yearDays: allocated,
       alsoOff: alsoOffFor(row, teamLeave),
     };
   });
@@ -465,46 +477,6 @@ const loadRequestSummary = cache(async (id: string): Promise<RequestSummary | nu
     workingDays: countWorkingDays(request.startDate, request.endDate, request.halfDay, holidays),
   };
 });
-
-/**
- * The confirm step of "End leave early" (006 Story 10 check 13; task T077): the request, and what
- * ending it today would do, from the same rule the change runs (decideEndEarly). Writes nothing.
- * Null if there is no request.
- */
-export async function getEndEarlyPreview(
-  grant: Grant,
-  today: string,
-): Promise<{
-  request: RequestSummary;
-  result: { ok: true; outcome: EndEarlyOutcome; daysBack: number } | { ok: false; formError: LeaveMessageKey };
-} | null> {
-  const requestId = grantedLeaveRequestId(grant, "leave.end_early");
-  const request = await getRequestSummary(grant);
-  if (!request) return null;
-  const holidays = await loadHolidayDates(new Set([yearOf(request.startDate)]));
-  const decision = decideEndEarly(
-    {
-      id: requestId,
-      employeeId: request.employeeId,
-      leaveTypeId: "",
-      startDate: request.startDate,
-      endDate: request.endDate,
-      halfDay: request.halfDay,
-      reason: request.reason,
-      status: request.status,
-      decidedBy: request.decidedBy,
-      decidedAt: null,
-      decisionComment: null,
-    },
-    { today, holidays },
-  );
-  return {
-    request,
-    result: decision.ok
-      ? { ok: true, outcome: decision.outcome, daysBack: decision.daysBack }
-      : { ok: false, formError: decision.formError ?? "not_found" },
-  };
-}
 
 type LeaveTypeColumns = Omit<LeaveTypeRow, "daysPerYear"> & { daysPerYear: string | null };
 
@@ -612,30 +584,33 @@ export async function getHolidayRemoval(grant: Grant, holidayDate: string, now: 
   return decideRestoreHoliday(rows[0] ?? null, { actorId: grant.user.id, holidayDate, now });
 }
 
-/** One report's next leave on My team. */
-export type NextLeave = { employeeId: string; startDate: string; endDate: string; halfDay: boolean };
+/** One report's next leave on My team. `waiting`: it is still waiting for a decision (006 T096). */
+export type NextLeave = { employeeId: string; startDate: string; endDate: string; halfDay: boolean; waiting: boolean };
 
 /**
- * My team's "Next leave" (006 Story 10 check 1; task T073): for each of the granted person's direct
- * reports, their earliest approved leave that has not ended by `today`. It takes the grant My team
- * already uses (employee.view_team_today on the asker's own record), and holds only the asker's own
- * reports, whose leave they may already see (leave.view). Exited people are no one's reports (B3).
+ * My team's "Next leave" (006 Story 10 check 1; Story 11 check 4, task T096): for each of the granted
+ * person's direct reports, their earliest approved or waiting leave that has not ended by `today`,
+ * marked `waiting` while it waits. On the same start date an approved one comes first. It takes the
+ * grant My team already uses (employee.view_team_today on the asker's own record), and holds only
+ * the asker's own reports, whose leave they may already see (leave.view). Exited people are no
+ * one's reports (B3).
  */
 export async function listTeamNextLeave(grant: Grant, today: string): Promise<NextLeave[]> {
   const id = grantedEmployeeId(grant, "employee.view_team_today");
-  const rows = await sql<NextLeave[]>`
+  const rows = await sql<(Omit<NextLeave, "waiting"> & { status: "approved" | "pending" })[]>`
     select distinct on (r.employee_id)
       r.employee_id as "employeeId",
       r.start_date::text as "startDate",
       r.end_date::text as "endDate",
-      r.half_day as "halfDay"
+      r.half_day as "halfDay",
+      r.status
     from leave_requests r
     join employees e on e.id = r.employee_id
     where e.manager_id = ${id}
       and e.status <> 'exited'
-      and r.status = 'approved'
+      and r.status in ('approved', 'pending')
       and r.end_date >= ${today}::date
-    order by r.employee_id, r.start_date
+    order by r.employee_id, r.start_date, r.status = 'pending'
   `;
-  return [...rows];
+  return rows.map(({ status, ...leave }) => ({ ...leave, waiting: status === "pending" }));
 }

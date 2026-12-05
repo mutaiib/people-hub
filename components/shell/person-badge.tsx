@@ -42,7 +42,7 @@ export function PersonBadge({ fullName, role, profileHref }: { fullName: string;
             <PersonAvatar name={fullName} size="sm" />
             <VStack gap={0}>
               <Text weight="semibold">{fullName}</Text>
-              <Text type="supporting" size="sm">
+              <Text type="supporting">
                 {ROLE_LABELS[role]}
               </Text>
             </VStack>

@@ -6,6 +6,7 @@ import { ApplyForm } from "@/components/leave/apply-form";
 import { availableByYear } from "@/components/leave/available-by-year";
 import { APPLY_TEXT, TAB_TITLES } from "@/components/leave/text";
 import { Page } from "@/components/ui/page";
+import { trail } from "@/components/ui/crumbs";
 import { NoAccess } from "@/components/no-access";
 import { authorize, employeeTarget, requireUser } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
@@ -29,7 +30,7 @@ export default async function ApplyPage() {
   const { leaveTypes, holidays, cards, nextCards, taken } = await getApplyChoices(gate.grant, yearOf(today));
 
   return (
-    <Page title={APPLY_TEXT.title} back={{ label: APPLY_TEXT.back, href: "/my-leave" }} width="form">
+    <Page title={APPLY_TEXT.title} breadcrumbs={trail({ label: "My leave", href: "/my-leave" }, { label: APPLY_TEXT.title })} width="form">
       {leaveTypes.length === 0 ? (
         <Text as="p">{APPLY_TEXT.noTypes}</Text>
       ) : (

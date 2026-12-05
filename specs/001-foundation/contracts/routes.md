@@ -1,6 +1,7 @@
 # Contract: Route map
 
-Every address in phase 1, who may open it, and what everyone else sees.
+Every address in phase 1, who may open it, and what everyone else sees. Later modules add their
+own addresses in their own `contracts/routes.md`.
 
 ## Addresses
 
@@ -78,6 +79,8 @@ Each section shows its title and one line naming the phase that adds it:
 | Activity log | "The activity log arrives in phase 4." |
 | HR assistant | "The HR assistant arrives in phase 5." |
 
+Phases 2 to 5 replaced each placeholder with its section.
+
 ## Actions
 
 | Action | From | What it does | Refusals |
@@ -100,3 +103,8 @@ sign-in users, and an Exited person. It is tested first, like `can()`.
   Each shows the button text "Sign in as <first name>, <role>" and the person's label.
 - States: loading; error ("We can't load the sample users. Try again."); empty ("No sample users
   yet. Load the sample data first.").
+
+Changed in 006 (Story 8 check 7; Story 9 checks 1 and 2; Story 11 checks 5 and 26): people HR
+adds also appear on the list and may sign in. Each person shows as a card with their role and
+what to try, and one click signs in. The page has a **Reset demo data** button. The page's words
+now live in `components/sign-in/text.ts`.

@@ -3,9 +3,9 @@
 import { useActionState, useState } from "react";
 import type { FormState } from "@/app/(app)/people/actions";
 import { VStack } from "@astryxdesign/core/VStack";
-import { ErrorSummary, useAttempt } from "@/components/people/employee-form";
+import { formProblems } from "@/components/people/employee-form";
 import { COMMON_TEXT, EXIT_TEXT, FIELD_TEXT, messageText } from "@/components/people/text";
-import { FormButtons } from "@/components/people/form-buttons";
+import { FormActions, useAnswerCount } from "@/components/ui/form";
 import { PersonPicker } from "@/components/ui/person-picker";
 import type { FieldName } from "@/lib/domain/employee-input";
 import type { Role } from "@/lib/types";
@@ -24,20 +24,20 @@ type Props = {
  * check 7; ER-4). The server checks the choice again; this form decides nothing.
  */
 export function MoveReportsForm({ action, choices, count, cancelHref }: Props) {
-  const [state, formAction, isPending] = useActionState(action, { values: {}, fieldErrors: {} });
-  const attempt = useAttempt(state);
+  const [state, formAction] = useActionState(action, { values: {}, fieldErrors: {} });
+  const attempt = useAnswerCount(state);
 
   return (
     <form action={formAction} noValidate>
       <VStack gap={3} maxWidth={560}>
-        <ErrorSummary state={state} />
         <ManagerField key={attempt} state={state} choices={choices} />
-        <FormButtons
+        <FormActions
           submitLabel={EXIT_TEXT.moveSubmit(count)}
           pendingLabel="Moving…"
-          isPending={isPending}
           cancelLabel={COMMON_TEXT.cancel}
           cancelHref={cancelHref}
+          problems={formProblems(state)}
+          answer={state}
         />
       </VStack>
     </form>
@@ -55,6 +55,7 @@ function ManagerField({ state, choices }: Pick<Props, "choices"> & { state: Form
       label={EXIT_TEXT.moveLabel}
       description={picked?.role === "employee" ? FIELD_TEXT.promotionNote(picked.fullName) : EXIT_TEXT.moveHelp}
       htmlName={"managerId" satisfies FieldName}
+      placeholder={FIELD_TEXT.chooseManager}
       leading={[{ value: "", label: FIELD_TEXT.chooseManager }]}
       people={choices.map(({ id, fullName, jobTitle }) => ({ id, label: FIELD_TEXT.managerOption(fullName, jobTitle) }))}
       value={managerId}

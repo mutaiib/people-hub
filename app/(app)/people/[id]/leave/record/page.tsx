@@ -8,6 +8,7 @@ import { APPLY_TEXT, RECORD_TEXT, firstName } from "@/components/leave/text";
 import { NoAccess } from "@/components/no-access";
 import { COMMON_TEXT } from "@/components/people/text";
 import { Page } from "@/components/ui/page";
+import { PEOPLE_CRUMB, readFrom, rootCrumb, trail, withFrom } from "@/components/ui/crumbs";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { getApplyChoices } from "@/lib/data/leave";
@@ -34,8 +35,9 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return person ? { title: RECORD_TEXT.tabTitle(person.fullName) } : { title: COMMON_TEXT.pageNotFound };
 }
 
-export default async function RecordLeavePage({ params }: { params: Params }) {
+export default async function RecordLeavePage({ params, searchParams }: { params: Params; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id } = await params;
+  const from = readFrom((await searchParams).from);
   const target = await employeeTarget(id);
   if (!target) notFound();
   const gate = await authorize("leave.record", target);
@@ -48,12 +50,13 @@ export default async function RecordLeavePage({ params }: { params: Params }) {
   const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
   const { leaveTypes, holidays, cards, nextCards, taken } = await getApplyChoices(gate.grant, yearOf(today));
   const first = firstName(person.fullName);
-  const backHref = `/people/${target.employeeId}/leave`;
+  const profileHref = `/people/${target.employeeId}`;
+  const backHref = withFrom(`${profileHref}/leave`, from);
 
   return (
     <Page
       title={RECORD_TEXT.title(first)}
-      back={{ label: RECORD_TEXT.back(first), href: backHref }}
+      breadcrumbs={trail(rootCrumb(from, PEOPLE_CRUMB), { label: person.fullName, href: withFrom(profileHref, from) }, { label: "Leave", href: backHref }, { label: "Record leave" })}
       help={RECORD_TEXT.help(first)}
       width="form"
     >

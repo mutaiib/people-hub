@@ -19,6 +19,26 @@ list, the menu, the one permission check, the one shared way of saving a change 
 entry, the nine kinds of records, the sample company and the People screens. This phase replaces
 three placeholders with real screens: My leave, Approvals and Leave settings.
 
+## Changed in 006
+
+Module 006 (`specs/006-ui-polish/spec.md`) changed some rules and screens below, each from a red
+PRD line of 5 Dec 2026. Where they differ, 006 holds:
+
+- HR's Approvals list shows only requests from people with no manager and from HR's own team.
+  "See all waiting requests" shows the rest. Who may approve is unchanged (Story 8, check 6;
+  FR-016).
+- An approver can undo an approval from its notice, add an optional note, and approve several
+  requests at once (Story 10, checks 1 and 14; Story 11, check 3; FR-024, "Decisions are final").
+- HR can record leave for someone, approved at once, and cancel anyone's leave (Story 10, check 6;
+  FR-007, FR-028, FR-045, "Only the person cancels").
+- Leave that has started can be ended early (Story 10, check 13; FR-027).
+- Leave across New Year is sent as one request and saved as one per year (Story 10, check 18;
+  FR-014, Edge Cases).
+- Someone who joins during the year gets days only for the months left (Story 9, check 4;
+  "Granted in full on 1 January").
+- Each balance card shows how its number is worked out (Story 9, check 6; FR-001).
+- The approver can approve or reject on the person's leave page (Story 10, check 5; FR-031).
+
 ## Clarifications
 
 ### Session 2026-12-04
@@ -36,7 +56,8 @@ three placeholders with real screens: My leave, Approvals and Leave settings.
   negative number, and the person can't apply for that type until it is zero or more.
 - Q: Where does a manager or HR see one person's balances and history? → A: A "View leave" link
   on the person's profile. It opens their cards and history, with no apply or cancel buttons.
-- The smaller assumed points in `delivery/clarify-questions.md` were all accepted.
+- The smaller points the spec assumed without asking were all accepted. They are in Edge Cases and
+  Assumptions below.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -619,7 +640,7 @@ Phase 3 adds no new kind of record. It uses six of the nine from phase 1.
   reload it at any time.
 - **One database for the laptop and the live site.** This phase expects no change to how data is
   stored. If the plan finds it needs one, that change must work with the code already live, or go
-  in at release time (001 delivery log, decisions A5 and Y1).
+  in at release time (001 decision, 4 Dec 2026).
 - **Phase 2's "On leave today" keeps working.** It reads Approved requests. This phase makes
   them; it doesn't change that screen beyond the "View leave" link.
 - **Out of scope for this phase:** home page content, "who is off this week", the activity log

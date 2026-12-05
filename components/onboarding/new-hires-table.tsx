@@ -1,17 +1,17 @@
 import { HStack } from "@astryxdesign/core/HStack";
-import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { DataList } from "@/components/ui/data-list";
 import { EmptyList } from "@/components/ui/states";
-import { DateText } from "@/components/ui/date-text";
+import { formatShortDate } from "@/components/ui/format";
+import { TextLink } from "@/components/ui/link";
 import { companyToday } from "@/components/ui/today";
-import { ListRows } from "@/components/ui/list-row";
+import { withFrom } from "@/components/ui/crumbs";
 import { PersonAvatar } from "@/components/ui/person";
-import { ProgressLine } from "@/components/ui/progress-line";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { VStack } from "@astryxdesign/core/VStack";
-import { ONBOARDING_TEXT, waitingText } from "@/components/onboarding/text";
+import { VOCAB } from "@/components/ui/text";
+import { ONBOARDING_TEXT, doneOfText, lateLine } from "@/components/onboarding/text";
 import type { Progress } from "@/lib/domain/onboarding";
 import type { OnboardingOwner } from "@/lib/types";
 
@@ -30,35 +30,11 @@ type Props = {
   showManager: boolean;
   /** Shown instead of the table when there are no rows. */
   emptyText: string;
-  /** A short list for Home: avatar, name, an Overdue badge and the progress line. */
-  compact?: boolean;
 };
 
 /** The new hires and how far each one is. It decides nothing about access: it shows what it is handed. */
-export function NewHiresTable({ rows, showManager, emptyText, compact = false }: Props) {
+export function NewHiresTable({ rows, showManager, emptyText }: Props) {
   if (rows.length === 0) return <EmptyList title={emptyText} icon="checklist" />;
-
-  if (compact) {
-    return (
-      <ListRows
-        rows={rows.map((row) => ({
-          key: row.employeeId,
-          start: <PersonAvatar name={row.fullName} />,
-          middle: (
-            <VStack gap={1}>
-              <HStack gap={2} vAlign="center" wrap="wrap">
-                <Link href={`/onboarding/${row.employeeId}`} isStandalone>
-                  <Text weight="medium">{row.fullName}</Text>
-                </Link>
-                {row.progress.overdue > 0 ? <StatusBadge kind="task" status="overdue" /> : null}
-              </HStack>
-              {row.progress.percent === null ? null : <ProgressLine done={row.progress.done} total={row.progress.total} />}
-            </VStack>
-          ),
-        }))}
-      />
-    );
-  }
 
   const { columns } = ONBOARDING_TEXT;
   const today = companyToday();
@@ -69,7 +45,7 @@ export function NewHiresTable({ rows, showManager, emptyText, compact = false }:
       caption={ONBOARDING_TEXT.caption}
       columns={[
         { key: "name", label: columns.newHire, isMain: true },
-        { key: "join", label: columns.joinDate },
+        { key: "join", label: columns.startDate },
         ...(showManager ? [{ key: "manager", label: columns.manager }] : []),
         { key: "progress", label: columns.progress },
         { key: "status", label: columns.overdue },
@@ -81,14 +57,12 @@ export function NewHiresTable({ rows, showManager, emptyText, compact = false }:
           case "name":
             return (
               <HStack gap={2} vAlign="center">
-                <PersonAvatar name={row.fullName} size="sm" />
-                <Link href={`/onboarding/${row.employeeId}`} isStandalone>
-                  {row.fullName}
-                </Link>
+                <PersonAvatar name={row.fullName} size="md" />
+                <TextLink href={withFrom(`/onboarding/${row.employeeId}`, "onboarding")}>{row.fullName}</TextLink>
               </HStack>
             );
           case "join":
-            return <DateText start={row.joinDate} today={today} relative="when" />;
+            return `${VOCAB.joined(row.joinDate, today)} ${formatShortDate(row.joinDate, today)}`;
           case "manager":
             return row.managerName ?? ONBOARDING_TEXT.noManager;
           case "progress":
@@ -100,28 +74,28 @@ export function NewHiresTable({ rows, showManager, emptyText, compact = false }:
                   <ProgressBar label={`${row.progress.percent}%`} isLabelHidden value={row.progress.percent} variant="accent" />
                 </VStack>
                 <Text type="supporting" hasTabularNumbers>
-                  {row.progress.done}/{row.progress.total}
+                  {doneOfText(row.progress.done, row.progress.total)}
                 </Text>
               </HStack>
             );
           default:
-            return <OverdueCell row={row} />;
+            return <StatusCell row={row} />;
         }
       }}
     />
   );
 }
 
-/** An Overdue badge and, on a stalled checklist, who must act (006 Story 10 check 10; OB-2). */
-function OverdueCell({ row }: { row: Row }) {
-  if (row.progress.overdue === 0) return null;
-  const waiting = waitingText(row.waitingOn, { hireName: row.fullName, managerName: row.managerName });
+/** One signal of lateness: the badge, and who must act on which task (006 Story 11; OB-2). "On track" when nothing is late. */
+function StatusCell({ row }: { row: Row }) {
+  if (row.progress.overdue === 0) return <Text type="supporting">{ONBOARDING_TEXT.onTrack}</Text>;
+  const line = lateLine(row.waitingOn, row.progress.nextTask?.title ?? null, { hireName: row.fullName, managerName: row.managerName });
   return (
     <VStack gap={1}>
       <HStack>
         <StatusBadge kind="task" status="overdue" />
       </HStack>
-      {waiting ? <Text type="supporting">{waiting}</Text> : null}
+      {line ? <Text type="supporting">{line}</Text> : null}
     </VStack>
   );
 }

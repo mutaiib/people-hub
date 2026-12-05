@@ -16,13 +16,13 @@ describe("messageText", () => {
 
   it("fills in the over-balance message", () => {
     expect(messageText("over_balance", { available: 2, needed: 3, typeName: "Annual" })).toBe(
-      "You have 2 Annual days available. This request needs 3.",
+      "You have 2 Annual days left. This request needs 3.",
     );
   });
 
-  it('says "day" when one day is available', () => {
+  it('says "day" when one day is left', () => {
     expect(messageText("over_balance", { available: 1, needed: 3, typeName: "Annual" })).toContain(
-      "1 Annual day available",
+      "1 Annual day left",
     );
   });
 });
@@ -34,9 +34,9 @@ describe("how numbers and dates show", () => {
 });
 
 describe("the leave type options of the apply form", () => {
-  it("gives the available days with the day word", () => {
-    expect(APPLY_TEXT.typeOption("Annual", 13)).toBe("Annual (13 days available)");
-    expect(APPLY_TEXT.typeOption("Annual", 1)).toBe("Annual (1 day available)");
+  it("gives the days left with the day word", () => {
+    expect(APPLY_TEXT.typeOption("Annual", 13)).toBe("Annual (13 days left)");
+    expect(APPLY_TEXT.typeOption("Annual", 1)).toBe("Annual (1 day left)");
   });
 
   it("says when a type has no limit", () => {

@@ -5,38 +5,31 @@ import type { FormState } from "@/app/(app)/people/actions";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
-import { ErrorSummary, useAttempt } from "@/components/people/employee-form";
-import { FormButtons } from "@/components/people/form-buttons";
+import { formProblems } from "@/components/people/employee-form";
+import { FormActions, useAnswerCount } from "@/components/ui/form";
 import { COMMON_TEXT, FIELD_TEXT, messageText } from "@/components/people/text";
 
 type Props = {
   action: (previous: FormState, formData: FormData) => Promise<FormState>;
   initial: FormState["values"];
-  /** The way back. My profile has none: the form sits on the page itself. */
-  cancelHref?: string;
   /** The button's words. "Save changes" when not given. */
   submitLabel?: string;
-  /** Where the save lands: My profile, or the profile when not given. */
-  from?: "my_profile";
 };
 
 /** A person's own phone and emergency contact. The server checks every value. */
-export function ContactForm({ action, initial, cancelHref, submitLabel = COMMON_TEXT.saveChanges, from }: Props) {
-  const [state, formAction, isPending] = useActionState(action, { values: initial, fieldErrors: {} });
-  const attempt = useAttempt(state);
+export function ContactForm({ action, initial, submitLabel = COMMON_TEXT.saveChanges }: Props) {
+  const [state, formAction] = useActionState(action, { values: initial, fieldErrors: {} });
+  const attempt = useAnswerCount(state);
 
   return (
     <form action={formAction} noValidate>
-      {from ? <input type="hidden" name="from" value={from} /> : null}
       <VStack gap={3} maxWidth={560}>
-        <ErrorSummary state={state} />
         <Fields key={attempt} state={state} />
-        <FormButtons
+        <FormActions
           submitLabel={submitLabel}
           pendingLabel="Saving…"
-          isPending={isPending}
-          cancelLabel={COMMON_TEXT.cancel}
-          cancelHref={cancelHref}
+          problems={formProblems(state)}
+          answer={state}
         />
       </VStack>
     </form>

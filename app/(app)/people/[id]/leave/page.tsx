@@ -1,28 +1,34 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/HStack";
 import { Heading } from "@astryxdesign/core/Heading";
 import { VStack } from "@astryxdesign/core/VStack";
 import { approveFromPersonLeaveAction } from "@/app/(app)/approvals/actions";
 import { approvalNotice } from "@/app/(app)/approvals/approval-notice";
-import { ApproveButton, NoteButton } from "@/components/leave/approve-button";
+import { ApproveButton } from "@/components/leave/approve-button";
+import { requestDays } from "@/components/leave/calendar-days";
+import { calendarMonth, calendarNav } from "@/components/ui/calendar-nav";
+import { LeaveCalendar } from "@/components/ui/leave-calendar";
+import { ViewSwitch, readView } from "@/components/ui/view-switch";
+import { CancelDialog, EndDialog, RejectDialog, type RequestFacts } from "@/components/leave/request-dialogs";
 import { BalanceCards } from "@/components/leave/balance-cards";
-import { RequestTable, isInProgress } from "@/components/leave/request-table";
+import { RequestGroups } from "@/components/leave/request-groups";
+import { isInProgress } from "@/components/leave/request-table";
 import {
-  APPROVALS_TEXT,
   BALANCE_TEXT,
-  END_TEXT,
+  YEAR_TEXT,
   PERSON_LEAVE_TEXT,
-  REQUEST_TABLE_TEXT,
   TAB_TITLES,
   firstName,
 } from "@/components/leave/text";
-import { YearSwitch } from "@/components/leave/year-switch";
 import { NoAccess } from "@/components/no-access";
 import { COMMON_TEXT } from "@/components/people/text";
-import { formatRequestDates } from "@/components/ui/format";
+import { LeaveMeterKey } from "@/components/ui/leave-meter";
 import { Notice } from "@/components/ui/notice";
+import { Switch } from "@/components/ui/switch";
 import { Page } from "@/components/ui/page";
+import { PEOPLE_CRUMB, readFrom, rootCrumb, trail, withFrom } from "@/components/ui/crumbs";
 import { authorize, employeeTarget, leaveRequestTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { getLeaveOverview } from "@/lib/data/leave";
@@ -72,12 +78,17 @@ export default async function PersonLeavePage({
 
   const query = await searchParams;
   const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
-  const { year, thisYear, nextYear } = parseYear(query.year, today);
+  const view = readView(query.view);
+  // The calendar shows the month in the address and reads that month's year (Story 11 check 33).
+  const month = calendarMonth(query.month, today);
+  const { thisYear, nextYear, year: askedYear } = parseYear(query.year, today);
+  const year = view === "calendar" ? Number(month.key.slice(0, 4)) : askedYear;
   const { cards, requests, approverName } = await getLeaveOverview(viewGate.grant, year);
   const recordGate = await authorize("leave.record", target);
 
   const first = firstName(person.fullName);
   const profileHref = `/people/${target.employeeId}`;
+  const from = readFrom(query.from);
   const user = viewGate.user;
 
   // What each request offers this viewer, asked of the guard one request at a time. Approve and
@@ -90,23 +101,26 @@ export default async function PersonLeavePage({
     if (!open && !inProgress) continue;
     const requestTarget = await leaveRequestTarget(request.id);
     if (!requestTarget) continue;
-    const dates = formatRequestDates(request.startDate, request.endDate, request.halfDay);
+    // Only the facts the dialogs show go to the browser, not the whole row.
+    const facts: RequestFacts = {
+      requestId: requestTarget.requestId,
+      fullName: person.fullName,
+      typeName: request.typeName,
+      startDate: request.startDate,
+      endDate: request.endDate,
+      halfDay: request.halfDay,
+      workingDays: request.workingDays,
+      reason: request.reason,
+    };
     if (request.status === "pending" && (await authorize("leave.approve", requestTarget)).ok) {
       actions.set(
         request.id,
         <ApproveButton
           action={approveFromPersonLeaveAction.bind(null, requestTarget.requestId)}
-          fullName={person.fullName}
-          emphasis="secondary"
+          request={facts}
+          noteFrom="person"
         >
-          <Button
-            href={`/approvals/${requestTarget.requestId}/reject?from=person`}
-            label={APPROVALS_TEXT.reject}
-            aria-label={APPROVALS_TEXT.rejectLabel(person.fullName)}
-            variant="secondary"
-            size="sm"
-          />
-          <NoteButton requestId={requestTarget.requestId} fullName={person.fullName} from="person" />
+          <RejectDialog request={facts} from="person" />
         </ApproveButton>,
       );
     } else if (inProgress) {
@@ -114,25 +128,13 @@ export default async function PersonLeavePage({
       if (requestTarget.employeeId !== user.id && (await authorize("leave.end_early", requestTarget)).ok) {
         actions.set(
           request.id,
-          <Button
-            label={END_TEXT.link}
-            aria-label={END_TEXT.linkLabel(request.typeName, dates)}
-            href={`/my-leave/requests/${requestTarget.requestId}/end`}
-            variant="secondary"
-            size="sm"
-          />,
+<EndDialog request={facts} from="person" forFirst={first} />,
         );
       }
     } else if (requestTarget.employeeId !== user.id && (await authorize("leave.cancel", requestTarget)).ok) {
       actions.set(
         request.id,
-        <Button
-          href={`/my-leave/requests/${requestTarget.requestId}/cancel`}
-          label={REQUEST_TABLE_TEXT.cancelLink}
-          aria-label={PERSON_LEAVE_TEXT.cancelLabel(request.typeName, dates)}
-          variant="secondary"
-          size="sm"
-        />,
+<CancelDialog request={facts} from="person" forFirst={first} />,
       );
     }
   }
@@ -145,44 +147,71 @@ export default async function PersonLeavePage({
       <Notice text={PERSON_LEAVE_TEXT.cancelled} tone="neutral" />
     ) : query.notice === "ended" ? (
       <Notice text={PERSON_LEAVE_TEXT.ended} tone="neutral" />
-    ) : (
-      <Notice tone="success" />
-    ));
+    ) : null);
 
   return (
     <Page
+      tabs={{
+        label: "This person",
+        value: "leave",
+        items: [
+          { value: "profile", label: "Profile", href: withFrom(profileHref, from) },
+          { value: "leave", label: "Leave", href: withFrom(`${profileHref}/leave`, from) },
+        ],
+      }}
       title={PERSON_LEAVE_TEXT.title(person.fullName)}
-      back={{ label: PERSON_LEAVE_TEXT.back(first), href: profileHref }}
+      breadcrumbs={trail(rootCrumb(from, PEOPLE_CRUMB), { label: person.fullName, href: withFrom(profileHref, from) }, { label: "Leave" })}
       notice={notice}
       action={
         recordGate.ok ? (
           <Button
             label={PERSON_LEAVE_TEXT.recordButton(first)}
-            href={`${profileHref}/leave/record`}
+            href={withFrom(`${profileHref}/leave/record`, from)}
             variant="primary"
             size="sm"
           />
         ) : undefined
       }
     >
-      <VStack gap={6}>
-        <VStack gap={3}>
-          <Heading level={2}>{BALANCE_TEXT.heading(year)}</Heading>
-          <YearSwitch basePath={`${profileHref}/leave`} year={year} thisYear={thisYear} nextYear={nextYear} />
+      <VStack gap={8}>
+        <VStack gap={4}>
+          <HStack hAlign="between" vAlign="center" wrap="wrap" gap={3}>
+            <Heading level={2}>{BALANCE_TEXT.heading(year)}</Heading>
+            <HStack gap={2} vAlign="center" wrap="wrap">
+              <ViewSwitch defaultLabel={PERSON_LEAVE_TEXT.listView} value={view} />
+              {view === "default" ? (
+                <Switch
+                  label={YEAR_TEXT.switchLabel}
+                  param="year"
+                  defaultValue={String(thisYear)}
+                  value={String(year)}
+                  size="sm"
+                  choices={[
+                    { value: String(thisYear), label: String(thisYear) },
+                    { value: String(nextYear), label: String(nextYear) },
+                  ]}
+                />
+              ) : null}
+            </HStack>
+          </HStack>
           <BalanceCards cards={cards} />
+          <LeaveMeterKey />
         </VStack>
-        <VStack gap={3}>
-          <Heading level={2}>{PERSON_LEAVE_TEXT.requestsHeading}</Heading>
-          <RequestTable
-            inCard
-            requests={requests}
-            caption={PERSON_LEAVE_TEXT.caption}
-            emptyText={PERSON_LEAVE_TEXT.noRequests(first)}
-            waitingFor={{ approverName }}
-            rowAction={actions.size > 0 ? (request) => actions.get(request.id) ?? null : undefined}
-            showCancel={false}
+        {view === "calendar" ? (
+          <LeaveCalendar
+            month={month}
+            days={requestDays(requests, month)}
+            today={today}
+            nav={calendarNav(`${profileHref}/leave`, query, month, today)}
           />
-        </VStack>
+        ) : (
+        <RequestGroups
+          requests={requests}
+          today={today}
+          waitingFor={{ approverName }}
+          rowAction={actions.size > 0 ? (request) => actions.get(request.id) ?? null : undefined}
+        />
+        )}
       </VStack>
     </Page>
   );

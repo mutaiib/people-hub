@@ -32,7 +32,36 @@ placeholder with real screens.
   same save copies the 8 template tasks for them (constitution, Principle IV). The tasks stay
   invisible until phase 4.
 - Q: Which exit date can HR record? → A: Always today. There is no date field.
-- The smaller assumed points in `delivery/clarify-questions.md` were all accepted.
+- The smaller points the spec assumed without asking are listed under Assumptions. All were
+  accepted.
+
+## Changed later, in 006
+
+Module 006 (`specs/006-ui-polish/spec.md`) changes some of what this spec says. Everything else
+here still holds.
+
+- **Directory** (006 Story 11, check 1): People lists everyone A to Z, a page at a time, with each
+  person's manager. Search narrows the list as you type. The department counts stay as a filter.
+  This replaces the search-first opening view and the 50-row cut (User Story 1, FR-001).
+- **CSV download** (006 Story 9, check 8; ER-2 as amended): HR can download the directory as a CSV
+  file with the people and fields HR sees on screen.
+- **Manager field** (006 Story 10, check 9): it searches all active people. An Employee chosen as a
+  manager becomes a Manager in the same save, and the form says so. This replaces the first
+  sentence of FR-025 and User Story 3, scenario 4.
+- **Exit** (006 Story 9, check 7; Story 10, check 7; ER-1 and ER-4 as amended): the exit screen
+  first says what happens to the person's leave and open tasks. HR can move all of a person's
+  direct reports to one new manager in one step, then exit them. This replaces the assumption
+  "Reports are moved one at a time".
+- **Add employee** (006 Story 10, check 8; OB-1 as amended): with a join date more than 30 days
+  ago, HR chooses new hire (Onboarding, with a checklist) or already working here (Active, no
+  checklist). This changes FR-014 for that case.
+- **Own contact details** (006 Story 10, check 17; Story 11, check 18): everyone edits their phone
+  and emergency contact on **My profile**, and the page `/people/[id]/contact` goes away.
+- **My team** (006 Story 8, check 1): a manager's menu has My team, with each direct report's
+  Working or On leave today.
+- **Sign-in list** (006 Story 8, check 7): people HR adds also appear on the sign-in list.
+- **Unknown person** (006 Story 11, check 14): the page says the person can't be found and links
+  back to People (User Story 2, scenario 8).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -269,8 +298,8 @@ can't change her job title or anyone else's phone.
   easy to scan. The opening view holds no table: it shows "497 people work here" and one line
   for each department. A search or filter that more than 50 people match shows the first 50 by
   name and says, for example, "Showing the first 50 of 63 people. Add more to your search to
-  narrow it down." With 50 or fewer matches the list is whole and nothing is cut (amendment B12,
-  which replaces B11's 100 rows).
+  narrow it down." With 50 or fewer matches the list is whole and nothing is cut (amendment B12).
+  006 replaces this with pages (see "Changed later, in 006").
 - **A department with nobody in it:** it is still listed on the opening view, with "0 people".
 - **Nobody in the company:** the opening view shows the search form and "There are no people
   yet.", with no count and no departments.
@@ -293,8 +322,8 @@ can't change her job title or anyone else's phone.
   people who match, in name order, at most the first 50. When more than 50 match, it MUST say
   how many match and tell the person to add to their search. Search and the filters MUST still
   look at everyone, so any person can be found. It is the same for every role. There are no
-  pages and no "Show more" (amendment B12; owner's direction and coordinator's decision,
-  2026-12-04. It replaces B11's 100 rows).
+  pages and no "Show more" (amendment B12, 2026-12-04, which replaced a 100-row cut). 006
+  replaces this requirement (see "Changed later, in 006").
 - **FR-002**: Each row MUST show name, job title, department, manager and status, and MUST link to
   that person's profile [ER-2, ER-3].
 - **FR-003**: A search box MUST narrow the list to people whose name or work email contains the
@@ -465,7 +494,8 @@ Phase 2 adds no new kind of record. It uses five of the nine from phase 1.
 - **HR Admins see everyone's Working or On leave status.** ER-3 names managers. §5 gives HR the
   same leave view for everyone, so HR gets it too.
 - **Reports are moved one at a time.** To exit a manager, HR edits each direct report's manager.
-  A screen that moves a whole team at once is not in the PRD.
+  A screen that moves a whole team at once is not in the PRD. (006 adds that step, after ER-4
+  was amended.)
 - **An Exited person is no longer anyone's direct report.** They keep their manager on their own
   profile, but they are not listed or counted under that manager. So an Exited report never
   blocks a manager's exit or role change (FR-021, FR-025; an Exited record can't be moved,
@@ -473,11 +503,12 @@ Phase 2 adds no new kind of record. It uses five of the nine from phase 1.
 - **Direct reports only.** A profile lists direct reports, not their reports. A manager's rights
   cover direct reports only, as in phase 1.
 - **Rules as in phase 1.** An Exited person can't sign in and has no rights. The sign-in list and
-  the six sample users don't change.
+  the six sample users don't change in this phase. (006 adds people HR adds to the list.)
 - **Sample data.** The sample company from phase 1 is enough. Phase 2 needs no new sample records.
   The owner can reload it at any time to undo changes made during a demo.
 - **Out of scope for this phase:** leave balances, applying for or approving leave, leave settings
   (phase 3); showing or completing onboarding tasks, the change from Onboarding to Active, home
   page content, the activity log screen (phase 4); the HR assistant (phase 5). Also out: adding or renaming departments, an org chart
   picture, photos, bulk import, moving a whole team at once, deleting an employee, and undoing an
-  exit. None of these is in ER-1 to ER-4.
+  exit. None of these was in ER-1 to ER-4 when this phase was built. (006 adds moving a whole
+  team at once, after ER-4 was amended.)

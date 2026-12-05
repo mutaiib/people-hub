@@ -20,3 +20,52 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .ph-fade-in { animation: none; }
 }
+
+/* The shared switch (components/ui/switch.tsx): counts in tabular figures, items 32 px or more. */
+.ph-switch { font-variant-numeric: tabular-nums; }
+.ph-switch label,
+.ph-switch [role="radio"] { min-height: 2rem; }
+
+/* Tap targets (Story 11 check 13, WCAG 2.5.8): a link is 24 px or more each way. */
+.ph-link { display: inline-flex; align-items: center; min-height: 1.5rem; min-width: 1.5rem; }
+.ph-link a { min-height: 1.5rem; display: inline-flex; align-items: center; }
+
+/* The "decision" size: Approve and Reject are 44 px tall on a phone. */
+@media (max-width: 767px) {
+  .ph-decision button,
+  .ph-decision a { min-height: 2.75rem; }
+}
+
+/* Calendar marks (components/ui/date-field.tsx): weekends dimmed, holidays and booked days get a dot. */
+button[data-date][data-ph-mark~="weekend"] { opacity: 0.55; }
+button[data-date][data-ph-mark~="holiday"],
+button[data-date][data-ph-mark~="booked"] { position: relative; }
+button[data-date][data-ph-mark~="holiday"]::after,
+button[data-date][data-ph-mark~="booked"]::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  background: currentColor;
+}
+button[data-date][data-ph-mark~="holiday"]::after { border-radius: 9999px; }
+button[data-date][data-ph-mark~="booked"]::after { border-radius: 1px; }
+
+/* A field's error box keeps 8 px or more at its sides (F37), for every field including the date and person pickers. */
+.astryx-field-status { padding-inline: 0.5rem; }
+
+/* "See all" arrow link: a 24 px target with a visible focus ring (Story 11 checks 13 and 21). */
+.ph-see-all a { justify-content: center; min-width: 1.5rem; border-radius: 0.25rem; }
+.ph-see-all a:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: 2px; }
+
+/* Action dialog (components/ui/action-dialog.tsx): the close button is a 44 px target and the
+   dialog is a full-height sheet on a phone. */
+@media (max-width: 767px) {
+  .ph-action-dialog button[aria-label*="lose" i] { min-width: 2.75rem; min-height: 2.75rem; }
+  dialog:has(.ph-action-dialog) { width: 100vw !important; max-width: 100vw !important; height: 100dvh; max-height: 100dvh !important; border-radius: 0; }
+  /* On a desktop the dialog's top edge is fixed at 12vh (action-dialog.tsx); the phone sheet starts at the top. */
+  dialog:has(.ph-action-dialog) { --x-top: 0px !important; --x-insetInlineStart: 0px !important; }
+}
