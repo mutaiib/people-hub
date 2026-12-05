@@ -228,25 +228,28 @@ export function nextSteps(reply: Reply, role: "hr_admin" | "manager" | "employee
  * friendly fixed reply from PeopleHub itself, without asking the AI. Anything with more words than
  * a greeting goes to the AI as before.
  */
-export type SmallTalk = "hello" | "thanks";
+export type SmallTalk = "hello" | "thanks" | "chat";
 
 const HELLO = new Set(["hi", "hii", "hiii", "hello", "hey", "heya", "hiya", "yo", "namaste", "good morning", "good afternoon", "good evening", "hi biscuit", "hello biscuit", "hey biscuit"]);
+const CHAT = new Set(["how are you", "how r u", "how are u", "how are you doing", "how is it going", "hows it going", "whats up", "sup", "wassup", "who are you", "what are you", "whats your name", "what is your name", "are you a dog", "are you real", "good dog", "good boy", "good girl", "good pup", "cute", "you are cute", "youre cute", "so cute", "i love you", "love you", "woof", "woof woof", "bye", "goodbye", "bye biscuit", "see you", "see ya", "good night", "how was your day", "how is your day", "are you there", "lol", "haha", "nice", "cool", "ok", "okay"]);
 const THANKS = new Set(["thanks", "thank you", "thanks a lot", "thank you so much", "thx", "ty", "cheers", "great thanks", "ok thanks", "okay thanks", "thanks biscuit", "thank you biscuit"]);
 
 export function smallTalk(question: string): SmallTalk | null {
   const plain = question
     .toLowerCase()
+    .replace(/['’]/g, "")
     .replace(/[^a-z\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
   if (HELLO.has(plain)) return "hello";
   if (THANKS.has(plain)) return "thanks";
+  if (CHAT.has(plain)) return "chat";
   return null;
 }
 
 export function smallTalkReply(kind: SmallTalk, firstName: string): string {
   const name = firstName ? ` ${firstName}` : "";
-  return kind === "hello"
-    ? `Hi${name}! I'm Biscuit. Ask me about your leave balances, company holidays or the leave policy.`
-    : `You're welcome${name}! Ask me anything else about your leave, holidays or the leave policy.`;
+  if (kind === "hello") return `Hi${name}! I'm Biscuit. Ask me about your leave balances, company holidays or the leave policy.`;
+  if (kind === "thanks") return `You're welcome${name}! Ask me anything else about your leave, holidays or the leave policy.`;
+  return `Woof${name ? `,${name}` : ""}! I'm Biscuit. I'm best at your leave balances, company holidays and the leave policy.`;
 }

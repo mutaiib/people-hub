@@ -1121,10 +1121,16 @@ question, and the live site (`npm start`) prints none.
 
 ### 9a. Small talk (006 check 39, added 5 Dec 2026)
 
-After step 2, a question that is only a greeting or a thank-you (`smallTalk` in
-`lib/domain/assistant.ts`) returns `{ status: "fixed", text: smallTalkReply(kind, firstName) }`.
-The AI is not called, no question is counted against the hourly limit, and nothing is read. Any
-other words in the question send it to the AI as before.
+After step 2, a message that is only small talk (`smallTalk` in `lib/domain/assistant.ts`: a
+greeting, a thank-you, or chat such as "how are you") does not go to the assistant loop:
+
+- It goes to the AI with `CHAT_PROMPT` (`lib/assistant/chat.ts`): no tools, no data, only the
+  message and the asker's first name. The reply is one short line, checked by `checkChatReply` (no
+  digits, no other employee's name, at most 220 characters).
+- Each person gets 5 such lines every 10 minutes (`chatLimiter`), counted per person, not per IP.
+  After that the reply is `TIRED_REPLY`.
+- No key, a failed call or a held-back line gives the fixed `smallTalkReply` instead.
+- Small talk does not count against the 20 questions an hour.
 
 ## 10. The date rules: `lib/domain/assistant-dates.ts` (D4)
 
