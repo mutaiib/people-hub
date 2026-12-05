@@ -12,22 +12,17 @@ import { COMMON_TEXT, FIELD_TEXT, messageText } from "@/components/people/text";
 type Props = {
   action: (previous: FormState, formData: FormData) => Promise<FormState>;
   initial: FormState["values"];
-  /** The way back. My profile has none: the form sits on the page itself. */
-  cancelHref?: string;
   /** The button's words. "Save changes" when not given. */
   submitLabel?: string;
-  /** Where the save lands: My profile, or the profile when not given. */
-  from?: "my_profile";
 };
 
 /** A person's own phone and emergency contact. The server checks every value. */
-export function ContactForm({ action, initial, cancelHref, submitLabel = COMMON_TEXT.saveChanges, from }: Props) {
+export function ContactForm({ action, initial, submitLabel = COMMON_TEXT.saveChanges }: Props) {
   const [state, formAction] = useActionState(action, { values: initial, fieldErrors: {} });
   const attempt = useAttempt(state);
 
   return (
     <form action={formAction} noValidate>
-      {from ? <input type="hidden" name="from" value={from} /> : null}
       <VStack gap={3} maxWidth={560}>
         <FormErrors state={state} />
         <Fields key={attempt} state={state} />
@@ -35,7 +30,6 @@ export function ContactForm({ action, initial, cancelHref, submitLabel = COMMON_
           submitLabel={submitLabel}
           pendingLabel="Saving…"
           cancelLabel={COMMON_TEXT.cancel}
-          cancelHref={cancelHref}
         />
       </VStack>
     </form>

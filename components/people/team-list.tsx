@@ -7,12 +7,15 @@ import { DateText } from "@/components/ui/date-text";
 import { SectionCard } from "@/components/ui/section-card";
 import { PersonCell } from "@/components/ui/person";
 import { companyToday } from "@/components/ui/today";
+import { StatusBadge } from "@/components/ui/status-badge";
+import type { EmployeeStatus } from "@/lib/types";
 import { PeopleEmpty } from "@/components/people/empty";
 
 export type TeamRow = {
   id: string;
   fullName: string;
   jobTitle: string;
+  status: EmployeeStatus;
   today: "working" | "on_leave";
   /** Their next approved leave, or null (006 Story 10 check 1). */
   nextLeave: { startDate: string; endDate: string; halfDay: boolean; waiting: boolean } | null;
@@ -72,9 +75,10 @@ export function TeamList({ rows }: { rows: TeamRow[] }) {
               // The dot and the word together: colour never carries the status alone.
               const { variant, label } = TODAY[row.today];
               return (
-                <HStack gap={2} vAlign="center">
+                <HStack gap={2} vAlign="center" wrap="wrap">
                   <StatusDot variant={variant} label={label} />
                   <Text>{label}</Text>
+                  {row.status === "onboarding" ? <StatusBadge kind="employee" status="onboarding" /> : null}
                 </HStack>
               );
             }

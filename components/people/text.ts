@@ -31,12 +31,6 @@ export function worksHere(n: number): string {
   return n === 1 ? "1 person works here" : `${n} people work here`;
 }
 
-/** The directory's count line: `shown` rows in the table, `total` people who match (B12). */
-export function directoryCount(shown: number, total: number): string {
-  if (total <= shown) return peopleCount(shown);
-  return `Showing the first ${shown} of ${total}`;
-}
-
 /** The line under People's title: how many people match, whether or not a filter is on. */
 export function directoryHelp(total: number, isFiltered: boolean): string {
   if (isFiltered) return total === 1 ? "1 person matches" : `${total} people match`;
@@ -61,7 +55,6 @@ export const PAGE_SIZES = [10, 25, 50];
 
 /** Directory: /people */
 export const DIRECTORY_TEXT = {
-  departmentsCaption: "People by department",
   title: "People",
   addButton: "Add employee",
   downloadCsv: "Download CSV",
@@ -69,10 +62,8 @@ export const DIRECTORY_TEXT = {
   departmentLabel: "Department",
   allDepartments: "All departments",
   statusLabel: "Status",
-  defaultStatus: "Active and onboarding",
   /** The status filter's first choice: Onboarding and Active people, no status in the address. */
   statusCurrent: "Current",
-  searchButton: "Search",
   clearSearch: "Clear search",
   clearFilters: "Clear filters",
   filtersButton: "Filters",
@@ -89,20 +80,20 @@ export const DIRECTORY_TEXT = {
     jobTitle: "Job title",
     department: "Department",
     manager: "Manager",
+    joined: "Joined",
     status: "Status",
   },
   noResults: "No one matches",
   /** The message when a search finds nobody: it repeats what was typed. */
   noMatch: (searched: string) => `No one matches \u201c${searched}\u201d`,
   noMatchFilters: "No one matches these filters",
-  empty: "No people yet",
-  loadError: "We can't load the directory.",
+  empty: "No people yet. Add the first employee.",
+  loadError: "Unable to load the directory.",
 };
 
 /** Profile: /people/[id] */
 export const PROFILE_TEXT = {
   editButton: "Edit",
-  joined: "Joined",
   exitButton: "Record exit\u2026",
   editContactButton: "Edit my contact details",
   // The Activity log about this person (006 Story 10 check 11; DA-2).
@@ -115,12 +106,10 @@ export const PROFILE_TEXT = {
   joinDate: "Join date",
   exitDate: "Exit date",
   manager: "Manager",
-  contactDetails: "Contact details",
   phone: "Phone",
   emergencyContact: "Emergency contact",
   directReports: "Direct reports",
   noReports: "No direct reports",
-  loadError: "We can't load this profile.",
 };
 
 export const NOTICES = ["added", "saved", "exited", "contact_saved", "contact_task_done", "contact_all_done", "contact_unchanged"] as const;
@@ -154,7 +143,6 @@ export const FIELD_TEXT = {
   chooseManager: VOCAB.choose("a manager"),
   noManagerOption: "No manager",
   managerOption: (fullName: string, jobTitle: string) => `${fullName}, ${jobTitle}`,
-  managerHelp: "",
   promotionNote: (fullName: string) => `${fullName} will also become a Manager.`,
   role: "Role",
   chooseRole: VOCAB.choose("a role"),
@@ -228,7 +216,7 @@ export const MY_PROFILE_TEXT = {
   notFound: "We can't find that person.",
   name: "Name",
   jobTitle: "Job title",
-  contactHeading: "Your contact details",
+  contactHeading: "Contact details",
   save: "Save",
 };
 
@@ -282,14 +270,9 @@ export function messageText(key: MessageKey, names: MessageNames = {}): string {
   return MESSAGES[key](names);
 }
 
-/** "N people report to you" for My team. */
-export function teamCount(n: number): string {
-  return n === 1 ? "1 person reports to you" : `${n} people report to you`;
-}
-
 // My team (006 Story 8): a manager's direct reports and who is working today.
 export const MY_TEAM_TEXT = {
-  caption: "Your team today",
+  caption: "Team today",
   columns: { name: "Name", jobTitle: "Job title", today: "Status", nextLeave: "Next leave" },
   offNow: "Off now",
   /** Marks a next leave that still waits for a decision (Story 11 check 4). */

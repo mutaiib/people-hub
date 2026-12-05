@@ -75,7 +75,6 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Se
               action={editOwnContactAction.bind(null, target.employeeId)}
               initial={{ phone: contact.phone ?? "", emergencyContact: contact.emergencyContact ?? "" }}
               submitLabel={MY_PROFILE_TEXT.save}
-              from="my_profile"
             />
           </SectionCard>
         ) : null}

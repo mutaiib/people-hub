@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { directoryCount, MESSAGE_KEYS, messageText, worksHere } from "./text";
+import { directoryHelp, MESSAGE_KEYS, messageText, worksHere } from "./text";
 
 describe("messageText", () => {
   it("has text for every message key", () => {
@@ -46,20 +46,6 @@ describe("messageText takes full names and cuts the first name itself (B6)", () 
   });
 });
 
-// B12: with a search or filter the directory draws at most 50 rows, and the count line says when
-// there are more.
-describe("directoryCount", () => {
-  it.each([
-    [1, 1, "1 person"],
-    [42, 42, "42 people"],
-    [50, 50, "50 people"],
-    [50, 51, "Showing the first 50 of 51"],
-    [50, 109, "Showing the first 50 of 109"],
-  ])("(%i shown, %i match) → %s", (shown, total, text) => {
-    expect(directoryCount(shown, total)).toBe(text);
-  });
-});
-
 // B12: the line on the opening view.
 describe("worksHere", () => {
   it.each([
@@ -67,5 +53,16 @@ describe("worksHere", () => {
     [147, "147 people work here"],
   ])("%i → %s", (n, text) => {
     expect(worksHere(n)).toBe(text);
+  });
+});
+
+describe("directoryHelp", () => {
+  it.each([
+    [147, false, "147 people work here"],
+    [1, true, "1 person matches"],
+    [0, true, "0 people match"],
+    [40, true, "40 people match"],
+  ])("%i, filtered %s → %s", (n, filtered, text) => {
+    expect(directoryHelp(n, filtered)).toBe(text);
   });
 });
