@@ -579,3 +579,4 @@ vitest, lint and the production build pass; `npm run eval:smoke` passes if any p
 - [x] T167 [US12] The reset's log row names no person; the actor filter leaves it out (check 20).
 - [x] T168 [US12] Every date field reads typed dates day first: DateField gives DateInput the app's locale (check 21).
 - [x] T193 [US12] The Activity log's When column: `Timestamp` as `date_time` in the company time zone, inside the app's locale (check 22).
+- [ ] T194 README for the hand-over (owner, 5 Dec 2026): what each role can do with pictures, Meet Biscuit (pup, orb, how it behaves, This device), run it on your computer, tests and evals, how it is built, known limits; no live address (`specs/005-assistant/contracts/readme.md`, amended). Pictures in `docs/screens/` once the last screen changes are in.
