@@ -246,6 +246,13 @@ earlier the same day.
 31. Given any screen, then everything reads a little bigger by default: body text 16 px, help text
     14 px, headings one step up, buttons and fields one size taller, set once in the theme. Nothing
     scrolls sideways at 390 px. (§6; owner, 5 Dec 2026)
+32. Given any Home, then no two cards show the same facts, and Home fits in about one and a half
+    screens at 1440 px. **My leave** is one card: balances as meters, the coming-weeks strip, and
+    the next two requests with their status; it replaces the separate "My next leave" and "My
+    requests" cards. For managers and HR, **Who's off** is one card with a Week | Month switch in
+    the page address; the week strip shows first. On a phone, the cards that need the person come
+    first. Every idea of check 16 stays, combined. (DA-1; owner, 5 Dec 2026: "my next leave and my
+    requests convey the same thing… I have to scroll down too much")
 
 ## Rules
 
