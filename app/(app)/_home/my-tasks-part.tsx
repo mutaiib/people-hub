@@ -1,10 +1,12 @@
 import { HStack } from "@astryxdesign/core/HStack";
+import { Text } from "@astryxdesign/core/Text";
 import { MoreRow } from "@/app/(app)/_home/more-row";
 import { HOME_TEXT, MY_TASKS_TEXT } from "@/components/home/text";
 import { pickSpan, splitTasks, SPAN_KEYS, type SpanKey } from "@/components/home/task-spans";
 import { taskHref } from "@/components/onboarding/text";
 import { DataList } from "@/components/ui/data-list";
 import { DateText } from "@/components/ui/date-text";
+import { formatRelativeDay, formatShortDate } from "@/components/ui/format";
 import { TextLink } from "@/components/ui/link";
 import { PersonCell } from "@/components/ui/person";
 import { SectionCard } from "@/components/ui/section-card";
@@ -82,7 +84,7 @@ export function MyTasksPart({ tasks, selected }: { tasks: Task[]; selected?: str
   // Both weeks sit in one grid cell and the hidden one keeps its space, so the card is always as
   // tall as the longer week and switching moves nothing below it (check 15, QA of check 39).
   const list = (
-    <div className="grid">
+    <div className="hidden md:grid">
       {SPAN_KEYS.map((span) => (
         <div key={span} className={`[grid-area:1/1] ${span === shown ? "" : "invisible"}`} aria-hidden={span !== shown} inert={span !== shown}>
           {listFor(span)}
@@ -93,6 +95,30 @@ export function MyTasksPart({ tasks, selected }: { tasks: Task[]; selected?: str
 
   const choices = SPAN_KEYS.map((key) => ({ value: key, label: spans[key] }));
 
+  // On a phone: no switch, so no week keeps empty space. The next three tasks by due date, two lines
+  // each, then "+ N more" (Story 12 check 11). Late tasks come first, as they are due first.
+  const next = [...groups.week, ...groups.next].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const phoneList = (
+    <div className="md:hidden">
+      <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label={MY_TASKS_TEXT.caption}>
+        {next.slice(0, SHOWN).map((task) => {
+          const who = allOwn ? null : task.own ? MY_TASKS_TEXT.you : task.hireName;
+          const due = task.overdue ? MY_TASKS_TEXT.wasDue(formatShortDate(task.dueDate, today)) : MY_TASKS_TEXT.dueOn(formatRelativeDay(task.dueDate, today));
+          return (
+            <li key={task.taskId} className="flex flex-col gap-0.5">
+              <TextLink href={(task.own && taskHref(task)) || `/onboarding/${task.employeeId}`}>{task.title}</TextLink>
+              <HStack gap={2} vAlign="center" wrap="wrap">
+                <Text type="supporting" hasTabularNumbers>{[who, due].filter(Boolean).join(" · ")}</Text>
+                {task.overdue ? <StatusBadge kind="task" status="overdue" /> : null}
+              </HStack>
+            </li>
+          );
+        })}
+      </ul>
+      {next.length > SHOWN ? <MoreRow href="/onboarding" count={next.length - SHOWN} /> : null}
+    </div>
+  );
+
   return (
     <SectionCard
       title={HOME_TEXT.headings.myTasks}
@@ -100,9 +126,12 @@ export function MyTasksPart({ tasks, selected }: { tasks: Task[]; selected?: str
       href="/onboarding"
       linkLabel={HOME_TEXT.openOnboarding}
       tools={
-        <Switch label={HOME_TEXT.headings.myTasks} param="tasks" defaultValue={first} value={shown} choices={choices} size="sm" />
+        <span className="hidden md:inline-flex">
+          <Switch label={HOME_TEXT.headings.myTasks} param="tasks" defaultValue={first} value={shown} choices={choices} size="sm" />
+        </span>
       }
     >
+      {phoneList}
       {list}
     </SectionCard>
   );
