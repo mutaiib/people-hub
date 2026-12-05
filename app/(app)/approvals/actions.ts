@@ -41,11 +41,11 @@ function refused(values: DecisionState["values"], result: LeaveRefusal): Decisio
 }
 
 /**
- * A manager or HR approves one request. The form has no fields, so neither it nor the previous state
- * is read; both stay in the signature that useActionState calls.
+ * A manager or HR approves one request in one click. The form's only field is an optional `from`
+ * (approvals or approvals_all), so Approve lands back on the list it was pressed on.
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the two form arguments, see above
-export async function approveLeaveAction(requestId: string, _previous: DecisionState, _formData: FormData): Promise<DecisionState> {
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the previous state, see above
+export async function approveLeaveAction(requestId: string, _previous: DecisionState, formData: FormData): Promise<DecisionState> {
   const target = await leaveRequestTarget(typeof requestId === "string" ? requestId : "");
   if (!target) return { values: {}, fieldErrors: {}, formError: "not_found" };
   const gate = await authorize("leave.approve", target);
@@ -58,7 +58,8 @@ export async function approveLeaveAction(requestId: string, _previous: DecisionS
   // redirect() works by throwing, so it stays outside any try block. The request goes in the address
   // so the notice can name the dates and offer Undo; the page asks the guard before it reads it.
   revalidatePath("/", "layout");
-  redirect(`/approvals?notice=approved&request=${target.requestId}`);
+  const from = readFrom(formData) === "approvals_all" ? "approvals_all" : "approvals";
+  redirect(withNonce(backTo(from, null, `notice=approved&request=${target.requestId}`)));
 }
 
 /**

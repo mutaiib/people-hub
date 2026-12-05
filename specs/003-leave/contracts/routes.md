@@ -24,7 +24,7 @@ Words in `<angle brackets>` are filled in. `<first name>` is the first word of t
 | `/leave-settings` | Leave settings (replaces the placeholder) | HR Admin | `authorize('section.view', leave_settings)`; `authorize('leave.configure', none)` |
 | `/leave-settings/types/new` | Add leave type | HR Admin | `authorize('leave.configure', none)` |
 | `/leave-settings/types/[id]/edit` | Edit leave type | HR Admin | `authorize('leave.configure', none)` |
-| `/leave-settings/allocations` | Set days for everyone | HR Admin | `authorize('leave.configure', none)` |
+| `/leave-settings?tab=allocations` | Set days for everyone (a tab since 006 check 35) | HR Admin | `authorize('leave.configure', none)` |
 | `/leave-settings/holidays/new` | Add holiday | HR Admin | `authorize('leave.configure', none)` |
 | `/leave-settings/holidays/[id]/edit` | Edit holiday | HR Admin | `authorize('leave.configure', none)` |
 | `/leave-settings/holidays/[id]/remove` | Confirm remove | HR Admin | `authorize('leave.configure', none)` |
@@ -344,7 +344,7 @@ The two confirm forms (cancel a request, remove a holiday) have no fields.
 - Buttons: "Save changes" (submit) and a link "Cancel" → `/leave-settings`
 - After a save: go to `/leave-settings?notice=type_saved`. Nothing changed: `/leave-settings`.
 
-## Set days for everyone: `/leave-settings/allocations`
+## Set days for everyone: `/leave-settings?tab=allocations` (a tab since 006 check 35)
 
 - A link back: "Back to Leave settings"
 - Heading 1: "Set days for everyone"

@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Pagination } from "@astryxdesign/core/Pagination";
 import { DIRECTORY_TEXT, PAGE_SIZES } from "@/components/people/text";
+import { withoutOneTime } from "@/components/ui/one-time";
 
 /**
  * Pages under the directory table. The page and size live in the address, next to the filters. Each
@@ -14,7 +15,7 @@ export function DirectoryPager({ page, pageSize, totalItems }: { page: number; p
   const current = useSearchParams();
 
   const href = (nextPage: number, nextSize: number) => {
-    const params = new URLSearchParams(current.toString());
+    const params = withoutOneTime(current);
     if (nextPage > 1) params.set("page", String(nextPage));
     else params.delete("page");
     if (nextSize !== PAGE_SIZES[0]) params.set("size", String(nextSize));

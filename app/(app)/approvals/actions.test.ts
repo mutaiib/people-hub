@@ -60,7 +60,18 @@ describe("approveLeaveAction", () => {
 
     await approveLeaveAction(REQUEST_ID, { values: {}, fieldErrors: {} }, new FormData());
 
-    expect(mocks.redirect).toHaveBeenCalledWith(`/approvals?notice=approved&request=${REQUEST_ID}`);
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced(`/approvals?notice=approved&request=${REQUEST_ID}`));
+  });
+
+  it("pressed on All waiting, lands back on All waiting", async () => {
+    mocks.authorize.mockResolvedValue({ ok: true, grant: GRANT });
+    mocks.approveLeave.mockResolvedValue({ ok: true, requestId: REQUEST_ID });
+    const form = new FormData();
+    form.set("from", "approvals_all");
+
+    await approveLeaveAction(REQUEST_ID, { values: {}, fieldErrors: {} }, form);
+
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced(`/approvals?show=all&notice=approved&request=${REQUEST_ID}`));
   });
 });
 
