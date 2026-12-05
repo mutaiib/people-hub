@@ -56,6 +56,9 @@ type Drag = {
   from: PetOffset;
   bounds: PetBounds;
   isMoving: boolean;
+  /** A touch held still for HOLD_MS lifts the pet; only then does a finger drag it (a quick swipe scrolls the page). */
+  isLifted: boolean;
+  isTouch: boolean;
   lastX: number;
   lastY: number;
   lastT: number;
@@ -81,7 +84,9 @@ const PULL_PX = 120;
 const PULL_MAX = 6;
 /** A hover this long, and the pup waves. A touch held this long plays the hover set. */
 const LONG_HOVER_MS = 1_500;
-const HOLD_MS = 350;
+const HOLD_MS = 300;
+/** On a phone the pet slides half off its edge while the page scrolls, and comes back this long after it stops. */
+const TUCK_MS = 700;
 /** A "Woof!" on hover or focus shows this long, and not again within the gap. */
 const WOOF_MS = 1_200;
 const WOOF_GAP_MS = 3_000;
@@ -180,7 +185,7 @@ export function Pet({ firstName }: { firstName: string }) {
       const now = pose.current;
       const want = goal.current;
       const dog = orb.current;
-      want.scale = drag.current?.isMoving ? 1.08 : m.isPressed ? 0.92 : dog?.dataset.hover ? 1.05 : 1;
+      want.scale = drag.current?.isMoving || drag.current?.isLifted ? 1.08 : m.isPressed ? 0.92 : dog?.dataset.hover ? 1.05 : 1;
       const share = followShare(ms, FOLLOW_PER_FRAME);
       for (const key of ["turn", "shiftX", "shiftY", "eyeX", "eyeY", "pullX", "pullY"] as const) {
         now[key] += (want[key] - now[key]) * share;
@@ -294,6 +299,78 @@ export function Pet({ firstName }: { firstName: string }) {
     window.addEventListener(PET_HOME_EVENT, onHome);
     return () => window.removeEventListener(PET_HOME_EVENT, onHome);
   }, [place]);
+
+  // A touch on the pet: once it is lifted, the finger drags it and the page must not move. Before
+  // that, a finger that moves is a swipe meant for the page. The pet is fixed to the screen, so the
+  // browser would not scroll the page for it: the swipe is handed to the page's scroller here,
+  // with a short glide after a quick flick.
+  useEffect(() => {
+    const element = spot.current;
+    const scroller = document.getElementById("astryx-app-shell-main");
+    if (!element || !scroller) return;
+    let swipe: { y0: number; lastY: number; lastT: number; speed: number; isOn: boolean } | null = null;
+    const onTouchStart = (event: TouchEvent) => {
+      const touch = event.touches[0];
+      swipe = touch ? { y0: touch.clientY, lastY: touch.clientY, lastT: event.timeStamp, speed: 0, isOn: false } : null;
+    };
+    const onTouchMove = (event: TouchEvent) => {
+      if (drag.current?.isLifted) {
+        if (event.cancelable) event.preventDefault();
+        return;
+      }
+      const touch = event.touches[0];
+      if (!swipe || !touch) return;
+      if (!swipe.isOn && Math.abs(touch.clientY - swipe.y0) < DRAG_PX) return;
+      swipe.isOn = true;
+      if (event.cancelable) event.preventDefault();
+      const step = touch.clientY - swipe.lastY;
+      const ms = Math.max(1, event.timeStamp - swipe.lastT);
+      scroller.scrollTop -= step;
+      swipe.speed = step / ms;
+      swipe.lastY = touch.clientY;
+      swipe.lastT = event.timeStamp;
+    };
+    const onTouchEnd = () => {
+      if (swipe?.isOn && Math.abs(swipe.speed) > 0.3) {
+        scroller.scrollBy({ top: -swipe.speed * 320, behavior: stillRef.current ? "auto" : "smooth" });
+      }
+      swipe = null;
+    };
+    element.addEventListener("touchstart", onTouchStart, { passive: true });
+    element.addEventListener("touchmove", onTouchMove, { passive: false });
+    element.addEventListener("touchend", onTouchEnd, { passive: true });
+    element.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    return () => {
+      element.removeEventListener("touchstart", onTouchStart);
+      element.removeEventListener("touchmove", onTouchMove);
+      element.removeEventListener("touchend", onTouchEnd);
+      element.removeEventListener("touchcancel", onTouchEnd);
+    };
+  }, []);
+
+  // On a phone the pet tucks half off its edge while the page scrolls, so it never sits on a button
+  // the person is reaching for, and comes back once the page is still. A slide of its own; the
+  // layout never moves. With motion off it simply tucks and comes back.
+  useEffect(() => {
+    const scroller = document.getElementById("astryx-app-shell-main");
+    const element = spot.current;
+    if (!scroller || !element) return;
+    let timer = 0;
+    const onScroll = () => {
+      if (window.innerWidth >= 768 || drag.current || isOpenRef.current) return;
+      const isLeft = offset.current.dx < -window.innerWidth / 2;
+      element.dataset.tuck = isLeft ? "left" : "right";
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        delete element.dataset.tuck;
+      }, TUCK_MS);
+    };
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      scroller.removeEventListener("scroll", onScroll);
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   // Now and then, while nothing else is going on: a yawn or a sneeze.
   useEffect(() => {
@@ -548,6 +625,9 @@ export function Pet({ firstName }: { firstName: string }) {
 
   function onPointerDown(event: React.PointerEvent<HTMLButtonElement>) {
     lastPointer.current = event.pointerType;
+    // A new press: a drop or a pat earlier never swallows this one's click. A moved touch fires no
+    // click at all, so the flag is cleared here rather than waiting for one.
+    skipClick.current = false;
     if (event.button !== 0 || !spot.current) return;
     motion.current.isPressed = true;
     kick();
@@ -558,13 +638,23 @@ export function Pet({ firstName }: { firstName: string }) {
       from: offset.current,
       bounds: boundsFor(spot.current, pose.current),
       isMoving: false,
+      isLifted: false,
+      isTouch: event.pointerType === "touch",
       lastX: event.clientX,
       lastY: event.clientY,
       lastT: event.timeStamp,
     };
     if (event.pointerType !== "touch") return;
+    // A held touch lifts the pet (a pat, and a soft shadow under it); a drag may follow.
     window.clearTimeout(holdTimer.current);
-    holdTimer.current = window.setTimeout(pat, HOLD_MS);
+    holdTimer.current = window.setTimeout(() => {
+      const now = drag.current;
+      if (!now || now.isMoving) return;
+      now.isLifted = true;
+      if (spot.current) spot.current.dataset.drag = "true";
+      pat();
+      kick();
+    }, HOLD_MS);
   }
 
   /** A drag: the pet follows the pointer, tilts with its speed, and its ears and tail trail. */
@@ -575,6 +665,16 @@ export function Pet({ firstName }: { firstName: string }) {
     if (!now || now.id !== event.pointerId || !element || !dog) return;
     const moveX = event.clientX - now.x0;
     const moveY = event.clientY - now.y0;
+    // A finger that moves before the pet is lifted is a swipe: the page scrolls and the pet stays.
+    if (now.isTouch && !now.isLifted) {
+      if (Math.hypot(moveX, moveY) >= DRAG_PX) {
+        window.clearTimeout(holdTimer.current);
+        drag.current = null;
+        motion.current.isPressed = false;
+        kick();
+      }
+      return;
+    }
     if (!now.isMoving) {
       if (Math.hypot(moveX, moveY) < DRAG_PX) return;
       now.isMoving = true;
@@ -614,6 +714,7 @@ export function Pet({ firstName }: { firstName: string }) {
       }, 600);
     }
     const element = spot.current;
+    if (element && !now?.isMoving) delete element.dataset.drag;
     if (!now?.isMoving || !element) return;
     skipClick.current = true;
     delete element.dataset.drag;
@@ -694,6 +795,8 @@ export function Pet({ firstName }: { firstName: string }) {
     isOpenRef.current = true;
     aimBubble();
     bubble.current?.showModal();
+    // A tap opens the chat without jumping to its first button; a screen reader hears its name.
+    if (lastPointer.current === "touch") bubble.current?.focus({ preventScroll: true });
   }
 
   /** Close and Minimise both keep the conversation; Minimise folds the bubble into Biscuit. */
@@ -766,6 +869,26 @@ export function Pet({ firstName }: { firstName: string }) {
     sheetDrag.current = null;
     bubble.current?.style.removeProperty("--sheet-y");
   }
+
+  // On a phone the chat fills what the person can see. The on-screen keyboard shrinks only the
+  // visible area (not 100dvh), so the sheet follows window.visualViewport and its box stays right
+  // above the keyboard.
+  useEffect(() => {
+    const dialog = bubble.current;
+    const view = window.visualViewport;
+    if (!isOpen || !dialog || !view) return;
+    const fit = () => {
+      dialog.style.setProperty("--ph-vv-h", `${view.height}px`);
+      dialog.style.setProperty("--ph-vv-top", `${view.offsetTop}px`);
+    };
+    fit();
+    view.addEventListener("resize", fit);
+    view.addEventListener("scroll", fit);
+    return () => {
+      view.removeEventListener("resize", fit);
+      view.removeEventListener("scroll", fit);
+    };
+  }, [isOpen]);
 
   // Esc asks the dialog to cancel: close with the same spring as the close button.
   useEffect(() => {
@@ -850,6 +973,7 @@ export function Pet({ firstName }: { firstName: string }) {
         ref={bubble}
         aria-label={ASSISTANT_TEXT.petName}
         className="ph-pet-bubble"
+        tabIndex={-1}
         data-closing={isClosing ? closeMode : undefined}
       >
         <header className="ph-pet-bubble-head" onPointerDown={onSheetDown} onPointerMove={onSheetMove} onPointerUp={onSheetEnd} onPointerCancel={onSheetEnd}>

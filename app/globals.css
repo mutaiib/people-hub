@@ -541,10 +541,21 @@ form .astryx-field [data-variant="detached"][data-type] {
   --ph-pet-reach: calc(var(--ph-pet-gap) + var(--ph-pet-orb) + 0.75rem);
 }
 @media (max-width: 767px) {
-  /* On a phone the pet sits just above the bottom tab bar. */
-  :root { --ph-pet-orb: 3.75rem; --ph-pet-dog: 4.25rem; --ph-pet-gap: calc(var(--ph-bottom-nav-h, 0px) + 12px); }
+  /* On a phone the pet is smaller and sits just above the bottom tab bar, or above a form's pinned
+     button bar when the page has one (Story 12 check 10). */
+  :root { --ph-pet-orb: 3rem; --ph-pet-dog: 3.25rem; --ph-pet-gap: calc(var(--ph-bottom-nav-h, 0px) + 12px); }
+  :root:has(.ph-form-bar) { --ph-pet-gap: calc(var(--ph-bottom-nav-h, 0px) + 4.375rem + 12px); }
+  /* Room under every page for the pet, so the last row, a pager or a calendar corner scrolls clear
+     of it. A spacer after the page, not padding: the form's pinned bar keeps its place on the tab bar. */
+  #astryx-app-shell-main:has(> .ph-pet-spot)::after { content: ""; display: block; height: calc(var(--ph-pet-reach) - var(--ph-bottom-nav-h, 0px)); }
+  /* While the page scrolls the pet slides half off its edge (pet.tsx), so it never sits on a button. */
+  .ph-pet-spot[data-tuck="right"] { translate: 60% 0; }
+  .ph-pet-spot[data-tuck="left"] { translate: -60% 0; }
   :root:has(.ph-pet-spot[data-variant="dog"]) { --ph-pet-reach: calc(var(--ph-pet-gap) + var(--ph-pet-dog-height) + 0.5rem); }
   .ph-pet-spot[data-variant="dog"] { bottom: var(--ph-pet-gap); }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .ph-pet-spot { transition: translate 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 }
 :root:has(.ph-pet-spot[data-variant="dog"]) { --ph-pet-reach: calc(var(--ph-pet-gap) + var(--ph-pet-dog-height) + 0.5rem); }
 /* The page keeps room at the bottom so the pet never covers the last row. */
@@ -567,7 +578,6 @@ form .astryx-field [data-variant="detached"][data-type] {
   display: block;
   -webkit-touch-callout: none;
   user-select: none;
-  touch-action: manipulation;
   width: 100%;
   height: 100%;
   padding: 0;
@@ -628,7 +638,9 @@ form .astryx-field [data-variant="detached"][data-type] {
 .ph-pet .pet-ear-r { transform-box: fill-box; transform-origin: 20% 95%; }
 .ph-pet .pet-paw-l, .ph-pet .pet-paw-r { transform-box: fill-box; transform-origin: 50% 100%; }
 /* Dragging: the pet lifts over a soft shadow; it lands with a small puff. */
-.ph-pet-spot { touch-action: none; }
+/* The pet handles its own touches (pet.tsx): a quick swipe that starts on it scrolls the page, a held
+   touch lifts it and then drags it. */
+.ph-pet-spot, .ph-pet { touch-action: none; }
 .ph-pet-spot::before {
   content: "";
   position: absolute;
@@ -907,17 +919,20 @@ form .astryx-field [data-variant="detached"][data-type] {
   .ph-pet-bubble-head { padding-top: 1.125rem; }
   .ph-pet-bubble-tools button { min-width: 2.75rem; min-height: 2.75rem; }
   .ph-pet-bubble { translate: 0 var(--sheet-y, 0px); }
-  /* On a phone the bubble is a bottom sheet over the tab bar; dvh keeps the box above the keyboard. */
+  /* On a phone the chat fills what the person can see (Story 12 check 10). pet.tsx sets the visible
+     area's height and top from window.visualViewport, so the box sits right above the keyboard. */
   .ph-pet-bubble {
-    inset: auto 0 0 0 !important;
+    inset: var(--ph-vv-top, 0px) 0 auto 0 !important;
     width: 100%;
     max-width: none;
-    height: 85dvh !important;
-    max-height: 100dvh;
-    border-radius: 1.25rem 1.25rem 0 0;
+    height: var(--ph-vv-h, 100dvh) !important;
+    max-height: none;
+    border-radius: 0;
     padding-bottom: env(safe-area-inset-bottom);
     transform-origin: calc(100% - 2.5rem) 100%;
   }
+  .ph-pet-bubble-head { border-radius: 0; padding-top: calc(1.125rem + env(safe-area-inset-top)); }
+  .ph-pet-bubble:focus { outline: none; }
   .ph-pet-bubble::after { display: none; }
 }
 
