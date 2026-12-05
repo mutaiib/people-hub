@@ -540,6 +540,13 @@ earlier the same day.
     their hover colour, and the confirms on a phone fade in with a short rise from the bottom, as the
     other dialogs do. Picking a choice never shifts a label, even by a pixel. Every move is a fade or a slide,
     and all of it is off with animations off or reduced motion.
+37. Biscuit's chat lines up (owner, 6 Dec 2026): the name, each reply, its source line, its links and
+    the questions to tap share one left edge, and the asker's messages end where the box ends.
+    Questions to tap are one column of buttons of equal width with their words at the left, under a
+    reply or centred under "Try asking"; none looks picked until it has focus. A reply keeps the same
+    space to what follows it as one message to the next. Messages start under the header and fade
+    softly as they scroll under it, so none looks cut off. On a phone the header's line under the
+    name fits on one line ("Your leave, holidays and policy").
 
 Throughout Story 12: prevent the mistake rather than refuse it. An action that commits several
 things, or is hard to undo, asks first or offers Undo, and a disabled button says why, next to it.
