@@ -5,7 +5,7 @@ export const SIGN_IN_TEXT = {
   tagline: "Leave, people and onboarding in one calm place.",
   demo: "A demo with made-up people. Choose one to sign in as them.",
   signedOut: (name: string) => `Signed out of ${name}.`,
-  continueAs: (firstName: string) => `Continue as ${firstName} \u2192`,
+  continueAs: (firstName: string) => `Continue as ${firstName}`,
   signingIn: "Signing in\u2026",
   chooser: "Choose who to sign in as",
   sampleHeading: "Sample people",
