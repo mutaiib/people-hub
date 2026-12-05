@@ -34,6 +34,8 @@ export type AskResult =
   | { status: "invalid"; text: string }
   | { status: "limited"; text: string }
   | { status: "unavailable" }
+  /** The AI account has run out of credits (owner, 5 Dec 2026): Biscuit says so, and looks sad. */
+  | { status: "out_of_credits"; text: string; next?: NextStep[] }
   | { status: "no_access" };
 
 // D4 (spec FR-061): the question is cleaned before anything else, in this order.

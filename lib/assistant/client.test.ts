@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   API_URL,
   AssistantHttpError,
+  AssistantOutOfCreditsError,
   getAssistantClient,
+  isOutOfCreditsBody,
   retryAfterMs,
   type ChatRequest,
 } from "@/lib/assistant/client";
@@ -117,7 +119,8 @@ describe("getAssistantClient with a key", () => {
       expect((error as Error).message).not.toContain(TEST_KEY);
       expect((error as Error).message).not.toContain(errorBody);
       expect((error as Error).message).not.toContain("Incorrect API key");
-      expect(res.bodyUsed).toBe(false);
+      // Only a 429 (or a 402) is read, to look for the out-of-credits code (owner, 5 Dec 2026).
+      expect(res.bodyUsed).toBe(status === 429);
     },
   );
 
@@ -177,7 +180,7 @@ describe("the wait the service asks for (D4)", () => {
     return error as AssistantHttpError;
   }
 
-  it("a 429 with Retry-After: 2 → retryAfterMs 2000; the body is not read and fetch ran once", async () => {
+  it("a 429 with Retry-After: 2 → retryAfterMs 2000; the body is read only for its code, and fetch ran once", async () => {
     const res = new Response('{"error":{"message":"Rate limit reached"}}', {
       status: 429,
       headers: { "Retry-After": "2" },
@@ -187,7 +190,6 @@ describe("the wait the service asks for (D4)", () => {
 
     expect(error.status).toBe(429);
     expect(error.retryAfterMs).toBe(2000);
-    expect(res.bodyUsed).toBe(false);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(error.message).not.toContain(TEST_KEY);
     expect(error.message).not.toContain("Rate limit reached");
@@ -202,5 +204,96 @@ describe("the wait the service asks for (D4)", () => {
     expect(error.retryAfterMs).toBeNull();
     expect(res.bodyUsed).toBe(false);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("out of credits (owner, 5 Dec 2026)", () => {
+  /** Calls create once and gives back what it rejected with. */
+  async function rejection(res: Response): Promise<unknown> {
+    fetchSpy.mockResolvedValue(res);
+    const client = clientWithKey();
+    return client.create(body, { timeout: 5000 }).then(
+      () => {
+        throw new Error("create resolved; it should have rejected");
+      },
+      (e: unknown) => e,
+    );
+  }
+
+  const billing = JSON.stringify({
+    error: {
+      message: "Your account is not active, please check your billing details on our website.",
+      type: "billing_not_active",
+      param: null,
+      code: "billing_not_active",
+    },
+  });
+  const quota = JSON.stringify({
+    error: { message: "You exceeded your current quota.", type: "insufficient_quota", param: null, code: "insufficient_quota" },
+  });
+  const typeOnly = JSON.stringify({ error: { message: "No credits.", type: "insufficient_quota", code: null } });
+
+  it.each<[string, number, string]>([
+    ["billing_not_active, 429", 429, billing],
+    ["insufficient_quota, 429", 429, quota],
+    ["insufficient_quota as the type only, 429", 429, typeOnly],
+    ["insufficient_quota, 402", 402, quota],
+  ])("%s → AssistantOutOfCreditsError, after exactly one fetch, holding nothing from the body", async (_name, status, text) => {
+    const error = await rejection(new Response(text, { status }));
+
+    expect(error).toBeInstanceOf(AssistantOutOfCreditsError);
+    expect(error).not.toBeInstanceOf(AssistantHttpError);
+    expect((error as Error).name).toBe("AssistantOutOfCreditsError");
+    expect((error as Error).message).not.toContain(TEST_KEY);
+    expect((error as Error).message).not.toContain("billing details");
+    expect((error as Error).message).not.toContain("quota");
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("a 429 for too many requests stays an AssistantHttpError, so the loop may try again", async () => {
+    const res = new Response(JSON.stringify({ error: { message: "Rate limit reached", type: "requests", code: "rate_limit_exceeded" } }), {
+      status: 429,
+    });
+    const error = await rejection(res);
+    expect(error).toBeInstanceOf(AssistantHttpError);
+    expect((error as AssistantHttpError).status).toBe(429);
+  });
+
+  it.each(["", "Too Many Requests", "<html>busy</html>", "null", "[]", '{"error":"insufficient_quota"}'])(
+    "a 429 whose body is %j stays an AssistantHttpError(429)",
+    async (text) => {
+      const error = await rejection(new Response(text, { status: 429 }));
+      expect(error).toBeInstanceOf(AssistantHttpError);
+      expect((error as AssistantHttpError).status).toBe(429);
+    },
+  );
+
+  it("the out-of-credits code on a 500 or a 401 is not read: an AssistantHttpError, body unread", async () => {
+    for (const status of [500, 401]) {
+      const res = new Response(quota, { status });
+      const error = await rejection(res);
+      expect(error).toBeInstanceOf(AssistantHttpError);
+      expect(res.bodyUsed).toBe(false);
+    }
+  });
+
+  it("a 429 whose body can't be read stays an AssistantHttpError(429)", async () => {
+    const broken = new ReadableStream({
+      start(controller) {
+        controller.error(new Error("stream broke"));
+      },
+    });
+    const error = await rejection(new Response(broken, { status: 429 }));
+    expect(error).toBeInstanceOf(AssistantHttpError);
+  });
+
+  it("isOutOfCreditsBody reads only error.code and error.type", () => {
+    expect(isOutOfCreditsBody(billing)).toBe(true);
+    expect(isOutOfCreditsBody(quota)).toBe(true);
+    expect(isOutOfCreditsBody(typeOnly)).toBe(true);
+    expect(isOutOfCreditsBody('{"error":{"message":"insufficient_quota"}}')).toBe(false);
+    expect(isOutOfCreditsBody('{"code":"insufficient_quota"}')).toBe(false);
+    expect(isOutOfCreditsBody("not json")).toBe(false);
+    expect(isOutOfCreditsBody("")).toBe(false);
   });
 });

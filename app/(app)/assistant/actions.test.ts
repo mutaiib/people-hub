@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { askAction } from "@/app/(app)/assistant/actions";
-import type { AssistantClient } from "@/lib/assistant/client";
+import { AssistantOutOfCreditsError, type AssistantClient, type ChatRequest } from "@/lib/assistant/client";
+import { creditsMemory } from "@/lib/assistant/credits";
 import type { RunInput, RunResult } from "@/lib/assistant/run";
 import type { ToolGrants } from "@/lib/assistant/tools";
 import type { Grant } from "@/lib/auth/guard";
@@ -33,13 +34,18 @@ const mocks = vi.hoisted(() => ({
   tryTake: vi.fn(),
   getConfig: vi.fn(),
   listEmployeeNames: vi.fn(),
+  smallTalkChat: vi.fn(),
+  chatTryTake: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/guard", () => ({
   authorize: mocks.authorize,
   employeeTarget: mocks.employeeTarget,
 }));
-vi.mock("@/lib/assistant/client", () => ({ getAssistantClient: mocks.getAssistantClient }));
+vi.mock("@/lib/assistant/client", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/assistant/client")>();
+  return { AssistantOutOfCreditsError: real.AssistantOutOfCreditsError, getAssistantClient: mocks.getAssistantClient };
+});
 vi.mock("@/lib/assistant/run", () => ({ runAssistant: mocks.runAssistant }));
 vi.mock("@/lib/assistant/tools", () => ({ makeToolRunner: mocks.makeToolRunner }));
 vi.mock("@/lib/assistant/limit", () => ({ questionLimiter: { tryTake: mocks.tryTake } }));
@@ -47,7 +53,11 @@ vi.mock("@/lib/config", () => ({ getConfig: mocks.getConfig }));
 // D4: the names read is mocked. checkQuestion and decideReply are the real ones; decideReply is
 // wrapped in a spy that calls the real function, so a test can see which names it was given.
 vi.mock("@/lib/data/assistant", () => ({ listEmployeeNames: mocks.listEmployeeNames }));
-vi.mock("@/lib/assistant/chat", () => ({ chatLimiter: { tryTake: () => true }, smallTalkChat: async () => null, TIRED_REPLY: "tired" }));
+vi.mock("@/lib/assistant/chat", () => ({
+  chatLimiter: { tryTake: mocks.chatTryTake },
+  smallTalkChat: mocks.smallTalkChat,
+  TIRED_REPLY: "tired",
+}));
 vi.mock("@/lib/domain/assistant", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/domain/assistant")>();
   return { ...real, decideReply: vi.fn(real.decideReply) };
@@ -182,6 +192,9 @@ beforeEach(() => {
   mocks.makeToolRunner.mockReturnValue(RUN_TOOL);
   mocks.runAssistant.mockResolvedValue(finalResult("answer", AI_TEXT, ["balances"]));
   mocks.listEmployeeNames.mockResolvedValue(NAMES);
+  mocks.chatTryTake.mockReturnValue(true);
+  mocks.smallTalkChat.mockResolvedValue(null);
+  creditsMemory.clear();
 });
 
 afterEach(() => {
@@ -377,7 +390,13 @@ describe("steps 6 to 8: the tools and the loop", () => {
 
     expect(mocks.runAssistant).toHaveBeenCalledTimes(1);
     const [input] = mocks.runAssistant.mock.calls[0] as [RunInput];
-    expect(input.client).toBe(CLIENT);
+    // The client, watched for out of credits (owner, 5 Dec 2026): each call goes through to it.
+    const passThrough = { create: vi.fn(async () => ({ choices: [] })) };
+    mocks.getAssistantClient.mockReturnValue(passThrough);
+    await askAction(QUESTION);
+    const watched = (mocks.runAssistant.mock.calls.at(-1)![0] as RunInput).client;
+    await watched.create({} as ChatRequest, { timeout: 7 });
+    expect(passThrough.create).toHaveBeenCalledWith({}, { timeout: 7 });
     expect(input.runTool).toBe(RUN_TOOL);
     expect(input.question).toBe(QUESTION);
     expect(input.today).toBe(TODAY);
@@ -666,5 +685,117 @@ describe("D4: the checks on an answer", () => {
     expect(mocks.runAssistant).toHaveBeenCalledTimes(1);
     const sentToTheAi = JSON.stringify([mocks.makeToolRunner.mock.calls, mocks.runAssistant.mock.calls]);
     for (const name of NAMES) expect(sentToTheAi).not.toContain(name);
+  });
+});
+
+describe("out of credits (owner, 5 Dec 2026)", () => {
+  const OUT_OF_CREDITS = {
+    status: "out_of_credits",
+    text: "Biscuit has run out of credits for now ☹️ You can still see your balances in My leave, or ask the HR team.",
+    next: ["my_leave"],
+  };
+
+  /** A client whose every call says the account is out of credits. */
+  function brokeClient(): AssistantClient {
+    return { create: vi.fn(async () => Promise.reject(new AssistantOutOfCreditsError())) };
+  }
+
+  /** runAssistant as the real loop does it: the error is caught, and the result is unavailable. */
+  function loopThatCalls(): void {
+    mocks.runAssistant.mockImplementation(async (input: RunInput): Promise<RunResult> => {
+      try {
+        await input.client.create({} as ChatRequest, { timeout: 1000 });
+      } catch {
+        return { outcome: "unavailable", reason: "error", retries: 0 };
+      }
+      return finalResult("answer", AI_TEXT, ["balances"]);
+    });
+  }
+
+  it("the AI says out of credits → out_of_credits with the text and a My leave link, not unavailable", async () => {
+    const client = brokeClient();
+    mocks.getAssistantClient.mockReturnValue(client);
+    loopThatCalls();
+
+    await expect(askAction(QUESTION)).resolves.toEqual(OUT_OF_CREDITS);
+    expect(client.create).toHaveBeenCalledTimes(1);
+    expect(mocks.listEmployeeNames).not.toHaveBeenCalled();
+  });
+
+  it("for five minutes the next questions get it at once: no AI call, no limiter, no data grants", async () => {
+    const client = brokeClient();
+    mocks.getAssistantClient.mockReturnValue(client);
+    loopThatCalls();
+    await askAction(QUESTION);
+    mocks.authorize.mockClear();
+    mocks.tryTake.mockClear();
+    mocks.runAssistant.mockClear();
+
+    vi.setSystemTime(NOW.getTime() + 299_000);
+    await expect(askAction("Is 26 January a holiday?")).resolves.toEqual(OUT_OF_CREDITS);
+
+    expect(client.create).toHaveBeenCalledTimes(1);
+    expect(mocks.runAssistant).not.toHaveBeenCalled();
+    expect(mocks.tryTake).not.toHaveBeenCalled();
+    expect(mocks.authorize).toHaveBeenCalledTimes(1);
+    expect(mocks.authorize).toHaveBeenCalledWith("assistant.ask", { kind: "none" });
+  });
+
+  it("after five minutes the AI is tried again, and a good answer comes through", async () => {
+    mocks.getAssistantClient.mockReturnValue(brokeClient());
+    loopThatCalls();
+    await askAction(QUESTION);
+
+    vi.setSystemTime(NOW.getTime() + 300_000);
+    mocks.getAssistantClient.mockReturnValue(CLIENT);
+    mocks.runAssistant.mockReset();
+    mocks.runAssistant.mockResolvedValue(finalResult("answer", AI_TEXT, ["balances"]));
+
+    const result = await askAction(QUESTION);
+    expect(result.status).toBe("answer");
+    expect(mocks.runAssistant).toHaveBeenCalledTimes(1);
+  });
+
+  it("a plain unavailable result (no out-of-credits error) stays unavailable and is not remembered", async () => {
+    mocks.runAssistant.mockResolvedValue({ outcome: "unavailable", reason: "rate_limited", retries: 2 } satisfies RunResult);
+    await expect(askAction(QUESTION)).resolves.toEqual({ status: "unavailable" });
+
+    mocks.runAssistant.mockResolvedValue(finalResult("answer", AI_TEXT, ["balances"]));
+    expect((await askAction(QUESTION)).status).toBe("answer");
+  });
+
+  it("no key still gives unavailable, even while out of credits is remembered", async () => {
+    creditsMemory.noteOut(NOW.getTime());
+    mocks.getAssistantClient.mockReturnValue(null);
+    await expect(askAction(QUESTION)).resolves.toEqual({ status: "unavailable" });
+  });
+
+  it("a greeting still gets its friendly fixed reply, and the AI call is noted when it runs out", async () => {
+    const client = brokeClient();
+    mocks.getAssistantClient.mockReturnValue(client);
+    mocks.smallTalkChat.mockImplementation(async (chatClient: AssistantClient) => {
+      try {
+        await chatClient.create({} as ChatRequest, { timeout: 8000 });
+        return "Woof!";
+      } catch {
+        return null;
+      }
+    });
+
+    const first = await askAction("hi");
+    expect(first.status).toBe("fixed");
+    expect(mocks.smallTalkChat).toHaveBeenCalledTimes(1);
+
+    // Remembered: the next small talk skips the AI and the small-talk count, and is still friendly.
+    mocks.chatTryTake.mockClear();
+    const second = await askAction("thanks");
+    expect(second.status).toBe("fixed");
+    expect(mocks.smallTalkChat).toHaveBeenCalledTimes(1);
+    expect(mocks.chatTryTake).not.toHaveBeenCalled();
+    expect(client.create).toHaveBeenCalledTimes(1);
+
+    // And a real question gets the out-of-credits reply at once.
+    await expect(askAction(QUESTION)).resolves.toEqual(OUT_OF_CREDITS);
+    expect(mocks.runAssistant).not.toHaveBeenCalled();
   });
 });

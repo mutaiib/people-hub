@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
-import { AssistantHttpError, type AssistantClient, type ChatResponse, type ToolCall } from "@/lib/assistant/client";
+import { AssistantHttpError, AssistantOutOfCreditsError, type AssistantClient, type ChatResponse, type ToolCall } from "@/lib/assistant/client";
 import { FINAL_SCHEMA, systemPrompt } from "@/lib/assistant/prompt";
 import { runAssistant, type RunInput, type RunResult } from "@/lib/assistant/run";
 import { TOOL_DEFS, type ToolOutcome } from "@/lib/assistant/tools";
@@ -493,6 +493,8 @@ describe("errors that are not tried again (D4)", () => {
     ["AssistantHttpError(400)", new AssistantHttpError(400), "api_400"],
     ["AssistantHttpError(404)", new AssistantHttpError(404), "api_404"],
     ["a plain Error", new Error("something broke"), "error"],
+    // Out of credits (owner, 5 Dec 2026): not a 429 to wait out, so it is never tried again.
+    ["AssistantOutOfCreditsError", new AssistantOutOfCreditsError(), "error"],
   ])("%s → unavailable with its reason, retries 0, after exactly one call and no sleep", async (_label, error, reason) => {
     const { result, calls, sleep } = await run([{ throw: error }, finalText("answer", GOOD_ANSWER)]);
 
