@@ -339,6 +339,13 @@ earlier the same day.
       the pointer, perks up when the pointer comes near, greets the person once per visit, blinks,
       wags over buttons and links, naps when idle, perks up at a message and hops at a success. It
       never covers the last row or moves the layout, and it stays still when motion is turned off.
+    - A checklist reads as a list of steps, not a table: each task has a round tick in front of it
+      that the person who may mark it done can press (same server check, Undo in the notice); its
+      owner, due date and Overdue badge sit in one quiet line under the title. The next task is
+      shown first, with its link. Done tasks fold under "Done · N", open on request. The tick draws
+      itself, the progress fills to the new value, and the last task gets a small celebration.
+      The new hire's own page has one heading, "My checklist". All of it stays still when motion
+      is turned off.
     - A thin navy line at the top of the page shows that a page is loading. Quick loads show
       nothing.
     - Counts change with a short fade; buttons, tabs, dialogs, notices, bars and donuts get short,
