@@ -271,6 +271,9 @@ export const APPROVALS_TEXT = {
   requestLine: (typeName: string, dates: string, days: number) => `${typeName} · ${dates} · ${formatDays(days).replace(" ", "\u00a0")}`,
   /** Only when approving would leave the person below zero (check 38). */
   notEnough: (short: number) => `Not enough days: ${formatDays(short)} short`,
+  // The balance in the Approve and Reject dialogs (006 Story 12 check 19).
+  balance: (first: string, typeName: string, has: number, after: number | null) =>
+    `${first} has ${formatDays(has)} of ${typeName} left${after === null ? "." : `; ${formatNumber(after)} after this.`}`,
   approve: "Approve",
   reject: "Reject",
   /** The spoken name of the arrow beside the Home card title. */
@@ -331,7 +334,7 @@ export const SELECT_TEXT = {
   /** Why the batch button is off, for a screen reader. */
   offReason: "Tick one or more requests first.",
   selectAll: "Select all waiting requests",
-  tickLabel: (fullName: string) => `Tick ${fullName}'s request`,
+  tickLabel: (fullName: string, dates: string) => `Tick ${fullName}'s request, ${dates}`,
   /** The confirm that Approve selected opens for two or more (006 Story 12 check 8). */
   confirmTitle: (n: number) => `Approve ${n} requests?`,
   confirmSubmit: (n: number) => `Approve ${n}`,

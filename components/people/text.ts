@@ -80,6 +80,7 @@ export const DIRECTORY_TEXT = {
   title: "People",
   addButton: "Add employee",
   downloadCsv: "Download CSV",
+  csvOffReason: "No one matches, so there's nothing to download",
   searchLabel: "Search by name or email",
   departmentLabel: "Department",
   allDepartments: "All departments",

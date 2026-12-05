@@ -68,6 +68,21 @@ export function NotEnoughDays({ leftAfter }: { leftAfter: number | null | undefi
   );
 }
 
+/**
+ * The person's balance for the request's type (006 Story 12 check 19): "Isha has 4 Casual days
+ * left; 3 after this." Reject leaves out what is left after. Nothing for a type with no limit; when
+ * approving would run short, NotEnoughDays says so instead.
+ */
+function BalanceLine({ request, afterThis }: { request: RequestFacts; afterThis: boolean }) {
+  const { leftAfter } = request;
+  if (leftAfter === null || leftAfter === undefined || leftAfter < 0) return null;
+  return (
+    <Text as="p" hasTabularNumbers>
+      {APPROVALS_TEXT.balance(firstName(request.fullName), request.typeName, leftAfter + request.workingDays, afterThis ? leftAfter : null)}
+    </Text>
+  );
+}
+
 /** The pages a decision goes back to; approveLeaveAction and rejectLeaveAction check it again. */
 export type DecisionFrom = "approvals" | "approvals_all" | "home" | "person";
 
@@ -87,6 +102,7 @@ export function RejectDialog({ request, from }: { request: RequestFacts; from: D
             </Text>
             <Summary request={request} withReason />
           </VStack>
+          <BalanceLine request={request} afterThis={false} />
           <Text as="p">{REJECT_TEXT.next(first)}</Text>
           <RejectForm action={rejectLeaveAction.bind(null, request.requestId)} first={first} from={from} />
         </VStack>
@@ -128,6 +144,7 @@ export function ApproveDialog({ request, from, opened }: { request: RequestFacts
             </Text>
             <Summary request={request} withReason />
           </VStack>
+          <BalanceLine request={request} afterThis />
           <NotEnoughDays leftAfter={request.leftAfter} />
           <RejectForm action={approveLeaveAction.bind(null, request.requestId)} first={first} from={from} approve />
         </VStack>

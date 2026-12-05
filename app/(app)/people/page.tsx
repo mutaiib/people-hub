@@ -1,3 +1,4 @@
+import { Text } from "@astryxdesign/core/Text";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
@@ -105,7 +106,15 @@ export default async function PeoplePage({
       help={directoryHelp(total, query.isFiltered)}
       action={
         <HStack gap={2} vAlign="center" wrap="wrap">
-          {addGate.ok ? <Button label={DIRECTORY_TEXT.downloadCsv} href={exportHref} variant="secondary" isDisabled={total === 0} /> : null}
+          {/* Why Download CSV is off, beside it (Story 12 check 19). */}
+          {addGate.ok && total === 0 ? (
+            <Text as="span" type="supporting" id="csv-off-reason">
+              {DIRECTORY_TEXT.csvOffReason}
+            </Text>
+          ) : null}
+          {addGate.ok ? (
+            <Button label={DIRECTORY_TEXT.downloadCsv} href={exportHref} variant="secondary" isDisabled={total === 0} aria-describedby={total === 0 ? "csv-off-reason" : undefined} />
+          ) : null}
           {addGate.ok ? <Button label={DIRECTORY_TEXT.addButton} href="/people/new" variant="primary" /> : null}
         </HStack>
       }

@@ -2,8 +2,8 @@
 
 import { createContext, useContext, useId, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
+import { Text } from "@astryxdesign/core/Text";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { AnimatedCount } from "@/components/ui/animated-count";
 import { ApproveDialog, ApproveSelectedDialog } from "@/components/leave/request-dialogs";
 import type { RequestFacts } from "@/components/leave/request-facts";
@@ -37,12 +37,12 @@ export function SelectAll() {
 }
 
 /** The tick box of one row. */
-export function TickBox({ requestId, fullName }: { requestId: string; fullName: string }) {
+export function TickBox({ requestId, fullName, dates }: { requestId: string; fullName: string; /** "Mon 21 Dec": two requests from one person differ by their dates (Story 12 check 20). */ dates: string }) {
   const batch = useContext(BatchContext);
   if (!batch) return null;
   return (
     <CheckboxInput
-      label={SELECT_TEXT.tickLabel(fullName)}
+      label={SELECT_TEXT.tickLabel(fullName, dates)}
       isLabelHidden
       value={batch.ticked.includes(requestId)}
       onChange={(on) => batch.toggle(requestId, on)}
@@ -71,7 +71,14 @@ export function ApproveSelectedButton({ requests, show }: { requests: RequestFac
   };
   const opened = { isOpen, onOpenChange: setIsOpen };
   return (
-    <>
+    <span className="relative inline-flex items-center justify-end">
+      {/* Why it is off, beside it (Story 12 check 19), in the header's empty room to its left. It
+          takes no room of its own, so it never widens the column or moves the button. */}
+      <span id={reasonId} className={`ph-off-reason ${count === 0 ? "" : "invisible"}`} aria-hidden={count === 0 ? undefined : true}>
+        <Text as="span" type="supporting">
+          {SELECT_TEXT.offReason}
+        </Text>
+      </span>
       <Button
         type="button"
         label={SELECT_TEXT.approveSelected(count)}
@@ -87,12 +94,11 @@ export function ApproveSelectedButton({ requests, show }: { requests: RequestFac
           Approve selected (<AnimatedCount value={count} minWidth="1ch" />)
         </span>
       </Button>
-      <VisuallyHidden id={reasonId}>{count === 0 ? SELECT_TEXT.offReason : ""}</VisuallyHidden>
       {chosen.length === 1 ? (
         <ApproveDialog request={chosen[0]} from={show === "all" ? "approvals_all" : "approvals"} opened={opened} />
       ) : chosen.length > 1 ? (
         <ApproveSelectedDialog requests={chosen} show={show} opened={opened} />
       ) : null}
-    </>
+    </span>
   );
 }

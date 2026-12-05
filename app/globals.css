@@ -1476,3 +1476,8 @@ html[data-motion="off"] *::after {
 @media (prefers-reduced-motion: no-preference) {
   #astryx-app-shell-sidenav a[href="/assistant"], .astryx-app-shell-sidenav a[href="/assistant"] { animation: ph-nav-arrive 200ms ease-out both; }
 }
+
+/* Approve selected's reason while it is off (Story 12 check 19): to the left of the button, in the
+   header's empty room, on one line. The header cell lets it show. */
+.ph-off-reason { position: absolute; right: calc(100% + 0.75rem); top: 50%; transform: translateY(-50%); white-space: nowrap; pointer-events: none; }
+:is(th, [role="columnheader"]):has(.ph-off-reason) { overflow: visible; }

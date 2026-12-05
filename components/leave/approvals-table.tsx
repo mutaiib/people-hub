@@ -8,7 +8,7 @@ import { withFrom } from "@/components/ui/crumbs";
 import { PersonCell } from "@/components/ui/person";
 import { APPROVALS_TEXT, LABELS, alsoOffText, waitingCount } from "@/components/leave/text";
 import { DataList } from "@/components/ui/data-list";
-import { formatShortRange } from "@/components/ui/format";
+import { formatRequestDates, formatShortRange } from "@/components/ui/format";
 import { EmptyList } from "@/components/ui/states";
 import { companyToday } from "@/components/ui/today";
 import type { TeamLeave } from "@/lib/domain/approval-list";
@@ -85,7 +85,7 @@ export function ApprovalsTable({
       rowKey={(row) => row.requestId}
       actionLabel={LABELS.actions}
       actionWidth="15rem"
-      lead={selectable ? { header: <SelectAll />, cell: (row) => <TickBox requestId={row.requestId} fullName={row.fullName} /> } : undefined}
+      lead={selectable ? { header: <SelectAll />, cell: (row) => <TickBox requestId={row.requestId} fullName={row.fullName} dates={formatRequestDates(row.startDate, row.endDate, row.halfDay)} /> } : undefined}
       actionHeader={
         selectable ? <ApproveSelectedButton requests={rows.map(requestFacts)} show={from === "approvals_all" ? "all" : undefined} /> : undefined
       }
