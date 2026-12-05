@@ -15,7 +15,8 @@ in a browser as each role; nothing was saved, approved or reset.
 | Reset demo data and What's changed | Reset under the sign-in form; What's changed shows on Home only when it has lines | Browser |
 | Cancel approved leave; reasons on reject | HR sees "Cancel request" on Manish's approved 7 Dec half day; Reject asks a required "Comment for Isha" | Browser, Priya and Arjun |
 | Notes on approve | "Add a note" on each approval row opens a page with "Back to Approvals" | Browser, Arjun |
-| Year split; contact details on a profile; undo a mistaken tick | New Year split note on apply; My profile with contact form; Undo on the task notice | Tests and browser |
+| Contact details on a profile | My profile: Details, and "Your contact details" with phone and emergency contact | Browser, Sara |
+| Year split; undo a mistaken tick | New Year split note on apply; Undo on the task notice | Unit tests. A browser check of the split stopped after two script failures (the calendar's next-month control); Undo shows only after a real tick, which writes data |
 | No native elements, Astryx only; dense and compact | All screens screenshotted at 1280 and 390 | Browser, all roles |
 | Short empty states with an icon | "Nothing waiting for you" with an icon | Browser, Priya |
 | Sign-in: split, image, person dropdown, HR-added, reset | Split page, grainy image, compact picker, reset link | Browser, signed out |
