@@ -1396,13 +1396,14 @@ form :is(.astryx-selector, .astryx-date-input, .astryx-text-input, .astryx-text-
 /* Half day: off until the start and end are the same day. Off reads clearly but stays readable. */
 .ph-half-day:has([data-disabled]) .astryx-checkbox-label { color: var(--color-text-primary); }
 .ph-half-day .astryx-checkbox-indicator[data-disabled] { opacity: 1; border-style: dashed; border-color: var(--color-border-emphasized); background: var(--color-background-muted); }
-/* The page's action bar: at the end of the form; pinned to the bottom of a phone screen. */
+/* The page's action bar: at the end of the form; pinned to the bottom of a phone screen, flush on the
+   tab bar. The scroller's own padding already ends above the tab bar, so the bar's offset is 0. */
 @media (max-width: 767px) {
   .ph-form-bar {
     position: sticky;
-    bottom: var(--ph-bottom-nav-h, 0px);
+    bottom: 0;
     z-index: 5;
-    padding-block: 0.75rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    padding-block: 0.75rem;
     background: var(--color-background-card);
     border-top: 1px solid var(--color-border);
   }
