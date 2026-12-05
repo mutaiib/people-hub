@@ -11,6 +11,10 @@ body {
   background: var(--color-background-body);
 }
 
+/* Headings wrap in even lines and paragraphs never leave one word alone on the last line (check 34). */
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+
 :root {
   --ph-navy: #18307A;
   --ph-navy-tint: color-mix(in srgb, var(--ph-navy) 12%, white);

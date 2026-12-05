@@ -26,7 +26,7 @@ export async function HolidaysPart({ grant, today }: { grant: Grant; today: stri
           <li key={h.date}>
             <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
               <Text weight="semibold">{h.name}</Text>
-              <Text type="supporting">{formatShortDate(h.date, today)}</Text>
+              <Text type="supporting" hasTabularNumbers>{formatShortDate(h.date, today)}</Text>
             </HStack>
           </li>
         ))}

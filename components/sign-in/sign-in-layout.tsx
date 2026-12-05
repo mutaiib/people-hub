@@ -10,7 +10,7 @@ export function SignInLayout({ name, tagline, children }: { name: string; taglin
   return (
     <div className="grid min-h-dvh w-full grid-cols-1 grid-rows-[auto_1fr] md:grid-cols-[45%_1fr] md:grid-rows-1">
       <div
-        className="relative flex min-h-28 flex-col justify-center px-6 py-5 md:min-h-dvh md:justify-end md:px-12 md:py-12"
+        className="relative flex min-h-28 flex-col justify-center px-4 py-5 md:min-h-dvh md:justify-end md:px-12 md:py-12"
         style={{
           backgroundImage: "linear-gradient(rgba(8,18,56,0.62), rgba(8,18,56,0.62)), url('/sign-in-grain.svg')",
           backgroundSize: "cover, cover",
@@ -28,7 +28,7 @@ export function SignInLayout({ name, tagline, children }: { name: string; taglin
             <Text size="2xl" weight="bold" color="inherit">
               <span className="text-white">{name}</span>
             </Text>
-            <Text color="inherit">
+            <Text color="inherit" textWrap="balance">
               <span className="text-white">{tagline}</span>
             </Text>
           </VStack>
