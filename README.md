@@ -130,7 +130,7 @@ leave balances, company holidays or the leave policy, in your own words.
 - **It gets tired, then naps.** After 30 seconds with nothing going on, it naps with a "z" and
   wakes with a stretch. Now and then it yawns or sneezes. Small talk ("hi", "how are you",
   "thanks") gets one friendly line back, five times every ten minutes. After that Biscuit says it
-  is exhausted: the pup lies down and the orb's leaf droops, until your next real question.
+  is exhausted: the pup lies down and the orb's eyes droop half shut, until your next real question.
 - **Questions left.** The chat shows how many questions you have left this hour, under the box.
   Each person gets 20 an hour. At zero, Send is off and the line says when you can ask again.
   Asking "what can you do?" and small talk don't count.

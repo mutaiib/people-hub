@@ -21,7 +21,9 @@ builders move the other screens side by side. A change to a shared part then sho
   guard, `can()`, the data files and every server action stay as they are.
 - **New here**: one folder of shared screen parts, `components/ui/`. One test,
   `tests/ui-consistency.test.ts`. Two action test files. No package, table, column, route,
-  migration or setting.
+  migration or setting in Stories 1–8. Stories 9–12 later added two migrations for the exit
+  reason (`supabase/migrations/20261205103000_exit_reason.sql`, `…103100_exit_reason_required.sql`)
+  and `app/robots.ts`.
 - **Speed**: every page loads in under 2 seconds with 500 employees (`npm run measure`, unchanged).
 
 ## Constitution Check
@@ -32,11 +34,11 @@ Checked before the design and again after it. All ten pass.
 |---|---|
 | I. Spec-Driven Development | One short spec, this one plan file. The spec names PRD §2, §6, §9 and the screens' IDs. This plan writes no app code |
 | II. Server-Enforced Permissions | No change to `can()`, the guard or the session. No new page, action or read. The two changed actions still call the guard first. "Undo" posts to the existing `addHolidayAction`, so the server checks it like any add |
-| III. Test-First Business Rules | No change under `lib/domain/`. The two changes inside server action files are tagged `[Rule]` and get a failing test first. Every screen gets a browser check as each role, with screenshots |
-| IV. Data Integrity by Design | No change under `lib/data/` or `supabase/`. No stored balance, no schema change |
+| III. Test-First Business Rules | Stories 1–8: no change under `lib/domain/`. Stories 9–12 changed rule code (for example approval lists, onboarding, the exit, the limiter), each `[Rule]` task tests first on Opus. The two changes inside server action files are tagged `[Rule]` and get a failing test first. Every screen gets a browser check as each role, with screenshots |
+| IV. Data Integrity by Design | Stories 1–8: no change under `lib/data/` or `supabase/`. Stories 9–12 added writes through `saveChange` (each with its log row in one transaction) and the exit-reason migrations. No stored balance |
 | V. Every Change Is Audited | No new write path. An undone holiday removal goes through `addHoliday`, which writes its own log row. `tests/write-coverage.test.ts` stays green |
 | VI. Rules as Data | No rule moves into code. Screen text stays in the `text.ts` files |
-| VII. Grounded, Read-Only AI | Only the look and words around the assistant's panel change. No change under `lib/assistant/`, `lib/data/assistant.ts` or `evals/`, so no eval run is due. `tests/assistant-surface.test.ts` stays green |
+| VII. Grounded, Read-Only AI | Stories 1–8 changed only the look and words around the assistant. Stories 9–12 changed its prompt, tools and evals (help reply, small talk, balance wording, cost; T151, T152, T195, T196), each behind passing eval runs and the guard in `evals/last-run.json`. `tests/assistant-surface.test.ts` stays green |
 | VIII. Plain Language, Usable Screens | This module is this principle. Astryx components only. Each screen group passes a `better-interface` review. A `plain-language` pass covers all screen text |
 | IX. Ship Whole Modules | Scope is PRD §2, §6 and §9 as changed on 5 Dec 2026. Ships whole as `release/1.1.0`; its later polish ships as 1.1.x patches and `release/1.2.0` |
 | X. Delivery | Shared parts first, then four screen groups in worktrees. One review. Live check per role. Target time above. Delivery log kept locally (Principle X) |
@@ -120,7 +122,6 @@ components/ui/notice.tsx           # Notice, with an optional Undo
 components/ui/states.tsx           # PageLoading, PageError, EmptyList, NoResults
 components/ui/data-list.tsx        # DataList
 components/ui/form.tsx             # FormActions, ErrorSummary
-components/ui/confirm-step.tsx     # ConfirmStep
 components/ui/status-badge.tsx     # StatusBadge
 components/ui/text.ts              # shared words: Loading, Try again, Something went wrong
 tests/ui-consistency.test.ts       # keeps the shared parts in use
@@ -552,7 +553,7 @@ Each task writes its failing tests first, in the file it names, watches them fai
 
 ### Phase: Story 12, final polish (added 5 Dec 2026, owner)
 
-**Done when**: Story 12 checks 1 to 23 pass in the browser as each role at 1440 px and 390 px; tsc,
+**Done when**: Story 12 checks 1 to 34 pass in the browser as each role at 1440 px and 390 px; tsc,
 vitest, lint and the production build pass; `npm run eval:smoke` passes if any prompt changed.
 
 - [x] T151 [Rule] [US12] Biscuit's help reply: a fixed "help" small-talk kind matched before the AI, with example questions to tap; the "not in sources" reply adds what Biscuit can help with (checks 1, 2). Tests first.
@@ -560,13 +561,13 @@ vitest, lint and the production build pass; `npm run eval:smoke` passes if any p
 - [x] T153 [US12] "This device" card on My profile: Biscuit's look Pup, Orb or Off (Off adds "HR assistant" to the menu, opening the assistant page), "Play animations", "Put Biscuit back in the corner"; all in localStorage (check 4).
 - [x] T154 [US12] The role note writes in on each Home visit; every animation honours "Play animations" and reduced motion (checks 5, 6).
 - [x] T155 [US12] Phone pass at 390 px for every role and main screen: remove long empty stretches, keep fixed bars off content, fix awkward interactions (check 7).
-- [ ] T156 [US12] Design and flow review of every main screen as each role at 1440 px; fix what it finds within the rules.
-- [ ] T157 Docs and specs match the shipped app; files that don't belong in the final version are removed.
+- [x] T156 [US12] Design and flow review of every main screen as each role at 1440 px; fix what it finds within the rules. Done through the owner's pass (check 33) and the polish pass (check 34, T179).
+- [x] T157 Docs and specs match the shipped app; files that don't belong in the final version are removed. Docs audit 5 Dec: README, `components/ui/README.md`, the 005 contracts and quickstart, dated notes in the records. Files named in earlier finished tasks that were later removed: `list-row.tsx`, `see-all-link.tsx`, `confirm-step.tsx`, `_home/figures-part.tsx`, `_home/headcount-part.tsx` (T143, T150, T194).
 - [x] T158 [Rule] [US12] Approve selected asks first in a dialog listing each request; the notice offers Undo for the batch, each under leave.undo_approve (check 8). Tests first.
 - [x] T159 [US12] Apply's date picker marks weekends and holidays, shows days left, blocks end dates past the balance; the summary never shows a negative number (check 9).
 - [x] T160 [US12] Biscuit on phones: size, tap versus drag, never over the bottom bar or main buttons, bubble on screen, full-screen chat above the keyboard (check 10).
 - [x] T161 [US12] Calmer phone cards: one main fact and one action each (check 11).
-- [ ] T162 Every claim in the build email is true, with evidence: each write and its activity_log row in one transaction (with a test), prompts tested against the fixed eval set before each change (with a guard), each open PRD decision traced to a spec line. Eval part done: `evals/last-run.json` and its guard test (contracts/evals.md §10).
+- [x] T162 Every claim in the build email is true, with evidence: each write and its activity_log row in one transaction (with a test), prompts tested against the fixed eval set before each change (with a guard), each open PRD decision traced to a spec line. Eval part done: `evals/last-run.json` and its guard test (contracts/evals.md §10). The write part is `tests/write-coverage.test.ts` (only `saveChange` opens a transaction, and it writes the log row in it); the public actions go through `can()` (fp-e, constitution 2.2.0).
 - [x] T163 [US12] No link changes data or settings: drop `?pet=` and the reset deep link (`?step=reset`), add `app/robots.ts` disallowing all, keep the Biscuit lab dev-only (check 12). The lab page was later removed before the hand-over.
 - [x] T180 [US12] Holidays named on every month calendar (read for the month with the page's own grant); Home's month key; "3 days off · 2 waiting" count (checks 13, 14).
 - [x] T181 [US12] Next-step links shrink Biscuit's chat; My tasks side columns fixed width; My team "Starts <date>" (check 16).

@@ -387,7 +387,8 @@ earlier the same day.
    Biscuit's look (Pup, Orb or Off), "Play animations" (on or off), and "Put Biscuit back in the
    corner". Off removes the pet from every page and adds **HR assistant** to the menu, which opens
    the assistant page, so help is still one click away. Nothing here is saved to the account.
-5. Given someone opens Home, then the handwritten role note beside the greeting writes itself in
+5. Given someone opens Home, then the handwritten note beside the greeting (their job title and
+   team) writes itself in
    each time, unless animations are off on this device or the system asks for reduced motion.
 6. Given a short, quiet motion fits (a number changing, a step ticked, a row arriving), then it plays
    once, never moves what is already on screen, and stays off when animations are off.
@@ -537,22 +538,25 @@ things, or is hard to undo, asks first or offers Undo, and a disabled button say
 
 ## Screens in scope
 
-Sign in · Home (HR Admin, Manager, Employee, new hire) · `/approvals` · `/approvals/[id]/reject` ·
-`/people` · `/people/new` · `/people/[id]` · `/people/[id]/edit` · `/people/[id]/exit` ·
-`/people/[id]/contact` · `/people/[id]/leave` · `/my-team` · `/my-leave` · `/my-leave/apply` ·
-`/my-leave/requests/[id]/cancel` · `/onboarding` · `/onboarding/[id]` · `/leave-settings` ·
-`/leave-settings/types/new` · `/leave-settings/types/[id]/edit` · `/leave-settings/allocations` ·
-`/leave-settings/holidays/new` · `/leave-settings/holidays/[id]/edit` ·
-`/leave-settings/holidays/[id]/remove` · `/activity-log` · `/assistant` · the menu, header and
-Switch user · Not found, No access and Something went wrong.
+Sign in · Home (HR Admin, Manager, Employee, new hire) · `/approvals` · `/people` · `/people/new` ·
+`/people/[id]` · `/people/[id]/edit` · `/people/[id]/exit` · `/people/[id]/leave` ·
+`/people/[id]/leave/record` · `/my-team` · `/my-leave` · `/my-leave/apply` · `/onboarding` ·
+`/onboarding/[id]` · `/leave-settings` · `/leave-settings/types/new` ·
+`/leave-settings/types/[id]/edit` · `/activity-log` · `/assistant` · the menu, header and
+Switch user · Not found, No access and Something went wrong. The small actions that were pages
+(reject, contact details, cancel a request, allocations, add, edit or remove a holiday) are now
+dialogs on the page they start from (Story 11 check 18).
 
 ## Left out
 
 - New features, screens, notifications, reports or a team calendar (PRD "After the MVP"), apart
   from those Stories 8–11 name.
 - Changes to the assistant's answers, tools or prompt (its evals stay as they are).
-  Exception (owner, 5 Dec 2026): the help reply of Story 12 and the balances tool's words that
-  the days left already have waiting days taken off, both covered by eval runs.
+  Exceptions (owner, 5 Dec 2026), each covered by eval runs: the help reply of Story 12; the
+  balances tool's words that the days left already have waiting days taken off; the small-talk
+  prompt (check 39); one prompt line so a balance answer gives the days left after waiting days
+  (T195); and the date lines moved to the end of the prompt, so OpenAI bills its repeated start
+  for less (T196).
 - Specific visual choices (colour, type, spacing, layout, a mascot): decided in the plan.
 
 ## Assumptions
