@@ -340,8 +340,9 @@ earlier the same day.
       wags over buttons and links, naps when idle, perks up at a message and hops at a success. It
       never covers the last row or moves the layout, and it stays still when motion is turned off.
       People can drag Biscuit anywhere along the screen's edges (arrow keys when it has focus); it
-      lands at the nearest edge and stays there on later visits. Two looks are on trial, a yellow
-      pup and an atmospheric orb with eyes; the owner keeps one before release.
+      lands at the nearest edge and stays there on later visits. Biscuit has two looks, a yellow pup
+      and an atmospheric orb with eyes; each person picks one on My profile ("Biscuit": Pup | Orb),
+      kept on that device. Pup is the default.
     - A checklist reads as a list of steps, not a table: each task has a round tick in front of it
       that the person who may mark it done can press (same server check, Undo in the notice); its
       owner, due date and Overdue badge sit in one quiet line under the title. The next task is
