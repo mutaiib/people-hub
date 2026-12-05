@@ -138,8 +138,6 @@ export const ONBOARDING_TEXT = {
   showAll: "All",
   showOverdue: "Overdue",
   pagesLabel: "Pages of new hires",
-  newer: "Newer",
-  older: "Older",
   emptyOverdue: "Nobody is overdue.",
   emptyHr: "Nobody is onboarding.",
   emptyManager: "Nobody on your team is onboarding.",

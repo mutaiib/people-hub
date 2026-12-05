@@ -16,7 +16,8 @@ export function LeaveTypesTable({ types }: { types: Row[] }) {
 
   return (
     <VStack gap={3}>
-      <HStack gap={3} wrap="wrap">
+      {/* Top right, where Add holiday sits on its tab (Story 12 check 22). */}
+      <HStack gap={3} wrap="wrap" hAlign="end">
         <Button label={SETTINGS_TEXT.addTypeButton} href="/leave-settings/types/new" variant="primary" />
       </HStack>
       {types.length === 0 ? (

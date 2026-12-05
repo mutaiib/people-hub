@@ -4,7 +4,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Timestamp } from "@astryxdesign/core/Timestamp";
 import { DataList } from "@/components/ui/data-list";
-import { LogPager } from "@/components/activity/log-pager";
+import { ListPager } from "@/components/ui/list-pager";
 import { LogDetails } from "@/components/activity/log-details";
 import { PersonAvatar } from "@/components/ui/person";
 import { SectionCard } from "@/components/ui/section-card";
@@ -13,10 +13,18 @@ import type { Described } from "@/components/activity/describe";
 import { ACTIVITY_TEXT } from "@/components/activity/text";
 import type { LogFilters } from "@/lib/domain/activity";
 
-type Props = { entries: Described[]; page: number; hasOlder: boolean; filters: LogFilters };
+type Props = {
+  entries: Described[];
+  page: number;
+  hasOlder: boolean;
+  filters: LogFilters;
+  /** Every change that matches, not the page. */
+  total: number;
+  pageSize: number;
+};
 
 /** The log, newest first. It only shows: nothing here changes or removes an entry. */
-export function LogTable({ entries, page, hasOlder, filters }: Props) {
+export function LogTable({ entries, page, hasOlder, filters, total, pageSize }: Props) {
   const isFiltered = [filters.actorId, filters.aboutId, filters.kind, filters.from, filters.to].some(
     (value) => value !== null,
   );
@@ -38,7 +46,7 @@ export function LogTable({ entries, page, hasOlder, filters }: Props) {
           <EmptyList title={ACTIVITY_TEXT.empty} icon="clock" />
         )
       ) : (
-        <SectionCard title={ACTIVITY_TEXT.changes} count={entries.length}>
+        <SectionCard title={ACTIVITY_TEXT.changes} count={total}>
           <DataList
             caption={ACTIVITY_TEXT.caption}
             columns={[
@@ -62,20 +70,7 @@ export function LogTable({ entries, page, hasOlder, filters }: Props) {
           />
         </SectionCard>
       )}
-      {page > 1 || hasOlder ? (
-        <LogPager page={page} hasOlder={hasOlder} newerHref={pageHref(filters, page - 1)} olderHref={pageHref(filters, page + 1)} />
-      ) : null}
+      {page > 1 || hasOlder ? <ListPager page={page} pageSize={pageSize} totalItems={total} label={ACTIVITY_TEXT.pagesLabel} /> : null}
     </VStack>
   );
-}
-
-/** The address of a page of the log, with the filters now in use. */
-function pageHref({ actorId, aboutId, kind, from, to }: LogFilters, page: number): string {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries({ actor: actorId, about: aboutId, kind, from, to })) {
-    if (value !== null) query.set(key, value);
-  }
-  if (page > 1) query.set("page", String(page));
-  const text = query.toString();
-  return text ? `/activity-log?${text}` : "/activity-log";
 }

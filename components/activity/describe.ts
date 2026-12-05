@@ -181,6 +181,8 @@ function sentenceText(row: LogRow, names: LogNames, timeZone: string, who: strin
       const task = find(names.tasks, row.entityId);
       const owner = task && find(names.employees, task.employeeId);
       const verb = row.action === "onboarding.undo_task" ? "reopened" : "completed";
+      // A new hire's own task reads without "for" their own name (006 Story 12 check 23).
+      if (task && owner === who) return `${who} ${verb} \u201c${task.title}\u201d`;
       return task && owner ? `${who} ${verb} \u201c${task.title}\u201d for ${owner}` : `${who}: ${what}`;
     }
     case "demo.reset":

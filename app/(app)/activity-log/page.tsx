@@ -7,7 +7,7 @@ import { Page } from "@/components/ui/page";
 import { NoAccess } from "@/components/no-access";
 import { authorize } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
-import { listActivity, listLogActors, listLogPeople } from "@/lib/data/activity";
+import { PAGE_SIZE as ACTIVITY_PAGE_SIZE, listActivity, listLogActors, listLogPeople } from "@/lib/data/activity";
 import { parseLogFilters } from "@/lib/domain/activity";
 import { SECTIONS } from "@/lib/domain/sections";
 
@@ -44,7 +44,7 @@ export default async function ActivityLogPage({
         people={people}
         filters={filters}
       />
-      <LogTable entries={entries} page={filters.page} hasOlder={log.hasOlder} filters={filters} />
+      <LogTable entries={entries} page={filters.page} hasOlder={log.hasOlder} filters={filters} total={log.total} pageSize={ACTIVITY_PAGE_SIZE} />
     </Page>
   );
 }

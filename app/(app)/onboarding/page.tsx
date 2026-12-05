@@ -138,7 +138,6 @@ export default async function OnboardingPage({
                   { value: "overdue", label: ONBOARDING_TEXT.showOverdue, count: overdueCount },
                 ]}
               />
-              <NewHiresPager page={page} pageSize={PAGE_SIZE} totalItems={filtered.length} />
             </div>
           ) : null}
           <NewHiresTable
@@ -152,6 +151,8 @@ export default async function OnboardingPage({
                   : ONBOARDING_TEXT.emptyManager
             }
           />
+          {/* Under the list at the right, as on every list (Story 12 check 22). */}
+          {filtered.length > PAGE_SIZE ? <NewHiresPager page={page} pageSize={PAGE_SIZE} totalItems={filtered.length} /> : null}
         </VStack>
       ) : null}
     </Page>

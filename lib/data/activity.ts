@@ -8,7 +8,7 @@ import { UUID_PATTERN } from "@/lib/domain/sign-in";
 // log"). Each takes a grant first and checks it. Nothing here, or anywhere, changes or removes a
 // log row. Every filter value goes into the query as a parameter.
 
-const PAGE_SIZE = 50;
+export const PAGE_SIZE = 50;
 
 /** The keys of `before` and `after` whose values are ids, and the names each one needs. */
 const PERSON_KEYS = ["manager_id", "employee_id", "decided_by", "done_by"];
@@ -119,12 +119,13 @@ export async function listActivity(
   grant: Grant,
   filters: LogFilters,
   timeZone: string,
-): Promise<{ rows: LogRow[]; names: LogNames; hasOlder: boolean }> {
+): Promise<{ rows: LogRow[]; names: LogNames; hasOlder: boolean; total: number }> {
   assertGrant(grant, "activity_log.view");
   const { actorId, aboutId, kind, from, to, page } = filters;
   // One more than a page, to know whether there is an older one.
-  const found = await sql<FoundRow[]>`
+  const found = await sql<(FoundRow & { total: string })[]>`
     select
+      count(*) over () as total,
       id,
       actor_id as "actorId",
       action,
@@ -144,8 +145,19 @@ export async function listActivity(
     limit ${PAGE_SIZE + 1}
     offset ${(page - 1) * PAGE_SIZE}
   `;
-  const rows = found.slice(0, PAGE_SIZE).map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
-  return { rows, names: await loadNames(rows), hasOlder: found.length > PAGE_SIZE };
+  const rows: LogRow[] = found.slice(0, PAGE_SIZE).map((row) => ({
+    id: row.id,
+    actorId: row.actorId,
+    action: row.action,
+    entityType: row.entityType,
+    entityId: row.entityId,
+    before: row.before,
+    after: row.after,
+    createdAt: row.createdAt.toISOString(),
+  }));
+  // Every matching row, not the page, for "1–50 of 135" (006 Story 12 check 22). A page past the end has none.
+  const total = found.length > 0 ? Number(found[0].total) : 0;
+  return { rows, names: await loadNames(rows), hasOlder: found.length > PAGE_SIZE, total };
 }
 
 /** Everyone who appears in the log as the person who did something, by name. */
