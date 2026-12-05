@@ -4,6 +4,7 @@ import { Divider } from "@astryxdesign/core/Divider";
 import { SideNav, SideNavHeading } from "@astryxdesign/core/SideNav";
 import { VStack } from "@astryxdesign/core/VStack";
 import { TopLoader } from "@/components/shell/top-loader";
+import { barSections } from "@/components/shell/bar-sections";
 import { BottomNav } from "@/components/shell/bottom-nav";
 import { Menu, type MenuGroup } from "@/components/shell/menu";
 import { PersonBadge } from "@/components/shell/person-badge";
@@ -71,7 +72,11 @@ export function Shell({
             </VStack>
           }
         >
-          <Menu groups={groupSections(sections, role)} assistant={sections.find((section) => section.id === "assistant")} />
+          <Menu
+            groups={groupSections(sections, role)}
+            assistant={sections.find((section) => section.id === "assistant")}
+            barIds={barSections(sections, role).map((section) => section.id)}
+          />
         </SideNav>
       }
     >

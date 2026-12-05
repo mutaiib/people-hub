@@ -97,12 +97,21 @@ export default async function ProfilePage({
   ].filter((button) => button !== null);
   // Record exit sits in "More" beside Edit and History, only when the guard allows it (006 Story 11 check 37).
   const moreItems = exitGate.ok && !isExited ? [{ label: PROFILE_TEXT.exitButton, href: withFrom(`${profileHref}/exit`, from) }] : [];
+  // On a phone: the main button and one More menu with the rest, so the header is one row (phone
+  // review, 5 Dec). Every link stays one tap away inside More.
+  const phoneMore = [...buttons.slice(1), ...moreItems];
   const actions = (
     <>
-      {buttons.map((button, i) => (
-        <Button key={button.href} label={button.label} href={button.href} variant={i === 0 ? "primary" : "secondary"} />
-      ))}
-      {moreItems.length > 0 ? <MoreMenu items={moreItems} /> : null}
+      <div className="hidden flex-wrap items-center gap-2 md:flex">
+        {buttons.map((button, i) => (
+          <Button key={button.href} label={button.label} href={button.href} variant={i === 0 ? "primary" : "secondary"} />
+        ))}
+        {moreItems.length > 0 ? <MoreMenu items={moreItems} /> : null}
+      </div>
+      <div className="flex items-center gap-2 md:hidden">
+        {buttons[0] ? <Button label={buttons[0].label} href={buttons[0].href} variant="primary" /> : null}
+        {phoneMore.length > 0 ? <MoreMenu items={phoneMore} /> : null}
+      </div>
     </>
   );
 

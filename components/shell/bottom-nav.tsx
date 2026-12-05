@@ -7,23 +7,15 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { Ellipsis } from "lucide-react";
 import { readFrom, rootCrumb, PEOPLE_CRUMB } from "@/components/ui/crumbs";
 import { navIcon } from "@/components/ui/nav-icons";
+import { barSections } from "@/components/shell/bar-sections";
 import type { Section } from "@/lib/domain/sections";
-import type { Role, SectionId } from "@/lib/types";
+import type { Role } from "@/lib/types";
 
 type Props = {
   /** The sections the menu gets: the bar never shows a page the person can't open. */
   sections: Section[];
   role: Role;
 };
-
-/** The first section in `ids` the person can open. */
-function first(sections: Section[], ids: SectionId[]): Section | undefined {
-  for (const id of ids) {
-    const found = sections.find((section) => section.id === id);
-    if (found) return found;
-  }
-  return undefined;
-}
 
 /**
  * The phone's tab bar (check 39): Home, My leave, Approvals or People, Onboarding or My team, and
@@ -34,12 +26,7 @@ export function BottomNav({ sections, role }: Props) {
   const from = readFrom(useSearchParams().get("from") ?? undefined);
   const underPerson = pathname.startsWith("/people/") && from !== undefined && from !== "people";
 
-  const tabs = [
-    first(sections, ["home"]),
-    first(sections, ["my_leave"]),
-    first(sections, ["approvals", "people"]),
-    first(sections, role === "manager" ? ["my_team", "onboarding"] : ["onboarding", "my_team"]),
-  ].filter((tab): tab is Section => tab !== undefined);
+  const tabs = barSections(sections, role);
 
   // The same marking as the menu: a person's page opened from another page lights that page.
   const isOn = (href: string) => {

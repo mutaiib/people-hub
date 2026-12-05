@@ -114,7 +114,8 @@ export default async function HomePage({
       <Button
         label={MY_LEAVE_TEXT.applyButton}
         href="/my-leave/apply"
-        variant={approvals.ok ? "secondary" : "primary"}
+        // A new hire's main step is the Welcome card's next task, so Apply steps back (phone review, 5 Dec).
+        variant={approvals.ok || welcomeTask ? "secondary" : "primary"}
       />
     );
   }
