@@ -5,8 +5,8 @@ import type { FixedKind, NextStep, SourceKey } from "@/lib/domain/assistant";
 import type { Role } from "@/lib/types";
 
 export const ASSISTANT_TEXT = {
-  heading: "Biscuit",
-  intro: "Biscuit answers about your leave, holidays and the leave policy. It sees only your own data.",
+  heading: "HR assistant",
+  intro: "Biscuit answers from your leave, holidays and the leave policy. It sees only your own data.",
   boxLabel: "Your question",
   /** The placeholder in Biscuit's chat bubble. */
   petPlaceholder: "Ask Biscuit about your leave…",
@@ -34,6 +34,7 @@ export const ASSISTANT_TEXT = {
   petLookOrb: "Orb",
   petLookOff: "Off",
   playLabel: "Play animations",
+  playHelp: "Turns off moving effects on this device.",
   playOn: "On",
   playOff: "Off",
   petHome: "Put Biscuit back in the corner",

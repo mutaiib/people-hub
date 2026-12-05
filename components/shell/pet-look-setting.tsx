@@ -52,6 +52,7 @@ export function PetLookSetting() {
         ]}
         onPick={(value) => savePlay(value === "on")}
       />
+      <Text type="supporting">{ASSISTANT_TEXT.playHelp}</Text>
       </div>
       <div className="flex flex-col items-start gap-2">
         <Button label={ASSISTANT_TEXT.petHome} variant="secondary" isDisabled={reason !== ""} onClick={putPetHome} />
