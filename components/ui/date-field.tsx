@@ -75,6 +75,10 @@ function useCalendarMarks(marks: DateMarks | undefined) {
         else delete button.dataset.phMark;
         const label = spoken ? `${original}, ${spoken}` : original;
         if (button.getAttribute("aria-label") !== label) button.setAttribute("aria-label", label);
+        // A sighted person hovering over a marked day sees its name too (holiday, or "your leave").
+        const hint = [marks.holidays?.[date], marks.booked?.[date]].filter(Boolean).join(", ");
+        if (hint) button.title = hint;
+        else button.removeAttribute("title");
       });
     };
     const watcher = new MutationObserver(apply);
