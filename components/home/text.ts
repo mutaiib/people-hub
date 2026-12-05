@@ -12,6 +12,7 @@ export const HOME_TEXT = {
     onboarding: "Onboarding",
   },
   notEnoughDays: "Not enough days",
+  waitWithManagers: (n: number) => `None for you. ${n} ${n === 1 ? "waits" : "wait"} with managers.`,
   openMyLeave: "Open My leave",
   openOnboarding: "Open Onboarding",
   partError: "Something went wrong",

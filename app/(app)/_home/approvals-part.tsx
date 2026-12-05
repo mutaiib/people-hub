@@ -15,7 +15,7 @@ import { formatDays, formatShortRange } from "@/components/ui/format";
 import { companyToday } from "@/components/ui/today";
 import { EmptyList } from "@/components/ui/states";
 import type { Grant } from "@/lib/auth/guard";
-import { loadPending } from "@/app/(app)/_home/reads";
+import { loadPending, loadPendingCounts } from "@/app/(app)/_home/reads";
 
 /** The oldest few; the title counts them all and its arrow opens Approvals (Story 11 check 32). */
 const SHOWN = 3;
@@ -29,15 +29,14 @@ export async function ApprovalsPart({ grant }: { grant: Grant }) {
   const waiting = await loadPending(grant);
   const isHr = grant.user.role === "hr_admin";
   const today = companyToday();
-  // HR sees the count in the figures above, so an empty card would only repeat it.
-  if (isHr && waiting.length === 0) return null;
-
+  // HR with none of her own still sees what waits with managers, one click from All waiting.
+  const withManagers = isHr && waiting.length === 0 ? (await loadPendingCounts(grant)).all : 0;
   const href = isHr && waiting.length === 0 ? "/approvals?show=all" : "/approvals";
 
   return (
     <SectionCard title={HOME_TEXT.headings.approvals} count={waiting.length} href={href} linkLabel={APPROVALS_TEXT.openLabel}>
       {waiting.length === 0 ? (
-        <EmptyList title={APPROVALS_TEXT.empty} />
+        <EmptyList title={withManagers > 0 ? HOME_TEXT.waitWithManagers(withManagers) : APPROVALS_TEXT.empty} />
       ) : (
         <ul>
           {waiting.slice(0, SHOWN).map((row, index) => {

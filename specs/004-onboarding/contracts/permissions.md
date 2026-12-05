@@ -5,8 +5,8 @@ inputs, the order of checks (Exited → no; unknown action → no; then the row)
 **Lives in**: `lib/domain/permissions.ts` (pure), `lib/types.ts` (`ACTIONS`, `Target`) and
 `lib/auth/guard.ts`.
 **Source of truth**: PRD §5, OB-2, OB-3, DA-1, DA-2, spec FR-031.
-**Later**: module 006 added actions to `lib/types.ts`, such as `home.view_changes` for "What's
-changed" on Home. The task rules below are unchanged.
+**Later**: module 006 added `home.view_changes` for "What's changed" on Home, then removed it
+with that card (DA-1, red line of 5 Dec 2026). The task rules below are unchanged.
 
 ## Terms (from 001)
 

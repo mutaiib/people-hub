@@ -19,7 +19,7 @@ const SHOWN = 3;
  */
 export async function OnboardingPart({ grant, today }: { grant: Grant; today: string }) {
   const rows = await loadNewHires(grant, today);
-  // Nobody onboarding: the figure above says 0, so the card stays off Home.
+  // Nobody onboarding: the card stays off Home.
   if (rows.length === 0) return null;
 
   const ratio = (done: number, total: number) => (total === 0 ? 1 : done / total);

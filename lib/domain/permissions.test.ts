@@ -223,7 +223,6 @@ const TARGET_KIND: Record<TableAction, "none" | "employee" | "leave_request" | "
     "leave.list_off_week": "none",
     "leave.view_off_week": "employee",
     "home.view_company": "none",
-    "home.view_changes": "none",
     "assistant.ask": "none",
     "assistant.read_policy": "none",
     "assistant.read_holidays": "none",
@@ -610,13 +609,6 @@ const ACTIONS_TABLE: Row[] = [
   ["home.view_company", "hr_admin", "none", true],
   ["home.view_company", "manager", "none", false],
   ["home.view_company", "employee", "none", false],
-
-  // home.view_changes (006 Story 9 check 3, DA-1 line of 5 Dec 2026): "What's changed" on every
-  // Home. HR Admin Yes, Manager Yes, Employee Yes. Which lines it holds is decided per line by
-  // lib/domain/whats-changed.ts.
-  ["home.view_changes", "hr_admin", "none", true],
-  ["home.view_changes", "manager", "none", true],
-  ["home.view_changes", "employee", "none", true],
 
   // assistant.ask (005): HR Admin Yes, Manager Yes, Employee Yes.
   ["assistant.ask", "hr_admin", "none", true],
@@ -1311,20 +1303,6 @@ describe("can: the rows of FR-036 the HR assistant relies on (005)", () => {
         section: "assistant",
       }),
     ).toBe(false);
-  });
-});
-
-describe("can: home.view_changes, What's changed on Home (006 Story 9 check 3)", () => {
-  it.each(ROLES)("lets a %s who is onboarding", (role) => {
-    expect(can(user(role, "onboarding", MY_MANAGER), "home.view_changes", { kind: "none" })).toBe(true);
-  });
-
-  it.each(ROLES)("refuses an Exited %s", (role) => {
-    expect(can(user(role, "exited", MY_MANAGER), "home.view_changes", { kind: "none" })).toBe(false);
-  });
-
-  it.each(ROLES)("refuses an active %s with an employee target (their own id)", (role) => {
-    expect(can(user(role, "active", MY_MANAGER), "home.view_changes", employee(PEOPLE.self))).toBe(false);
   });
 });
 

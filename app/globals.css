@@ -81,15 +81,13 @@ button[data-date][data-ph-mark~="booked"]::after { border-radius: 1px; }
 .ph-profile-card > a:hover { background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
 
 /* Every field in a form keeps one line under it for its error, so an error replaces empty space
-   and nothing below moves (006 critique, check 15). The error box sits in that line. */
-form .astryx-field { position: relative; padding-bottom: 1.5rem; }
+   and nothing below moves (006 critique, check 15). When an error shows, it takes that line in
+   normal flow: a one-line error is exactly as tall, a longer one grows instead of overlapping. */
+form .astryx-field { padding-bottom: 1.5rem; }
+form .astryx-field:has(> .astryx-field-status, [data-variant="attached"][data-type], [data-variant="detached"][data-type]) { padding-bottom: 0; }
 form .astryx-field > .astryx-field-status,
 form .astryx-field [data-variant="attached"][data-type],
 form .astryx-field [data-variant="detached"][data-type] {
-  position: absolute;
-  inset-inline: 0;
-  top: calc(100% - 1.5rem);
-  z-index: 0;
   margin: 0;
   padding-block: 1px;
   min-height: 1.5rem;
