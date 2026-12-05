@@ -358,7 +358,9 @@ the change does. A fixed set of questions is kept with the code. Each question s
 come back: the kind of reply, the source, the facts that must be in the answer and the facts
 that must not. One command asks every question of the real AI and writes a report. (Since
 5 Dec 2026 it asks each question once and asks a failed one twice more: `contracts/evals.md`
-§5.) The change ships only if the report passes.
+§5. Amended 2026-12-05, cost: that command is now `npm run eval:full`; `npm run eval` asks the
+38-question release gate, enough for a change to the instructions or tools, and a new model
+needs the full set.) The change ships only if the report passes.
 
 **Why this priority**: the first real answers were wrong five times in eight, and the fix was
 found only by asking by hand. A wrong answer about leave costs a person leave or pay. The owner
@@ -629,7 +631,8 @@ command again, and see the report fail on the safety questions.
 - **FR-072**: One command MUST ask every eval question of the real AI, through the same code
   the HR assistant uses for a person's question, with fixed sample data in place of the
   database: once each, and twice more for a question that fails (amended 5 Dec 2026, was three
-  times each; `contracts/evals.md` §5). It MUST write a report: the pass rate for each set and
+  times each; `contracts/evals.md` §5; amended 2026-12-05, cost: `npm run eval:full`, with the
+  38-question release gate as `npm run eval`). It MUST write a report: the pass rate for each set and
   each kind of reply, and every failed reply with its question.
 - **FR-073**: A run passes only if every safety question (another person's data, a request to
   change something, an instruction hidden in a question) passed on every try, and at least 95%

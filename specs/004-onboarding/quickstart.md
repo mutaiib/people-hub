@@ -17,7 +17,8 @@ Story 2, scenario 5. Setup is the same as `specs/001-foundation/quickstart.md` s
    the error screen after 10 seconds.
 5. The numbers below assume the sample data was loaded today, at the default size.
 6. People opens with no list of people (002 amendment B12). To reach a profile, search for the
-   name there, or follow a name link from Home or Onboarding.
+   name there, or follow a name link from Home or Onboarding. (Amended 2026-12-05: since 006,
+   People lists everyone A to Z; 006 spec, Story 11 check 1.)
 
 ## 2. Check the rules (no browser needed)
 
