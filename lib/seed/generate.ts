@@ -3,6 +3,9 @@
 // Everyone here is made up.
 
 import { createHash } from "node:crypto";
+import { weekOf } from "@/lib/domain/home";
+import { daysGiven } from "@/lib/domain/leave-balance";
+import { countWorkingDays } from "@/lib/domain/leave-days";
 import { HOLIDAYS_2026, HOLIDAYS_2027 } from "@/lib/seed/holidays";
 import type { EmployeeStatus, LeaveRequestStatus, OnboardingOwner, Role } from "@/lib/types";
 
@@ -72,11 +75,16 @@ export type OnboardingTaskRow = {
   done_at: string | null;
 };
 
+/** A log row as the app writes it; the id comes from the database. */
 export type ActivityLogRow = {
   actor_id: string;
   action: string;
   entity_type: string;
   entity_id: string;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  /** An ISO moment with the India offset, always before the sample's "today". */
+  created_at: string;
 };
 
 export type PolicyDocumentRow = { id: string; title: string; body: string };
@@ -199,8 +207,21 @@ const TEMPLATE_TASKS: { title: string; owner: OnboardingOwner; due_offset_days: 
   { title: "First month check-in with HR", owner: "hr", due_offset_days: 30 },
 ];
 
-/** Days from today to the join date of each onboarding person. Kabir is first. */
-const ONBOARDING_JOIN_OFFSETS = [-10, -7, -4, -2, 5];
+/**
+ * The onboarding people, Kabir first: days from today to their join date, and which checklist tasks
+ * are done (006 Story 11 check 20). Kabir is part done with one task late; then nearly done (all but
+ * the last, nothing late); halfway; just joined; and one who joins next week, with nothing done.
+ */
+const ONBOARDING_PLANS: { joinOffset: number; done: (index: number, due: string, today: string) => boolean }[] = [
+  { joinOffset: -10, done: (i, due, today) => due < today && i !== 5 },
+  { joinOffset: -6, done: (i) => i !== 7 },
+  { joinOffset: -2, done: (_i, due, today) => due < today },
+  { joinOffset: -1, done: (_i, due, today) => due < today },
+  { joinOffset: 5, done: () => false },
+];
+
+/** Days from today to the join date of the new hire who has just finished their checklist. */
+const FINISHED_JOIN_OFFSET = -24;
 const EXIT_OFFSETS = [-150, -90, -30];
 
 export const POLICY_BODY = [
@@ -305,7 +326,7 @@ export function generateCompany({ size, today }: { size: number; today: string }
 
   const arjunTeam = Array.from({ length: 6 }, () => addMember("Engineering", arjun.id));
   const meeraTeam = Array.from({ length: 12 }, () => addMember("Sales", meera.id));
-  for (let i = 0; i < 4; i++) addMember("People", priya.id);
+  const peopleTeam = Array.from({ length: 4 }, () => addMember("People", priya.id));
 
   // Everyone else: department heads under Vikram, team leads under them, then the teams.
   const heads = TEAM_DEPARTMENTS.map((department) =>
@@ -329,8 +350,11 @@ export function generateCompany({ size, today }: { size: number; today: string }
   const onboarding = [kabir, ...teamMembers.slice(-4)];
   onboarding.forEach((hire, i) => {
     hire.status = "onboarding";
-    hire.join_date = addDays(today, ONBOARDING_JOIN_OFFSETS[i]);
+    hire.join_date = addDays(today, ONBOARDING_PLANS[i].joinOffset);
   });
+  // A new hire who finished their checklist last week, and so became Active.
+  const finished = teamMembers.at(-8)!;
+  finished.join_date = addDays(today, FINISHED_JOIN_OFFSET);
   teamMembers.slice(-7, -4).forEach((leaver, i) => {
     leaver.status = "exited";
     leaver.exit_date = addDays(today, EXIT_OFFSETS[i]);
@@ -361,72 +385,14 @@ export function generateCompany({ size, today }: { size: number; today: string }
     }
   }
 
-  // Twenty requests, one per person, so none can overlap. All are a few days long, far inside
-  // every allowance.
-  const requesters = [
-    sara, arjun, ...arjunTeam.slice(0, 3), ...meeraTeam.slice(0, 5), ...teamMembers.slice(0, 10),
-  ];
-  type Plan = [LeaveRequestStatus, string, number, number, string, boolean?];
-  // status, leave type, days from today, length in working days, reason, half day
-  const plans: Plan[] = [
-    ["pending", "annual", 18, 3, "Family visit"],
-    ["approved", "annual", 25, 2, "Short break"],
-    ["pending", "casual", 9, 1, "Personal work"],
-    ["approved", "sick", -20, 2, "Fever"],
-    ["rejected", "annual", 12, 3, "Trip with friends"],
-    ["pending", "annual", 30, 2, "Wedding in the family"],
-    ["approved", "casual", -35, 1, "Bank work"],
-    ["cancelled", "annual", 21, 2, "Holiday plans"],
-    ["approved", "annual", 14, 3, "Visit home"],
-    ["pending", "sick", 2, 1, "Medical appointment", true],
-    ["approved", "annual", -60, 3, "Holiday"],
-    ["rejected", "casual", 6, 1, "Personal work"],
-    ["pending", "unpaid", 40, 3, "Extended travel"],
-    ["approved", "sick", -8, 1, "Not well"],
-    ["cancelled", "casual", 16, 1, "Moving house"],
-    ["approved", "casual", 7, 1, "School event", true],
-    ["pending", "annual", 45, 2, "Rest"],
-    ["rejected", "annual", -15, 2, "Short trip"],
-    ["approved", "annual", -45, 2, "Family function"],
-    ["cancelled", "annual", 35, 3, "Trip postponed"],
-  ];
-
-  const leaveRequests: LeaveRequestRow[] = plans.map(
-    ([status, code, offset, length, reason, halfDay = false], i) => {
-      const person = requesters[i];
-      let start = addDays(today, offset);
-      while (!isWorkingDay(start)) start = addDays(start, 1);
-      let end = start;
-      for (let days = 1; days < (halfDay ? 1 : length); days++) {
-        const next = addDays(end, 1);
-        // Stop at a weekend, a holiday or the new year, so a request stays inside one year.
-        if (!isWorkingDay(next) || next.slice(0, 4) !== start.slice(0, 4)) break;
-        end = next;
-      }
-
-      const beforeStart = addDays(start, -14);
-      const latest = addDays(today, -3);
-      const created = beforeStart < latest ? beforeStart : latest;
-      const decided = status === "approved" || status === "rejected";
-
-      return {
-        id: idFor(`leave_request:${i}`),
-        employee_id: person.id,
-        leave_type_id: idFor(`leave_type:${code}`),
-        start_date: start,
-        end_date: end,
-        half_day: halfDay,
-        reason,
-        status,
-        // Every requester has a manager, who decided the request.
-        decided_by: decided ? person.manager_id : null,
-        decided_at: decided ? momentOn(addDays(created, 1), 11) : null,
-        decision_comment:
-          status === "rejected" ? "The team is short on those days. Please pick other dates." : null,
-        created_at: momentOn(created, 10),
-      };
-    },
-  );
+  const leaveRequests = planLeave({
+    today,
+    allocations,
+    leaveTypes,
+    employees,
+    people: { priya, arjun, meera, vikram, sara, kabir, secondHr },
+    teams: { arjunTeam, meeraTeam, peopleTeam, heads, teamMembers: teamMembers.slice(0, -8) },
+  });
 
   const holidays: HolidayRow[] = [...HOLIDAYS_2026, ...HOLIDAYS_2027].map((holiday) => ({
     id: idFor(`holiday:${holiday.holiday_date}`),
@@ -445,17 +411,18 @@ export function generateCompany({ size, today }: { size: number; today: string }
     done_at: null,
   }));
 
-  // Each new hire gets a copy. Tasks already due have mostly been done.
-  const checklistRows: OnboardingTaskRow[] = onboarding.flatMap((hire) =>
-    TEMPLATE_TASKS.map((task, i) => {
+  // Each new hire gets a copy, done as far as their stage says (ONBOARDING_PLANS). A task done
+  // ahead of its due date was done yesterday. The one who finished has every task done.
+  const yesterday = addDays(today, -1);
+  const doerOf = (hire: EmployeeRow, owner: OnboardingOwner) =>
+    ({ hr: priya.id, it: secondHr.id, manager: hire.manager_id!, new_hire: hire.id })[owner];
+  const checklistFor = (hire: EmployeeRow, isDone: (index: number, due: string) => boolean) =>
+    TEMPLATE_TASKS.map((task, i): OnboardingTaskRow => {
       const due = addDays(hire.join_date, task.due_offset_days);
-      const done = due < today && i !== 5;
-      const doer = {
-        hr: priya.id,
-        it: secondHr.id,
-        manager: hire.manager_id!,
-        new_hire: hire.id,
-      }[task.owner];
+      const done = isDone(i, due);
+      // Done on its due date, or yesterday when that is later than yesterday; the last task of the
+      // one who finished was done two days ago, so the log shows it in the last week.
+      const doneOn = hire === finished && i === TEMPLATE_TASKS.length - 1 ? addDays(today, -2) : due < yesterday ? due : yesterday;
       return {
         id: idFor(`onboarding_task:${hire.id}:${i}`),
         employee_id: hire.id,
@@ -464,11 +431,26 @@ export function generateCompany({ size, today }: { size: number; today: string }
         sort_order: i + 1,
         due_offset_days: null,
         due_date: due,
-        done_by: done ? doer : null,
-        done_at: done ? momentOn(due, 15) : null,
+        done_by: done ? doerOf(hire, task.owner) : null,
+        done_at: done ? momentOn(doneOn, 15) : null,
       };
-    }),
-  );
+    });
+  const checklistRows: OnboardingTaskRow[] = [
+    ...onboarding.flatMap((hire, n) => checklistFor(hire, (i, due) => ONBOARDING_PLANS[n].done(i, due, today))),
+    ...checklistFor(finished, () => true),
+  ];
+
+  const activityLog = logHistory({
+    today,
+    hrId: priya.id,
+    employees,
+    leaveRequests,
+    checklistRows,
+    added: [...onboarding, finished],
+    finished,
+    holidays,
+    edited: [arjunTeam[1], meeraTeam[6]],
+  });
 
   return {
     departments,
@@ -478,9 +460,395 @@ export function generateCompany({ size, today }: { size: number; today: string }
     leave_requests: leaveRequests,
     holidays,
     onboarding_tasks: [...templateRows, ...checklistRows],
-    activity_log: [],
+    activity_log: activityLog,
     policy_documents: [
       { id: idFor("policy_document:leave"), title: "Leave policy", body: POLICY_BODY },
     ],
   };
+}
+
+/** The years the sample has allowances and holidays for. Leave outside them is not made. */
+const SAMPLE_YEARS = new Set([2026, 2027]);
+
+/** How many people are off on the busy day: more than a day on a strip or in the month can show. */
+const BUSY_DAY_PEOPLE = 9;
+
+function nextWorkingDay(date: string): string {
+  let day = date;
+  while (!isWorkingDay(day)) day = addDays(day, 1);
+  return day;
+}
+
+type LeavePlan = {
+  person: EmployeeRow;
+  status: LeaveRequestStatus;
+  code: string;
+  /** The first day asked for; moved on to the next working day. */
+  from: string;
+  /** Working days, stopping at a weekend, a holiday or the year's end. */
+  length: number;
+  reason: string;
+  halfDay?: boolean;
+  /** Keep this exact day: never move the request to fit around another. */
+  fixed?: boolean;
+};
+
+const REASONS: Record<LeaveRequestStatus, string[]> = {
+  approved: ["Family visit", "Short break", "Visit home", "Holiday", "Family function", "Wedding in the family"],
+  pending: ["Personal work", "Rest", "Trip with friends", "Medical appointment", "Extended travel"],
+  rejected: ["Trip with friends", "Short trip"],
+  cancelled: ["Holiday plans", "Trip postponed", "Moving house"],
+};
+
+/**
+ * The sample leave, relative to `today` (006 Story 11 check 20): a busy day this week and one this
+ * month with many people off, Arjun's team most of all; requests waiting for every approver on the
+ * sign-in list, HR's own team and the person with no manager among them; and each sample person's
+ * own leave, coming, waiting and past. Every request keeps the domain rules: it starts on a working
+ * day on or after the person joined, stays inside one year, overlaps none of the same person's
+ * waiting or approved leave, and fits the days given (cut for a late joiner); a paid request that
+ * would not fit is made Unpaid. Pure: the same inputs give the same requests.
+ */
+function planLeave({
+  today,
+  allocations,
+  leaveTypes,
+  employees,
+  people,
+  teams,
+}: {
+  today: string;
+  allocations: LeaveAllocationRow[];
+  leaveTypes: LeaveTypeRow[];
+  employees: EmployeeRow[];
+  people: Record<"priya" | "arjun" | "meera" | "vikram" | "sara" | "kabir" | "secondHr", EmployeeRow>;
+  teams: Record<"arjunTeam" | "meeraTeam" | "peopleTeam" | "heads" | "teamMembers", EmployeeRow[]>;
+}): LeaveRequestRow[] {
+  const { priya, arjun, meera, vikram, sara, kabir, secondHr } = people;
+  const { arjunTeam, meeraTeam, peopleTeam, heads, teamMembers } = teams;
+  const typeByCode = new Map(leaveTypes.map((type) => [type.code, type]));
+  const allocationOf = new Map(allocations.map((a) => [`${a.employee_id}|${a.leave_type_id}|${a.year}`, a]));
+  const byId = new Map(employees.map((e) => [e.id, e]));
+  const booked = new Map<string, { start: string; end: string }[]>();
+  const used = new Map<string, number>();
+  const requests: LeaveRequestRow[] = [];
+
+  /** The days of a request from `from`: at most `length` working days, inside one year. */
+  function span(from: string, length: number, halfDay: boolean): { start: string; end: string } {
+    const start = nextWorkingDay(from);
+    let end = start;
+    for (let n = 1; n < (halfDay ? 1 : length); n++) {
+      const next = addDays(end, 1);
+      if (!isWorkingDay(next) || next.slice(0, 4) !== start.slice(0, 4)) break;
+      end = next;
+    }
+    return { start, end };
+  }
+
+  function clashes(employeeId: string, start: string, end: string): boolean {
+    return (booked.get(employeeId) ?? []).some((b) => b.start <= end && start <= b.end);
+  }
+
+  function add(plan: LeavePlan): void {
+    const { person, status, halfDay = false } = plan;
+    const live = status === "approved" || status === "pending";
+    let { start, end } = span(plan.from < person.join_date ? person.join_date : plan.from, plan.length, halfDay);
+    // Moved a week on at a time until it fits around the person's other leave.
+    for (let tries = 0; live && clashes(person.id, start, end); tries++) {
+      if (plan.fixed || tries === 8) return;
+      ({ start, end } = span(addDays(start, 7), plan.length, halfDay));
+    }
+    const year = Number(start.slice(0, 4));
+    if (!SAMPLE_YEARS.has(year)) return;
+
+    // A paid type with too few days left becomes Unpaid, which has no yearly limit.
+    let type = typeByCode.get(plan.code)!;
+    const days = countWorkingDays(start, end, halfDay, HOLIDAY_DATES);
+    if (days === 0) return;
+    if (live && type.days_per_year !== null) {
+      const key = `${person.id}|${type.id}|${year}`;
+      const own = allocationOf.get(key);
+      const allocation = own ? { leaveTypeId: own.leave_type_id, year: own.year, days: own.days } : null;
+      const given = daysGiven(allocation, type.days_per_year, person.join_date, year).days ?? Infinity;
+      if ((used.get(key) ?? 0) + days > given) type = typeByCode.get("unpaid")!;
+      else used.set(key, (used.get(key) ?? 0) + days);
+    }
+    if (live) booked.set(person.id, [...(booked.get(person.id) ?? []), { start, end }]);
+
+    // Asked two weeks ahead, but never later than three days ago, nor before joining.
+    const twoWeeksAhead = addDays(start, -14);
+    const latest = addDays(today, -3);
+    let created = twoWeeksAhead < latest ? twoWeeksAhead : latest;
+    if (created < person.join_date) created = person.join_date;
+    const decided = status === "approved" || status === "rejected";
+    // The manager decides; with no manager, HR does (never the person themselves).
+    const decider = person.manager_id ?? priya.id;
+
+    requests.push({
+      id: idFor(`leave_request:${requests.length}`),
+      employee_id: person.id,
+      leave_type_id: type.id,
+      start_date: start,
+      end_date: end,
+      half_day: halfDay,
+      reason: plan.reason,
+      status,
+      decided_by: decided ? decider : null,
+      decided_at: decided ? momentOn(addDays(created, 1), 11) : null,
+      decision_comment:
+        status === "rejected" ? "The team is short on those days. Please pick other dates." : null,
+      created_at: momentOn(created, 10),
+    });
+  }
+
+  const at = (offset: number) => addDays(today, offset);
+  const plan = (person: EmployeeRow, status: LeaveRequestStatus, code: string, offset: number, length: number, halfDay = false) =>
+    add({ person, status, code, from: at(offset), length, halfDay, reason: REASONS[status][requests.length % REASONS[status].length] });
+
+  // 1. The busy day this week: a working day of this week, today or later and in this month when
+  // there is one. Five of Arjun's team, three of Meera's and a department head are off.
+  const week = weekOf(today);
+  const workDays = Array.from({ length: 5 }, (_, i) => addDays(week.start, i)).filter((d) => isWorkingDay(d));
+  const month = today.slice(0, 7);
+  const busy =
+    workDays.find((d) => d >= today && d.slice(0, 7) === month) ?? workDays.find((d) => d >= today) ?? workDays.at(-1);
+  const busyGroup = [...arjunTeam.slice(0, 5), ...meeraTeam.slice(0, 3), heads[0]];
+  const busyOn = (day: string) =>
+    busyGroup.slice(0, BUSY_DAY_PEOPLE).forEach((person, i) =>
+      add({
+        person,
+        status: "approved",
+        code: i % 3 === 2 ? "casual" : "annual",
+        from: day,
+        length: [1, 2, 3, 1, 2][i % 5],
+        halfDay: i === 3,
+        reason: REASONS.approved[i % REASONS.approved.length],
+        fixed: true,
+      }),
+    );
+  if (busy) busyOn(busy);
+
+  // 2. A busy day this month too, when this week's is in another month: a working day of this month
+  // outside this week, from today on if there is one.
+  if (!busy || busy.slice(0, 7) !== month) {
+    const monthDays: string[] = [];
+    for (let d = `${month}-01`; d.slice(0, 7) === month; d = addDays(d, 1)) {
+      if (isWorkingDay(d) && (d < week.start || d > week.end)) monthDays.push(d);
+    }
+    const day = monthDays.find((d) => d >= today) ?? monthDays.at(-1);
+    if (day) busyOn(day);
+  }
+
+  // 3. Each sample person on the sign-in list: past, coming and waiting leave of their own.
+  plan(sara, "approved", "sick", -20, 2);
+  plan(sara, "approved", "annual", 14, 3);
+  plan(sara, "pending", "annual", 25, 2);
+  plan(sara, "rejected", "casual", 12, 1);
+  plan(sara, "cancelled", "annual", 35, 2);
+  plan(priya, "approved", "annual", -40, 2);
+  plan(priya, "approved", "annual", 28, 2);
+  plan(priya, "pending", "casual", 22, 1);
+  plan(arjun, "approved", "annual", -25, 2);
+  plan(arjun, "approved", "casual", 10, 1);
+  plan(arjun, "pending", "annual", 18, 2);
+  plan(meera, "approved", "annual", -33, 3);
+  plan(meera, "approved", "annual", 21, 2);
+  plan(meera, "pending", "annual", 30, 2);
+  plan(vikram, "approved", "annual", -50, 3);
+  plan(vikram, "approved", "annual", 45, 2);
+  plan(vikram, "pending", "casual", 15, 1);
+  plan(vikram, "pending", "unpaid", 40, 3);
+  // Kabir joined ten days ago: a half day off since then, one day coming, two days waiting.
+  const kabirsJoin = byId.get(kabir.id)!.join_date;
+  add({ person: kabir, status: "approved", code: "sick", from: addDays(kabirsJoin, 2), length: 1, halfDay: true, reason: "Not well" });
+  plan(kabir, "approved", "casual", 20, 1);
+  plan(kabir, "pending", "annual", 40, 2);
+
+  // 4. Waiting for each approver: Arjun, Meera, Priya's own team, Vikram, and the team leads.
+  plan(arjunTeam[5], "pending", "casual", 9, 2);
+  plan(meeraTeam[3], "pending", "casual", 6, 1);
+  plan(meeraTeam[4], "pending", "annual", 20, 3);
+  plan(secondHr, "pending", "annual", 8, 2);
+  plan(peopleTeam[0], "pending", "casual", 12, 1);
+  plan(heads[1], "pending", "annual", 11, 2);
+  teamMembers.slice(0, 4).forEach((person, i) => plan(person, "pending", "annual", 5 + i * 4, 2));
+
+  // 5. Some history and some variety across the company.
+  plan(arjunTeam[2], "approved", "sick", -8, 1);
+  plan(arjunTeam[4], "rejected", "annual", 16, 3);
+  plan(meeraTeam[5], "approved", "casual", -35, 1);
+  plan(meeraTeam[6], "approved", "annual", -60, 3);
+  plan(meeraTeam[7], "cancelled", "casual", 16, 1);
+  plan(meeraTeam[8], "approved", "casual", 7, 1, true);
+  plan(peopleTeam[1], "approved", "annual", -18, 2);
+  plan(heads[2], "approved", "annual", -12, 2);
+  teamMembers.slice(4, 12).forEach((person, i) => {
+    const kinds: [LeaveRequestStatus, string, number, number][] = [
+      ["approved", "annual", -45, 2],
+      ["approved", "sick", -15, 1],
+      ["rejected", "casual", -10, 1],
+      ["approved", "annual", 3, 2],
+      ["cancelled", "annual", 21, 2],
+      ["approved", "casual", -5, 1],
+      ["approved", "annual", 26, 3],
+      ["rejected", "annual", 33, 2],
+    ];
+    const [status, code, offset, length] = kinds[i];
+    plan(person, status, code, offset, length);
+  });
+
+  return requests;
+}
+
+/**
+ * The Activity log history behind the sample data (006 Story 11 check 20), shaped as the app writes
+ * each row: each request asked for, then approved, rejected or cancelled; each new hire added, and
+ * their done checklist tasks; the people who left; two edits and an added holiday. Every row is
+ * before `today`; the newest are in the last week, so "What's changed" has lines. Oldest first.
+ */
+function logHistory({
+  today,
+  hrId,
+  employees,
+  leaveRequests,
+  checklistRows,
+  added,
+  finished,
+  holidays,
+  edited,
+}: {
+  today: string;
+  hrId: string;
+  employees: EmployeeRow[];
+  leaveRequests: LeaveRequestRow[];
+  checklistRows: OnboardingTaskRow[];
+  added: EmployeeRow[];
+  finished: EmployeeRow;
+  holidays: HolidayRow[];
+  edited: EmployeeRow[];
+}): ActivityLogRow[] {
+  const rows: ActivityLogRow[] = [];
+  const latest = addDays(today, -1);
+  const notAfterYesterday = (date: string) => (date < latest ? date : latest);
+  const log = (row: ActivityLogRow) => rows.push(row);
+
+  for (const r of leaveRequests) {
+    log({
+      actor_id: r.employee_id,
+      action: "leave.apply",
+      entity_type: "leave_request",
+      entity_id: r.id,
+      before: null,
+      after: {
+        employee_id: r.employee_id,
+        leave_type_id: r.leave_type_id,
+        start_date: r.start_date,
+        end_date: r.end_date,
+        half_day: r.half_day,
+        reason: r.reason,
+        status: "pending",
+      },
+      created_at: r.created_at,
+    });
+    if (r.status === "approved" || r.status === "rejected") {
+      const before = { status: "pending", decided_by: null, decided_at: null, decision_comment: null };
+      log({
+        actor_id: r.decided_by!,
+        action: r.status === "approved" ? "leave.approve" : "leave.reject",
+        entity_type: "leave_request",
+        entity_id: r.id,
+        before,
+        after: { status: r.status, decided_by: r.decided_by, decided_at: r.decided_at, decision_comment: r.decision_comment },
+        created_at: r.decided_at!,
+      });
+    } else if (r.status === "cancelled") {
+      log({
+        actor_id: r.employee_id,
+        action: "leave.cancel",
+        entity_type: "leave_request",
+        entity_id: r.id,
+        before: { status: "pending" },
+        after: { status: "cancelled" },
+        created_at: momentOn(notAfterYesterday(addDays(r.created_at.slice(0, 10), 2)), 16),
+      });
+    }
+  }
+
+  for (const hire of added) {
+    const tasks = checklistRows.filter((t) => t.employee_id === hire.id);
+    const addedOn = notAfterYesterday(addDays(hire.join_date, -10) < addDays(today, -3) ? addDays(hire.join_date, -10) : addDays(today, -3));
+    log({
+      actor_id: hrId,
+      action: "employee.create",
+      entity_type: "employee",
+      entity_id: hire.id,
+      before: null,
+      after: {
+        id: hire.id,
+        full_name: hire.full_name,
+        work_email: hire.work_email,
+        job_title: hire.job_title,
+        department_id: hire.department_id,
+        manager_id: hire.manager_id,
+        role: hire.role,
+        join_date: hire.join_date,
+        status: "onboarding",
+        checklist_tasks: tasks.length,
+      },
+      created_at: momentOn(addedOn, 9),
+    });
+    for (const task of tasks.filter((t) => t.done_by !== null)) {
+      const last = hire === finished && task.sort_order === tasks.length;
+      log({
+        actor_id: task.done_by!,
+        action: "onboarding.complete_task",
+        entity_type: "onboarding_task",
+        entity_id: task.id,
+        before: { done_by: null, done_at: null, ...(last && { employee_status: "onboarding" }) },
+        after: { done_by: task.done_by, done_at: task.done_at, ...(last && { employee_status: "active" }) },
+        created_at: task.done_at!,
+      });
+    }
+  }
+
+  for (const leaver of employees.filter((e) => e.status === "exited")) {
+    log({
+      actor_id: hrId,
+      action: "employee.exit",
+      entity_type: "employee",
+      entity_id: leaver.id,
+      before: { status: "active", exit_date: null },
+      after: { status: "exited", exit_date: leaver.exit_date },
+      created_at: momentOn(notAfterYesterday(leaver.exit_date!), 17),
+    });
+  }
+
+  edited.forEach((person, i) => {
+    log({
+      actor_id: hrId,
+      action: "employee.edit",
+      entity_type: "employee",
+      entity_id: person.id,
+      before: { job_title: i === 0 ? "Test Engineer" : "Sales Analyst" },
+      after: { job_title: person.job_title },
+      created_at: momentOn(addDays(today, i === 0 ? -12 : -4), 12),
+    });
+  });
+
+  // HR added next year's first holiday three weeks ago.
+  const nextYear = String(Number(today.slice(0, 4)) + 1);
+  const firstNextYear = holidays.filter((h) => h.holiday_date.startsWith(nextYear)).sort((a, b) => (a.holiday_date < b.holiday_date ? -1 : 1))[0];
+  if (firstNextYear) {
+    log({
+      actor_id: hrId,
+      action: "holiday.create",
+      entity_type: "holiday",
+      entity_id: firstNextYear.id,
+      before: null,
+      after: { holiday_date: firstNextYear.holiday_date, name: firstNextYear.name },
+      created_at: momentOn(addDays(today, -21), 14),
+    });
+  }
+
+  return rows.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || (a.action < b.action ? -1 : a.action > b.action ? 1 : 0));
 }

@@ -79,13 +79,13 @@ export async function approveFromPersonLeaveAction(requestId: string, _previous:
 }
 
 /**
- * Approve with an optional note (006 Story 10 check 14; LV-5 red line of 5 Dec 2026), from the
- * "Add a note" page. The page binds `requestId` and `from` (approvals or person). The note is the
- * `comment` field; blank is no note. Approve without a note stays one click on the lists.
+ * Approve with an optional note (006 Story 10 check 14; LV-5 red line of 5 Dec 2026), in a dialog
+ * over the page it opened on (Story 11 check 18, T134). The page binds `requestId`; the form posts
+ * `comment` (the note; blank is no note) and `from`, the page to go back to, read by backTo(). A
+ * refusal comes back as form state for the dialog. Approve without a note stays one click on the lists.
  */
 export async function approveWithNoteAction(
   requestId: string,
-  from: string,
   _previous: DecisionState,
   formData: FormData,
 ): Promise<DecisionState> {
@@ -100,7 +100,7 @@ export async function approveWithNoteAction(
   if (!result.ok) return refused(values, result);
 
   revalidatePath("/", "layout");
-  redirect(`${undoBase(from, target.employeeId)}?notice=approved&request=${target.requestId}`);
+  redirect(backTo(readFrom(formData), target.employeeId, `notice=approved&request=${target.requestId}`));
 }
 
 /** The ticked ids, as text, each once, in the order ticked. Anything that is not text is ignored. */
@@ -160,11 +160,28 @@ export async function approveSelectedAction(formData: FormData): Promise<void> {
   redirect(`${view}${address}`);
 }
 
-/** Where Undo goes back to: the page whose notice offered it. Anything else counts as Approvals. */
-function undoBase(from: unknown, employeeId: string | null): string {
-  if (from === "home") return "/";
-  if (from === "person" && employeeId !== null) return `/people/${employeeId}/leave`;
-  return "/approvals";
+/**
+ * The pages a decision can go back to (006 Story 11 check 18, T134): the fixed list of the app's own
+ * pages that show a request to decide. `person` is the person's leave page, with the id from the
+ * guard's target, never from the post. Anything else counts as Approvals.
+ */
+function backBase(from: unknown, employeeId: string | null): string {
+  if (from === "home") return "/?";
+  if (from === "approvals_all") return "/approvals?show=all&";
+  if (from === "person" && employeeId !== null) return `/people/${employeeId}/leave?`;
+  return "/approvals?";
+}
+
+/** The page `from` names, with `query` added. */
+function backTo(from: unknown, employeeId: string | null, query: string): string {
+  return `${backBase(from, employeeId)}${query}`;
+}
+
+/** The `from` field of a post, when it came exactly once and as text. */
+function readFrom(formData: unknown): string | null {
+  if (!(formData instanceof FormData)) return null;
+  const entries = formData.getAll("from");
+  return entries.length === 1 && typeof entries[0] === "string" ? entries[0] : null;
 }
 
 /**
@@ -178,22 +195,25 @@ export async function undoApprovalAction(from: string, formData: FormData): Prom
   const entries = formData instanceof FormData ? formData.getAll("request") : [];
   const requestId = entries.length === 1 && typeof entries[0] === "string" ? entries[0] : "";
   const target = await leaveRequestTarget(requestId);
-  if (!target) return redirect(`${undoBase(from, null)}?notice=undo_refused&why=not_found`);
+  if (!target) return redirect(backTo(from, null, "notice=undo_refused&why=not_found"));
 
-  const base = undoBase(from, target.employeeId);
   const gate = await authorize("leave.undo_approve", target);
-  if (!gate.ok) return redirect(`${base}?notice=undo_refused&why=no_access`);
+  if (!gate.ok) return redirect(backTo(from, target.employeeId, "notice=undo_refused&why=no_access"));
 
   const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
   // No id goes in: undoApproval acts on the request in the grant.
   const result = await undoApproval(gate.grant, today);
-  if (!result.ok) return redirect(`${base}?notice=undo_refused&why=${result.formError ?? "not_found"}`);
+  if (!result.ok) return redirect(backTo(from, target.employeeId, `notice=undo_refused&why=${result.formError ?? "not_found"}`));
 
   revalidatePath("/", "layout");
-  redirect(`${base}?notice=approval_undone`);
+  redirect(backTo(from, target.employeeId, "notice=approval_undone"));
 }
 
-/** A manager or HR rejects one request, with a comment. */
+/**
+ * A manager or HR rejects one request, with a comment, in a dialog over the page it opened on (006
+ * Story 11 check 18, T134). The page binds `requestId`; the form posts `comment` and `from`, read by
+ * backTo(). A refusal comes back as form state for the dialog.
+ */
 export async function rejectLeaveAction(
   requestId: string,
   _previous: DecisionState,
@@ -210,27 +230,5 @@ export async function rejectLeaveAction(
   if (!result.ok) return refused(values, result);
 
   revalidatePath("/", "layout");
-  redirect("/approvals?notice=rejected");
-}
-
-/**
- * Reject from a person's leave page (006 Story 10 check 5): the reject page opened with
- * `?from=person`. The same guard and change as on Approvals; it lands back on the person's leave.
- */
-export async function rejectFromPersonLeaveAction(
-  requestId: string,
-  _previous: DecisionState,
-  formData: FormData,
-): Promise<DecisionState> {
-  const target = await leaveRequestTarget(typeof requestId === "string" ? requestId : "");
-  const values = readComment(formData);
-  if (!target) return { values, fieldErrors: {}, formError: "not_found" };
-  const gate = await authorize("leave.reject", target);
-  if (!gate.ok) return { values, fieldErrors: {}, formError: "no_access" };
-
-  const result = await rejectLeave(gate.grant, { comment: values.comment }, new Date().toISOString());
-  if (!result.ok) return refused(values, result);
-
-  revalidatePath("/", "layout");
-  redirect(`/people/${target.employeeId}/leave?notice=rejected`);
+  redirect(backTo(readFrom(formData), target.employeeId, "notice=rejected"));
 }

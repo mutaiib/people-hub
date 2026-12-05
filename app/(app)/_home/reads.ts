@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import type { Grant } from "@/lib/auth/guard";
-import { getHeadcount, listOffThisWeek } from "@/lib/data/home";
+import { getHeadcount, listOffThisMonth, listOffThisWeek } from "@/lib/data/home";
 import { listPendingForApprover } from "@/lib/data/leave";
 import { narrowApprovalList, pendingCounts } from "@/lib/domain/approval-list";
 import { getMyChecklistProgress, listNewHires } from "@/lib/data/onboarding";
@@ -19,6 +19,11 @@ export const loadPending = cache(async (grant: Grant) =>
 export const loadPendingCounts = cache(async (grant: Grant) => pendingCounts(await loadAllPending(grant), grant.user));
 export const loadNewHires = cache((grant: Grant, today: string) => listNewHires(grant, today));
 export const loadOffWeek = cache((grant: Grant, today: string) => listOffThisWeek(grant, today));
+/**
+ * Who is off each day of a month (006 Story 11 check 22, T131): `month` is YYYY-MM, checked by
+ * listOffThisMonth, which refuses one outside this year and next. Check it with monthOf first.
+ */
+export const loadOffMonth = cache((grant: Grant, month: string, today: string) => listOffThisMonth(grant, month, today));
 export const loadHeadcount = cache((grant: Grant) => getHeadcount(grant));
 /**
  * A new hire's own checklist progress (006 Story 11 check 10): the grant is onboarding.view on the

@@ -2,6 +2,7 @@ import "server-only";
 import { assertGrant, authorize, employeeTarget, type Grant } from "@/lib/auth/guard";
 import { listTeamNextLeave } from "@/lib/data/leave";
 import { getProfile, listReportsOnLeave } from "@/lib/data/people";
+import type { EmployeeStatus } from "@/lib/types";
 
 // My team (006 Story 8 check 1, R-1): the asker's own direct reports, each Working or On leave today.
 // It reads what the asker's own profile already shows them, with the same two reads and the same
@@ -13,6 +14,8 @@ export type TeamMember = {
   id: string;
   fullName: string;
   jobTitle: string;
+  /** Onboarding or Active, from the profile's own direct reports read (006 Story 11, T152). */
+  status: EmployeeStatus;
   today: "working" | "on_leave";
   /**
    * Their next approved or waiting leave that has not ended, or null (006 Story 10 check 1). `waiting`
@@ -54,6 +57,7 @@ export async function readMyTeam(grant: Grant, today: string): Promise<TeamMembe
       id: report.id,
       fullName: report.fullName,
       jobTitle: report.jobTitle,
+      status: report.status,
       today: onLeave.has(report.id) ? "on_leave" : "working",
       nextLeave: leave
         ? { startDate: leave.startDate, endDate: leave.endDate, halfDay: leave.halfDay, waiting: leave.waiting }

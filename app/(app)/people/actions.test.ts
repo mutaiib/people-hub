@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addEmployeeAction, moveReportsAction, type FormState } from "@/app/(app)/people/actions";
+import { addEmployeeAction, editOwnContactAction, moveReportsAction, type FormState } from "@/app/(app)/people/actions";
 import type { Grant } from "@/lib/auth/guard";
 
 // Add employee's server action (006 spec R-1 and Story 1 check 1; plan task T018).
@@ -212,6 +212,71 @@ describe("moveReportsAction", () => {
     const outcome = await move(form({ managerId: "m2" }));
 
     expect(outcome).toEqual({ returned: { values: { managerId: "m2" }, fieldErrors: { managerId: "move_to_report" } } });
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+});
+
+// Save contact details (006 Story 11 check 18; task T134). The old contact page is removed: the form
+// lives on My profile, so a save always goes back to My profile, whatever `from` says. A refusal
+// comes back as form state. No address of the deleted page (/people/[id]/contact) is named.
+describe("editOwnContactAction", () => {
+  const ME = NEW_ID;
+  const TARGET = { kind: "employee", employeeId: ME, managerId: null };
+  const DELETED = /\/people\/[^/?]+\/contact/;
+
+  function addresses(): string[] {
+    return [...mocks.redirect.mock.calls, ...mocks.revalidatePath.mock.calls].map((call) => String(call[0]));
+  }
+
+  async function save(values: Record<string, string>): Promise<{ returned: FormState } | { rejected: unknown }> {
+    try {
+      return { returned: await editOwnContactAction(ME, EMPTY, form(values)) };
+    } catch (error) {
+      return { rejected: error };
+    }
+  }
+
+  beforeEach(() => {
+    mocks.employeeTarget.mockResolvedValue(TARGET);
+    mocks.editOwnContact.mockResolvedValue({ ok: true, employeeId: ME, changed: true });
+  });
+
+  it.each([["my_profile"], ["person"], ["https://example.com"], [""]])(
+    "from %j: asks the guard for employee.edit_own_contact, saves, and lands on My profile",
+    async (from) => {
+      await save({ phone: "+91 98765 43210", emergencyContact: "Asha", from });
+
+      expect(mocks.authorize).toHaveBeenCalledWith("employee.edit_own_contact", TARGET);
+      expect(mocks.editOwnContact).toHaveBeenCalledWith(GRANT, { phone: "+91 98765 43210", emergencyContact: "Asha" });
+      expect(mocks.redirect).toHaveBeenCalledWith("/my-profile?notice=contact_saved");
+      expect(addresses().filter((a) => DELETED.test(a))).toEqual([]);
+    },
+  );
+
+  it("no `from` at all: still My profile, never the person's page", async () => {
+    mocks.editOwnContact.mockResolvedValue({ ok: true, employeeId: ME, changed: false });
+    await save({ phone: "1", emergencyContact: "2" });
+    expect(mocks.redirect).toHaveBeenCalledWith("/my-profile?notice=contact_unchanged");
+  });
+
+  it("the new hire's contact task done: My profile says so", async () => {
+    mocks.editOwnContact.mockResolvedValue({ ok: true, employeeId: ME, changed: true, contactTask: "done" });
+    await save({ phone: "1", emergencyContact: "2" });
+    expect(mocks.redirect).toHaveBeenCalledWith("/my-profile?notice=contact_task_done");
+  });
+
+  it("refused by the guard: the typed values come back as form state, nothing saved", async () => {
+    mocks.authorize.mockResolvedValue({ ok: false });
+    const outcome = await save({ phone: "1", emergencyContact: "2" });
+    expect(outcome).toEqual({ returned: { values: { phone: "1", emergencyContact: "2" }, fieldErrors: {}, formError: "no_access" } });
+    expect(mocks.editOwnContact).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it("a field error comes back as form state, no redirect", async () => {
+    mocks.editOwnContact.mockResolvedValue({ ok: false, fieldErrors: { phone: "phone_invalid" } });
+    const outcome = await save({ phone: "x", emergencyContact: "2" });
+    expect(outcome).toEqual({ returned: { values: { phone: "x", emergencyContact: "2" }, fieldErrors: { phone: "phone_invalid" } } });
     expect(mocks.redirect).not.toHaveBeenCalled();
   });
 });

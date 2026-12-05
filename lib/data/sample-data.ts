@@ -9,7 +9,10 @@ import { TABLES, type Company } from "@/lib/seed/generate";
 // The handle a transaction gives its callback, as in lib/data/write.ts.
 type TransactionHandle = Parameters<Parameters<typeof sql.begin>[1]>[0];
 
-/** Empties the nine tables and loads the company, with the caller's transaction handle. The activity log starts empty. */
+/**
+ * Empties the nine tables and loads the company, with the caller's transaction handle. The activity
+ * log starts with the sample's own history (006 Story 11 check 20), each row with its own time.
+ */
 export async function loadCompany(tx: TransactionHandle, company: Company): Promise<void> {
   await tx`truncate ${tx(TABLES.map((table) => `public.${table}`))} restart identity cascade`;
 
@@ -29,6 +32,14 @@ export async function loadCompany(tx: TransactionHandle, company: Company): Prom
   await tx`insert into holidays ${tx(company.holidays)}`;
   await tx`insert into onboarding_tasks ${tx(company.onboarding_tasks)}`;
   await tx`insert into policy_documents ${tx(company.policy_documents)}`;
+  if (company.activity_log.length > 0) {
+    const history = company.activity_log.map((row) => ({
+      ...row,
+      before: row.before === null ? null : tx.json(row.before as Parameters<typeof tx.json>[0]),
+      after: row.after === null ? null : tx.json(row.after as Parameters<typeof tx.json>[0]),
+    }));
+    await tx`insert into activity_log ${tx(history)}`;
+  }
 }
 
 /** The row count of each of the nine tables, read with the caller's handle. */

@@ -24,7 +24,8 @@ const company = generateCompany({ size: 150, today: "2026-12-05" });
 const LOCK = "pg_advisory_xact_lock";
 const LAST_RESET = "from activity_log";
 const TRUNCATE = "truncate";
-const LOG_INSERT = "insert into activity_log";
+// The reset's own row names its columns; the sample's history goes in through the loader's helper.
+const LOG_INSERT = "insert into activity_log (actor_id";
 
 /** The index of the first query whose text has this fragment. */
 function at(fragment: string): number {
@@ -93,6 +94,15 @@ describe("resetSampleData", () => {
     expect(insertedRows("holidays")).toEqual(company.holidays);
     expect(insertedRows("onboarding_tasks")).toEqual(company.onboarding_tasks);
     expect(insertedRows("policy_documents")).toEqual(company.policy_documents);
+    // The sample's Activity log history (006 Story 11 check 20, T135), before and after as JSON.
+    expect(company.activity_log.length).toBeGreaterThan(0);
+    expect(insertedRows("activity_log")).toEqual(
+      company.activity_log.map((row) => ({
+        ...row,
+        before: row.before === null ? null : { json: row.before },
+        after: row.after === null ? null : { json: row.after },
+      })),
+    );
     // People first with no manager, then each manager set: a manager may come later in the list.
     expect(insertedRows("employees")).toEqual(company.employees.map((e) => ({ ...e, manager_id: null })));
     expect(fake.queriesWith("update employees set manager_id")).toHaveLength(1);

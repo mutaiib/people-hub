@@ -153,9 +153,22 @@ describe("readMyTeam", () => {
     const team = await readMyTeam(await myTeamGrant(), TODAY);
 
     expect(team).toEqual([
-      { id: KABIR_ID, fullName: "Kabir Das", jobTitle: "Engineer", today: "on_leave", nextLeave: null },
-      { id: SARA_ID, fullName: "Sara Khan", jobTitle: "Senior Engineer", today: "working", nextLeave: null },
+      { id: KABIR_ID, fullName: "Kabir Das", jobTitle: "Engineer", status: "onboarding", today: "on_leave", nextLeave: null },
+      { id: SARA_ID, fullName: "Sara Khan", jobTitle: "Senior Engineer", status: "active", today: "working", nextLeave: null },
     ]);
+  });
+
+  // 006 Story 11, task T152: each report's status, so My team can show Onboarding. It comes from the
+  // profile's own direct reports read (getProfile), which the manager already sees on their profile.
+  it("gives each report's status from the profile's read, and reads nothing new for it", async () => {
+    signedInAs(arjun);
+    queueArjunsTeam();
+
+    const team = await readMyTeam(await myTeamGrant(), TODAY);
+
+    expect(team.map((member) => member.status)).toEqual(["onboarding", "active"]);
+    const [reports] = fake.queriesWith("where manager_id");
+    expect(reports.text).toContain("status");
   });
 
   // 006 Story 10 check 1 (task T073): each report's next leave, with the same grant. 006 Story 11

@@ -3,6 +3,7 @@ import {
   approveLeaveAction,
   approveSelectedAction,
   approveWithNoteAction,
+  rejectLeaveAction,
   undoApprovalAction,
 } from "@/app/(app)/approvals/actions";
 import type { Grant } from "@/lib/auth/guard";
@@ -117,39 +118,162 @@ describe("undoApprovalAction", () => {
   });
 });
 
-// Approve with an optional note (006 Story 10 check 14; LV-5 red line of 5 Dec 2026; task T078).
+// Approve with a note and Reject answer a dialog (006 Story 11 check 18; task T134). Each keeps its
+// guard and its change. A refusal comes back as form state, never a redirect. After a save the person
+// returns to the page the dialog opened on: `from` is read from the form and checked against a fixed
+// list; anything else is Approvals. No address of a deleted page (/approvals/[id]/approve or
+// /approvals/[id]/reject) is ever named.
+const DELETED = /\/approvals\/[^/?]+\/(approve|reject)|\/my-leave\/requests|\/leave-settings\/holidays|\/people\/[^/?]+\/contact/;
+
+function allAddresses(): string[] {
+  return [...mocks.redirect.mock.calls, ...mocks.revalidatePath.mock.calls].map((call) => String(call[0]));
+}
+
+const BACK_TO = [
+  ["approvals", "/approvals?"],
+  ["approvals_all", "/approvals?show=all&"],
+  ["home", "/?"],
+  ["person", `/people/${SARA_ID}/leave?`],
+] as const;
+
+const NOT_OURS = ["https://example.com", "//example.com", "/people", "../approvals", "", "approvals "];
+
 describe("approveWithNoteAction", () => {
-  it.each([
-    ["approvals", "/approvals"],
-    ["person", `/people/${SARA_ID}/leave`],
-  ])("from %s: asks the guard for leave.approve, approves with the note, lands with the Approved notice", async (from, base) => {
+  it.each(BACK_TO)("from %s: asks the guard for leave.approve, approves with the note, lands back with the Approved notice", async (from, base) => {
     mocks.authorize.mockResolvedValue({ ok: true, grant: GRANT });
     mocks.approveLeave.mockResolvedValue({ ok: true, requestId: REQUEST_ID });
 
-    await approveWithNoteAction(REQUEST_ID, from, { values: {}, fieldErrors: {} }, form({ comment: "Enjoy" }));
+    await approveWithNoteAction(REQUEST_ID, { values: {}, fieldErrors: {} }, form({ comment: "Enjoy", from }));
 
     expect(mocks.authorize).toHaveBeenCalledWith("leave.approve", TARGET);
     expect(mocks.approveLeave).toHaveBeenCalledWith(GRANT, expect.stringMatching(/T/), { note: "Enjoy" });
-    expect(mocks.redirect).toHaveBeenCalledWith(`${base}?notice=approved&request=${REQUEST_ID}`);
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
+    expect(mocks.redirect).toHaveBeenCalledWith(`${base}notice=approved&request=${REQUEST_ID}`);
+    expect(allAddresses().filter((a) => DELETED.test(a))).toEqual([]);
   });
 
-  it("refused by the guard: nothing approved, the typed note comes back", async () => {
+  it.each(NOT_OURS)("a `from` not on the list (%j) lands on Approvals", async (from) => {
+    mocks.authorize.mockResolvedValue({ ok: true, grant: GRANT });
+    mocks.approveLeave.mockResolvedValue({ ok: true, requestId: REQUEST_ID });
+
+    await approveWithNoteAction(REQUEST_ID, { values: {}, fieldErrors: {} }, form({ from }));
+
+    expect(mocks.redirect).toHaveBeenCalledWith(`/approvals?notice=approved&request=${REQUEST_ID}`);
+  });
+
+  it("no `from` at all lands on Approvals", async () => {
+    mocks.authorize.mockResolvedValue({ ok: true, grant: GRANT });
+    mocks.approveLeave.mockResolvedValue({ ok: true, requestId: REQUEST_ID });
+
+    await approveWithNoteAction(REQUEST_ID, { values: {}, fieldErrors: {} }, new FormData());
+
+    expect(mocks.redirect).toHaveBeenCalledWith(`/approvals?notice=approved&request=${REQUEST_ID}`);
+  });
+
+  it("refused by the guard: nothing approved, the typed note comes back as form state", async () => {
     mocks.authorize.mockResolvedValue({ ok: false });
 
-    const state = await approveWithNoteAction(REQUEST_ID, "approvals", { values: {}, fieldErrors: {} }, form({ comment: "Enjoy" }));
+    const state = await approveWithNoteAction(REQUEST_ID, { values: {}, fieldErrors: {} }, form({ comment: "Enjoy", from: "home" }));
 
     expect(state).toEqual({ values: { comment: "Enjoy" }, fieldErrors: {}, formError: "no_access" });
     expect(mocks.approveLeave).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it("no such request: nothing asked of the guard, and the answer is form state", async () => {
+    mocks.leaveRequestTarget.mockResolvedValue(null);
+
+    const state = await approveWithNoteAction("nope", { values: {}, fieldErrors: {} }, form({ from: "home" }));
+
+    expect(state).toEqual({ values: {}, fieldErrors: {}, formError: "not_found" });
+    expect(mocks.authorize).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
   });
 
   it("a note too long: the message and the note come back, no redirect", async () => {
     mocks.authorize.mockResolvedValue({ ok: true, grant: GRANT });
     mocks.approveLeave.mockResolvedValue({ ok: false, fieldErrors: { comment: "note_too_long" } });
 
-    const state = await approveWithNoteAction(REQUEST_ID, "approvals", { values: {}, fieldErrors: {} }, form({ comment: "x" }));
+    const state = await approveWithNoteAction(REQUEST_ID, { values: {}, fieldErrors: {} }, form({ comment: "x", from: "home" }));
 
     expect(state.fieldErrors).toEqual({ comment: "note_too_long" });
+    expect(state.values).toEqual({ comment: "x" });
     expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it("the balance refusal comes back with its details for the dialog", async () => {
+    mocks.authorize.mockResolvedValue({ ok: true, grant: GRANT });
+    mocks.approveLeave.mockResolvedValue({ ok: false, fieldErrors: {}, formError: "over_balance", details: { daysLeft: 2 } });
+
+    const state = await approveWithNoteAction(REQUEST_ID, { values: {}, fieldErrors: {} }, form({ from: "approvals" }));
+
+    expect(state).toEqual({ values: {}, fieldErrors: {}, formError: "over_balance", details: { daysLeft: 2 } });
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+});
+
+describe("rejectLeaveAction", () => {
+  it.each(BACK_TO)("from %s: asks the guard for leave.reject, rejects with the comment, lands back with the Rejected notice", async (from, base) => {
+    mocks.authorize.mockResolvedValue({ ok: true, grant: GRANT });
+    mocks.rejectLeave.mockResolvedValue({ ok: true, requestId: REQUEST_ID });
+
+    await rejectLeaveAction(REQUEST_ID, { values: {}, fieldErrors: {} }, form({ comment: "Busy week", from }));
+
+    expect(mocks.authorize).toHaveBeenCalledWith("leave.reject", TARGET);
+    expect(mocks.rejectLeave).toHaveBeenCalledWith(GRANT, { comment: "Busy week" }, expect.stringMatching(/T/));
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
+    expect(mocks.redirect).toHaveBeenCalledWith(`${base}notice=rejected`);
+    expect(allAddresses().filter((a) => DELETED.test(a))).toEqual([]);
+  });
+
+  it.each(NOT_OURS)("a `from` not on the list (%j) lands on Approvals", async (from) => {
+    mocks.authorize.mockResolvedValue({ ok: true, grant: GRANT });
+    mocks.rejectLeave.mockResolvedValue({ ok: true, requestId: REQUEST_ID });
+
+    await rejectLeaveAction(REQUEST_ID, { values: {}, fieldErrors: {} }, form({ comment: "c", from }));
+
+    expect(mocks.redirect).toHaveBeenCalledWith("/approvals?notice=rejected");
+  });
+
+  it("refused by the guard: nothing rejected, the typed comment comes back as form state", async () => {
+    mocks.authorize.mockResolvedValue({ ok: false });
+
+    const state = await rejectLeaveAction(REQUEST_ID, { values: {}, fieldErrors: {} }, form({ comment: "c", from: "person" }));
+
+    expect(state).toEqual({ values: { comment: "c" }, fieldErrors: {}, formError: "no_access" });
+    expect(mocks.rejectLeave).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it("no comment: the field message comes back, no redirect", async () => {
+    mocks.authorize.mockResolvedValue({ ok: true, grant: GRANT });
+    mocks.rejectLeave.mockResolvedValue({ ok: false, fieldErrors: { comment: "comment_required" } });
+
+    const state = await rejectLeaveAction(REQUEST_ID, { values: {}, fieldErrors: {} }, form({ comment: "", from: "home" }));
+
+    expect(state).toEqual({ values: { comment: "" }, fieldErrors: { comment: "comment_required" } });
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it("the person's id in the address comes from the guard's target, never from the form", async () => {
+    mocks.authorize.mockResolvedValue({ ok: true, grant: GRANT });
+    mocks.rejectLeave.mockResolvedValue({ ok: true, requestId: REQUEST_ID });
+
+    const data = form({ comment: "c", from: "person", employeeId: "someone-else" });
+    await rejectLeaveAction(REQUEST_ID, { values: {}, fieldErrors: {} }, data);
+
+    expect(mocks.redirect).toHaveBeenCalledWith(`/people/${SARA_ID}/leave?notice=rejected`);
+  });
+});
+
+describe("undoApprovalAction from the full list", () => {
+  it("lands back on the full list it came from", async () => {
+    mocks.authorize.mockResolvedValue({ ok: true, grant: GRANT });
+    mocks.undoApproval.mockResolvedValue({ ok: true, requestId: REQUEST_ID });
+
+    await undoApprovalAction("approvals_all", form({ request: REQUEST_ID }));
+
+    expect(mocks.redirect).toHaveBeenCalledWith("/approvals?show=all&notice=approval_undone");
   });
 });
 

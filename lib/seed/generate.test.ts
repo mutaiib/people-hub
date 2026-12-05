@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { LOG_KINDS } from "@/lib/domain/activity";
+import { weekOf } from "@/lib/domain/home";
+import { isWorkingDay } from "@/lib/domain/leave-days";
 import { generateCompany } from "@/lib/seed/generate";
 import { validateCompany } from "@/lib/seed/validate";
 import { HOLIDAYS_2026, HOLIDAYS_2027 } from "@/lib/seed/holidays";
@@ -151,31 +154,25 @@ describe("generateCompany, size 150", () => {
     ).toEqual([...keys(2026, everyone), ...keys(2027, notExited)].sort());
   });
 
-  it("has exactly 20 leave requests", () => {
-    expect(company150().leave_requests).toHaveLength(20);
-  });
 
   it("has 8 template tasks with no employee", () => {
     expect(company150().onboarding_tasks.filter((t) => t.employee_id === null)).toHaveLength(8);
   });
 
-  it("has 8 checklist tasks for each onboarding person, and no others", () => {
+  it("has 8 checklist tasks for each onboarding person and for the one who just finished, and no others", () => {
     const company = company150();
     const onboarding = company.employees.filter((e) => e.status === "onboarding");
     expect(onboarding).toHaveLength(5);
     for (const hire of onboarding) {
       expect(company.onboarding_tasks.filter((t) => t.employee_id === hire.id)).toHaveLength(8);
     }
-    expect(company.onboarding_tasks.filter((t) => t.employee_id !== null)).toHaveLength(40);
+    expect(company.onboarding_tasks.filter((t) => t.employee_id !== null)).toHaveLength(48);
   });
 
   it("has 1 policy document", () => {
     expect(company150().policy_documents).toHaveLength(1);
   });
 
-  it("has an empty activity log", () => {
-    expect(company150().activity_log).toEqual([]);
-  });
 
   it("returns deeply equal data for the same inputs", () => {
     expect(company150()).toStrictEqual(company150());
@@ -214,5 +211,215 @@ describe("holidays", () => {
 
   it("repeats no date", () => {
     expect(new Set(dates).size).toBe(dates.length);
+  });
+});
+
+// Sample data that fills every screen (006 Story 11 check 20; task T135). For any "today", the
+// company has: leave that overlaps this week; a day this week and a day this month with more people
+// off than fit; requests waiting for every approver, HR's own team and no-manager requests among
+// them; new hires at different stages; Activity log history; and, for each sample person on the
+// sign-in list, their own leave coming, waiting and past. Every case is read off the generated set.
+
+const TODAYS = [
+  ["a Monday", "2026-12-07"],
+  ["a Thursday", "2026-12-03"],
+  ["a Friday", "2026-12-11"],
+  ["a Saturday", "2026-12-05"],
+  ["a day in the last week of the year", "2026-12-30"],
+] as const;
+
+/** More people off on one day than a day can show, so "+N more" appears. */
+const MORE_THAN_FIT = 5;
+
+type Request = Company["leave_requests"][number];
+
+function days(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let d = new Date(`${from}T00:00:00Z`); d.toISOString().slice(0, 10) <= to; d.setUTCDate(d.getUTCDate() + 1)) {
+    out.push(d.toISOString().slice(0, 10));
+  }
+  return out;
+}
+
+function holidaySet(company: Company): Set<string> {
+  return new Set(company.holidays.map((h) => h.holiday_date));
+}
+
+/** For each working day from..to, the people off then among `who`, from requests with these statuses. */
+function offPerDay(
+  company: Company,
+  from: string,
+  to: string,
+  statuses: Request["status"][],
+  who: (employeeId: string) => boolean = () => true,
+): Map<string, Set<string>> {
+  const holidays = holidaySet(company);
+  const exited = new Set(company.employees.filter((e) => e.status === "exited").map((e) => e.id));
+  const out = new Map<string, Set<string>>();
+  for (const day of days(from, to)) {
+    if (!isWorkingDay(day, holidays)) continue;
+    const people = new Set(
+      company.leave_requests
+        .filter((r) => statuses.includes(r.status) && r.start_date <= day && r.end_date >= day)
+        .map((r) => r.employee_id)
+        .filter((id) => !exited.has(id) && who(id)),
+    );
+    out.set(day, people);
+  }
+  return out;
+}
+
+function most(perDay: Map<string, Set<string>>): number {
+  return Math.max(0, ...[...perDay.values()].map((people) => people.size));
+}
+
+function monthOfDay(today: string): { start: string; end: string } {
+  const [y, m] = today.split("-").map(Number);
+  const end = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  return { start: `${today.slice(0, 7)}-01`, end };
+}
+
+/** The Mon–Fri of the week that holds `today`. */
+function workWeek(today: string): { start: string; end: string } {
+  const week = weekOf(today);
+  return { start: week.start, end: days(week.start, week.end)[4] };
+}
+
+describe.each(TODAYS)("the sample data fills every screen, today %s (%s)", (_what, today) => {
+  const company = generateCompany({ size: 150, today });
+  const id = (name: string) => person(company, name).id;
+  const reportOf = (managerName: string) => {
+    const managerId = id(managerName);
+    const reports = new Set(company.employees.filter((e) => e.manager_id === managerId).map((e) => e.id));
+    return (employeeId: string) => reports.has(employeeId);
+  };
+  const managerOf = new Map(company.employees.map((e) => [e.id, e.manager_id]));
+  const pending = company.leave_requests.filter((r) => r.status === "pending");
+
+  it("passes its own checks, the domain rules among them", () => {
+    expect(validateCompany(company)).toEqual([]);
+  });
+
+  it("(a) has two or more people whose approved leave overlaps this week", () => {
+    const week = workWeek(today);
+    expect(most(offPerDay(company, week.start, week.end, ["approved"]))).toBeGreaterThanOrEqual(2);
+  });
+
+  it(`(b) has a day this week with ${MORE_THAN_FIT} or more people off, for HR and for Arjun's team`, () => {
+    const week = workWeek(today);
+    expect(most(offPerDay(company, week.start, week.end, ["approved"]))).toBeGreaterThanOrEqual(MORE_THAN_FIT);
+    expect(most(offPerDay(company, week.start, week.end, ["approved"], reportOf("Arjun Mehta")))).toBeGreaterThanOrEqual(
+      MORE_THAN_FIT,
+    );
+  });
+
+  it(`(b) has a day this month with ${MORE_THAN_FIT} or more people off, for HR and for Arjun's team`, () => {
+    const month = monthOfDay(today);
+    expect(most(offPerDay(company, month.start, month.end, ["approved", "pending"]))).toBeGreaterThanOrEqual(MORE_THAN_FIT);
+    expect(
+      most(offPerDay(company, month.start, month.end, ["approved", "pending"], reportOf("Arjun Mehta"))),
+    ).toBeGreaterThanOrEqual(MORE_THAN_FIT);
+  });
+
+  it("(b) shows Meera's and Vikram's teams off this week too", () => {
+    const week = workWeek(today);
+    for (const manager of ["Meera Iyer", "Vikram Rao"]) {
+      expect(most(offPerDay(company, week.start, week.end, ["approved"], reportOf(manager))), manager).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it("(c) has requests waiting, from today on, for every manager on the sign-in list", () => {
+    for (const manager of ["Arjun Mehta", "Meera Iyer", "Vikram Rao", "Priya Nair"]) {
+      const waiting = pending.filter((r) => managerOf.get(r.employee_id) === id(manager) && r.start_date >= today);
+      expect(waiting.length, manager).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it("(c) has requests waiting for HR from people with no manager, and from HR's own team", () => {
+    const noManager = pending.filter((r) => managerOf.get(r.employee_id) === null);
+    expect(noManager.length).toBeGreaterThanOrEqual(1);
+    const hrTeam = pending.filter((r) => managerOf.get(r.employee_id) === id("Priya Nair"));
+    expect(hrTeam.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("(c) has requests waiting with managers, for HR to count", () => {
+    const withManagers = pending.filter((r) => {
+      const managerId = managerOf.get(r.employee_id);
+      return managerId !== null && managerId !== id("Priya Nair");
+    });
+    expect(withManagers.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("(d) has new hires at different stages: none done, part done with one late, nearly done, and one who just finished", () => {
+    const tasksOf = (employeeId: string) => company.onboarding_tasks.filter((t) => t.employee_id === employeeId);
+    const stage = (employeeId: string) => {
+      const tasks = tasksOf(employeeId);
+      const done = tasks.filter((t) => t.done_by !== null).length;
+      const late = tasks.filter((t) => t.done_by === null && t.due_date !== null && t.due_date < today).length;
+      return { done, late, total: tasks.length };
+    };
+    const hires = company.employees.filter((e) => e.status === "onboarding").map((e) => stage(e.id));
+    expect(hires.some((h) => h.done === 0 && h.late === 0)).toBe(true);
+    expect(hires.some((h) => h.done > 0 && h.done < h.total - 1 && h.late === 1)).toBe(true);
+    expect(hires.some((h) => h.done === h.total - 1 && h.late === 0)).toBe(true);
+    // Kabir, the new hire on the sign-in list, has one task late, so his checklist shows it.
+    expect(stage(id("Kabir Das")).late).toBe(1);
+
+    const finished = company.employees.filter(
+      (e) => e.status === "active" && tasksOf(e.id).length === 8 && stage(e.id).done === 8,
+    );
+    expect(finished).toHaveLength(1);
+  });
+
+  it("(e) has Activity log rows over the past weeks, of several kinds, all before today", () => {
+    const log = company.activity_log;
+    const dayOf = (row: (typeof log)[number]) => new Date(row.created_at).toISOString().slice(0, 10);
+    expect(log.length).toBeGreaterThanOrEqual(20);
+    expect(new Set(log.map((row) => row.action)).size).toBeGreaterThanOrEqual(5);
+    for (const row of log) {
+      expect(LOG_KINDS, row.action).toContain(row.action);
+      expect(row.action).not.toBe("demo.reset");
+      expect(dayOf(row) < today, `${row.action} at ${row.created_at}`).toBe(true);
+    }
+    const weekAgo = Date.parse(`${today}T00:00:00Z`) - 7 * 864e5;
+    const recent = log.filter((row) => Date.parse(row.created_at) >= weekAgo);
+    expect(recent.length, "rows in the last 7 days, for What's changed").toBeGreaterThanOrEqual(3);
+    const oldest = Math.min(...log.map((row) => Date.parse(row.created_at)));
+    expect(Date.parse(`${today}T00:00:00Z`) - oldest, "history goes back weeks").toBeGreaterThan(21 * 864e5);
+  });
+
+  it("(e) names in each log row a person who exists and a thing that exists", () => {
+    const people = new Set(company.employees.map((e) => e.id));
+    const things = new Map<string, Set<string>>([
+      ["employee", people],
+      ["leave_request", new Set(company.leave_requests.map((r) => r.id))],
+      ["onboarding_task", new Set(company.onboarding_tasks.map((t) => t.id))],
+      ["holiday", new Set(company.holidays.map((h) => h.id))],
+    ]);
+    for (const row of company.activity_log) {
+      expect(people.has(row.actor_id), row.action).toBe(true);
+      expect(things.get(row.entity_type)?.has(row.entity_id), `${row.action} ${row.entity_type}`).toBe(true);
+    }
+  });
+
+  it("(e) logs each decided request once, by the one who decided it", () => {
+    for (const request of company.leave_requests.filter((r) => r.status === "approved" || r.status === "rejected")) {
+      const rows = company.activity_log.filter((row) => row.entity_id === request.id && row.action === `leave.${request.status === "approved" ? "approve" : "reject"}`);
+      expect(rows, request.id).toHaveLength(1);
+      expect(rows[0].actor_id).toBe(request.decided_by);
+    }
+  });
+
+  it.each(SIGN_IN_USERS.map((u) => [u.full_name]))("(f) gives %s their own leave coming, waiting and past", (name) => {
+    const own = company.leave_requests.filter((r) => r.employee_id === id(name));
+    expect(own.some((r) => r.status === "approved" && r.start_date > today), "coming").toBe(true);
+    expect(own.some((r) => r.status === "pending" && r.start_date >= today), "waiting").toBe(true);
+    expect(own.some((r) => r.status === "approved" && r.end_date < today), "past").toBe(true);
+  });
+
+  it("keeps the six sign-in users, their roles and their teams", () => {
+    expect(signInUsers(company)).toEqual(SIGN_IN_USERS.map((user) => expect.objectContaining(user)));
+    expect(reportsOf(company, "Arjun Mehta")).toHaveLength(8);
+    expect(reportsOf(company, "Meera Iyer")).toHaveLength(12);
   });
 });

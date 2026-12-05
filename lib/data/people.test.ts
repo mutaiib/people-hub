@@ -131,6 +131,19 @@ describe("listDirectory (amendment B11)", () => {
     await expect(listDirectory(grant, NO_FILTER)).rejects.toThrow();
     expect(fake.queries).toHaveLength(0);
   });
+
+  // 006 Story 11, task T152: each row gains the join date, as text, so People can say "Joined" or
+  // "Joins". Anyone who sees the row already sees the date on the profile. Still no contact details.
+  it("reads each row's join date as text, and still no contact details", async () => {
+    fake.queueRows("from employees e", [{ ...row("Asha", 1), joinDate: "2026-12-10" }]);
+
+    const result = await listDirectory(await grantFor("employee.list"), NO_FILTER);
+
+    const [query] = fake.queries;
+    expect(query.text).toContain(`e.join_date::text as "joinDate"`);
+    for (const word of ["phone", "emergency_contact", "exit_date"]) expect(query.text, word).not.toContain(word);
+    expect(result.rows[0].joinDate).toBe("2026-12-10");
+  });
 });
 
 // People lists everyone by default (006 Story 11 check 1; task T097): with no search and no filter,
