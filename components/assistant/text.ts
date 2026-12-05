@@ -23,7 +23,7 @@ export const ASSISTANT_TEXT = {
   closeLabel: "Close",
   minimiseLabel: "Minimise",
   /** The line under Biscuit's name in its chat bubble. */
-  petAbout: "Answers from your leave, holidays and policy",
+  petAbout: "Your leave, holidays and policy",
   /** The menu item that appears when Biscuit is off on this device. */
   navLabel: "HR assistant",
   /** My profile's "This device" card. */

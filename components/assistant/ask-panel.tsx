@@ -59,8 +59,6 @@ type Problem = "unavailable" | "no_access";
 
 /** Line breaks are kept, and a very long word wraps instead of widening the page. */
 const AS_TYPED = { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } as const;
-/** A long example wraps on a narrow screen instead of being cut off. */
-const WRAPPING_BUTTON = { height: "auto", whiteSpace: "normal" } as const;
 
 export function AskPanel({
   ask,
@@ -209,25 +207,14 @@ export function AskPanel({
   }
 
   return (
-    <div className={frameClassName}>
+    <div className={`ph-ask ${frameClassName}`}>
       <ChatLayout
         density="compact"
         emptyState={
           <VStack gap={3} hAlign="center" padding={4}>
             {greeting ? <Text weight="semibold">{greeting}</Text> : null}
             <Text type="supporting">{ASSISTANT_TEXT.examplesHeading}</Text>
-            <HStack gap={2} wrap="wrap" hAlign="center">
-              {EXAMPLES.map((example) => (
-                <Button
-                  key={example}
-                  label={example}
-                  size="sm"
-                  style={WRAPPING_BUTTON}
-                  isDisabled={isOut}
-                  onClick={() => pickExample(example)}
-                />
-              ))}
-            </HStack>
+            <Suggestions examples={EXAMPLES} isDisabled={isOut} onPick={pickExample} />
           </VStack>
         }
         composer={
@@ -275,7 +262,7 @@ export function AskPanel({
             />
             {/* The line's height is kept from the start, so the count arriving moves nothing. */}
             {loadQuestionsLeft ? (
-              <div className="px-1" aria-live="polite">
+              <div className="px-4" aria-live="polite">
                 <Text type="supporting" display="block" hasTabularNumbers>
                   {questionsLeft ? questionsLeftText(questionsLeft) : "\u00a0"}
                 </Text>
@@ -285,12 +272,15 @@ export function AskPanel({
         }
       >
         {visit.length === 0 && asked === null ? null : (
-          <ChatMessageList density="compact" isStreaming={isWaiting}>
+          // Messages start at the top: a reply arriving adds below and moves nothing above (check 39).
+          <ChatMessageList density="compact" gap={3} align="top" isStreaming={isWaiting}>
             {visit.flatMap((entry, index) => [
               <ChatMessage key={`q${index}`} sender="user" className={isBubble ? "ph-msg ph-msg-user" : undefined}>
                 <ChatMessageBubble>
-                  <span style={AS_TYPED}>{entry.question}</span>
-                  {isBubble ? <MessageTime at={entry.at} /> : null}
+                  <span style={AS_TYPED}>
+                    {entry.question}
+                    {isBubble ? <MessageTime at={entry.at} /> : null}
+                  </span>
                 </ChatMessageBubble>
               </ChatMessage>,
               <ChatMessage
@@ -299,24 +289,14 @@ export function AskPanel({
                 className={isBubble ? "ph-msg ph-msg-bot" : undefined}
                 name={botName}
                 metadata={
-                  <VStack gap={2} className="min-h-16">
+                  // The same gap under the bubble as between two messages (check 39).
+                  <VStack gap={2} paddingBlockStart={3} className="ph-ask-meta min-h-16">
                     {entry.sourceLine ? <Text type="supporting">{entry.sourceLine}</Text> : null}
                     {/* Links the server chose from the kind of reply, never part of its text. */}
                     {/* Questions to tap, chosen by the server from the kind of reply (006 Story 12). */}
                     {entry.examples && entry.examples.length > 0 ? (
                       <div role="group" aria-label={EXAMPLES_LABEL}>
-                        <HStack gap={2} wrap="wrap">
-                          {entry.examples.map((example) => (
-                            <Button
-                              key={example}
-                              label={example}
-                              size="sm"
-                              style={WRAPPING_BUTTON}
-                              isDisabled={isOut}
-                              onClick={() => pickExample(example)}
-                            />
-                          ))}
-                        </HStack>
+                        <Suggestions examples={entry.examples} isDisabled={isOut} onPick={pickExample} />
                       </div>
                     ) : null}
                     {entry.next && entry.next.length > 0 ? (
@@ -340,8 +320,11 @@ export function AskPanel({
                 }
               >
                 <ChatMessageBubble>
-                  {isBubble ? <WordFade text={entry.reply} /> : <span style={AS_TYPED}>{entry.reply}</span>}
-                  {isBubble ? <MessageTime at={entry.at} /> : null}
+                  {isBubble ? (
+                    <WordFade text={entry.reply} end={<MessageTime at={entry.at} />} />
+                  ) : (
+                    <span style={AS_TYPED}>{entry.reply}</span>
+                  )}
                 </ChatMessageBubble>
               </ChatMessage>,
             ])}
@@ -373,12 +356,45 @@ export function AskPanel({
   );
 }
 
+/**
+ * Questions to tap, the same everywhere (check 39): one column of equal-width buttons with their
+ * words at the left. A long question wraps inside its button; the styles are `.ph-ask-chip`.
+ */
+function Suggestions({
+  examples,
+  isDisabled,
+  onPick,
+}: {
+  examples: readonly string[];
+  isDisabled: boolean;
+  onPick: (example: string) => void;
+}) {
+  return (
+    <VStack gap={2} className="ph-ask-suggestions">
+      {examples.map((example) => (
+        <Button
+          key={example}
+          label={example}
+          size="sm"
+          width="100%"
+          className="ph-ask-chip"
+          isDisabled={isDisabled}
+          onClick={() => onPick(example)}
+        />
+      ))}
+    </VStack>
+  );
+}
+
 /** The moment a question is sent (read in the send handler, never while rendering). */
 function sentAt(): number {
   return Date.now();
 }
 
-/** The time a message was sent, shown on hover in Biscuit's bubble. Seen only: the list reads the message. */
+/**
+ * The time a message was sent, shown on hover in Biscuit's bubble. Seen only: the list reads the
+ * message. It floats at the end of the last line, so a hidden time adds no empty line to the bubble.
+ */
 function MessageTime({ at }: { at: number }) {
   const text = formatClockTime(at);
   return (
@@ -392,7 +408,7 @@ function MessageTime({ at }: { at: number }) {
  * An answer fades in word by word in Biscuit's bubble. The words are all there at once, so the
  * live list reads the whole answer once; only their opacity moves, and not at all with reduced motion.
  */
-function WordFade({ text }: { text: string }) {
+function WordFade({ text, end }: { text: string; end?: React.ReactNode }) {
   const words = text.split(/(\s+)/);
   return (
     <span style={AS_TYPED}>
@@ -405,6 +421,7 @@ function WordFade({ text }: { text: string }) {
           </span>
         ),
       )}
+      {end}
     </span>
   );
 }
