@@ -75,7 +75,7 @@ export async function approvalNotice(params: Params, from: From, words: NoticeWo
       return null;
     }
     case "approved":
-      return <ApprovedNotice requestId={one(params.request)} from={from} />;
+      return <ApprovedNotice requestId={one(params.request)} from={from} nextWeek={from === "home" && params.tasks === "next"} />;
     case "rejected":
       return <Notice text={APPROVALS_NOTICES.rejected} tone="neutral" />;
     case "approval_undone":
@@ -89,7 +89,7 @@ export async function approvalNotice(params: Params, from: From, words: NoticeWo
   }
 }
 
-async function ApprovedNotice({ requestId, from }: { requestId: string; from: From }) {
+async function ApprovedNotice({ requestId, from, nextWeek = false }: { requestId: string; from: From; /** Home's My tasks shows next week: Undo keeps it (Story 12 check 21). */ nextWeek?: boolean }) {
   const plain = <Notice text={APPROVALS_NOTICES.approved} tone="success" />;
   const target = await leaveRequestTarget(requestId);
   if (!target) return plain;
@@ -116,7 +116,7 @@ async function ApprovedNotice({ requestId, from }: { requestId: string; from: Fr
           ? {
               label: APPROVALS_NOTICES.undo,
               action: undoApprovalAction.bind(null, from),
-              fields: { request: target.requestId },
+              fields: { request: target.requestId, ...(nextWeek && { tasks: "next" }) },
             }
           : undefined
       }

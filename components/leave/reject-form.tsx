@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import type { DecisionState } from "@/app/(app)/approvals/actions";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { TextArea } from "@astryxdesign/core/TextArea";
@@ -32,6 +33,8 @@ export function RejectForm({ action, first, from, approve = false }: Props) {
   const attempt = useAnswerCount(state);
   // The comment's problem clears as soon as it is typed (Story 12 check 16).
   const fixing = useFixing(state);
+  // Home's My tasks week, so the page comes back as it was (Story 12 check 21).
+  const tasks = useSearchParams().get("tasks");
 
   // The request can't be decided as it stands, so the message is all that is left. The dialog's
   // close button is the way back.
@@ -45,6 +48,7 @@ export function RejectForm({ action, first, from, approve = false }: Props) {
     <form action={formAction} onChange={fixing.onChange} noValidate>
       <VStack gap={4}>
         <input type="hidden" name="from" value={from} />
+        {from === "home" && tasks ? <input type="hidden" name="tasks" value={tasks} /> : null}
         <Comment key={attempt} state={state} first={first} approve={approve} fixed={fixing.isFixed("comment")} />
         <FormActions
           submitLabel={approve ? APPROVE_TEXT.submit : REJECT_TEXT.submit}

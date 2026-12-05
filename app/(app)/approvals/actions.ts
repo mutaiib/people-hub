@@ -76,7 +76,7 @@ export async function approveLeaveAction(
   // so the notice can name the dates and offer Undo; the page asks the guard before it reads it. The
   // nonce makes each landing new, so the dialog closes and the message shows.
   revalidatePath("/", "layout");
-  redirect(withNonce(backTo(readFrom(formData), target.employeeId, `notice=approved&request=${target.requestId}`)));
+  redirect(withNonce(backTo(readFrom(formData), target.employeeId, `notice=approved&request=${target.requestId}`, formData)));
 }
 
 /** The ticked ids, as text, each once, in the order ticked. Anything that is not text is ignored. */
@@ -141,16 +141,24 @@ export async function approveSelectedAction(formData: FormData): Promise<void> {
  * pages that show a request to decide. `person` is the person's leave page, with the id from the
  * guard's target, never from the post. Anything else counts as Approvals.
  */
-function backBase(from: unknown, employeeId: string | null): string {
-  if (from === "home") return "/?";
+function backBase(from: unknown, employeeId: string | null, formData?: unknown): string {
+  // Home keeps the My tasks week the person picked (006 Story 12 check 21).
+  if (from === "home") return readTasks(formData) === "next" ? "/?tasks=next&" : "/?";
   if (from === "approvals_all") return "/approvals?show=all&";
   if (from === "person" && employeeId !== null) return `/people/${employeeId}/leave?`;
   return "/approvals?";
 }
 
 /** The page `from` names, with `query` added. */
-function backTo(from: unknown, employeeId: string | null, query: string): string {
-  return `${backBase(from, employeeId)}${query}`;
+function backTo(from: unknown, employeeId: string | null, query: string, formData?: unknown): string {
+  return `${backBase(from, employeeId, formData)}${query}`;
+}
+
+/** The `tasks` field of a post (Home's My tasks week), when it came exactly once and as text. */
+function readTasks(formData: unknown): string | null {
+  if (!(formData instanceof FormData)) return null;
+  const entries = formData.getAll("tasks");
+  return entries.length === 1 && typeof entries[0] === "string" ? entries[0] : null;
 }
 
 /** The `from` field of a post, when it came exactly once and as text. */
@@ -171,18 +179,18 @@ export async function undoApprovalAction(from: string, formData: FormData): Prom
   const entries = formData instanceof FormData ? formData.getAll("request") : [];
   const requestId = entries.length === 1 && typeof entries[0] === "string" ? entries[0] : "";
   const target = await leaveRequestTarget(requestId);
-  if (!target) return redirect(backTo(from, null, "notice=undo_refused&why=not_found"));
+  if (!target) return redirect(backTo(from, null, "notice=undo_refused&why=not_found", formData));
 
   const gate = await authorize("leave.undo_approve", target);
-  if (!gate.ok) return redirect(backTo(from, target.employeeId, "notice=undo_refused&why=no_access"));
+  if (!gate.ok) return redirect(backTo(from, target.employeeId, "notice=undo_refused&why=no_access", formData));
 
   const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
   // No id goes in: undoApproval acts on the request in the grant.
   const result = await undoApproval(gate.grant, today);
-  if (!result.ok) return redirect(backTo(from, target.employeeId, `notice=undo_refused&why=${result.formError ?? "not_found"}`));
+  if (!result.ok) return redirect(backTo(from, target.employeeId, `notice=undo_refused&why=${result.formError ?? "not_found"}`, formData));
 
   revalidatePath("/", "layout");
-  redirect(backTo(from, target.employeeId, "notice=approval_undone"));
+  redirect(backTo(from, target.employeeId, "notice=approval_undone", formData));
 }
 
 /**
@@ -255,5 +263,5 @@ export async function rejectLeaveAction(
 
   revalidatePath("/", "layout");
   // A dialog's save: the nonce makes each landing new, so the dialog closes and the message shows.
-  redirect(withNonce(backTo(readFrom(formData), target.employeeId, "notice=rejected")));
+  redirect(withNonce(backTo(readFrom(formData), target.employeeId, "notice=rejected", formData)));
 }
