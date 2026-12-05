@@ -47,9 +47,12 @@ export const PET_TIMING = {
   perkMs: 1_400,
   /** The stretch on waking. */
   stretchMs: 700,
-  /** A blink comes every 3 to 6 seconds. */
-  blinkMinMs: 3_000,
-  blinkMaxMs: 6_000,
+  /** A blink comes every 2 to 5 seconds, at uneven times (Story 12 check 37: 2 to 5 s reads as alive). */
+  blinkMinMs: 2_000,
+  blinkMaxMs: 5_000,
+  /** About one blink in five is a double blink, the second this long after the first. */
+  doubleBlinkShare: 0.2,
+  doubleBlinkGapMs: 280,
 } as const;
 
 export function initialPetState(now: number): PetState {
@@ -151,7 +154,12 @@ export function isSuccessMessage(text: string): boolean {
   return SUCCESS_WORDS.test(text);
 }
 
-/** The wait before the next blink, 3 to 6 seconds; `random` is in [0, 1). */
+/** Whether this blink is a double blink; `random` is in [0, 1). */
+export function isDoubleBlink(random: number): boolean {
+  return random < PET_TIMING.doubleBlinkShare;
+}
+
+/** The wait before the next blink, 2 to 5 seconds; `random` is in [0, 1). */
 export function blinkDelay(random: number): number {
   return PET_TIMING.blinkMinMs + Math.floor(random * (PET_TIMING.blinkMaxMs - PET_TIMING.blinkMinMs));
 }
