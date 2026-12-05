@@ -5,13 +5,41 @@ import type { FixedKind, NextStep, SourceKey } from "@/lib/domain/assistant";
 import type { Role } from "@/lib/types";
 
 export const ASSISTANT_TEXT = {
-  heading: "HR assistant",
-  intro: "Your leave, holidays and the leave policy. It sees only your own data.",
+  heading: "Biscuit",
+  intro: "Biscuit answers about your leave, holidays and the leave policy. It sees only your own data.",
   boxLabel: "Your question",
+  /** The placeholder in Biscuit's chat bubble. */
+  petPlaceholder: "Ask Biscuit about your leave…",
   examplesHeading: "Try asking",
   lookingUp: "Looking that up…",
-  loadError: "We can't load the HR assistant.",
+  loadError: "We can't load Biscuit.",
+  /** The pet, Biscuit (006 check 39): its button, its chat bubble's title, its hover bubbles. */
+  petLabel: "Ask Biscuit",
+  petName: "Biscuit",
+  /** Shown only, never read out or played. */
+  petWoof: "Woof!",
+  petHi: "Hi!",
+  /** The buttons on Biscuit's chat bubble. */
+  closeLabel: "Close",
+  minimiseLabel: "Minimise",
+  /** The line under Biscuit's name in its chat bubble. */
+  petAbout: "Answers from your leave, holidays and policy",
+  /** My profile's Biscuit card. */
+  petLookHelp: "Choose how Biscuit looks. Saved on this device.",
+  petLookLabel: "Biscuit's look",
+  petLookPup: "Pup",
+  petLookOrb: "Orb",
 };
+
+/** Biscuit's first line in its chat bubble. */
+export function petChatHello(firstName: string): string {
+  return firstName ? `Hi ${firstName}! What would you like to know?` : "Hi! What would you like to know?";
+}
+
+/** Biscuit's hello, once a visit (006 check 39). */
+export function petGreeting(firstName: string): string {
+  return firstName ? `Hi ${firstName}! I'm Biscuit. Ask me about your leave.` : "Hi! I'm Biscuit. Ask me about your leave.";
+}
 
 export const EXAMPLES: readonly string[] = [
   "How many sick days do I have left?",
@@ -74,7 +102,7 @@ export function questionErrorText(error: "empty" | "too_long"): string {
 export const limitedText = "You have asked a lot of questions. Try again in a while, or ask the HR team.";
 
 export const unavailableText =
-  "The HR assistant isn't available right now. You can see your balances in My leave, or ask the HR team.";
+  "Biscuit isn't available right now. You can see your balances in My leave, or ask the HR team.";
 
 export const noAccessText = "You don't have access to this";
 
@@ -87,3 +115,8 @@ export const NEXT_STEP_LINKS: Record<NextStep, { label: string; open: string; hr
 
 /** Names the group of links for a screen reader. */
 export const NEXT_STEPS_LABEL = "Next steps";
+
+/** Biscuit's hello on hover: "Hi Meera!", or "Hi!" when the name is not known. */
+export function petHello(firstName: string): string {
+  return firstName ? `Hi ${firstName}!` : "Hi!";
+}

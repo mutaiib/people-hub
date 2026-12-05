@@ -28,11 +28,11 @@ type Props<Row> = {
   /** Draw the list in its own white card. Leave it off when the list already sits in a card. */
   inCard?: boolean;
   /**
-   * A narrow first column, such as a tick box, with `header` at its top. On a phone the cell sits
-   * before each row's title and the header sits over the list.
+   * A narrow first column, such as a tick box, with `header` at its top. Desktop only: a phone list
+   * has no bulk choice, so each row keeps its own action.
    */
   lead?: { header: React.ReactNode; cell: (row: Row) => React.ReactNode };
-  /** What heads the action column, such as a batch button. On a phone it sits over the list, at the end. */
+  /** What heads the action column, such as a batch button. Desktop only, like `lead`. */
   actionHeader?: React.ReactNode;
   /**
    * The action column's width on desktop. Give it, or any column's `width`, and the table lays out
@@ -46,7 +46,8 @@ const LEAD_WIDTH = "3rem";
 
 /**
  * A table from `md` up. Below `md` each row is a stacked block: the main column is its title, the
- * others are label and value, the action comes last. Nothing scrolls sideways on a phone.
+ * others are label and value, the action comes last, left under the text. Nothing scrolls sideways
+ * on a phone, and a phone list has no tick boxes or batch button.
  */
 export function DataList<Row>({ caption, columns, rows, rowKey, renderCell, rowAction, actionLabel = "Actions", inCard = false, lead, actionHeader, actionWidth }: Props<Row>) {
   const main = columns.find((column) => column.isMain) ?? columns[0];
@@ -89,30 +90,15 @@ export function DataList<Row>({ caption, columns, rows, rowKey, renderCell, rowA
           </TableBody>
         </Table>
       </div>
-      {lead || actionHeader ? (
-        <div className="mb-4 flex items-center justify-between gap-3 md:hidden">
-          {lead ? lead.header : <span />}
-          {actionHeader}
-        </div>
-      ) : null}
-      <ul aria-label={caption} className="m-0 list-none p-0 md:hidden">
-        <VStack gap={4}>
+      <ul aria-label={caption} className="ph-stacked-list m-0 list-none p-0 md:hidden">
+        <VStack gap={3}>
           {rows.map((row, index) => (
             <VStack as="li" key={rowKey(row)} gap={0}>
               {index > 0 ? <Divider /> : null}
-              <VStack gap={2} paddingBlockStart={index > 0 ? 4 : 0}>
-                {lead ? (
-                  <HStack gap={2} vAlign="center">
-                    {lead.cell(row)}
-                    <Text as="div" weight="semibold">
-                      {renderCell(row, main.key)}
-                    </Text>
-                  </HStack>
-                ) : (
-                  <Text as="div" weight="semibold">
-                    {renderCell(row, main.key)}
-                  </Text>
-                )}
+              <VStack gap={1} paddingBlockStart={index > 0 ? 3 : 0}>
+                <Text as="div" weight="semibold">
+                  {renderCell(row, main.key)}
+                </Text>
                 <MetadataList>
                   {others.map((column) => (
                     <MetadataListItem key={column.key} label={column.label}>
@@ -120,7 +106,7 @@ export function DataList<Row>({ caption, columns, rows, rowKey, renderCell, rowA
                     </MetadataListItem>
                   ))}
                 </MetadataList>
-                {rowAction ? <VStack gap={0}>{rowAction(row)}</VStack> : null}
+                {rowAction ? <div className="ph-row-action pt-1">{rowAction(row)}</div> : null}
               </VStack>
             </VStack>
           ))}

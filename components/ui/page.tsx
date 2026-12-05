@@ -29,11 +29,11 @@ type Props = {
   /** The one main action of the page. */
   action?: React.ReactNode;
   /** `form` limits the width for a form, `wide` for a list. */
-  width?: "form" | "wide";
+  width?: "form" | "split" | "wide";
   children: React.ReactNode;
 };
 
-const WIDTHS = { form: "max-w-[560px]", wide: "max-w-[1200px]" } as const;
+const WIDTHS = { form: "max-w-[560px]", split: "max-w-[1000px]", wide: "max-w-[1200px]" } as const;
 
 /** The frame of every page: back link, notice, title, help, the main action, padding and width. */
 export function Page({
@@ -103,7 +103,7 @@ function Crumbs({ crumbs }: { crumbs: Crumb[] }) {
   return (
     <div className="min-h-6">
       <div className="hidden md:block">
-        <Breadcrumbs separator="›" label="You are here">
+        <Breadcrumbs separator="/" label="You are here">
           {crumbs.map((crumb, i) => (
             <BreadcrumbItem key={`${i}-${crumb.label}`} href={crumb.href} isCurrent={!crumb.href}>
               {crumb.label}

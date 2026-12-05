@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react";
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Link } from "@astryxdesign/core/Link";
-import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { resetDemoData, type ResetState } from "@/app/sign-in/actions";
@@ -50,19 +49,20 @@ export function ResetConfirm({ startOpen = false }: { startOpen?: boolean }) {
       {problem ? (
         <InlineBanner status="error" role="alert" title={problem} />
       ) : null}
-      <HStack gap={2} vAlign="center" wrap="wrap">
-        <Text type="supporting">{RESET_TEXT.heading}?</Text>
+      {/* One line of text with the link inside it, so both words share one baseline. */}
+      <Text type="supporting" as="p">
+        {RESET_TEXT.heading}?{" "}
         <Link
           href="/sign-in?step=reset#reset-demo"
-          isStandalone
+          type="supporting"
           onClick={(event) => {
             event.preventDefault();
             setIsOpen(true);
           }}
         >
-          <Text type="supporting">{RESET_TEXT.open}</Text>
+          {RESET_TEXT.open}
         </Link>
-      </HStack>
+      </Text>
       <AlertDialog
         isOpen={isOpen}
         onOpenChange={setOpen}

@@ -1,15 +1,21 @@
 import type { Metadata } from "next";
+import { Caveat } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
+import { DateFavicon } from "@/components/shell/date-favicon";
 
 export const metadata: Metadata = {
   title: { template: "%s · PeopleHub", default: "PeopleHub" },
 };
 
+// The one handwritten touch: the role note beside Home's greeting (owner, 5 Dec, check 39).
+const hand = Caveat({ subsets: ["latin"], weight: ["500"], variable: "--font-hand", display: "swap" });
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={hand.variable}>
       <body>
+        <DateFavicon />
         <Providers>{children}</Providers>
       </body>
     </html>

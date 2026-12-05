@@ -30,7 +30,7 @@ export default async function ApplyPage() {
   const { leaveTypes, holidays, cards, nextCards, taken } = await getApplyChoices(gate.grant, yearOf(today));
 
   return (
-    <Page title={APPLY_TEXT.title} breadcrumbs={trail({ label: "My leave", href: "/my-leave" }, { label: APPLY_TEXT.title })} width="form">
+    <Page title={APPLY_TEXT.title} breadcrumbs={trail({ label: "My leave", href: "/my-leave" }, { label: APPLY_TEXT.title })} width="split">
       {leaveTypes.length === 0 ? (
         <Text as="p">{APPLY_TEXT.noTypes}</Text>
       ) : (

@@ -10,6 +10,8 @@ export const HOME_TEXT = {
     leaveMonth: "Your leave this month",
     whosOff: "Who's off",
     onboarding: "Onboarding",
+    yourRequests: "Your requests",
+    holidays: "Coming holidays",
   },
   notEnoughDays: "Not enough days",
   waitWithManagers: (n: number) => `None for you. ${n} ${n === 1 ? "waits" : "wait"} with managers.`,
@@ -23,6 +25,8 @@ export const MY_TASKS_TEXT = {
   you: "You",
   caption: "My tasks",
   emptySpan: { week: "Nothing due this week", next: "Nothing due next week" },
+  /** An empty week whose other week has tasks says where they are (owner, 5 Dec). */
+  elsewhere: { week: (n: number) => `${n} due next week`, next: (n: number) => `${n} due this week` },
   spans: { week: "This week", next: "Next week" },
   /** The main button of a new hire's Home: says what it opens; the task's name sits in the welcome card. */
   openTask: "Open next task",
@@ -30,13 +34,15 @@ export const MY_TASKS_TEXT = {
 
 /** Home's "My leave" card (Story 11 check 32). */
 export const MY_LEAVE_PART_TEXT = {
-  noLimit: "No limit",
+  noLimit: "Your leave types have no yearly limit.",
   calendarLabel: "Your leave this month",
 };
 
 /** Home's "Who's off" card: today only (006 Story 11 check 38). */
 export const WHOS_OFF_TEXT = {
-  noOne: "No one off this week",
+  /** Read aloud for the "+ N" link: the names it stands for. */
+  moreNames: (names: string[]) => `Also off: ${names.join(", ")}. Open the team calendar.`,
+  noOne: "No one off for the next two weeks",
   halfDay: "(half day)",
   openLabel: "Open the leave calendar",
 };
@@ -47,4 +53,13 @@ export const WELCOME_TEXT = {
   progress: (done: number, total: number) => `Your first weeks: ${done} of ${total} done`,
   next: (title: string) => `Next: ${title}`,
   barLabel: "Your checklist",
+};
+
+/** Home's "Your requests" and "Coming holidays" cards for people without Who's off (006 Story 11 check 39). */
+export const EMPLOYEE_HOME_TEXT = {
+  noRequests: "No leave booked yet",
+  apply: "Apply for leave",
+  openRequests: "Open My leave",
+  openHolidays: "Open the leave calendar",
+  noHolidays: "No coming holidays",
 };

@@ -16,12 +16,12 @@ const SHOWN = 5;
 /**
  * Home, "Who's off" (Story 11 check 38), for managers and HR: a face and a name for each person off
  * today, "(half day)" where it applies. When nobody is off today, the card shows the next day within
- * the coming 7 days that has someone off, and the title names it ("Who's off · Mon 7 Dec"). Only when
- * all 7 days are empty does it say "No one off this week". The arrow opens the team calendar on My
+ * the coming 14 days (this week and next, owner 5 Dec) that has someone off, and the title names it
+ * ("Who's off · Mon 7 Dec"). Only when all 14 days are empty does it say "No one off for two weeks". The arrow opens the team calendar on My
  * leave. Approved leave only; the reads limit it to what the viewer may see.
  */
 export async function WhosOffPart({ grant, today }: { grant: Grant; today: string }) {
-  const dates = Array.from({ length: 7 }, (_, i) => addDays(today, i));
+  const dates = Array.from({ length: 14 }, (_, i) => addDays(today, i));
   const keys = [...new Set(dates.map((date) => date.slice(0, 7)))];
   const months = await Promise.all(keys.map((key) => loadOffMonth(grant, key, today)));
   const byDate = new Map(months.flatMap(({ days }) => days.map((day) => [day.date, day.people.filter((p) => !p.waiting)] as const)));
@@ -33,7 +33,7 @@ export async function WhosOffPart({ grant, today }: { grant: Grant; today: strin
       {people.length === 0 ? (
         <Text type="supporting">{WHOS_OFF_TEXT.noOne}</Text>
       ) : (
-        <VStack as="ul" gap={2}>
+        <VStack as="ul" gap={3}>
           {people.slice(0, SHOWN).map((row) => (
             <li key={row.employeeId}>
               <HStack gap={3} vAlign="center">
@@ -48,8 +48,11 @@ export async function WhosOffPart({ grant, today }: { grant: Grant; today: strin
         </VStack>
       )}
       {people.length > SHOWN ? (
-        <span className="mt-2 inline-block" title={people.slice(SHOWN).map((p) => p.fullName).join(", ")}>
-          <Text type="supporting" hasTabularNumbers>{`+ ${people.length - SHOWN}`}</Text>
+        <span className="mt-3 inline-block">
+          <TextLink href="/my-leave?tab=calendar&who=team">
+            <span aria-hidden="true">{`+ ${people.length - SHOWN}`}</span>
+            <span className="sr-only">{WHOS_OFF_TEXT.moreNames(people.slice(SHOWN).map((p) => p.fullName))}</span>
+          </TextLink>
         </span>
       ) : null}
     </SectionCard>

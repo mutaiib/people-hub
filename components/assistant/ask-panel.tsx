@@ -1,6 +1,7 @@
 "use client";
 
 import { InlineBanner } from "@/components/ui/banner";
+import { formatClockTime } from "@/components/ui/format";
 import { Button } from "@astryxdesign/core/Button";
 import {
   ChatComposer,
@@ -12,8 +13,6 @@ import {
   ChatMessageList,
 } from "@astryxdesign/core/Chat";
 import { HStack } from "@astryxdesign/core/HStack";
-import { Icon } from "@astryxdesign/core/Icon";
-import { ArrowUpRight } from "lucide-react";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useRef, useState } from "react";
@@ -42,6 +41,8 @@ import {
 const GIVE_UP_MS = 30_000;
 
 type Entry = {
+  /** When the question was sent, shown on hover in Biscuit's bubble. */
+  at: number;
   question: string;
   reply: string;
   sourceLine?: string;
@@ -56,8 +57,23 @@ const WRAPPING_BUTTON = { height: "auto", whiteSpace: "normal" } as const;
 
 export function AskPanel({
   ask,
+  onBusyChange,
+  onResult,
+  greeting,
+  isBubble = false,
+  frameClassName = "mx-auto flex h-[calc(100dvh-220px)] min-h-[420px] w-full max-w-[760px] flex-col",
 }: {
   ask: (question: string) => Promise<AskResult>;
+  /** Told when an answer starts and stops loading (Biscuit listens, 006 check 39). */
+  onBusyChange?: (isBusy: boolean) => void;
+  /** Told what came back, so Biscuit can bob at an answer or look sorry at a problem. */
+  onResult?: (status: AskResult["status"]) => void;
+  /** Biscuit's first line above the examples. */
+  greeting?: string;
+  /** In Biscuit's chat bubble: message styles, a word fade on answers and times on hover. */
+  isBubble?: boolean;
+  /** The box around the chat: the page's height by default, the side panel's in the pet's panel. */
+  frameClassName?: string;
 }) {
   const [question, setQuestion] = useState("");
   const [visit, setVisit] = useState<Entry[]>([]);
@@ -67,6 +83,7 @@ export function AskPanel({
   // The question being answered: shown as the asker's bubble straight away.
   const [asked, setAsked] = useState<string | null>(null);
   const box = useRef<ChatComposerInputHandle>(null);
+  const botName = isBubble ? ASSISTANT_TEXT.petName : ASSISTANT_TEXT.heading;
   const lastSent = useRef("");
 
   async function send(text: string = question) {
@@ -80,18 +97,22 @@ export function AskPanel({
     }
     setBoxError(null);
     setIsWaiting(true);
+    onBusyChange?.(true);
     setAsked(checked.question);
     // The question moves into the list; the box starts empty. "Try again" and a refused question put it back.
     lastSent.current = checked.question;
     setQuestion("");
+    const at = sentAt();
     const result = await replyInTime(ask, checked.question);
     setIsWaiting(false);
+    onBusyChange?.(false);
+    onResult?.(result.status);
     setAsked(null);
 
-    const add = (entry: Omit<Entry, "question">) =>
+    const add = (entry: Omit<Entry, "question" | "at">) =>
       setVisit((entries) => [
         ...entries,
-        { question: checked.question, ...entry },
+        { at, question: checked.question, ...entry },
       ]);
     const startAgain = () => box.current?.focus();
 
@@ -106,6 +127,8 @@ export function AskPanel({
         break;
       case "fixed":
         add({ reply: result.text, next: result.next });
+        // Biscuit is tired after its small talk: the pet lies down (components/shell/pet.tsx).
+        if (result.isTired) window.dispatchEvent(new Event("ph-pet-tired"));
         startAgain();
         break;
       case "limited":
@@ -136,11 +159,12 @@ export function AskPanel({
   }
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-220px)] min-h-[420px] w-full max-w-[760px] flex-col">
+    <div className={frameClassName}>
       <ChatLayout
         density="compact"
         emptyState={
           <VStack gap={3} hAlign="center" padding={4}>
+            {greeting ? <Text weight="semibold">{greeting}</Text> : null}
             <Text type="supporting">{ASSISTANT_TEXT.examplesHeading}</Text>
             <HStack gap={2} wrap="wrap" hAlign="center">
               {EXAMPLES.map((example) => (
@@ -184,7 +208,7 @@ export function AskPanel({
                 <ChatComposerInput
                   handleRef={box}
                   label={ASSISTANT_TEXT.boxLabel}
-                  placeholder={ASSISTANT_TEXT.boxLabel}
+                  placeholder={isBubble ? ASSISTANT_TEXT.petPlaceholder : ASSISTANT_TEXT.boxLabel}
                   value={question}
                   onChange={(value) =>
                     setQuestion(value.slice(0, QUESTION_MAX))
@@ -202,15 +226,17 @@ export function AskPanel({
         {visit.length === 0 && asked === null ? null : (
           <ChatMessageList density="compact" isStreaming={isWaiting}>
             {visit.flatMap((entry, index) => [
-              <ChatMessage key={`q${index}`} sender="user">
+              <ChatMessage key={`q${index}`} sender="user" className={isBubble ? "ph-msg ph-msg-user" : undefined}>
                 <ChatMessageBubble>
                   <span style={AS_TYPED}>{entry.question}</span>
+                  {isBubble ? <MessageTime at={entry.at} /> : null}
                 </ChatMessageBubble>
               </ChatMessage>,
               <ChatMessage
                 key={`a${index}`}
                 sender="assistant"
-                name={ASSISTANT_TEXT.heading}
+                className={isBubble ? "ph-msg ph-msg-bot" : undefined}
+                name={botName}
                 metadata={
                   <VStack gap={2} className="min-h-16">
                     {entry.sourceLine ? <Text type="supporting">{entry.sourceLine}</Text> : null}
@@ -224,7 +250,6 @@ export function AskPanel({
                               variant="secondary"
                               href={NEXT_STEP_LINKS[step].href}
                               label={NEXT_STEP_LINKS[step].open}
-                              endContent={<Icon icon={ArrowUpRight} size="md" />}
                             >
                               {NEXT_STEP_LINKS[step].label}
                             </Button>
@@ -236,19 +261,20 @@ export function AskPanel({
                 }
               >
                 <ChatMessageBubble>
-                  <span style={AS_TYPED}>{entry.reply}</span>
+                  {isBubble ? <WordFade text={entry.reply} /> : <span style={AS_TYPED}>{entry.reply}</span>}
+                  {isBubble ? <MessageTime at={entry.at} /> : null}
                 </ChatMessageBubble>
               </ChatMessage>,
             ])}
             {asked !== null ? (
-              <ChatMessage key="asked" sender="user">
+              <ChatMessage key="asked" sender="user" className={isBubble ? "ph-msg ph-msg-user" : undefined}>
                 <ChatMessageBubble>
                   <span style={AS_TYPED}>{asked}</span>
                 </ChatMessageBubble>
               </ChatMessage>
             ) : null}
             {isWaiting ? (
-              <ChatMessage key="waiting" sender="assistant" name={ASSISTANT_TEXT.heading} metadata={<div className="min-h-16" aria-hidden="true" />}>
+              <ChatMessage key="waiting" sender="assistant" className={isBubble ? "ph-msg ph-msg-bot ph-msg-typing" : undefined} name={botName} metadata={<div className="min-h-16" aria-hidden="true" />}>
                 <ChatMessageBubble>
                   <span role="status" className="inline-flex items-center gap-2">
                     <span aria-hidden className="inline-flex gap-1">
@@ -265,6 +291,42 @@ export function AskPanel({
         )}
       </ChatLayout>
     </div>
+  );
+}
+
+/** The moment a question is sent (read in the send handler, never while rendering). */
+function sentAt(): number {
+  return Date.now();
+}
+
+/** The time a message was sent, shown on hover in Biscuit's bubble. Seen only: the list reads the message. */
+function MessageTime({ at }: { at: number }) {
+  const text = formatClockTime(at);
+  return (
+    <span className="ph-msg-time" aria-hidden="true">
+      {text}
+    </span>
+  );
+}
+
+/**
+ * An answer fades in word by word in Biscuit's bubble. The words are all there at once, so the
+ * live list reads the whole answer once; only their opacity moves, and not at all with reduced motion.
+ */
+function WordFade({ text }: { text: string }) {
+  const words = text.split(/(\s+)/);
+  return (
+    <span style={AS_TYPED}>
+      {words.map((word, index) =>
+        /^\s+$/.test(word) ? (
+          word
+        ) : (
+          <span key={index} className="ph-word" style={{ "--i": Math.min(index / 2, 60) } as React.CSSProperties}>
+            {word}
+          </span>
+        ),
+      )}
+    </span>
   );
 }
 

@@ -31,7 +31,7 @@ export function NewHiresPager({ page, pageSize, totalItems }: Props) {
 
   return (
     <HStack gap={2} vAlign="center" role="group" aria-label={ONBOARDING_TEXT.pagesLabel}>
-      <span className="inline-block min-w-[96px] text-end">
+      <span className="inline-block min-w-[96px] text-start md:text-end">
         <Text type="supporting" hasTabularNumbers>{`${from}–${to} of ${totalItems}`}</Text>
       </span>
       <Button label={ONBOARDING_TEXT.newer} variant="secondary" size="sm" isDisabled={page <= 1} onClick={() => go(page - 1)} />

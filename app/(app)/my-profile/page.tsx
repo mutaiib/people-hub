@@ -15,6 +15,7 @@ import { Notice } from "@/components/ui/notice";
 import { Page } from "@/components/ui/page";
 import { PersonAvatar } from "@/components/ui/person";
 import { SectionCard } from "@/components/ui/section-card";
+import { PetLookSetting } from "@/components/shell/pet-look-setting";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { authorize, employeeTarget, requireUser } from "@/lib/auth/guard";
 import { getContact, getProfile } from "@/lib/data/people";
@@ -26,6 +27,9 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 // (`?edit=contact` opens it at once). The menu's My profile link and the new
 // hire's contact task open it. The old contact page is gone (check 18). The save has the same guard
 // (employee.edit_own_contact, self only); for a new hire it also does the contact task (check 15).
+
+/** The label column of the Details lists: wide enough for "Emergency contact" on one line. */
+const DETAIL_LABEL = { position: "start" as const, width: "10rem" };
 
 export const metadata: Metadata = { title: MY_PROFILE_TEXT.title };
 
@@ -60,8 +64,9 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Se
     >
       <SectionCard title={MY_PROFILE_TEXT.detailsHeading}>
         <VStack gap={4}>
-          <div className="grid grid-cols-1 gap-x-8 md:grid-cols-2">
-            <MetadataList>
+          {/* One label width for both lists, so values line up when they stack on a phone; gap-y-2 keeps the rows' own rhythm. */}
+          <div className="grid grid-cols-1 gap-x-8 gap-y-2 md:grid-cols-2">
+            <MetadataList label={DETAIL_LABEL}>
               <MetadataListItem label={MY_PROFILE_TEXT.name}>{person.fullName}</MetadataListItem>
               <MetadataListItem label={PROFILE_TEXT.manager}>
                 {person.managerId ? (
@@ -73,7 +78,7 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Se
               <MetadataListItem label={VOCAB.joined(person.joinDate, companyToday())}>{formatDate(person.joinDate)}</MetadataListItem>
             </MetadataList>
             {contact ? (
-              <MetadataList>
+              <MetadataList label={DETAIL_LABEL}>
                 <MetadataListItem label={PROFILE_TEXT.phone}>{contact.phone ?? COMMON_TEXT.notAdded}</MetadataListItem>
                 <MetadataListItem label={PROFILE_TEXT.emergencyContact}>{contact.emergencyContact ?? COMMON_TEXT.notAdded}</MetadataListItem>
               </MetadataList>
@@ -93,6 +98,8 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Se
           ) : null}
         </VStack>
       </SectionCard>
+      {/* Biscuit's look, Pup or Orb, kept on this device (check 39). */}
+      <PetLookSetting />
     </Page>
   );
 }

@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   MESSAGE_KEYS,
   NOTICE_TEXT,
+  CHECKLIST_TEXT,
   doneOfText,
   messageText,
+  stepsLeftText,
   taskHref,
   lateLine,
   waitingText,
@@ -38,6 +40,15 @@ describe("messageText", () => {
 describe("progress words", () => {
   it("counts done tasks", () => {
     expect(doneOfText(5, 8)).toBe("5 of 8 done");
+  });
+
+  it("says how many steps are left, and cheers at the end (check 39)", () => {
+    expect(stepsLeftText(5, 8)).toBe("3 steps to go");
+    expect(stepsLeftText(7, 8)).toBe("1 step to go");
+    expect(stepsLeftText(8, 8)).toBe("All done! Welcome aboard.");
+    expect(CHECKLIST_TEXT.ringCount(5, 8)).toBe("5 of 8");
+    expect(CHECKLIST_TEXT.doneFold(3)).toBe("Done · 3");
+    expect(CHECKLIST_TEXT.markDoneLabel("Sign the contract")).toBe("Mark 'Sign the contract' as done");
   });
 });
 
@@ -75,7 +86,7 @@ describe("taskHref: the new hire's own tasks link to where they are done", () =>
   });
 
   it("links the policy task to the HR assistant, which answers from the policy", () => {
-    expect(taskHref({ owner: "new_hire", sortOrder: 5 })).toBe("/assistant");
+    expect(taskHref({ owner: "new_hire", sortOrder: 5 })).toBe("/assistant?topic=leave_policy");
   });
 
   it("links no other task", () => {

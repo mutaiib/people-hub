@@ -23,6 +23,13 @@ export function doneOfText(done: number, total: number): string {
   return `${done} of ${total} done`;
 }
 
+/** The friendly line beside the checklist ring: "3 steps to go", "All done! Welcome aboard." */
+export function stepsLeftText(done: number, total: number): string {
+  const left = Math.max(total - done, 0);
+  if (left === 0) return "All done! Welcome aboard.";
+  return left === 1 ? "1 step to go" : `${left} steps to go`;
+}
+
 /** Both dates are YYYY-MM-DD. */
 export function joinLine(joinDate: string, today: string): string {
   return `${joinDate > today ? "Joins" : "Joined"} on ${formatDate(joinDate)}`;
@@ -86,13 +93,20 @@ export function lateLine(
  */
 const TASK_LINKS: Record<TemplateTaskKey, string> = {
   contact_details: "/my-profile?edit=contact",
-  leave_policy: "/assistant",
+  leave_policy: "/assistant?topic=leave_policy",
 };
 
 export function taskHref(task: { owner: OnboardingOwner; sortOrder: number }): string | undefined {
   const key = templateTaskKey(task);
   return key === null ? undefined : TASK_LINKS[key];
 }
+
+/** The leave policy shown above the HR assistant when the new hire opens their policy task. */
+export const POLICY_TASK_TEXT = {
+  heading: "Leave policy",
+  doneLead: "Read it? Ask Biscuit below if anything is unclear, then",
+  doneLink: "mark the task done on your checklist",
+};
 
 /** Browser tab titles (the root layout adds " · PeopleHub"). They are also the headings. */
 export const TAB_TITLES = {
@@ -147,7 +161,16 @@ export const CHECKLIST_TEXT = {
   markDone: "Mark as done",
   /** In place of Mark as done on the new hire's own contact-details task (006 Story 10 check 15). */
   addContact: "Add your contact details",
-  markDoneLabel: (title: string) => `Mark ${title} as done`,
+  markDoneLabel: (title: string) => `Mark '${title}' as done`,
+  /** The highlight above the steps: the next task (check 39). */
+  next: "Next",
+  /** The Next card's button when the task is done somewhere else in the app. */
+  goToTask: "Go to task",
+  /** The fold that holds the done tasks: "Done · 5". */
+  doneFold: (count: number) => `Done · ${count}`,
+  /** The ring's middle: "5 of 8". */
+  ringCount: (done: number, total: number) => `${done} of ${total}`,
+  dueOn: (date: string) => `Due ${date}`,
   noTasksOnboarding: "No tasks yet.",
   noChecklist: (fullName: string) => `${firstName(fullName)} has no onboarding checklist.`,
 };

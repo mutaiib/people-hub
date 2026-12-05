@@ -25,7 +25,8 @@ export type ChatRequest = {
   temperature: number;
   store: false;
   messages: ChatMessage[];
-  tools: ToolDef[];
+  /** Left out for small talk, which has no tools (006 check 39). */
+  tools?: ToolDef[];
   response_format: { type: "json_schema"; json_schema: { name: string; strict: true; schema: object } };
 };
 

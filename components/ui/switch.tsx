@@ -27,6 +27,8 @@ type Props = {
   size?: "sm" | "md";
   /** Other address parameters to drop when the choice changes, such as `page`. */
   resets?: string[];
+  /** A choice kept outside the address (such as Biscuit's look on this device): called instead of changing the address. */
+  onPick?: (value: string) => void;
 };
 
 /**
@@ -35,7 +37,7 @@ type Props = {
  * parameters (ONE_TIME_PARAMS), so an old message never shows again. The count sits in the label. Items are
  * 32 px tall or more (see `.ph-switch` in `app/globals.css`).
  */
-export function Switch({ label, param, defaultValue, value, choices, size = "md", resets = [] }: Props) {
+export function Switch({ label, param, defaultValue, value, choices, size = "md", resets = [], onPick }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -49,6 +51,10 @@ export function Switch({ label, param, defaultValue, value, choices, size = "md"
 
   const go = (next: string) => {
     setPicked(next);
+    if (onPick) {
+      onPick(next);
+      return;
+    }
     const query = withoutOneTime(params);
     for (const name of resets) query.delete(name);
     if (next === defaultValue) query.delete(param);

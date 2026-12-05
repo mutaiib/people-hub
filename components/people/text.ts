@@ -89,7 +89,7 @@ export const DIRECTORY_TEXT = {
   clearSearchAndFilters: "Clear search and filters",
   clearFilters: "Clear filters",
   filtersButton: "Filters",
-  filtersDone: "Done",
+  filtersDone: "Show results",
   filtersSheet: "Filter people",
   /** Names the department chips for a screen reader. */
   departmentsLabel: "Department",
@@ -112,16 +112,16 @@ export const DIRECTORY_TEXT = {
   noMatch: (searched: string) => `No one matches \u201c${searched}\u201d`,
   noMatchFilters: "No one matches these filters",
   empty: "No people yet. Add the first employee.",
-  loadError: "Unable to load the directory.",
+  loadError: "We can't load the directory.",
 };
 
 /** Profile: /people/[id] */
 export const PROFILE_TEXT = {
-  editButton: "Edit",
+  editButton: "Edit details",
   exitButton: "Record exit\u2026",
   editContactButton: "Edit my contact details",
   // The Activity log about this person (006 Story 10 check 11; DA-2).
-  historyButton: "History",
+  historyButton: "Change history",
   jobDetails: "Details",
   workEmail: "Work email",
   role: "Access",
@@ -133,6 +133,8 @@ export const PROFILE_TEXT = {
   emergencyContact: "Emergency contact",
   directReports: "Direct reports",
   noReports: "None",
+  reportingLine: "Reporting line",
+  noReportsLine: "Nobody reports to them.",
 };
 
 export const NOTICES = ["added", "saved", "exited", "contact_saved", "contact_task_done", "contact_all_done", "contact_unchanged"] as const;
@@ -147,7 +149,7 @@ export function noticeText(notice: Notice, first: string): string {
     exited: `${first} has exited.`,
     contact_saved: "Contact details saved.",
     // The save also did the new hire's own contact-details task (006 Story 10 check 15).
-    contact_task_done: "Contact details saved. Your onboarding task for them is done.",
+    contact_task_done: "Contact details saved. That onboarding task is done too.",
     contact_all_done: "Contact details saved. All your onboarding tasks are done, so your status is now Active.",
     // A save with nothing changed still says what happened (006 Story 2 check 1; QA T081).
     contact_unchanged: "Nothing changed, so there was nothing to save.",
@@ -157,6 +159,11 @@ export function noticeText(notice: Notice, first: string): string {
 
 /** The fields shared by the add, edit and contact forms. */
 export const FIELD_TEXT = {
+  /** The form's short groups (check 39). */
+  groupPerson: "Person",
+  groupRole: "Role and team",
+  groupStart: "Start",
+  groupContact: "Contact",
   fullName: "Full name",
   workEmail: "Work email",
   jobTitle: "Job title",
@@ -207,8 +214,9 @@ export const EDIT_TEXT = {
 
 /** Confirm exit: /people/[id]/exit */
 export const EXIT_TEXT = {
-  title: (fullName: string) => `Exit ${fullName}?`,
-  explanation: (first: string) => `This can't be undone. ${first}'s record and leave history stay.`,
+  title: (fullName: string) => `Record exit for ${fullName}`,
+  /** Beside the Exit button. What stays is said once, in the "What happens" card above (check 39). */
+  explanation: (first: string) => `You can't undo ${first}'s exit.`,
   // What the app does today, from people-decisions.ts (decideExit), leave.ts (the approval list leaves
   // out Exited people), leave-decisions.ts (requester_exited) and onboarding.ts (hire_exited).
   happensHeading: () => `What happens`,
@@ -244,7 +252,7 @@ export const MY_PROFILE_TEXT = {
   notFound: "We can't find that person.",
   name: "Name",
   editContact: "Edit contact details",
-  save: "Save",
+  save: "Save contact details",
 };
 
 function hasReports({ first = "", count = 0 }: MessageNames): string {
@@ -316,4 +324,15 @@ export const MY_TEAM_TEXT = {
   /** No approved leave ahead (006 Story 10 check 1). */
   noNextLeave: "None planned",
   empty: "No one reports to you yet",
+};
+
+/** The People view switch and the org chart (006 Story 11 check 39). */
+export const ORG_TEXT = {
+  switchLabel: "People view",
+  list: "List",
+  orgChart: "Org chart",
+  help: "Everyone who has not left, under their manager.",
+  treeLabel: "Organisation chart",
+  inTeam: (count: number) => `${count} in team`,
+  empty: "No one to show yet.",
 };

@@ -3,8 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Stop `next dev` and `next build` from writing into AGENTS.md. We maintain that file by hand.
   agentRules: false,
-  // Keep the dev badge clear of the menu's signed-in person row (bottom left).
-  devIndicators: { position: "bottom-right" },
+  // No dev badge: the bottom-right is Biscuit's, and the bottom-left the signed-in person row.
+  devIndicators: false,
   experimental: {
     agentUpgrade: false,
   },

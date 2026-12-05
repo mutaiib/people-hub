@@ -1,6 +1,6 @@
 import { HStack } from "@astryxdesign/core/HStack";
 import { HOME_TEXT, MY_TASKS_TEXT } from "@/components/home/text";
-import { pickSpan, splitTasks, SPAN_KEYS } from "@/components/home/task-spans";
+import { pickSpan, splitTasks, SPAN_KEYS, type SpanKey } from "@/components/home/task-spans";
 import { taskHref } from "@/components/onboarding/text";
 import { DataList } from "@/components/ui/data-list";
 import { DateText } from "@/components/ui/date-text";
@@ -27,14 +27,22 @@ export function MyTasksPart({ tasks, selected }: { tasks: Task[]; selected?: str
   const total = groups.week.length + groups.next.length;
   if (total === 0) return null;
 
-  const shown = pickSpan(selected);
+  // With nothing due this week, the card opens on Next week, where the tasks are (check 39).
+  const first: SpanKey = groups.week.length === 0 ? "next" : "week";
+  const shown = pickSpan(selected, first);
   // The "For" column says who a task is for; a person's own tasks need no such word.
   const allOwn = [...groups.week, ...groups.next].every((task) => task.own);
 
-  const rows = groups[shown];
-  const list =
-    rows.length === 0 ? (
-      <EmptyList title={MY_TASKS_TEXT.emptySpan[shown]} />
+  const listFor = (span: SpanKey) => {
+    const rows = groups[span];
+    return rows.length === 0 ? (
+      <EmptyList
+        title={
+          groups[span === "week" ? "next" : "week"].length > 0
+            ? `${MY_TASKS_TEXT.emptySpan[span]} · ${MY_TASKS_TEXT.elsewhere[span](groups[span === "week" ? "next" : "week"].length)}`
+            : MY_TASKS_TEXT.emptySpan[span]
+        }
+      />
     ) : (
       <DataList
         caption={MY_TASKS_TEXT.caption}
@@ -63,6 +71,18 @@ export function MyTasksPart({ tasks, selected }: { tasks: Task[]; selected?: str
         }}
       />
     );
+  };
+  // Both weeks sit in one grid cell and the hidden one keeps its space, so the card is always as
+  // tall as the longer week and switching moves nothing below it (check 15, QA of check 39).
+  const list = (
+    <div className="grid">
+      {SPAN_KEYS.map((span) => (
+        <div key={span} className={`[grid-area:1/1] ${span === shown ? "" : "invisible"}`} aria-hidden={span !== shown} inert={span !== shown}>
+          {listFor(span)}
+        </div>
+      ))}
+    </div>
+  );
 
   const choices = SPAN_KEYS.map((key) => ({ value: key, label: spans[key] }));
 
@@ -73,7 +93,7 @@ export function MyTasksPart({ tasks, selected }: { tasks: Task[]; selected?: str
       href="/onboarding"
       linkLabel={HOME_TEXT.openOnboarding}
       tools={
-        <Switch label={HOME_TEXT.headings.myTasks} param="tasks" defaultValue="week" value={shown} choices={choices} size="sm" />
+        <Switch label={HOME_TEXT.headings.myTasks} param="tasks" defaultValue={first} value={shown} choices={choices} size="sm" />
       }
     >
       {list}

@@ -147,7 +147,23 @@ export const APPLY_TEXT = {
       .map(({ year, count }) => `${formatDays(count)} in ${year}`)
       .join(" and ")}.`,
   halfDay: "Half day",
-  halfDayHelp: "Start and end on the same day",
+  halfDayHelp: "Take the morning or the afternoon off",
+  /** While the dates span more than one day, or are not chosen yet. */
+  halfDayOff: "Only for one day: pick the same start and end date",
+  /** The form's short groups (check 39). */
+  groupDates: "Type and dates",
+  groupAbout: "About the request",
+  /** The summary beside the form (check 39). */
+  summaryTitle: "Your request",
+  summaryEmpty: "Pick a type and dates to see your days",
+  summaryType: "Type",
+  summaryDates: "Dates",
+  summaryDays: "Working days",
+  summaryLeft: (year: number) => `Left after, ${year}`,
+  summaryNoLimit: "No limit",
+  summaryNotCounted: "Not counted",
+  /** Beside Send while it is off: the summary says why, with the numbers. */
+  blockedSeeSummary: "Send is off. The summary says why.",
   reason: "Reason (optional)",
   /** The field's name in the line of problems under the buttons. */
   reasonName: "Reason",
@@ -196,7 +212,7 @@ export const CANCEL_TEXT = {
  */
 export const END_TEXT = {
   keep: "Keep leave",
-  link: "End early",
+  link: "End leave early",
   linkLabel: (typeName: string, dates: string) => `End ${typeName}, ${dates}, early`,
   title: "End this leave early?",
   /** What happens, in one line. The server works out the count. */
@@ -231,7 +247,8 @@ export const APPROVALS_TEXT = {
   },
   /** Home's row still says "16 days left after"; check 38 removes it there too (the Home builder). */
   /** One request in one line (006 Story 11 check 38): "Annual · Mon 14 – Tue 15 Dec · 2 days". */
-  requestLine: (typeName: string, dates: string, days: number) => `${typeName} · ${dates} · ${formatDays(days)}`,
+  // A no-break space keeps "2 days" on one line on a phone (check 39).
+  requestLine: (typeName: string, dates: string, days: number) => `${typeName} · ${dates} · ${formatDays(days).replace(" ", "\u00a0")}`,
   /** Only when approving would leave the person below zero (check 38). */
   notEnough: (short: number) => `Not enough days: ${formatDays(short)} short`,
   approve: "Approve",
@@ -338,7 +355,7 @@ export const RECORD_TEXT = {
 
 /** The one addition to /people/[id]. */
 export const PROFILE_LINK_TEXT = {
-  viewLeave: "Leave ↗",
+  viewLeave: "Leave and days left",
 };
 
 /** What a message needs besides its key: the rules' own `details` (contracts/changes.md §1). */

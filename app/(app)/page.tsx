@@ -12,6 +12,8 @@ import { OnboardingPart } from "@/app/(app)/_home/onboarding-part";
 import { taskHref } from "@/components/onboarding/text";
 import { Part } from "@/components/home/part";
 import { HOME_TEXT, MY_TASKS_TEXT } from "@/components/home/text";
+import { MyRequestsPart } from "@/app/(app)/_home/my-requests-part";
+import { HolidaysPart } from "@/app/(app)/_home/holidays-part";
 import { WhosOffPart } from "@/app/(app)/_home/whos-off-part";
 import { DIRECTORY_TEXT, firstName } from "@/components/people/text";
 import { MY_LEAVE_NOTICES, MY_LEAVE_TEXT } from "@/components/leave/text";
@@ -20,6 +22,8 @@ import { Notice } from "@/components/ui/notice";
 import { Page } from "@/components/ui/page";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { listMyTasks } from "@/lib/data/onboarding";
+import { getProfile } from "@/lib/data/people";
+import { HandNote } from "@/components/home/hand-note";
 import { getConfig } from "@/lib/config";
 import { todayInZone } from "@/lib/domain/dates";
 import { SECTIONS } from "@/lib/domain/sections";
@@ -54,10 +58,11 @@ export default async function HomePage({
       authorize("home.view_company", { kind: "none" }),
             authorize("employee.create", { kind: "none" }),
     ]);
-  const [leave, applyGate, onboarding] = await Promise.all([
+  const [leave, applyGate, onboarding, selfView] = await Promise.all([
     target ? authorize("leave.view", target) : null,
     target ? authorize("leave.apply", target) : null,
     company.ok ? authorize("onboarding.list", { kind: "none" }) : null,
+    target ? authorize("employee.view", target) : null,
   ]);
 
   const searchQuery = await searchParams;
@@ -122,6 +127,10 @@ export default async function HomePage({
         ? MY_LEAVE_NOTICES.ended
         : undefined;
   const notice = approval ?? <Notice text={leaveNotice} tone="success" />;
+  // The handwritten note beside the greeting: the person's job title and team (owner, 5 Dec).
+  const self = selfView?.ok ? await getProfile(selfView.grant) : null;
+  const note = self ? `${self.jobTitle} · ${self.departmentName}` : null;
+
   const { headings } = HOME_TEXT;
 
   // Managers and HR have Who's off beside it, so My leave is one card in the right column. Everyone
@@ -129,7 +138,7 @@ export default async function HomePage({
   const leaveCard = (part: "both" | "days" | "calendar", order: string) =>
     leave?.ok ? (
       <Part heading={part === "days" ? headings.daysLeft : part === "calendar" ? headings.leaveMonth : headings.myLeave} isSelfFramed className={`${order} lg:order-none`}>
-        <MyLeavePart grant={leave.grant} today={today} params={searchQuery} part={part} />
+        <MyLeavePart grant={leave.grant} today={today} params={searchQuery} part={part} isRoomy />
       </Part>
     ) : null;
 
@@ -137,6 +146,7 @@ export default async function HomePage({
     <Page
       title={`${greeting(new Date(), getConfig().COMPANY_TIME_ZONE)}, ${user.fullName.split(" ")[0]}`}
       eyebrow={formatDateLine(today)}
+      titleAside={note ? <HandNote text={note} /> : undefined}
       notice={notice}
       action={action}
     >
@@ -145,8 +155,8 @@ export default async function HomePage({
         order puts what needs me first: approvals and tasks, then My leave, then Who's off, then the
         rest (Story 11 check 32). Empty cards stay off Home.
       */}
-      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[2fr_1fr] lg:items-start">
-        <div className="contents lg:flex lg:flex-col lg:gap-4">
+      <div className="flex flex-col gap-4 md:gap-6 lg:grid lg:grid-cols-[2fr_1fr] lg:items-start">
+        <div className="contents lg:flex lg:flex-col lg:gap-6">
           {approvals.ok ? (
             <Part heading={headings.approvals} isSelfFramed mayHide className="order-1 lg:order-none">
               <ApprovalsPart grant={approvals.grant} />
@@ -157,26 +167,36 @@ export default async function HomePage({
               <WelcomePart firstName={firstName(user.fullName)} progress={progress} nextHref={welcomeTask ? firstHref : undefined} />
             </Part>
           ) : null}
+          {/* Who's off comes before My tasks (owner, 5 Dec); My leave sits on the right for those who see both. */}
+          {offWeek.ok ? (
+            <Part heading={headings.whosOff} isSelfFramed mayHide id="whos-off" className="order-3 lg:order-none">
+              <WhosOffPart grant={offWeek.grant} today={today} />
+            </Part>
+          ) : null}
           {tasks.ok ? (
             <Part heading={headings.myTasks} isSelfFramed className="order-3 lg:order-none">
               <MyTasksPart tasks={listedTasks} selected={typeof searchQuery.tasks === "string" ? searchQuery.tasks : undefined} />
             </Part>
           ) : null}
-          {/* Who's off, then My leave on the right for those who see both. */}
-          {offWeek.ok ? (
-            <Part heading={headings.whosOff} isSelfFramed mayHide id="whos-off" className="order-5 lg:order-none">
-              <WhosOffPart grant={offWeek.grant} today={today} />
-            </Part>
-          ) : null}
           {offWeek.ok ? null : leaveCard("days", "order-4")}
+          {offWeek.ok || !leave?.ok ? null : (
+            <Part heading={headings.yourRequests} isSelfFramed className="order-5 lg:order-none">
+              <MyRequestsPart grant={leave.grant} today={today} canApply={applyGate?.ok === true} />
+            </Part>
+          )}
         </div>
-        <div className="contents lg:flex lg:flex-col lg:gap-4">
+        <div className="contents lg:flex lg:flex-col lg:gap-6">
           {onboarding?.ok ? (
             <Part heading={headings.onboarding} isSelfFramed className="order-7 lg:order-none">
               <OnboardingPart grant={onboarding.grant} today={today} />
             </Part>
           ) : null}
-          {offWeek.ok ? leaveCard("both", "order-4") : leaveCard("calendar", "order-5")}
+          {offWeek.ok ? leaveCard("both", "order-4") : leaveCard("calendar", "order-6")}
+          {offWeek.ok || !applyGate?.ok ? null : (
+            <Part heading={headings.holidays} isSelfFramed className="order-7 lg:order-none">
+              <HolidaysPart grant={applyGate.grant} today={today} />
+            </Part>
+          )}
         </div>
       </div>
     </Page>

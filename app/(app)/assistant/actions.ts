@@ -12,7 +12,8 @@ import { makeToolRunner } from "@/lib/assistant/tools";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { listEmployeeNames } from "@/lib/data/assistant";
-import { checkQuestion, decideReply, nextSteps, type AskResult } from "@/lib/domain/assistant";
+import { chatLimiter, smallTalkChat, TIRED_REPLY } from "@/lib/assistant/chat";
+import { checkQuestion, decideReply, nextSteps, smallTalk, smallTalkReply, type AskResult } from "@/lib/domain/assistant";
 import { todayInZone } from "@/lib/domain/dates";
 
 /** One question from the signed-in person, answered only from their own sources. */
@@ -27,6 +28,22 @@ export async function askAction(question: string): Promise<AskResult> {
   // 2. The question, checked again on the server.
   const checked = checkQuestion(question);
   if (!checked.ok) return { status: "invalid", text: questionErrorText(checked.error) };
+
+  // 2b. Only a greeting or a thank-you: PeopleHub answers itself, without the AI (006 check 39).
+  // Small talk goes to the AI with its own tiny prompt and no data, five a person every ten minutes; then
+  // Biscuit is tired. A failed or held-back line falls back to the fixed friendly one.
+  const talk = smallTalk(checked.question);
+  if (talk !== null) {
+    const firstName = gate.user.fullName.trim().split(/\s+/)[0] ?? "";
+    const fallback = { status: "fixed" as const, text: smallTalkReply(talk, firstName) };
+    const chatClient = getAssistantClient();
+    if (chatClient === null) return fallback;
+    if (!chatLimiter.tryTake(gate.user.id, Date.now())) return { status: "fixed", text: TIRED_REPLY, isTired: true };
+    const ownName = gate.user.fullName.trim().toLowerCase();
+    const otherNames = (await listEmployeeNames(gate.grant)).filter((name) => name.trim().toLowerCase() !== ownName);
+    const line = await smallTalkChat(chatClient, checked.question, firstName, otherNames);
+    return line === null ? fallback : { status: "fixed", text: line };
+  }
 
   // 3. No key, no client: the rest of PeopleHub still works.
   const client = getAssistantClient();

@@ -131,3 +131,7 @@ export function formatWeekday(isoDate: string): string {
   return WEEKDAY_SHORT.format(new Date(`${isoDate}T00:00:00Z`));
 }
 
+/** A clock time, such as "6:45 pm", in the viewer's own time: the time on Biscuit's chat messages. */
+export function formatClockTime(epochMs: number): string {
+  return new Date(epochMs).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}

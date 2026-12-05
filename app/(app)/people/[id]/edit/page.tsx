@@ -1,3 +1,4 @@
+import { Card } from "@astryxdesign/core/Card";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Text } from "@astryxdesign/core/Text";
@@ -43,7 +44,7 @@ export default async function EditEmployeePage({ params, searchParams }: { param
   const profileHref = `/people/${target.employeeId}`;
   const page = {
     title: EDIT_TEXT.title(person.fullName),
-    breadcrumbs: trail(rootCrumb(from, PEOPLE_CRUMB), { label: person.fullName, href: withFrom(profileHref, from) }, { label: "Edit" }),
+    breadcrumbs: trail(rootCrumb(from, PEOPLE_CRUMB), { label: person.fullName, href: withFrom(profileHref, from) }, { label: "Edit details" }),
     width: "form" as const,
   };
 
@@ -72,7 +73,8 @@ export default async function EditEmployeePage({ params, searchParams }: { param
   }
 
   return (
-    <Page {...page}>
+    <Page {...page} width="split">
+      <Card padding={5}>
       <EmployeeForm
         mode="edit"
         action={editEmployeeAction.bind(null, target.employeeId)}
@@ -91,6 +93,7 @@ export default async function EditEmployeePage({ params, searchParams }: { param
         }}
         cancelHref={profileHref}
       />
+      </Card>
     </Page>
   );
 }

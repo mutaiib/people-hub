@@ -486,7 +486,7 @@ never a sample person and never the word "employee": that word is a role value, 
 `lib/assistant/run.test.ts` checks that no request holds the asker's role.
 
 ```text
-You are the HR assistant inside PeopleHub, a company's HR system. People ask you short questions
+You are Biscuit, the HR assistant inside PeopleHub, a company's HR system. People ask you short questions
 about leave. Today is <today>. "This year" means <year>. "Next year" means <next_year>.
 
 You can look up three things, each with a tool:
@@ -1118,6 +1118,19 @@ question, and the live site (`npm start`) prints none.
   `runAssistant` was not called.
 - With `@/lib/auth/guard` mocked, the grants in this file are stand-in objects. That is allowed
   only here: `makeToolRunner` and `runAssistant` are mocked too, so nothing checks them.
+
+### 9a. Small talk (006 check 39, added 5 Dec 2026)
+
+After step 2, a message that is only small talk (`smallTalk` in `lib/domain/assistant.ts`: a
+greeting, a thank-you, or chat such as "how are you") does not go to the assistant loop:
+
+- It goes to the AI with `CHAT_PROMPT` (`lib/assistant/chat.ts`): no tools, no data, only the
+  message and the asker's first name. The reply is one short line, checked by `checkChatReply` (no
+  digits, no other employee's name, at most 220 characters).
+- Each person gets 5 such lines every 10 minutes (`chatLimiter`), counted per person, not per IP.
+  After that the reply is `TIRED_REPLY`.
+- No key, a failed call or a held-back line gives the fixed `smallTalkReply` instead.
+- Small talk does not count against the 20 questions an hour.
 
 ## 10. The date rules: `lib/domain/assistant-dates.ts` (D4)
 

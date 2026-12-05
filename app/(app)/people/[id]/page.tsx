@@ -100,7 +100,7 @@ export default async function ProfilePage({
   const actions = (
     <>
       {buttons.map((button, i) => (
-        <Button key={button.href} label={button.label} aria-label={button.label === PROFILE_LINK_TEXT.viewLeave ? "Leave" : undefined} href={button.href} variant={i === 0 ? "primary" : "secondary"} />
+        <Button key={button.href} label={button.label} href={button.href} variant={i === 0 ? "primary" : "secondary"} />
       ))}
       {moreItems.length > 0 ? <MoreMenu items={moreItems} /> : null}
     </>

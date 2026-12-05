@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { sql } from "./db";
 import { assertGrant, grantedEmployeeId, type Grant } from "@/lib/auth/guard";
+import type { OrgChartRow } from "@/lib/domain/org-tree";
 import type { ExitReason } from "@/lib/domain/exit-input";
 import type { EmployeeStatus, Role } from "@/lib/types";
 
@@ -16,6 +17,24 @@ export async function listDepartments(grant: Grant): Promise<Department[]> {
     select id, name
     from departments
     order by name
+  `;
+}
+
+/** Everyone who has not left, with their manager's id, in one query (006 Story 11 check 39). Same grant as the list. */
+export async function listOrgChart(grant: Grant): Promise<OrgChartRow[]> {
+  assertGrant(grant, "employee.list");
+  return sql<OrgChartRow[]>`
+    select
+      e.id,
+      e.full_name as "fullName",
+      e.job_title as "jobTitle",
+      d.name as "departmentName",
+      e.manager_id as "managerId",
+      e.status
+    from employees e
+    join departments d on d.id = e.department_id
+    where e.status <> 'exited'
+    order by e.full_name, e.id
   `;
 }
 

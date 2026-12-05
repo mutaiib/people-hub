@@ -10,6 +10,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
+import { withNonce } from "@/components/ui/one-time";
 import {
   addEmployee,
   editEmployee,
@@ -97,6 +98,7 @@ export async function addEmployeeAction(_previous: FormState, formData: FormData
   const result = await addEmployee(gate.grant, input);
   if (!result.ok) return refused(values, result);
 
+  // withNonce makes each save's address new, so a second save still closes the dialog.
   // redirect() works by throwing, so it stays outside any try block.
   revalidatePath("/people", "layout");
   redirect(
@@ -235,7 +237,7 @@ export async function editOwnContactAction(
   // redirect() works by throwing, so it stays outside any try block.
   revalidatePath("/", "layout");
   const back = "/my-profile";
-  if (!result.changed) redirect(`${back}?notice=contact_unchanged`);
+  if (!result.changed) redirect(withNonce(`${back}?notice=contact_unchanged`));
   const notice = result.contactTask === undefined ? "contact_saved" : `contact_${result.contactTask === "all_done" ? "all_done" : "task_done"}`;
-  redirect(`${back}?notice=${notice}`);
+  redirect(withNonce(`${back}?notice=${notice}`));
 }

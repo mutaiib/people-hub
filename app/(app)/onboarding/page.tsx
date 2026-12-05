@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { completeTaskAction } from "@/app/(app)/onboarding/actions";
+import { one, readNotice } from "@/app/(app)/onboarding/checklist-notice";
+import { templateTaskKey } from "@/lib/domain/onboarding";
 import { NoAccess } from "@/components/no-access";
 import { Checklist } from "@/components/onboarding/checklist";
 import { CompleteButton } from "@/components/onboarding/complete-button";
 import { NewHiresTable } from "@/components/onboarding/new-hires-table";
-import { CHECKLIST_TEXT, ONBOARDING_TEXT, TAB_TITLES } from "@/components/onboarding/text";
+import { CHECKLIST_TEXT, ONBOARDING_TEXT, TAB_TITLES, taskHref } from "@/components/onboarding/text";
 import { NewHiresPager } from "@/components/onboarding/new-hires-pager";
 import { Switch } from "@/components/ui/switch";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -55,6 +57,16 @@ export default async function OnboardingPage({
     }
   }
 
+  // After the new hire marks one of their own tasks they come back here, with the notice and Undo
+  // (check 39 QA): Undo only for the task just marked, by them, never the contact task.
+  let notice: React.ReactNode = null;
+  if (own) {
+    const justMarked = own.tasks.find((task) => task.taskId === one(params.task));
+    const undoTaskId =
+      justMarked && justMarked.doneBy === user.id && templateTaskKey(justMarked) !== "contact_details" ? justMarked.taskId : null;
+    notice = readNotice(params, own.person.fullName, undoTaskId);
+  }
+
   const listGate = await authorize("onboarding.list", { kind: "none" });
   let newHires: Awaited<ReturnType<typeof listNewHires>> | undefined;
   if (listGate.ok) {
@@ -77,7 +89,9 @@ export default async function OnboardingPage({
 
   return (
     <Page
-      title={ONBOARDING_TEXT.title}
+      notice={notice}
+      // The new hire's own page has one heading, "My checklist" (check 39).
+      title={own ? ONBOARDING_TEXT.myChecklistHeading : ONBOARDING_TEXT.title}
       help={
         newHires && newHires.length > 0
           ? `${newHires.length} new ${newHires.length === 1 ? "hire" : "hires"}`
@@ -86,17 +100,20 @@ export default async function OnboardingPage({
     >
       {own ? (
         <VStack gap={3}>
-          <Heading level={2}>{ONBOARDING_TEXT.myChecklistHeading}</Heading>
           <Checklist
             tasks={own.tasks}
             progress={own.progress}
             caption={TAB_TITLES.myChecklist}
             emptyText={CHECKLIST_TEXT.noTasksOnboarding}
             timeZone={timeZone}
+            celebrate={one(params.notice) === "all_done"}
+            taskHref={(task) => taskHref(task)}
             renderAction={
               own.person.status === "onboarding"
                 ? (task) =>
-                    task.doneBy === null && completable.has(task.taskId) ? (
+                    // The contact task is done by the contact form, as on /onboarding/[id]: its
+                    // title and the Next card link there (check 39). The server refuses a mark too.
+                    task.doneBy === null && completable.has(task.taskId) && templateTaskKey(task) !== "contact_details" ? (
                       <CompleteButton action={completeTaskAction.bind(null, task.taskId)} title={task.title} />
                     ) : null
                 : undefined

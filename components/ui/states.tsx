@@ -2,12 +2,12 @@
 
 import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { AppIcon, type AppIconName } from "@/components/ui/app-icon";
+import { type AppIconName } from "@/components/ui/app-icon";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
-import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
+import { EmptyArt, type EmptyArtName } from "@/components/ui/empty-art";
 import { UI_TEXT } from "@/components/ui/text";
 
 type Shape = "list" | "form" | "detail" | "switch-list" | "cards-list" | "home";
@@ -28,29 +28,29 @@ export function PageLoading({ shape }: { shape: Shape }) {
         <VisuallyHidden as="div" role="status">
           {UI_TEXT.loading}
         </VisuallyHidden>
-        <Skeleton width={120} height={16} />
-        <Skeleton width={240} height={32} index={1} />
-        {shape === "switch-list" ? <Skeleton width={200} height={32} index={2} /> : null}
+        <Skeleton className="ph-skeleton" width={120} height={16} />
+        <Skeleton className="ph-skeleton" width={240} height={32} index={1} />
+        {shape === "switch-list" ? <Skeleton className="ph-skeleton" width={200} height={32} index={2} /> : null}
         {shape === "cards-list" ? (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             {[0, 1, 2].map((i) => (
-              <Skeleton key={i} height={120} index={i + 2} />
+              <Skeleton className="ph-skeleton" key={i} height={120} index={i + 2} />
             ))}
           </div>
         ) : null}
         {shape === "home" ? (
           <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[2fr_1fr]">
             <VStack gap={4}>
-              <Skeleton height={174} index={2} />
-              <Skeleton height={153} index={3} />
+              <Skeleton className="ph-skeleton" height={174} index={2} />
+              <Skeleton className="ph-skeleton" height={153} index={3} />
             </VStack>
             <VStack gap={4}>
-              <Skeleton height={246} index={4} />
-              <Skeleton height={207} index={5} />
+              <Skeleton className="ph-skeleton" height={246} index={4} />
+              <Skeleton className="ph-skeleton" height={207} index={5} />
             </VStack>
           </div>
         ) : (
-          ROWS[shape].map((height, i) => <Skeleton key={i} height={height} index={i + 3} />)
+          ROWS[shape].map((height, i) => <Skeleton className="ph-skeleton" key={i} height={height} index={i + 3} />)
         )}
       </VStack>
     </div>
@@ -64,10 +64,10 @@ export function FormLoading() {
       <VisuallyHidden as="div" role="status">
         {UI_TEXT.loading}
       </VisuallyHidden>
-      <Skeleton width={260} height={30} />
-      <Skeleton width={300} height={16} index={1} />
-      <Skeleton height={28} index={2} />
-      <Skeleton height={28} index={3} />
+      <Skeleton className="ph-skeleton" width={260} height={30} />
+      <Skeleton className="ph-skeleton" width={300} height={16} index={1} />
+      <Skeleton className="ph-skeleton" height={28} index={2} />
+      <Skeleton className="ph-skeleton" height={28} index={3} />
     </VStack>
   );
 }
@@ -109,26 +109,30 @@ type EmptyProps = {
   icon?: AppIconName;
 };
 
-/** A list with nothing in it: a small icon and one short line in one row, at most one link. */
+const ART: Partial<Record<AppIconName, EmptyArtName>> = {
+  calendar: "calendar",
+  checklist: "checklist",
+  people: "people",
+  team: "people",
+  noResults: "people",
+  clock: "activity",
+  history: "activity",
+  inbox: "inbox",
+  calendarCheck: "sun",
+};
+
+/** A list with nothing in it: small grainy art above one short line, at most one link. The block keeps one height. */
 export function EmptyList({ title, action, icon = "inbox" }: EmptyProps) {
   return (
-    <HStack gap={2} vAlign="center" hAlign="center" padding={3} wrap="wrap">
-      <AppIcon name={icon} color="secondary" />
+    <VStack gap={2} hAlign="center" vAlign="center" padding={4} className="min-h-[180px] text-center">
+      <EmptyArt name={ART[icon] ?? "inbox"} />
       <Text type="supporting">{title}</Text>
       {action}
-    </HStack>
+    </VStack>
   );
 }
 
 /** A search or filter that finds nothing: one line and a way out. */
 export function NoResults({ title, action, icon = "noResults" }: EmptyProps) {
-  return (
-    <EmptyState
-      title={title}
-      icon={<AppIcon name={icon} size="md" color="secondary" />}
-      actions={action}
-      headingLevel={2}
-      isCompact
-    />
-  );
+  return <EmptyList title={title} action={action} icon={icon} />;
 }

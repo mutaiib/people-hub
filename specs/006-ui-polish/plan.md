@@ -46,7 +46,8 @@ Checked before the design and again after it. All ten pass.
 **Look**
 
 - Stay on Astryx with the neutral theme: Principle VIII, and Module 0 settled it. No new theme,
-  no mascot, no custom CSS file.
+  no custom CSS file. One mascot, decided by the owner on 5 Dec (check 39): our own
+  yellow dog, drawn as layered SVG, which opens the HR assistant.
 - Light mode only. Pin it in `app/providers.tsx`, so everyone sees the look that was checked.
   Dark mode is left out: it would double every check.
 - The owner approves the look on two screens before the rest is built (T019). A change the owner

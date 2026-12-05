@@ -26,6 +26,9 @@ export function CalendarShell({ aside, nav, month, children }: { title?: string;
   const [target, setTarget] = useState(month);
   const [slide, setSlide] = useState<{ month: string; dir: 1 | -1 } | null>(null);
   const wanted = useRef<string | null>(null);
+  // The month last asked of the server (or shown). Compared in the timer instead of `month`, which a
+  // click's closure may hold from before the last answer arrived.
+  const lastAsked = useRef(month);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const base = nav.base;
   const todayKey = base?.today.slice(0, 7);
@@ -34,6 +37,7 @@ export function CalendarShell({ aside, nav, month, children }: { title?: string;
   useEffect(() => {
     if (wanted.current === null || wanted.current === month) {
       wanted.current = null;
+      lastAsked.current = month;
       setTarget(month);
     }
   }, [month]);
@@ -62,14 +66,13 @@ export function CalendarShell({ aside, nav, month, children }: { title?: string;
         timer.current = null;
         const href = monthHref(base, key);
         if (!href) return;
-        if (key === month) {
-          wanted.current = null;
-          return;
-        }
+        // Already asked for (or shown): its answer, when it comes, settles the title.
+        if (key === lastAsked.current) return;
+        lastAsked.current = key;
         startTransition(() => router.replace(href, { scroll: false }));
       }, SETTLE_MS);
     },
-    [base, target, month, router],
+    [base, target, router],
   );
 
   const canPrevious = base ? monthHref(base, shiftMonthKey(target, -1)) !== undefined : false;
@@ -80,7 +83,7 @@ export function CalendarShell({ aside, nav, month, children }: { title?: string;
     <div className="@container flex flex-col gap-3">
       {/* One line always, so a longer count never pushes Today onto another line; the count shortens first. */}
       <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1">
+        <div className="flex min-w-0 items-center gap-1 max-md:-ml-3.5">
           <IconButton
             label={CALENDAR_TEXT.previousMonth}
             tooltip={CALENDAR_TEXT.previousMonth}

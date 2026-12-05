@@ -1,3 +1,4 @@
+import { nonced } from "@/tests/helpers/nonce";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addEmployeeAction, editOwnContactAction, exitEmployeeAction, moveReportsAction, type FormState } from "@/app/(app)/people/actions";
 import type { Grant } from "@/lib/auth/guard";
@@ -324,7 +325,7 @@ describe("editOwnContactAction", () => {
 
       expect(mocks.authorize).toHaveBeenCalledWith("employee.edit_own_contact", TARGET);
       expect(mocks.editOwnContact).toHaveBeenCalledWith(GRANT, { phone: "+91 98765 43210", emergencyContact: "Asha" });
-      expect(mocks.redirect).toHaveBeenCalledWith("/my-profile?notice=contact_saved");
+      expect(mocks.redirect).toHaveBeenCalledWith(nonced("/my-profile?notice=contact_saved"));
       expect(addresses().filter((a) => DELETED.test(a))).toEqual([]);
     },
   );
@@ -332,13 +333,13 @@ describe("editOwnContactAction", () => {
   it("no `from` at all: still My profile, never the person's page", async () => {
     mocks.editOwnContact.mockResolvedValue({ ok: true, employeeId: ME, changed: false });
     await save({ phone: "1", emergencyContact: "2" });
-    expect(mocks.redirect).toHaveBeenCalledWith("/my-profile?notice=contact_unchanged");
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced("/my-profile?notice=contact_unchanged"));
   });
 
   it("the new hire's contact task done: My profile says so", async () => {
     mocks.editOwnContact.mockResolvedValue({ ok: true, employeeId: ME, changed: true, contactTask: "done" });
     await save({ phone: "1", emergencyContact: "2" });
-    expect(mocks.redirect).toHaveBeenCalledWith("/my-profile?notice=contact_task_done");
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced("/my-profile?notice=contact_task_done"));
   });
 
   it("refused by the guard: the typed values come back as form state, nothing saved", async () => {

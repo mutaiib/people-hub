@@ -323,6 +323,53 @@ earlier the same day.
       changes at once and the title counts that month's days or people off.
     - My profile: one Details card with name, manager, join date, phone and emergency contact;
       "Edit contact details" opens a dialog (the new hire's contact task opens it at once).
+    - Home's My leave shows a donut only for types with a yearly limit; more than fit go behind
+      "+ N more". Dialog buttons sit at the bottom right, Cancel before the main button.
+      Breadcrumbs use "/". A profile's "Leave" link carries no arrow.
+    - Each person keeps one soft colour on their initials everywhere, the same as on sign-in;
+      the menu's name sits on the sign-in navy, and the chosen menu item and switch take it too.
+    - Empty lists show a small grainy illustration above one line of words.
+    - People has List | Org chart (ER-3 red line): everyone not Exited under their manager, as an
+      opening tree (Astryx TreeList) with avatar, name and job title, each a link to the profile;
+      the same people the List shows. A profile shows a Reporting line card: manager above, the
+      person, direct reports below. The work email stays on one line.
+    - The HR assistant is Biscuit (AI-1 red line), a pet at the bottom-right of every page, and the
+      menu no longer lists it. Biscuit is a button, "Ask Biscuit", that opens the chat in a bubble
+      beside it (a sheet on a phone), with the same server check. It turns its head and eyes toward
+      the pointer, perks up when the pointer comes near, greets the person once per visit, blinks,
+      wags over buttons and links, naps when idle, perks up at a message and hops at a success. It
+      never covers the last row or moves the layout, and it stays still when motion is turned off.
+      People can drag Biscuit anywhere along the screen's edges (arrow keys when it has focus); it
+      lands at the nearest edge and stays there on later visits. Biscuit has two looks, a yellow pup
+      and an atmospheric orb with eyes; each person picks one on My profile ("Biscuit": Pup | Orb),
+      kept on that device. Pup is the default.
+    - A checklist reads as a list of steps, not a table: each task has a round tick in front of it
+      that the person who may mark it done can press (same server check, Undo in the notice); its
+      owner, due date and Overdue badge sit in one quiet line under the title. The next task is
+      shown first, with its link. Done tasks fold under "Done · N", open on request. The tick draws
+      itself, the progress fills to the new value, and the last task gets a small celebration.
+      The new hire's own page has one heading, "My checklist". All of it stays still when motion
+      is turned off.
+    - No arrow icons on links: a card's title is itself the link to its page, underlined on hover
+      and focus; the assistant's next-step buttons have no arrow.
+    - The browser tab shows today's date on the grainy navy haze, like a desk calendar; the plain
+      haze is the fallback icon.
+    - An employee's Home is never thin: beside Days left and the month it shows Your requests (coming
+      and waiting, with status, or a prompt to apply when there are none) and Coming holidays (the
+      next three). Both read only what the person may already see.
+    - Small talk ("hi", "how are you", "thanks") gets one short friendly line from Biscuit that
+      steers back to leave. The AI writes it with no data; five a person every ten minutes, then
+      Biscuit says it's exhausted. Without the AI, a fixed friendly line by first name.
+    - Forms are calm and tidy: fields in short labelled groups with an even rhythm, widths that
+      fit what goes in them (dates side by side), help under the label, one reserved line for an
+      error, and the actions in one bar at the end (pinned to the bottom on a phone). Apply for
+      leave shows its live summary beside the form on a wide screen and under it on a phone.
+      Dialog forms follow the same rules.
+    - Phone first (390 px): every screen reads and works one-handed. No page scrolls sideways;
+      tables become stacked rows or scroll inside their card; tap targets are 44 px or more; the
+      main action of a page is within thumb reach; dialogs fit the screen; text never overlaps.
+    - A thin navy line at the top of the page shows that a page is loading. Quick loads show
+      nothing.
     - Counts change with a short fade; buttons, tabs, dialogs, notices, bars and donuts get short,
       quiet motion.
 

@@ -47,6 +47,7 @@ vi.mock("@/lib/config", () => ({ getConfig: mocks.getConfig }));
 // D4: the names read is mocked. checkQuestion and decideReply are the real ones; decideReply is
 // wrapped in a spy that calls the real function, so a test can see which names it was given.
 vi.mock("@/lib/data/assistant", () => ({ listEmployeeNames: mocks.listEmployeeNames }));
+vi.mock("@/lib/assistant/chat", () => ({ chatLimiter: { tryTake: () => true }, smallTalkChat: async () => null, TIRED_REPLY: "tired" }));
 vi.mock("@/lib/domain/assistant", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/domain/assistant")>();
   return { ...real, decideReply: vi.fn(real.decideReply) };

@@ -45,8 +45,8 @@ export async function ApprovalsPart({ grant }: { grant: Grant }) {
             const facts = [row.typeName, formatShortRange(row.startDate, row.endDate, row.halfDay, today), formatDays(row.workingDays)].join(" · ");
             const isShort = row.leftAfter !== null && row.leftAfter < 0;
             return (
-              <li key={row.requestId} className={`flex flex-col gap-3 py-3 md:flex-row md:items-center md:justify-between ${index > 0 ? "border-t border-[var(--color-border-subtle,#e4e8f1)]" : ""}`}>
-                <div className="flex min-w-0 items-start gap-3 md:items-center">
+              <li key={row.requestId} className={`ph-request-row grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 gap-y-2 py-3 md:flex md:flex-row md:items-center md:justify-between md:gap-3 md:py-4 ${index > 0 ? "border-t border-[var(--color-border-subtle,#e4e8f1)]" : ""}`}>
+                <div className="contents min-w-0 md:flex md:items-center md:gap-3">
                   <PersonAvatar name={row.fullName} size="md" />
                   <VStack gap={0}>
                     <HStack gap={2} wrap="wrap" vAlign="center">
@@ -65,7 +65,7 @@ export async function ApprovalsPart({ grant }: { grant: Grant }) {
                     </Text>
                   </VStack>
                 </div>
-                <div className="shrink-0 md:ml-auto">
+                <div className="ph-row-action col-start-2 shrink-0 md:ml-auto">
                   <ApproveButton request={requestFacts(row)} from="home">
                     <RejectDialog request={requestFacts(row)} from="home" />
                   </ApproveButton>
@@ -75,7 +75,7 @@ export async function ApprovalsPart({ grant }: { grant: Grant }) {
           })}
         </ul>
       )}
-      {waiting.length > SHOWN ? <MoreRow href={href} count={waiting.length - SHOWN} /> : null}
+      {waiting.length > SHOWN ? <MoreRow href={href} count={waiting.length - SHOWN} isAfterPaddedRows /> : null}
     </SectionCard>
   );
 }

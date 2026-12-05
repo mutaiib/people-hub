@@ -1,7 +1,7 @@
 import { AnimatedCount } from "@/components/ui/animated-count";
 import { Card } from "@astryxdesign/core/Card";
 import { HStack } from "@astryxdesign/core/HStack";
-import { SeeAllLink } from "@/components/ui/see-all-link";
+import NextLink from "next/link";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 
@@ -9,7 +9,7 @@ type Props = {
   title: string;
   /** The number beside the title: "Waiting for your approval · 6". */
   count?: number;
-  /** The page the card opens: a small up-right arrow beside the title. */
+  /** The page the card opens: the title becomes its link. */
   href?: string;
   /** Names where `href` goes, spoken and shown as a tooltip: "Open My leave". Required with `href`. */
   linkLabel?: string;
@@ -20,7 +20,7 @@ type Props = {
   children: React.ReactNode;
 };
 
-/** A white card with a title, its count and a arrow link beside its title. The one frame of a part of a screen. */
+/** A white card with a title (a link when `href` is given) and its count. The one frame of a part of a screen. */
 export function SectionCard({ title, count, href, linkLabel, aside, tools, children }: Props) {
   const link = href && linkLabel ? { href, label: linkLabel } : undefined;
   return (
@@ -30,7 +30,19 @@ export function SectionCard({ title, count, href, linkLabel, aside, tools, child
         <div className="flex flex-wrap items-center justify-between gap-3">
           <HStack gap={1} vAlign="center">
             <Text as="h2" size="lg" weight="semibold">
-              {title}
+              {link ? (
+                // The title itself opens the page (check 39: no arrow icons). It reads as a heading and
+                // shows it is a link on hover and focus.
+                <NextLink
+                  href={link.href}
+                  title={link.label}
+                  className="ph-card-title-link rounded-sm text-inherit no-underline decoration-2 underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                >
+                  {title}
+                </NextLink>
+              ) : (
+                title
+              )}
               {count !== undefined ? (
                 <Text as="span" type="supporting" hasTabularNumbers>
                   {" · "}
@@ -38,7 +50,6 @@ export function SectionCard({ title, count, href, linkLabel, aside, tools, child
                 </Text>
               ) : null}
             </Text>
-            {link ? <SeeAllLink href={link.href} label={link.label} /> : null}
           </HStack>
           {aside && !tools ? <Text type="supporting">{aside}</Text> : null}
           {tools ? (

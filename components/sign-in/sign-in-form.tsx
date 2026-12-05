@@ -8,7 +8,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { signIn } from "@/app/sign-in/actions";
 import { ROLE_LABELS } from "@/components/shell/person-badge";
 import { SIGN_IN_TEXT as TEXT, TRY_AS, TRY_AS_ROLE } from "@/components/sign-in/text";
-import { initialsOf, tintOf } from "@/components/sign-in/sign-in-form.helpers";
+import { initialsOf, tintOf } from "@/components/ui/person-colour";
 import type { Role } from "@/lib/types";
 
 export type SignInPerson = { id: string; fullName: string; role: Role; demoLoginNote: string | null; addedInApp: boolean };

@@ -23,7 +23,7 @@ export function WelcomePart({
   const { done, total, nextTitle } = progress;
   return (
     <SectionCard title={WELCOME_TEXT.heading(firstName)}>
-      <VStack gap={3}>
+      <VStack gap={4}>
         <Text as="p" weight="medium" hasTabularNumbers>
           {WELCOME_TEXT.progress(done, total)}
         </Text>
