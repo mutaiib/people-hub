@@ -19,7 +19,8 @@ checklist.
   file. An **Org chart** view shows everyone under their manager.
 - **Exit someone safely.** You pick why they are leaving and their last working day. The exit
   screen first says what happens to their leave and open tasks. PeopleHub won't exit someone who
-  still has direct reports, and you can move all of them to one new manager in one step.
+  still has direct reports, and you can move all of them to one new manager in one step. Both
+  the move and the exit ask first, and the move offers Undo.
 - **Set up leave.** Leave types, yearly allocations and company holidays are all changed on
   screen.
 - **Step in on leave.** Approve for people with no manager and for HR's own team, open any waiting
@@ -38,7 +39,8 @@ checklist.
 ### As a manager (Arjun Mehta)
 
 - **Approve from Home.** Requests waiting for you are on Home, soonest leave first. Approve opens a
-  short confirm with an optional note. A rejection needs a reason. Nobody approves their own leave.
+  short confirm with the person's days left and an optional note. A rejection needs a reason.
+  Nobody approves their own leave.
 - **Approve several at once.** On Approvals, tick requests and press **Approve selected**. A dialog
   lists each one first. Each is checked as if approved alone, and the message names any that stay
   waiting and why. An approval can be undone from the message that confirms it.
@@ -57,9 +59,9 @@ checklist.
   days, and how the number is worked out. Someone who joins during the year gets days only for the
   months left.
 - **Apply for leave.** The calendar marks weekends, company holidays by name, and days you already
-  booked. You see the number of working days before you send. A half day counts as 0.5. Dates past
-  your balance can't be picked, and Send stays off when the dates overlap your own leave. Leave
-  across New Year is saved as one request per year.
+  booked. You see the number of working days before you send. A half day counts as 0.5. Days you
+  already booked, and end dates past your balance, can't be picked. Leave across New Year is saved
+  as one request per year.
 - **Change your mind.** Cancel a waiting request, or approved leave before it starts. Leave that
   has started can be ended early, and the days from today on go back to your balance.
 - **Keep your details.** On **My profile** you edit your own phone and emergency contact.
@@ -81,7 +83,8 @@ checklist.
 
 A tab bar at the bottom holds each role's main pages, with **More** for the rest. Cards show one
 main fact and one main action. Small dialogs open as sheets from the bottom, and forms keep their
-buttons in reach of your thumb.
+buttons in reach of your thumb. On a tablet, the menu becomes a rail of icons and lists keep only
+their main columns, so no word breaks in half.
 
 | | | |
 |---|---|---|
@@ -92,7 +95,7 @@ buttons in reach of your thumb.
 - After an action, a message says what happened. It moves nothing on the page. One with **Undo**
   stays until you close it.
 - A click, a switch or a filter never moves what is already on screen.
-- On Home, a handwritten note beside your name says your role, and it writes itself in.
+- On Home, a handwritten note beside your name says your role. It writes itself in like ink.
 - A thin navy line at the top shows that a page is loading. The browser tab shows today's date.
 - Every animation stops when your device asks for reduced motion.
 
@@ -103,7 +106,7 @@ leave balances, company holidays or the leave policy, in your own words.
 
 | The pup | The orb |
 |---|---|
-| ![Biscuit as a yellow pup, with its chat open](docs/screens/biscuit-pup.png) | ![Biscuit as a navy orb with two big eyes](docs/screens/biscuit-orb.png) |
+| ![Biscuit as a yellow pup, with its chat open](docs/screens/biscuit-pup.png) | ![Biscuit as a navy orb, answering "What can you do?"](docs/screens/biscuit-orb.png) |
 
 **How Biscuit behaves**
 
