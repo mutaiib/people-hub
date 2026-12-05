@@ -10,7 +10,7 @@ Sync Impact Report
 - Templates and guidance: ✅ no template names the public actions; `specs/006-ui-polish/spec.md`
   Story 12 records the change.
 - Deferred TODOs: none.
-- Approval: requested for the owner by the delivery coordinator, 2026-12-05 (006 Story 12).
+- Approval: owner decision, 2026-12-05 (006 Story 12).
 - Reports for earlier versions are in this file's git history.
 -->
 
