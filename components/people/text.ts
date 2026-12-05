@@ -133,6 +133,8 @@ export const PROFILE_TEXT = {
   emergencyContact: "Emergency contact",
   directReports: "Direct reports",
   noReports: "None",
+  reportingLine: "Reporting line",
+  noReportsLine: "Nobody reports to them.",
 };
 
 export const NOTICES = ["added", "saved", "exited", "contact_saved", "contact_task_done", "contact_all_done", "contact_unchanged"] as const;

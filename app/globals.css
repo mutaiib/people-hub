@@ -185,6 +185,7 @@ form .astryx-field [data-variant="detached"][data-type] {
   .ph-switch [role="radio"] { transition: background-color 150ms ease-out, color 150ms ease-out; }
   .ph-avatar { transition: transform 150ms ease-out; }
   .astryx-table-row:hover .ph-avatar { transform: translateY(-1px); }
+}
 
 /* Empty-state art floats 3 px, slowly, only when motion is welcome. */
 @keyframes empty-art-float {

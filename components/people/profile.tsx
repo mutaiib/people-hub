@@ -1,11 +1,9 @@
-import { HStack } from "@astryxdesign/core/HStack";
 import { TextLink } from "@/components/ui/link";
 import {
   MetadataList,
   MetadataListItem,
 } from "@astryxdesign/core/MetadataList";
 import { Text } from "@astryxdesign/core/Text";
-import { Grid } from "@astryxdesign/core/Grid";
 import { PersonAvatar } from "@/components/ui/person";
 import { SectionCard } from "@/components/ui/section-card";
 import {
@@ -43,51 +41,88 @@ type Props = {
 };
 
 /**
- * One person's profile (006 Story 11 check 37): one Details card, two columns from tablet width
- * up and one on a phone. Direct reports is a row of names, not a second card. It decides nothing
- * about access: it shows what it is handed.
+ * One person's profile (006 Story 11 checks 37 and 39): a Details card and a Reporting line card
+ * side by side from desktop width, stacked on a phone. The manager shows once, in the reporting
+ * line. It decides nothing about access: it shows what it is handed.
  */
 export function Profile({ person, contact, onLeaveIds, exitDetails }: Props) {
   return (
-    <SectionCard title={PROFILE_TEXT.jobDetails}>
-      <Grid columns={{ minWidth: 320 }} gap={6}>
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <SectionCard title={PROFILE_TEXT.jobDetails}>
         <MetadataList>
-          <MetadataListItem label={PROFILE_TEXT.workEmail}>{person.workEmail}</MetadataListItem>
+          <MetadataListItem label={PROFILE_TEXT.workEmail}>
+            <span className="block truncate" title={person.workEmail}>{person.workEmail}</span>
+          </MetadataListItem>
           <MetadataListItem label={PROFILE_TEXT.role}>{ROLE_LABELS[person.role]}</MetadataListItem>
           {person.status === "exited" && person.exitDate ? (
             <ExitDetails exitDate={person.exitDate} details={exitDetails} />
           ) : null}
-          <MetadataListItem label={PROFILE_TEXT.manager}>
-            {person.managerId ? <TextLink href={`/people/${person.managerId}`}>{person.managerName}</TextLink> : COMMON_TEXT.noManager}
-          </MetadataListItem>
-        </MetadataList>
-        <MetadataList>
           {contact ? (
             <>
               <MetadataListItem label={PROFILE_TEXT.phone}>{contact.phone ?? COMMON_TEXT.notAdded}</MetadataListItem>
               <MetadataListItem label={PROFILE_TEXT.emergencyContact}>{contact.emergencyContact ?? COMMON_TEXT.notAdded}</MetadataListItem>
             </>
           ) : null}
-          <MetadataListItem label={PROFILE_TEXT.directReports}>
-            {person.directReports.length === 0 ? (
-              PROFILE_TEXT.noReports
-            ) : (
-              <HStack gap={4} wrap="wrap" vAlign="center">
-                {person.directReports.map((report) => (
-                  <HStack key={report.id} gap={2} vAlign="center">
-                    <PersonAvatar name={report.fullName} size="md" />
-                    <span>
-                      <TextLink href={`/people/${report.id}`}>{report.fullName}</TextLink>
-                      {onLeaveIds?.includes(report.id) ? <Text type="supporting"> · {COMMON_TEXT.onLeave}</Text> : null}
-                    </span>
-                  </HStack>
-                ))}
-              </HStack>
-            )}
-          </MetadataListItem>
         </MetadataList>
-      </Grid>
-    </SectionCard>
+      </SectionCard>
+      <SectionCard title={PROFILE_TEXT.reportingLine}>
+        <ReportingLine person={person} onLeaveIds={onLeaveIds} />
+      </SectionCard>
+    </div>
+  );
+}
+
+/**
+ * Manager above, the person, direct reports below, joined by one quiet line: who reports to whom
+ * at a glance (ER-3 red line of 5 Dec 2026). Every other name is a link to that profile.
+ */
+function ReportingLine({ person, onLeaveIds }: { person: Person; onLeaveIds?: string[] }) {
+  const line = "border-l-2 border-[var(--color-border)]";
+  return (
+    <ol className="m-0 flex list-none flex-col p-0">
+      <li className="flex items-center gap-3 pb-3">
+        {person.managerId && person.managerName ? (
+          <>
+            <PersonAvatar name={person.managerName} size="md" />
+            <span className="flex min-w-0 flex-col">
+              <TextLink href={`/people/${person.managerId}`}>{person.managerName}</TextLink>
+              <Text type="supporting">{PROFILE_TEXT.manager}</Text>
+            </span>
+          </>
+        ) : (
+          <Text type="supporting">{COMMON_TEXT.noManager}</Text>
+        )}
+      </li>
+      <li className={`ml-5 ${line} pl-6`}>
+        <div className="flex items-center gap-3 rounded-md bg-[var(--color-background-secondary,#f3f5f9)] px-3 py-2">
+          <PersonAvatar name={person.fullName} size="md" />
+          <span className="flex min-w-0 flex-col">
+            <Text weight="semibold">{person.fullName}</Text>
+            <Text type="supporting">{person.jobTitle}</Text>
+          </span>
+        </div>
+        {person.directReports.length === 0 ? (
+          <p className="m-0 py-3">
+            <Text type="supporting">{PROFILE_TEXT.noReportsLine}</Text>
+          </p>
+        ) : (
+          <ul className={`m-0 ml-5 mt-3 flex list-none flex-col gap-3 ${line} p-0 pl-6`} aria-label={PROFILE_TEXT.directReports}>
+            {person.directReports.map((report) => (
+              <li key={report.id} className="flex items-center gap-3">
+                <PersonAvatar name={report.fullName} size="sm" />
+                <span className="flex min-w-0 flex-col">
+                  <TextLink href={`/people/${report.id}`}>{report.fullName}</TextLink>
+                  <Text type="supporting">
+                    {report.jobTitle}
+                    {onLeaveIds?.includes(report.id) ? ` · ${COMMON_TEXT.onLeave}` : ""}
+                  </Text>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </li>
+    </ol>
   );
 }
 
