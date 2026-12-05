@@ -18,6 +18,8 @@ type Props = {
   size: number;
   /** The colour around the eye, for the lids. */
   lid: string;
+  /** The lower lid's fill, when it differs (a shaded look shifts its shading for each lid). */
+  lidDown?: string;
   /** A third, tiny highlight beside the big one. */
   sparkle?: boolean;
   /** Kept for callers; the eyes are always dark ovals now. */
@@ -28,7 +30,7 @@ type Props = {
 
 const DARK = "#141A38";
 
-export function PetEye({ cx, cy, side, size, lid, brow, sparkle }: Props) {
+export function PetEye({ cx, cy, side, size, lid, lidDown, brow, sparkle }: Props) {
   const clip = `pet-eye-${side}-${useId().replace(/:/g, "")}`;
   const rx = size;
   const ry = size * 1.18;
@@ -50,7 +52,7 @@ export function PetEye({ cx, cy, side, size, lid, brow, sparkle }: Props) {
           </g>
         </g>
         <ellipse className="pet-lid-up" cx={cx} cy={cy - ry * 2.2} rx={rx * 1.5} ry={ry * 1.2} fill={lid} />
-        <ellipse className="pet-lid-down" cx={cx} cy={cy + ry * 2.2} rx={rx * 1.5} ry={ry * 1.2} fill={lid} />
+        <ellipse className="pet-lid-down" cx={cx} cy={cy + ry * 2.2} rx={rx * 1.5} ry={ry * 1.2} fill={lidDown ?? lid} />
       </g>
       {/* Closed for a nap: a soft lash line. */}
       <path

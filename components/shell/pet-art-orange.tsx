@@ -25,9 +25,6 @@ const TONGUE = "#E5767C";
 const GINGER_LIGHT = "#FFC68E";
 const GINGER_EDGE = "#EE9447";
 
-/** The lids: the shading's colour where the eyes sit, so a closed eye blends in. */
-const LID = "#F9AE6C";
-
 const LINE = { stroke: INK, strokeWidth: 2, strokeLinejoin: "round", strokeLinecap: "round" } as const;
 
 // Worked out once: the head with fluffy cheeks and a crown tuft, and the fluffy bib.
@@ -44,11 +41,21 @@ export function PetOrangeArt({ className }: { className?: string }) {
   return (
     <svg viewBox="8 0 84 112" aria-hidden="true" focusable="false" className={className}>
       <defs>
-        <radialGradient id={fur} gradientUnits="userSpaceOnUse" cx="44" cy="38" r="50">
-          <stop offset="0%" stopColor={GINGER_LIGHT} />
-          <stop offset="55%" stopColor={GINGER} />
-          <stop offset="100%" stopColor={GINGER_EDGE} />
-        </radialGradient>
+        {/* The fur, and the same shading for each lid, shifted by how far that lid slides in
+            (pet-eye.tsx), so a closed or squinting eye blends into the fur. */}
+        {(
+          [
+            ["", 0],
+            ["-up", -22.93],
+            ["-down", 12.46],
+          ] as const
+        ).map(([part, dy]) => (
+          <radialGradient key={part} id={`${fur}${part}`} gradientUnits="userSpaceOnUse" cx="44" cy="38" r="50" gradientTransform={`translate(0 ${dy})`}>
+            <stop offset="0%" stopColor={GINGER_LIGHT} />
+            <stop offset="55%" stopColor={GINGER} />
+            <stop offset="100%" stopColor={GINGER_EDGE} />
+          </radialGradient>
+        ))}
       </defs>
       <g className="pet-dog">
         <ellipse className="pet-shadow" cx="50" cy="108" rx="24" ry="3" fill={NAVY} opacity="0.1" />
@@ -95,8 +102,8 @@ export function PetOrangeArt({ className }: { className?: string }) {
             <ellipse cx="74" cy="61" rx="5.2" ry="2.9" fill={BLUSH} opacity="0.55" />
           </g>
 
-          <PetEye cx={33.5} cy={46.5} side="l" size={8.8} lid={LID} sparkle />
-          <PetEye cx={66.5} cy={46.5} side="r" size={8.8} lid={LID} sparkle />
+          <PetEye cx={33.5} cy={46.5} side="l" size={8.8} lid={`url(#${fur}-up)`} lidDown={`url(#${fur}-down)`} sparkle />
+          <PetEye cx={66.5} cy={46.5} side="r" size={8.8} lid={`url(#${fur}-up)`} lidDown={`url(#${fur}-down)`} sparkle />
           <g className="pet-squint" fill="none" stroke={NAVY} strokeWidth="2.6" strokeLinecap="round">
             <path d="M26 48.5 Q33.5 40 41 48.5" />
             <path d="M59 48.5 Q66.5 40 74 48.5" />

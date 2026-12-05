@@ -23,9 +23,6 @@ const TONGUE = "#E5767C";
 
 const MOCHI_LIGHT = "#FFF5F7";
 
-/** The lids: the shading's colour where the eyes sit, so a closed eye blends in. */
-const LID = "#FFEBF0";
-
 const LINE = { stroke: INK, strokeWidth: 2, strokeLinejoin: "round", strokeLinecap: "round" } as const;
 
 // The dome, starting from its left side so the fuzzy top is one stretch; worked out once.
@@ -42,11 +39,21 @@ export function PetMochiArt({ className }: { className?: string }) {
   return (
     <svg viewBox="8 0 84 112" aria-hidden="true" focusable="false" className={className}>
       <defs>
-        <radialGradient id={soft} gradientUnits="userSpaceOnUse" cx="43" cy="58" r="58">
-          <stop offset="0%" stopColor={MOCHI_LIGHT} />
-          <stop offset="55%" stopColor={MOCHI} />
-          <stop offset="100%" stopColor={MOCHI_D} />
-        </radialGradient>
+        {/* The fur, and the same shading for each lid, shifted by how far that lid slides in
+            (pet-eye.tsx), so a closed or squinting eye blends into the fur. */}
+        {(
+          [
+            ["", 0],
+            ["-up", -18.76],
+            ["-down", 10.2],
+          ] as const
+        ).map(([part, dy]) => (
+          <radialGradient key={part} id={`${soft}${part}`} gradientUnits="userSpaceOnUse" cx="43" cy="58" r="58" gradientTransform={`translate(0 ${dy})`}>
+            <stop offset="0%" stopColor={MOCHI_LIGHT} />
+            <stop offset="55%" stopColor={MOCHI} />
+            <stop offset="100%" stopColor={MOCHI_D} />
+          </radialGradient>
+        ))}
       </defs>
       <g className="pet-dog">
         <ellipse className="pet-shadow" cx="50" cy="108" rx="30" ry="3.2" fill={NAVY} opacity="0.1" />
@@ -79,8 +86,8 @@ export function PetMochiArt({ className }: { className?: string }) {
               <ellipse cx="26" cy="84.5" rx="5.6" ry="3.1" fill={BLUSH} opacity="0.85" />
               <ellipse cx="74" cy="84.5" rx="5.6" ry="3.1" fill={BLUSH} opacity="0.85" />
             </g>
-            <PetEye cx={35.5} cy={75} side="l" size={7.2} lid={LID} />
-            <PetEye cx={64.5} cy={75} side="r" size={7.2} lid={LID} />
+            <PetEye cx={35.5} cy={75} side="l" size={7.2} lid={`url(#${soft}-up)`} lidDown={`url(#${soft}-down)`} />
+            <PetEye cx={64.5} cy={75} side="r" size={7.2} lid={`url(#${soft}-up)`} lidDown={`url(#${soft}-down)`} />
             <g className="pet-squint" fill="none" stroke={NAVY} strokeWidth="2.6" strokeLinecap="round">
               <path d="M29 77 Q35.5 69.6 42 77" />
               <path d="M58 77 Q64.5 69.6 71 77" />
