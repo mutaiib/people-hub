@@ -320,8 +320,8 @@ time zone. It is a delivery record, kept on disk and not committed (git ignores
 1. **The header**: date and time; the model (`MODEL`); runs for each case; the count of cases;
    the kind of run ("gate", "full", "partial" or "smoke"; the last two are marked "not a gate"); the commit (`git rev-parse --short HEAD`, or "unknown"); and a
    **fingerprint**: the first 12 characters of the SHA-256 of `MODEL`, `systemPrompt({ today:
-   "2026-12-04" })` and `JSON.stringify(TOOL_DEFS)`, and since 006 also `CHAT_PROMPT`, the text
-   of every file §7 lists and the reply rules of `lib/domain/assistant.ts` (the part above its
+   "2026-12-04" })` and `JSON.stringify(TOOL_DEFS)`, and since 006 also the small-talk prompt
+   (`chatPrompt` in every look's voice), the text of every file §7 lists and the reply rules of `lib/domain/assistant.ts` (the part above its
    "End of the reply rules the evals cover" line), joined by line breaks (`assistantFingerprint`
    in `evals/assistant/last-run.ts`). Two reports with the same fingerprint tried the same thing.
 2. **The verdict**: `PASS`, `FAIL` or `INCOMPLETE`, with the three numbers of §7. Since 5 Dec

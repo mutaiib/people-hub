@@ -1050,7 +1050,7 @@ types from `lib/domain/assistant.ts` and `lib/types.ts` only.
 ## 9. The action: `app/(app)/assistant/actions.ts`
 
 ```ts
-askAction(question: string): Promise<AskResult>     // AskResult is in lib/domain/assistant.ts (§1)
+askAction(question: string, look?: string): Promise<AskResult>     // AskResult is in lib/domain/assistant.ts (§1); look: 006 §9a
 ```
 
 The file starts with `"use server"` and exports this one function and nothing else (006: and `questionsLeftAction`, §9c).
@@ -1169,9 +1169,22 @@ question, and the live site (`npm start`) prints none.
 After step 2, a message that is only small talk (`smallTalk` in `lib/domain/assistant.ts`: a
 greeting, a thank-you, or chat such as "how are you") does not go to the assistant loop:
 
-- It goes to the AI with `CHAT_PROMPT` (`lib/assistant/chat.ts`): no tools, no data, only the
+- It goes to the AI with `chatPrompt(voice)` (`lib/assistant/chat.ts`): no tools, no data, only the
   message and the asker's first name. The reply is one short line, checked by `checkChatReply` (no
   digits, no other employee's name, at most 220 characters).
+- The voice comes from `look`, the pet's look on the asker's device (006 Story 12 check 37,
+  6 Dec 2026). `lookFromRequest` keeps only a value on the list of looks (`PET_LOOKS`); anything
+  else, or nothing, is `orange`. `petVoiceFor` gives the name, kind, manner and sound: Orange, "a
+  small, gentle ginger cat", "like a friendly kitten", "Mew"; Pup and Corgi, Biscuit, "a small,
+  gentle, cheerful pup", "like a friendly pup", "Woof"; Mochi, Orb and Off (the HR assistant page),
+  Biscuit, "a small, cheerful helper", "like a friendly helper", no sound. Only the prompt's first
+  sentence ("You are {name}, {kind} who lives inside PeopleHub, an HR app.") and the manner at the
+  end of its second change; every other sentence is the same for every look. The look picks words
+  only: it never changes who is asking, what is read or what is allowed, and a real question
+  ignores it.
+- `smallTalkReply(kind, firstName, voice)`: the hello is "Hi {first}! I'm {name}. …"; chat is
+  "{sound}, {first}! I'm {name}. …" ("Hi {first}!" with no sound); the thank-you is the same for
+  every look. `TIRED_REPLY` names no animal.
 - Each person gets 5 such lines every 10 minutes (`chatLimiter`), counted per person, not per IP.
   After that the reply is `TIRED_REPLY`.
 - No key, a failed call or a held-back line gives the fixed `smallTalkReply` instead.

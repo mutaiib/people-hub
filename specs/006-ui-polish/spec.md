@@ -563,7 +563,13 @@ earlier the same day.
     - As Orange (so by default), the pet's own words name it Orange instead of Biscuit: the hello
       bubble ("Hi Sara! I'm Orange…"), the pet's button ("Ask Orange"), the chat header, the name
       on its messages, its box ("Ask Orange about your leave…"), the zzz and This device's
-      buttons. The HR assistant page and Biscuit's fixed and AI replies keep the name Biscuit.
+      buttons. The HR assistant page and the answers to questions keep the name Biscuit.
+    - Small talk (hello, thanks, chat) uses the chosen look's name and manner (owner, 6 Dec 2026):
+      as Orange, a gentle ginger kitten who says "Mew" and never "Woof" or pup; as Pup or Corgi,
+      Biscuit the pup, as before; as Mochi or Orb, and on the HR assistant page, Biscuit, a cheerful
+      helper with no animal sound. The chat sends the look with each message; the server takes only
+      a look on the list (anything else is Orange), and the look never changes who is asking, what
+      is read or what is allowed. Small talk also knows the cat ("good kitty", "meow", "hi Orange").
     - On a computer the page keeps room below its last row for the look's full height, and a
       message (toast) stops short of the pet's corner, so neither hides behind the other.
     - Nothing moves with reduced motion or "Play animations" off, and no move shifts the page.

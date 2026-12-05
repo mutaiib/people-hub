@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { CHAT_PROMPT } from "@/lib/assistant/chat";
+import { PET_LOOKS, petVoiceFor } from "@/components/shell/pet-look";
+import { chatPrompt } from "@/lib/assistant/chat";
 import { systemPrompt } from "@/lib/assistant/prompt";
 import { MODEL } from "@/lib/assistant/run";
 import { TOOL_DEFS } from "@/lib/assistant/tool-core";
@@ -44,14 +45,14 @@ function replyRules(): string {
 
 /**
  * The first 12 characters of the SHA-256 of MODEL, the system prompt on a fixed date, the
- * small-talk prompt, the tool definitions, the text of every file the evals cover and the reply
- * rules, joined by line breaks. The same fingerprint means the evals would try the same thing.
+ * small-talk prompt in every look's voice, the tool definitions, the text of every file the evals
+ * cover and the reply rules, joined by line breaks. The same fingerprint means the evals would try the same thing.
  */
 export function assistantFingerprint(): string {
   const tried = [
     MODEL,
     systemPrompt({ today: "2026-12-04" }),
-    CHAT_PROMPT,
+    ...PET_LOOKS.map(({ value }) => chatPrompt(petVoiceFor(value))),
     JSON.stringify(TOOL_DEFS),
     ...COVERED_FILES.map(source),
     replyRules(),
