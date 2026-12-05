@@ -3,21 +3,23 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Pagination } from "@astryxdesign/core/Pagination";
-import { PAGE_SIZES } from "@/components/people/text";
+import { DIRECTORY_TEXT, PAGE_SIZES } from "@/components/people/text";
 
-
-/** Pages under the directory table. The page and size live in the address, next to the filters. */
+/**
+ * Pages under the directory table. The page and size live in the address, next to the filters. Each
+ * page is a link, so it opens in a new tab and Back returns to it.
+ */
 export function DirectoryPager({ page, pageSize, totalItems }: { page: number; pageSize: number; totalItems: number }) {
   const router = useRouter();
   const current = useSearchParams();
 
-  const go = (nextPage: number, nextSize: number) => {
+  const href = (nextPage: number, nextSize: number) => {
     const params = new URLSearchParams(current.toString());
     if (nextPage > 1) params.set("page", String(nextPage));
     else params.delete("page");
     if (nextSize !== PAGE_SIZES[0]) params.set("size", String(nextSize));
     else params.delete("size");
-    router.push(params.size > 0 ? `/people?${params}` : "/people");
+    return params.size > 0 ? `/people?${params}` : "/people";
   };
 
   return (
@@ -27,10 +29,11 @@ export function DirectoryPager({ page, pageSize, totalItems }: { page: number; p
         pageSize={pageSize}
         totalItems={totalItems}
         pageSizeOptions={PAGE_SIZES}
-        onChange={(next) => go(next, pageSize)}
-        onPageSizeChange={(size) => go(1, size)}
-        size="sm"
-        label="Pages of people"
+        variant="count"
+        getPageHref={(next, size) => href(next, size ?? pageSize)}
+        onChange={() => {}}
+        onPageSizeChange={(size) => router.push(href(1, size), { scroll: false })}
+        label={DIRECTORY_TEXT.pagesLabel}
       />
     </HStack>
   );

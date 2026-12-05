@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
-import { Card } from "@astryxdesign/core/Card";
+import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
 import { HStack } from "@astryxdesign/core/HStack";
-import { Link } from "@astryxdesign/core/Link";
 import { Selector } from "@astryxdesign/core/Selector";
+import { VStack } from "@astryxdesign/core/VStack";
 import { ACTIVITY_TEXT, logKindLabel } from "@/components/activity/text";
 import { DateField } from "@/components/ui/date-field";
 import { PersonPicker } from "@/components/ui/person-picker";
@@ -22,7 +23,8 @@ type Props = {
 /**
  * The filter form: a plain GET form to /activity-log, so the filters live in the address. It runs
  * in the browser only because Astryx fields hold their value in React state. The caller gives it a
- * new key for each set of filters, so the fields start from the current address.
+ * new key for each set of filters, so the fields start from the current address. From 768 px the
+ * fields sit in a row; on a phone they sit behind one Filters button that says how many are on.
  */
 export function LogFilters({ actors, people, filters }: Props) {
   // The database writes ids in lower case; an address may not.
@@ -31,83 +33,90 @@ export function LogFilters({ actors, people, filters }: Props) {
   const [kind, setKind] = useState(filters.kind ?? "");
   const [from, setFrom] = useState(filters.from ?? "");
   const [to, setTo] = useState(filters.to ?? "");
-  const isFiltered = [
-    filters.actorId,
-    filters.aboutId,
-    filters.kind,
-    filters.from,
-    filters.to,
-  ].some((value) => value !== null);
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
+  const on = [filters.actorId, filters.aboutId, filters.kind, filters.from, filters.to].filter((value) => value !== null).length;
+
+  const fields = (width: number | string) => (
+    <>
+      <PersonPicker
+        label={ACTIVITY_TEXT.actorLabel}
+        htmlName="actor"
+        leading={[{ value: "", label: ACTIVITY_TEXT.anyone }]}
+        placeholder={ACTIVITY_TEXT.anyone}
+        people={actors.map(({ id, fullName }) => ({ id, label: fullName }))}
+        value={actor}
+        onChange={setActor}
+        width={width}
+      />
+      <PersonPicker
+        label={ACTIVITY_TEXT.aboutLabel}
+        htmlName="about"
+        leading={[{ value: "", label: ACTIVITY_TEXT.anybody }]}
+        placeholder={ACTIVITY_TEXT.anybody}
+        people={people.map(({ id, fullName }) => ({ id, label: fullName }))}
+        value={about}
+        onChange={setAbout}
+        width={width}
+      />
+      <Selector
+        label={ACTIVITY_TEXT.kind}
+        htmlName="kind"
+        options={[
+          { value: "", label: ACTIVITY_TEXT.anyChange },
+          ...LOG_KINDS.map((value) => ({ value, label: logKindLabel(value) })),
+        ]}
+        value={kind}
+        onChange={setKind}
+        width={width}
+      />
+      <DateField label={ACTIVITY_TEXT.from} name="from" value={from} onChange={setFrom} max={to || undefined} width={width === "100%" ? "100%" : 185} />
+      <DateField label={ACTIVITY_TEXT.to} name="to" value={to} onChange={setTo} min={from || undefined} width={width === "100%" ? "100%" : 185} />
+    </>
+  );
 
   return (
-    <form method="get" action="/activity-log" aria-label={ACTIVITY_TEXT.filterLegend}>
-      <Card padding={2}>
-        <HStack gap={3} wrap="wrap" vAlign="end">
-          <PersonPicker
-            label={ACTIVITY_TEXT.actor}
-            htmlName="actor"
-            leading={[{ value: "", label: ACTIVITY_TEXT.anyone }]}
-            people={actors.map(({ id, fullName }) => ({ id, label: fullName }))}
-            value={actor}
-            onChange={setActor}
-            width={190}
-          />
-          <PersonPicker
-            label={ACTIVITY_TEXT.about}
-            htmlName="about"
-            leading={[{ value: "", label: ACTIVITY_TEXT.anybody }]}
-            people={people.map(({ id, fullName }) => ({ id, label: fullName }))}
-            value={about}
-            onChange={setAbout}
-            width={190}
-          />
-          <Selector
-            size="sm"
-            label={ACTIVITY_TEXT.kind}
-            htmlName="kind"
-            options={[
-              { value: "", label: ACTIVITY_TEXT.anyChange },
-              ...LOG_KINDS.map((value) => ({
-                value,
-                label: logKindLabel(value),
-              })),
-            ]}
-            value={kind}
-            onChange={setKind}
-            width={190}
-          />
-          <DateField
-            label={ACTIVITY_TEXT.from}
-            name="from"
-            value={from}
-            onChange={setFrom}
-            max={to || undefined}
-            width={185}
-          />
-          <DateField
-            label={ACTIVITY_TEXT.to}
-            name="to"
-            value={to}
-            onChange={setTo}
-            min={from || undefined}
-            width={185}
-          />
-          <ApplyButton />
-          {isFiltered ? (
-            <Link href="/activity-log" isStandalone hasUnderline>
-              {ACTIVITY_TEXT.clear}
-            </Link>
-          ) : null}
-        </HStack>
-      </Card>
-    </form>
+    <>
+      <div className="hidden md:block">
+        <form method="get" action="/activity-log" aria-label={ACTIVITY_TEXT.filterLegend}>
+          <Card padding={3}>
+            <VStack gap={3}>
+              <HStack gap={3} wrap="wrap" vAlign="end">
+                {fields(190)}
+              </HStack>
+              <HStack gap={2} vAlign="center">
+                <ApplyButton label={ACTIVITY_TEXT.apply} />
+                {/* Keeps its place when there is nothing to clear, so the row never shifts. */}
+                <div className={on > 0 ? "" : "invisible"}>
+                  <Button label={ACTIVITY_TEXT.clear} href="/activity-log" variant="ghost" />
+                </div>
+              </HStack>
+            </VStack>
+          </Card>
+        </form>
+      </div>
+
+      <div className="md:hidden">
+        <Button
+          label={`${ACTIVITY_TEXT.filtersButton} · ${on}`}
+          variant="secondary"
+          onClick={() => setIsSheetOpen(true)}
+        />
+        <BottomSheet isOpen={isSheetOpen} onOpenChange={setIsSheetOpen} label={ACTIVITY_TEXT.filtersSheet} padding={4}>
+          <form method="get" action="/activity-log" aria-label={ACTIVITY_TEXT.filterLegend}>
+            <VStack gap={4}>
+              {fields("100%")}
+              <ApplyButton label={ACTIVITY_TEXT.filtersDone} />
+              <Button label={ACTIVITY_TEXT.clear} href="/activity-log" variant="ghost" />
+            </VStack>
+          </form>
+        </BottomSheet>
+      </div>
+    </>
   );
 }
 
-/** The filter button: it shows a pending label while the page loads. */
-function ApplyButton() {
+/** The filter button: it keeps its label and width while the page loads. */
+function ApplyButton({ label }: { label: string }) {
   const { pending } = useFormStatus();
-  return (
-    <Button label={pending ? ACTIVITY_TEXT.applying : ACTIVITY_TEXT.apply} type="submit" variant="primary" size="sm" isLoading={pending} />
-  );
+  return <Button label={label} type="submit" variant="primary" isLoading={pending} />;
 }

@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
+import { VStack } from "@astryxdesign/core/VStack";
 import { Page } from "@/components/ui/page";
 import { NoAccess } from "@/components/no-access";
-import { DepartmentList } from "@/components/people/department-list";
+import { PeopleEmpty } from "@/components/people/empty";
 import { DirectoryFilters } from "@/components/people/directory-filters";
 import { DirectoryPager } from "@/components/people/directory-pager";
 import { DirectoryTable } from "@/components/people/directory-table";
-import { DIRECTORY_TEXT, PAGE_SIZES, peopleCount, worksHere } from "@/components/people/text";
+import { DIRECTORY_TEXT, PAGE_SIZES, directoryHelp } from "@/components/people/text";
 import { authorize } from "@/lib/auth/guard";
-import { listDepartmentCounts, listDepartments, listDirectory } from "@/lib/data/people";
-import { parseDirectoryQuery } from "@/lib/domain/directory-query";
+import { listDepartmentCounts, listDirectory } from "@/lib/data/people";
+import { directoryLastPage, parseDirectoryPage, parseDirectoryQuery } from "@/lib/domain/directory-query";
 
 export const metadata: Metadata = { title: DIRECTORY_TEXT.title };
 
@@ -27,33 +29,15 @@ export default async function PeoplePage({
   // Only decides whether the button shows: /people/new and its action ask the guard again.
   const addGate = await authorize("employee.create", { kind: "none" });
 
-  const departments = await listDepartments(listGate.grant);
+  const params = await searchParams;
+  const departments = await listDepartmentCounts(listGate.grant);
   const query = parseDirectoryQuery(
-    await searchParams,
+    params,
     departments.map(({ id }) => id),
   );
-  // With no search or filter the page lists nobody, so it reads only the department numbers (B12).
-  const found = query.isFiltered ? await listDirectory(listGate.grant, query) : null;
-  const counts = found ? null : await listDepartmentCounts(listGate.grant);
-  const total = found ? found.total : counts!.reduce((sum, { count }) => sum + count, 0);
-  // Paging slices the rows already read. The page and size come from the address.
-  const params = await searchParams;
-  const num = (value: string | string[] | undefined) => Number(Array.isArray(value) ? value[0] : value);
-  const requestedSize = num(params.size);
-  const pageSize = PAGE_SIZES.includes(requestedSize) ? requestedSize : PAGE_SIZES[0];
-  const rowCount = found ? found.rows.length : 0;
-  const lastPage = Math.max(1, Math.ceil(rowCount / pageSize));
-  const requestedPage = Math.floor(num(params.page));
-  const page = Number.isFinite(requestedPage) && requestedPage >= 1 ? Math.min(requestedPage, lastPage) : 1;
-  const pageRows = found ? found.rows.slice((page - 1) * pageSize, page * pageSize) : [];
-  const results = found ? (
-    <>
-      <DirectoryTable rows={pageRows} total={found.total} fetched={rowCount} />
-      {rowCount > 0 ? <DirectoryPager page={page} pageSize={pageSize} totalItems={rowCount} /> : null}
-    </>
-  ) : (
-    <DepartmentList departments={counts!} />
-  );
+  const window = parseDirectoryPage(params, PAGE_SIZES);
+  // Everyone, A to Z, a page at a time; search and filters narrow the same list (Story 11 check 1).
+  const { rows, total } = await listDirectory(listGate.grant, query, { offset: window.offset, limit: window.pageSize });
 
   // The CSV link carries the same search and filters. /people/export asks the guard again.
   const exportParams = new URLSearchParams();
@@ -62,26 +46,44 @@ export default async function PeoplePage({
   if (query.status !== null) exportParams.set("status", query.status);
   const exportHref = `/people/export${exportParams.size > 0 ? `?${exportParams}` : ""}`;
 
+  // A page past the last one (an old link, or a shorter list) goes to the last page.
+  const lastPage = directoryLastPage(total, window.pageSize);
+  if (window.page > lastPage) {
+    const back = new URLSearchParams(exportParams);
+    if (lastPage > 1) back.set("page", String(lastPage));
+    if (window.pageSize !== PAGE_SIZES[0]) back.set("size", String(window.pageSize));
+    redirect(back.size > 0 ? `/people?${back}` : "/people");
+  }
+
+  const everyone = departments.reduce((sum, { count }) => sum + count, 0);
+  const hasPeople = query.isFiltered || everyone > 0;
+
   return (
     <Page
       title={DIRECTORY_TEXT.title}
-      help={found ? peopleCount(total) : worksHere(total)}
+      help={directoryHelp(total, query.isFiltered)}
       action={
         <HStack gap={2} vAlign="center" wrap="wrap">
-          {addGate.ok ? <Button label={DIRECTORY_TEXT.downloadCsv} href={exportHref} variant="secondary" size="sm" /> : null}
-          {addGate.ok ? <Button label={DIRECTORY_TEXT.addButton} href="/people/new" variant="primary" size="sm" /> : null}
+          {addGate.ok ? <Button label={DIRECTORY_TEXT.downloadCsv} href={exportHref} variant="secondary" isDisabled={total === 0} /> : null}
+          {addGate.ok ? <Button label={DIRECTORY_TEXT.addButton} href="/people/new" variant="primary" /> : null}
         </HStack>
       }
     >
-      <DirectoryFilters
-        key={JSON.stringify(query)}
-        departments={departments.map(({ id, name }) => ({ id, name }))}
-        q={query.q}
-        departmentId={query.departmentId}
-        status={query.status}
-        isFiltered={query.isFiltered}
-      />
-      {results}
+      {hasPeople ? (
+        <VStack gap={3}>
+          <DirectoryFilters
+            departments={departments}
+            q={query.q}
+            departmentId={query.departmentId}
+            status={query.status}
+            isFiltered={query.isFiltered}
+          />
+          <DirectoryTable rows={rows} searched={query.q} hasDepartmentFilter={query.departmentId !== null} />
+          {total > 0 ? <DirectoryPager page={window.page} pageSize={window.pageSize} totalItems={total} /> : null}
+        </VStack>
+      ) : (
+        <PeopleEmpty title={DIRECTORY_TEXT.empty} />
+      )}
     </Page>
   );
 }

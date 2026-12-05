@@ -3,6 +3,7 @@
 // already hold are imported from them.
 
 import { APPROVALS_TEXT, LABELS } from "@/components/leave/text";
+import { VOCAB } from "@/components/ui/text";
 import { COMMON_TEXT, peopleCount } from "@/components/people/text";
 
 const KIND_LABELS: Record<string, string> = {
@@ -75,6 +76,11 @@ export const HIDDEN_KEYS: ReadonlySet<string> = new Set([
   "sort_order",
   "demo_login_order",
   "demo_login_note",
+  // The system fills these in when someone decides or completes: the sentence already says who.
+  "decided_by",
+  "decided_at",
+  "done_by",
+  "done_at",
 ]);
 
 /** An unknown key reads as itself: "some_new_key" → "Some new key". */
@@ -125,22 +131,33 @@ export function previousText(previous: Record<string, unknown>): string {
 
 export const ACTIVITY_TEXT = {
   title: "Activity log",
+  help: "Every change made in PeopleHub, newest first.",
   filterLegend: "Filter the log",
   changes: "Changes",
   applying: "Applying…",
   actor: "Who did it",
-  anyone: "Anyone",
+  actorLabel: "Who did it",
+  aboutLabel: "About this person",
+  anyone: VOCAB.choose("a person"),
   // Who a change is about (006 Story 10 check 11; DA-2).
   about: "About this person",
-  anybody: "Anybody",
+  anybody: VOCAB.choose("a person"),
   kind: "Kind of change",
-  anyChange: "Any change",
+  anyChange: VOCAB.choose("a kind"),
+  filtersButton: "Filters",
+  filtersDone: "Show results",
+  filtersSheet: "Filter the log",
+  details: "Details",
+  aboutDetail: "About",
+  detailsFor: (sentence: string) => `Details: ${sentence}`,
+  noDetails: "No more details",
+  whenHeading: "When",
   from: "From",
   to: "To",
   apply: "Apply",
   clear: "Clear",
   caption: "Activity",
-  columns: { when: "When", who: "Who", what: "What", about: "About", changes: "Changes" },
+  columns: { when: "When", what: "What happened" },
   changedTo: "changed to",
   newer: "Newer",
   older: "Older",

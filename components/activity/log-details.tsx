@@ -1,0 +1,56 @@
+"use client";
+
+import { Button } from "@astryxdesign/core/Button";
+import { Popover } from "@astryxdesign/core/Popover";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
+import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
+import type { Described } from "@/components/activity/describe";
+import { ACTIVITY_TEXT } from "@/components/activity/text";
+
+/**
+ * The detail of one change, one click away. It opens over the page, so nothing on screen moves.
+ * Each line reads "Label: before → after", or the one value there is.
+ */
+export function LogDetails({ entry }: { entry: Described }) {
+  const lines = [
+    entry.about ? { label: ACTIVITY_TEXT.aboutDetail, before: null, after: entry.about } : null,
+    ...entry.changes,
+  ].filter((line) => line !== null);
+  return (
+    <Popover
+      label={ACTIVITY_TEXT.detailsFor(entry.sentence)}
+      presentation="adaptive"
+      width={360}
+      content={
+        <VStack gap={2}>
+          {lines.map((line, index) => (
+            <Line key={index} {...line} />
+          ))}
+        </VStack>
+      }
+    >
+      <Button label={ACTIVITY_TEXT.details} variant="ghost" aria-label={ACTIVITY_TEXT.detailsFor(entry.sentence)} />
+    </Popover>
+  );
+}
+
+function Line({ label, before, after }: { label: string; before: string | null; after: string | null }) {
+  if (before === null || after === null) {
+    return (
+      <Text as="p">
+        <Text as="span" type="supporting">{`${label}: `}</Text>
+        {before ?? after ?? ""}
+      </Text>
+    );
+  }
+  return (
+    <Text as="p">
+      <Text as="span" type="supporting">{`${label}: `}</Text>
+      {`${before} `}
+      <Text as="span" aria-hidden="true">{"→"}</Text>
+      <VisuallyHidden>{ACTIVITY_TEXT.changedTo}</VisuallyHidden>
+      {` ${after}`}
+    </Text>
+  );
+}

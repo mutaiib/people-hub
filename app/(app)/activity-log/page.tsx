@@ -37,7 +37,7 @@ export default async function ActivityLogPage({
   const entries = log.rows.map((row) => describeEntry(row, log.names, timeZone));
 
   return (
-    <Page title={ACTIVITY_TEXT.title}>
+    <Page title={ACTIVITY_TEXT.title} help={ACTIVITY_TEXT.help}>
       <LogFilters
         key={[filters.actorId, filters.aboutId, filters.kind, filters.from, filters.to].join(" ")}
         actors={actors}

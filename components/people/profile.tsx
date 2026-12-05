@@ -1,5 +1,5 @@
 import { HStack } from "@astryxdesign/core/HStack";
-import { Link } from "@astryxdesign/core/Link";
+import { TextLink } from "@/components/ui/link";
 import {
   MetadataList,
   MetadataListItem,
@@ -49,14 +49,8 @@ export function Profile({ person, contact, onLeaveIds }: Props) {
             <MetadataListItem label={PROFILE_TEXT.workEmail}>
               {person.workEmail}
             </MetadataListItem>
-            <MetadataListItem label={PROFILE_TEXT.department}>
-              {person.departmentName}
-            </MetadataListItem>
             <MetadataListItem label={PROFILE_TEXT.role}>
               {ROLE_LABELS[person.role]}
-            </MetadataListItem>
-            <MetadataListItem label={PROFILE_TEXT.joinDate}>
-              {formatDate(person.joinDate)}
             </MetadataListItem>
             {person.status === "exited" && person.exitDate ? (
               <MetadataListItem label={PROFILE_TEXT.exitDate}>
@@ -65,9 +59,7 @@ export function Profile({ person, contact, onLeaveIds }: Props) {
             ) : null}
             <MetadataListItem label={PROFILE_TEXT.manager}>
               {person.managerId ? (
-                <Link href={`/people/${person.managerId}`} hasUnderline>
-                  {person.managerName}
-                </Link>
+                <TextLink href={`/people/${person.managerId}`}>{person.managerName}</TextLink>
               ) : (
                 COMMON_TEXT.noManager
               )}
@@ -85,15 +77,12 @@ export function Profile({ person, contact, onLeaveIds }: Props) {
           </MetadataList>
         </SectionCard>
 
-        <SectionCard
-          title={PROFILE_TEXT.directReports}
-          count={person.directReports.length}
-        >
-          {person.directReports.length === 0 ? (
-            <Text as="p" type="supporting">
-              {PROFILE_TEXT.noReports}
-            </Text>
-          ) : (
+        {person.directReports.length === 0 ? (
+          <Text as="p" type="supporting">
+            {PROFILE_TEXT.noReports}
+          </Text>
+        ) : (
+          <SectionCard title={PROFILE_TEXT.directReports} count={person.directReports.length}>
             <ListRows
               rows={person.directReports.map((report) => ({
                 key: report.id,
@@ -101,20 +90,16 @@ export function Profile({ person, contact, onLeaveIds }: Props) {
                   <HStack gap={2} vAlign="center">
                     <PersonAvatar name={report.fullName} />
                     <HStack gap={2} vAlign="center" wrap="wrap">
-                      <Link href={`/people/${report.id}`} isStandalone>
-                        {report.fullName}
-                      </Link>
+                      <TextLink href={`/people/${report.id}`}>{report.fullName}</TextLink>
                       <Text type="supporting">{report.jobTitle}</Text>
                     </HStack>
                   </HStack>
                 ),
-                end: onLeaveIds ? (
-                  <Today isOnLeave={onLeaveIds.includes(report.id)} />
-                ) : undefined,
+                end: onLeaveIds ? <Today isOnLeave={onLeaveIds.includes(report.id)} /> : undefined,
               }))}
             />
-          )}
-        </SectionCard>
+          </SectionCard>
+        )}
       </VStack>
     </>
   );
