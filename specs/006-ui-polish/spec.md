@@ -258,7 +258,9 @@ earlier the same day.
     **Calendar** view, kept in the page address; the default view shows first. The Calendar is
     one shared month view: approved days filled, waiting days outlined, holidays named, weekends
     dimmed, "+N more" when a day is full, with a text alternative. It shows only what the page
-    already shows, as a calendar. (LV-1, LV-5, LV-7, DA-1; owner, 5 Dec 2026: "like My leave, we
+    already shows, as a calendar. Every calendar and strip cell shows its date; hovering, focusing or
+    tapping a cell shows what happens that day (who is off and their status, half day, holiday,
+    weekend, or no one off), without moving anything. (LV-1, LV-5, LV-7, DA-1; owner, 5 Dec 2026: "like My leave, we
     can have a calendar view and a default one")
 
 ## Rules
