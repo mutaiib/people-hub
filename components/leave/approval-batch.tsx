@@ -71,9 +71,9 @@ export function ApproveSelectedButton({ requests, show }: { requests: RequestFac
   };
   const opened = { isOpen, onOpenChange: setIsOpen };
   return (
-    <span className="relative inline-flex items-center justify-end">
-      {/* Why it is off, beside it (Story 12 check 19), in the header's empty room to its left. It
-          takes no room of its own, so it never widens the column or moves the button. */}
+    <span className="inline-flex flex-col-reverse items-end gap-1">
+      {/* Why it is off, just under it (Story 12 check 19). Its line is kept when the button is on,
+          so nothing moves, and it stays inside the column at every width (check 17). */}
       <span id={reasonId} className={`ph-off-reason ${count === 0 ? "" : "invisible"}`} aria-hidden={count === 0 ? undefined : true}>
         <Text as="span" type="supporting">
           {SELECT_TEXT.offReason}

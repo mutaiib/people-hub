@@ -11,7 +11,18 @@ import { VStack } from "@astryxdesign/core/VStack";
  * `align: "end"` for numbers and counts: right-aligned, header and values alike. `width` (any CSS
  * width, "24%" or "12rem") fixes the column on desktop; a column without one takes what is left.
  */
-type Column = { key: string; label: string; isMain?: boolean; align?: "start" | "end"; width?: string };
+type Column = {
+  key: string;
+  label: string;
+  isMain?: boolean;
+  align?: "start" | "end";
+  width?: string;
+  /**
+   * A column of lower value that the table leaves out at tablet widths (768–1100 px), so the others
+   * keep their words whole (006 Story 12 check 17). The stacked phone list still shows it.
+   */
+  isWide?: boolean;
+};
 
 type Props<Row> = {
   /** Names the list for a screen reader. */
@@ -63,7 +74,7 @@ export function DataList<Row>({ caption, columns, rows, rowKey, renderCell, rowA
             <TableRow>
               {lead ? <TableHeaderCell style={{ width: LEAD_WIDTH }}>{lead.header}</TableHeaderCell> : null}
               {columns.map((column) => (
-                <TableHeaderCell key={column.key} style={column.width ? { width: column.width } : undefined}>{column.align === "end" ? <div className="text-right">{column.label}</div> : column.label}</TableHeaderCell>
+                <TableHeaderCell key={column.key} className={column.isWide ? "ph-wide-col" : undefined} style={column.width ? { width: column.width } : undefined}>{column.align === "end" ? <div className="text-right">{column.label}</div> : column.label}</TableHeaderCell>
               ))}
               {rowAction ? (
                 <TableHeaderCell style={actionWidth ? { width: actionWidth } : undefined}>
@@ -78,7 +89,7 @@ export function DataList<Row>({ caption, columns, rows, rowKey, renderCell, rowA
               <TableRow key={rowKey(row)}>
                 {lead ? <TableCell>{lead.cell(row)}</TableCell> : null}
                 {columns.map((column) => (
-                  <TableCell key={column.key}>{column.align === "end" ? <div className="text-right tabular-nums">{renderCell(row, column.key)}</div> : renderCell(row, column.key)}</TableCell>
+                  <TableCell key={column.key} className={column.isWide ? "ph-wide-col" : undefined}>{column.align === "end" ? <div className="text-right tabular-nums">{renderCell(row, column.key)}</div> : renderCell(row, column.key)}</TableCell>
                 ))}
                 {rowAction ? (
                   <TableCell>

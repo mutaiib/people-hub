@@ -71,7 +71,7 @@ export function ApprovalsTable({
   // Approve and Reject always sit side by side. The request takes what is left.
   const shown = [
     { key: "employee", label: columns.employee, isMain: true, width: "24%" },
-    ...(showManager ? [{ key: "manager", label: columns.manager, width: "18%" }] : []),
+    ...(showManager ? [{ key: "manager", label: columns.manager, width: "18%", isWide: true }] : []),
     { key: "request", label: columns.request },
   ];
   const today = companyToday();

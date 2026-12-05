@@ -1477,7 +1477,19 @@ html[data-motion="off"] *::after {
   #astryx-app-shell-sidenav a[href="/assistant"], .astryx-app-shell-sidenav a[href="/assistant"] { animation: ph-nav-arrive 200ms ease-out both; }
 }
 
-/* Approve selected's reason while it is off (Story 12 check 19): to the left of the button, in the
-   header's empty room, on one line. The header cell lets it show. */
-.ph-off-reason { position: absolute; right: calc(100% + 0.75rem); top: 50%; transform: translateY(-50%); white-space: nowrap; pointer-events: none; }
-:is(th, [role="columnheader"]):has(.ph-off-reason) { overflow: visible; }
+/* Approve selected's reason while it is off (Story 12 check 19): under the button, right-aligned. */
+.ph-off-reason { text-align: end; }
+
+.ph-nowrap-wide { white-space: nowrap; }
+/* Tablet widths, 768–1100 px (006 Story 12 check 17). The menu is a rail of icons (side-rail.tsx):
+   the person card at its foot keeps the avatar and Switch user, one under the other. Tables leave
+   out their lower-value columns, so the rest keep whole words on a line. Phones (< 768) are
+   unchanged. */
+@media (min-width: 768px) and (max-width: 1100px) {
+  .astryx-side-nav .ph-badge { flex-direction: column; }
+  .astryx-side-nav .ph-badge-words { display: none; }
+  .ph-wide-col, .ph-wide-only { display: none; }
+  .ph-nowrap-wide { white-space: normal; }
+  /* Words break only between words. */
+  .astryx-table td, .astryx-table th { overflow-wrap: normal; word-break: normal; }
+}
