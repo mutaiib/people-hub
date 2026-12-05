@@ -6,6 +6,8 @@ export const HOME_TEXT = {
     welcome: "Welcome",
     myTasks: "My tasks",
     myLeave: "My leave",
+    daysLeft: "Days left",
+    leaveMonth: "Your leave this month",
     whosOff: "Who's off",
     onboarding: "Onboarding",
   },
@@ -33,7 +35,7 @@ export const MY_LEAVE_PART_TEXT = {
 
 /** Home's "Who's off" card: today only (006 Story 11 check 38). */
 export const WHOS_OFF_TEXT = {
-  noOne: "No one off today",
+  noOne: "No one off this week",
   halfDay: "(half day)",
   openLabel: "Open the leave calendar",
 };
