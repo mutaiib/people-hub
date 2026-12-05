@@ -4,8 +4,9 @@ import { assistantFingerprint, LAST_RUN_FILE, readLastRun, STALE_MESSAGE, withRu
 
 // The guard (006 T162): the assistant's prompts, model and tools are tested against the fixed
 // eval set before each change. A passing smoke or full run records the fingerprint in
-// evals/last-run.json (committed). Change the prompt, the small-talk prompt, a tool or the model,
-// and this test fails until the evals pass again on the new text.
+// evals/last-run.json (committed). Change anything contracts/evals.md §7 lists (the prompts, a
+// tool, the model, the date rules, the answer checks, the retry rules, a case or a fixture), and
+// this test fails until the evals pass again on the new text.
 
 describe("the eval guard", () => {
   it("the last passing eval run tried today's prompts, model and tools", () => {
@@ -17,6 +18,14 @@ describe("the eval guard", () => {
 });
 
 describe("assistantFingerprint", () => {
+  it("covers the reply rules of lib/domain/assistant.ts: the end-of-rules line is there, after decideReply", () => {
+    const text = readFileSync(new URL("../../lib/domain/assistant.ts", import.meta.url), "utf8");
+    const end = text.indexOf("// --- End of the reply rules the evals cover");
+
+    expect(end).toBeGreaterThan(text.indexOf("export function decideReply"));
+    expect(text.indexOf("export function checkAnswer")).toBeLessThan(end);
+  });
+
   it("is 12 hex characters and the same on every call", () => {
     expect(assistantFingerprint()).toMatch(/^[0-9a-f]{12}$/);
     expect(assistantFingerprint()).toBe(assistantFingerprint());

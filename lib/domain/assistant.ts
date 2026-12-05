@@ -220,6 +220,9 @@ export function decideReply(input: {
   return { reply: { kind: "fixed", key: check.key }, heldBack: check.rule };
 }
 
+// --- End of the reply rules the evals cover (contracts/evals.md §7, §10). Above this line, a change
+// needs a passing eval run; the guard hashes this part of the file. ---
+
 /**
  * The links under a reply (006 Story 10 check 12; AI-3): chosen by the server from the kind of
  * reply, never from its text. Every answer is about leave, so it gets Apply for leave and My leave.
