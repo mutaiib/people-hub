@@ -209,6 +209,7 @@ export const CONTACT_TEXT = {
 
 /** My profile: /my-profile (006 Story 10 check 17; ER-3). The menu's My profile link opens it. */
 export const MY_PROFILE_TEXT = {
+  detailsHeading: "Details",
   title: "My profile",
   name: "Name",
   jobTitle: "Job title",

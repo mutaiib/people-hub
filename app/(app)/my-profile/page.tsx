@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Heading } from "@astryxdesign/core/Heading";
 import { Link } from "@astryxdesign/core/Link";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
-import { VStack } from "@astryxdesign/core/VStack";
 import { editOwnContactAction } from "@/app/(app)/people/actions";
 import { NoAccess } from "@/components/no-access";
 import { ContactForm } from "@/components/people/contact-form";
-import { COMMON_TEXT, MY_PROFILE_TEXT, PROFILE_TEXT, STATUS_LABELS, noticeText, firstName } from "@/components/people/text";
+import { COMMON_TEXT, MY_PROFILE_TEXT, PROFILE_TEXT, noticeText, firstName } from "@/components/people/text";
 import { formatDate } from "@/components/ui/format";
 import { Notice } from "@/components/ui/notice";
 import { Page } from "@/components/ui/page";
+import { PersonAvatar } from "@/components/ui/person";
+import { SectionCard } from "@/components/ui/section-card";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { authorize, employeeTarget, requireUser } from "@/lib/auth/guard";
 import { getContact, getProfile } from "@/lib/data/people";
 
@@ -46,39 +47,41 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Se
   return (
     <Page
       title={MY_PROFILE_TEXT.title}
-      width="form"
+      media={<PersonAvatar name={person.fullName} size="lg" />}
+      titleAside={<StatusBadge kind="employee" status={person.status} />}
+      help={`${person.jobTitle} · ${person.departmentName}`}
       notice={<Notice text={notice ? noticeText(notice, firstName(person.fullName)) : undefined} tone="success" />}
     >
-      <VStack gap={6}>
-        <MetadataList>
-          <MetadataListItem label={MY_PROFILE_TEXT.name}>{person.fullName}</MetadataListItem>
-          <MetadataListItem label={MY_PROFILE_TEXT.jobTitle}>{person.jobTitle}</MetadataListItem>
-          <MetadataListItem label={PROFILE_TEXT.department}>{person.departmentName}</MetadataListItem>
-          <MetadataListItem label={PROFILE_TEXT.manager}>
-            {person.managerId ? (
-              <Link href={`/people/${person.managerId}`} hasUnderline>
-                {person.managerName}
-              </Link>
-            ) : (
-              COMMON_TEXT.noManager
-            )}
-          </MetadataListItem>
-          <MetadataListItem label={PROFILE_TEXT.joinDate}>{formatDate(person.joinDate)}</MetadataListItem>
-          <MetadataListItem label={PROFILE_TEXT.status}>{STATUS_LABELS[person.status]}</MetadataListItem>
-        </MetadataList>
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        <SectionCard title={MY_PROFILE_TEXT.detailsHeading}>
+          <MetadataList>
+            <MetadataListItem label={MY_PROFILE_TEXT.name}>{person.fullName}</MetadataListItem>
+            <MetadataListItem label={MY_PROFILE_TEXT.jobTitle}>{person.jobTitle}</MetadataListItem>
+            <MetadataListItem label={PROFILE_TEXT.department}>{person.departmentName}</MetadataListItem>
+            <MetadataListItem label={PROFILE_TEXT.manager}>
+              {person.managerId ? (
+                <Link href={`/people/${person.managerId}`} isStandalone>
+                  {person.managerName}
+                </Link>
+              ) : (
+                COMMON_TEXT.noManager
+              )}
+            </MetadataListItem>
+            <MetadataListItem label={PROFILE_TEXT.joinDate}>{formatDate(person.joinDate)}</MetadataListItem>
+          </MetadataList>
+        </SectionCard>
 
         {contact ? (
-          <VStack gap={3}>
-            <Heading level={2}>{MY_PROFILE_TEXT.contactHeading}</Heading>
+          <SectionCard title={MY_PROFILE_TEXT.contactHeading}>
             <ContactForm
               action={editOwnContactAction.bind(null, target.employeeId)}
               initial={{ phone: contact.phone ?? "", emergencyContact: contact.emergencyContact ?? "" }}
               submitLabel={MY_PROFILE_TEXT.save}
               from="my_profile"
             />
-          </VStack>
+          </SectionCard>
         ) : null}
-      </VStack>
+      </div>
     </Page>
   );
 }
