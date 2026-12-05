@@ -6,14 +6,17 @@ of checks (Exited → no; unknown action → no; then the row), and the 17 actio
 **Lives in**: `lib/domain/permissions.ts` (pure), `lib/types.ts` (`ACTIONS`, `Target`) and
 `lib/auth/guard.ts`.
 **Source of truth**: PRD §5, LV-5, spec FR-045.
+**Changed in 006** (`specs/006-ui-polish/spec.md`): HR records and cancels leave for anyone (PRD §5
+red line; Story 10, check 6). HR's default Approvals list shows only requests from people with no
+manager and from HR's own team; who may approve is unchanged (Story 8, check 6).
 
 ## Terms (from 001)
 
 **Self**: `target.employeeId === user.id`. **Direct report**: `target.managerId === user.id`.
 Anyone else, including a report's report, is "someone else". `can()` never looks these ids up: the
-guard fills them in, as stored in the database (002 amendment B1).
+guard fills them in, as stored in the database.
 
-## Exited people (002 amendment B3, carried into the guard)
+## Exited people (from 002, carried into the guard)
 
 002 decided after this contract was written: **an Exited person is no longer anyone's direct
 report** (002 `spec.md`, Assumptions). They keep `manager_id` in the database. So without a
@@ -27,7 +30,7 @@ history stays readable by HR").
 - Effect: a Manager gets "no" for `leave.view` on an Exited former report. An HR Admin still gets
   "yes" for anyone. The person themselves can't sign in. No phase 2 answer changes: `leave.view`
   is the only rule that reads `managerId` on an employee target.
-- `leaveRequestTarget()` does the same (amendment C3; coordinator ruling on batch 09, Q1).
+- `leaveRequestTarget()` does the same.
   `getLeaveRequestFacts(id)` also returns the requester's status, as `requesterStatus`.
   `leaveRequestTarget()` returns `managerId: null` when that status is `exited`. Nothing else in
   it changes: the target keeps its four fields and holds no status. `can()` does not change.
@@ -45,11 +48,11 @@ history stays readable by HR").
   report's leave"), and least privilege. Before C3 this contract said `leaveRequestTarget()`
   did **not** clear the manager, because the rule refuses the decision anyway. That left the
   reject page open: a former Manager who knew a request's id could read the first name, leave
-  type, dates and reason (batch 09, findings F1 and CR1).
+  type, dates and reason (003 code review, findings F1 and CR1).
 
 This changes phase 2 code (`lib/data/employees.ts`, `employeeTarget` in `lib/auth/guard.ts`), in
-`[Rule]` tasks, test first (T005, T006). The C3 change to `lib/data/leave-facts.ts` and
-`leaveRequestTarget` is phase 3 code, in one `[Rule]` task, test first (T061a, batch 10).
+`[Rule]` tasks, test first (T005, T006). The change to `lib/data/leave-facts.ts` and
+`leaveRequestTarget` is phase 3 code, in one `[Rule]` task, test first (T061a).
 
 ## The six leave actions (unchanged from 001)
 
@@ -93,12 +96,11 @@ after `leave.view`.
 2. Returns null if `requestId` is not a UUID. It tests with `UUID_PATTERN` from
    `lib/domain/sign-in.ts`, as `employeeTarget` does; no second pattern.
 3. Calls `getLeaveRequestFacts(requestId)` (`lib/data/leave-facts.ts`, no grant, guard only). It
-   returns `{ requestId, employeeId, managerId, requesterStatus }` or null (amendment C3 added
-   `requesterStatus`, the status of the person who asked). Returns null if there is no such
-   request.
+   returns `{ requestId, employeeId, managerId, requesterStatus }` or null. `requesterStatus` is
+   the status of the person who asked. Returns null if there is no such request.
 4. Otherwise returns `{ kind: 'leave_request', requestId, employeeId, managerId }`, all three
    ids taken from the facts. The `requestId` is the id as stored, never the text that was typed,
-   so letter case can't matter (002 amendment B1). (C3) `managerId` is null when
+   so letter case can't matter. `managerId` is null when
    `requesterStatus` is `exited` ("Exited people" above). The status itself is not put in the
    target.
 
@@ -129,7 +131,7 @@ employeeId, managerId })` is true. Pure. It keeps the order of `rows`. `grant.us
 - An **exported** function in `lib/data/` that reads or changes one request has no request id
   parameter and no employee id parameter. The id comes only from `grantedLeaveRequestId`. A
   helper that is not exported may take an id (`loadSnapshot(tx, employeeId)`): a page can't call
-  it (002 amendment B8).
+  it.
 - A function in `lib/data/` that reads or changes one person's leave has no employee id
   parameter. The id comes only from 002's `grantedEmployeeId`.
 - `getLeaveRequestFacts` is the fifth grant-free read (research 2). Only `lib/auth/guard.ts`
@@ -188,7 +190,7 @@ Write them first and see them fail (Principle III).
   facts with status `active` or `onboarding` → the manager's id, as before; facts with no status
   (the existing tests) → as before. With the real `can()`: Arjun and `leave.view` on a target
   made for his Exited former report → `authorize` refuses; Priya → allowed.
-- `leaveRequestTarget` (Exited people, amendment C3; T061a). A new block,
+- `leaveRequestTarget` (Exited people; T061a). A new block,
   `describe("leaveRequestTarget (Exited people)")`, placed after "employeeTarget (Exited
   people)". The facts are Sara's request with `managerId` Arjun and `requesterStatus: 'exited'`.
   The tests, by name:
@@ -221,6 +223,6 @@ Write them first and see them fail (Principle III).
   own tests gain the same cases for `requestId` (plain, destructured, by property name), written
   first.
 - `lib/data/leave.ts` and `lib/data/leave-changes.ts` join the list of files it reads. As built,
-  a listed file that is missing **fails** the test (002 amendment B2). So the two names are added
+  a listed file that is missing **fails** the test. So the two names are added
   by T022, the `[Rule]` task that creates the second file; the first exists by then.
 - It still checks exported functions only, and counts destructured names and property names.

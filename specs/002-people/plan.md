@@ -43,7 +43,7 @@ for speed; a browser walkthrough per role ([quickstart.md](./quickstart.md))
 **Project Type**: web application: one Next.js app
 **Performance Goals**: directory and profile under 2 seconds with 500 employees (SC-008). The
 directory's opening view draws no table, and a search or filter draws at most 50 rows (amendment
-B12, research 6)
+B12, research 6). 006 Story 11, check 1 changes this to pages
 **Constraints**: every read and write passes `can()` through the guard; every write goes through
 `saveChange()`; no secret reaches the browser; nine tables
 **Scale/Scope**: 5 new addresses and 1 changed, 4 server actions, 5 new permission actions (17 in
@@ -171,7 +171,7 @@ specs/002-people/
 │   ├── changes.md       # saveChange, the change functions, the pure rules
 │   └── routes.md        # Addresses, guard calls, screen text
 ├── checklists/requirements.md
-├── delivery/            # Reports
+├── delivery/            # Delivery notes (local only, not in git)
 └── tasks.md             # Made by /speckit-tasks
 ```
 
@@ -257,51 +257,49 @@ No constitution violation. Three points are recorded so nobody is surprised:
 
 ## Open Points for the Owner
 
-1. **001 research 3 should say four grant-free reads, not three.** This plan adds
-   `getEmployeeFacts()` for the guard. I may not edit `specs/001-foundation`. Please ask planner1
-   to add one line there, so the two documents agree.
+1. **There are four grant-free reads, not three.** 001 research 3 lists three. This plan adds a
+   fourth, `getEmployeeFacts()`, for the guard only (see Complexity Tracking).
 2. **The 001 guard-coverage test keeps working as written.** Every new page and action calls
    `authorize(`. The four server actions are in `app/(app)/people/actions.ts`, the only kind of
    file where that test allows `"use server"`. No change to that test is planned.
-3. **`CLAUDE.md`**: done. It points at `specs/002-people/plan.md` (commit ecf2768).
-4. **Exiting a sign-in user removes them from the sign-in list** until the sample data is
+3. **Exiting a sign-in user removes them from the sign-in list** until the sample data is
    reloaded. If Priya and the other HR admin are both exited, nobody can undo it from the app;
-   `npm run db:seed` restores everything. This follows the spec (Edge Cases). With one database,
-   the live site's sign-in list loses that person too, until the reload.
-5. **"Fail together" is proved by a unit test with a fake transaction, plus Postgres's own
+   `npm run db:seed` restores everything (006 adds Reset demo data to the sign-in page). This
+   follows the spec (Edge Cases). With one database, the live site's sign-in list loses that
+   person too, until the reload.
+4. **"Fail together" is proved by a unit test with a fake transaction, plus Postgres's own
    guarantee.** There is no automated test against a real database for a half-failed save. Say if
    you want one; it would need a script that writes to the one database, which the live site also
    uses.
-6. **Phase 4 note.** People added from phase 2 on already have their checklist. Phase 4 must not
+5. **Phase 4 note.** People added from phase 2 on already have their checklist. Phase 4 must not
    copy it again.
-7. **Local checks change what the live site shows.** There is one database (001 amendment A5). The
+6. **Local checks change what the live site shows.** There is one database (001 amendment A5). The
    walkthrough, the speed run at 500 people and every `npm run db:seed` change the live site's
    data at once. Each check ends with `npm run db:seed`, which puts back the 150 sample people and
    empties the activity log. This is how 001's own checks work (001 quickstart section 8).
-8. **Database functions (001 CR9 and CR9b).** 001's review found that a new database function
+7. **Database functions (001 CR9 and CR9b).** 001's review found that a new database function
    would start with the EXECUTE right for PUBLIC. The fix (revoke that right by default, and widen
-   the `db:check` line) is routed to phase 3's first migration (001 log, 2026-12-04 02:38). The
-   rule for this plan: if phase 2 added a database function, the fix would have to land in phase
-   2's first migration instead. **Phase 2 adds no database function and no migration, so the fix
+   the `db:check` line) went into phase 3's first migration. Had phase 2 added a database
+   function, the fix would have had to land in phase 2's first migration instead. **Phase 2 adds no database function and no migration, so the fix
    stays with phase 3.** `pg_advisory_xact_lock` and `gen_random_uuid` are built into Postgres;
    phase 2 calls them and creates nothing. If a task ever seems to need a migration or a function,
    the builder stops and reports.
-9. **Browser tab titles**: decided. 001 amendment A7 gave every page a tab title after this plan
-   was first written. The coordinator added FR-041 to the spec (2026-12-04), and
-   `contracts/routes.md` lists the titles for the new pages, by 001's rule (the heading, then
-   " · PeopleHub"). It adds no new wording.
-10. **The directory shows at most 100 people** (amendment B11; owner's decision, 2026-12-04). At
-    497 rows the live page took 2.4 seconds, over SC-008's 2. The cut is in the one query, with
-    the number that match; search and filters still reach everyone; no paging and no "Show
-    more". With the 150 sample people the default list holds 147, so the demo shows the line
-    "Showing the first 100 of 147 people. Search to find others." T071 builds it; T072 measures
-    it on the live URL. *Replaced by point 11.*
-11. **The directory is search-first** (amendment B12; owner's direction and coordinator's
-    decision, 2026-12-04). The owner saw the 100 rows and said nobody wants them. The page has
-    two jobs: find a person, and see who is in a team. With no search and no filter it shows
-    the search form, "<n> people work here" and "Browse by department", with no table. With a
-    search or filter it shows at most 50 rows and, when more match, a line that says to add to
-    the search. Same for every role; no new data, no new permission, no migration; the numbers
-    come from one grouped query (research 6, "A search-first directory"). New files:
-    `components/people/department-list.tsx` only. T073 builds it on
-    `hotfix/directory-search-first`; T074 checks it on the live URL.
+8. **Browser tab titles**: every new page has one (FR-041). `contracts/routes.md` lists them, by
+   001's rule (amendment A7): the heading, then " · PeopleHub".
+9. **The directory: from 100 rows to search-first.** At 497 rows the live page took 2.4 seconds,
+   over SC-008's 2. A first fix showed the first 100 people (amendment B11). The owner then said
+   nobody wants 100 rows, so the page became search-first (amendment B12, 2026-12-04): with no
+   search and no filter it shows the search form, "<n> people work here" and "Browse by
+   department", with no table. With a search or filter it shows at most 50 rows and, when more
+   match, a line that says to add to the search. Same for every role; no new data, no new
+   permission, no migration; the numbers come from one grouped query (research 6). 006 Story 11,
+   check 1 replaces this: People lists everyone A to Z, a page at a time.
+
+## Decisions
+
+Decisions made while building that the code relies on and that no other part of this module's
+docs states. The rest are in the spec (Clarifications, Assumptions), the contracts and research.
+
+- 2026-12-04: inside a transaction, `await` each query in turn: no `Promise.all`. The client's
+  `max_pipeline: 1` does not apply inside `sql.begin`, so this keeps the pooler from hanging
+  (research 10).

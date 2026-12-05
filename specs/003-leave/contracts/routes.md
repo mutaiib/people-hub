@@ -5,6 +5,10 @@ text word for word. Everything in `specs/001-foundation/contracts/routes.md` and
 `specs/002-people/contracts/routes.md` still holds: the shell, "You don't have access to this",
 "Page not found", "Something went wrong", `Cache-Control: no-store`, and how forms show errors.
 
+**Changed in 006** (`specs/006-ui-polish/spec.md`): several of these screens changed. Date fields
+open the app's own calendar, not the browser's (Story 8, check 3). Reject, approve with a note,
+cancel and holiday changes open as dialogs (Story 11, check 18). Where they differ, 006 holds.
+
 Words in `<angle brackets>` are filled in. `<first name>` is the first word of the full name.
 
 ## Addresses
@@ -83,7 +87,7 @@ page sets only the first part.
   guard refuses, it sets no title, and the tab shows "PeopleHub".
 - A page that shows "You don't have access to this" keeps the title of its address, as in phase 1.
 
-## Form field names (amendment C1)
+## Form field names
 
 The `name` of each form field. The action passes the posted values to its change function under
 these names, and a field error comes back under the same name (`contracts/changes.md` §1).
@@ -103,7 +107,7 @@ The two confirm forms (cancel a request, remove a holiday) have no fields.
 | Value | Shown as |
 |---|---|
 | Request statuses | "Pending", "Approved", "Rejected", "Cancelled" |
-| A date | day, month name, year: "3 December 2026". This is for dates the app shows. A date field on a form ("Start date", "End date", the holiday "Date") follows 002's rule for "Join date" (`specs/002-people/contracts/routes.md`, "A date"): empty, it shows the browser's own hint, in the order the browser's language sets ("mm/dd/yyyy" in a US English browser, "dd/mm/yyyy" in an Indian or British English one); filled, it reads "3 December 2026". The page can't change the empty hint, and no field is swapped for another kind to change it (amendment C2) |
+| A date | day, month name, year: "3 December 2026". This is for dates the app shows. A date field on a form ("Start date", "End date", the holiday "Date") follows 002's rule for "Join date" (`specs/002-people/contracts/routes.md`, "A date"): empty, it shows the browser's own hint, in the order the browser's language sets ("mm/dd/yyyy" in a US English browser, "dd/mm/yyyy" in an Indian or British English one); filled, it reads "3 December 2026". The page can't change the empty hint, and no field is swapped for another kind to change it |
 | Dates of a request | one day: "3 March 2026". More: "3 March 2026 to 5 March 2026". A half day: "3 March 2026 (half day)" |
 | A number of days | "1 day", otherwise "<n> days": "0.5 days", "3 days", "-1 days" |
 | No limit | "No limit" |
@@ -170,8 +174,8 @@ The two confirm forms (cancel a request, remove a holiday) have no fields.
   - "This request uses 1 working day" or "This request uses <n> working days"
   - with zero: "These dates have no working days. Choose other dates."
 - Help text under the count: "Weekends and company holidays are not counted." It shows only
-  when the count (or the zero text) shows (amendment C2).
-- No count shows while the years of the two dates are more than one apart (amendment C2). A date
+  when the count (or the zero text) shows.
+- No count shows while the years of the two dates are more than one apart. A date
   field passes through years such as 0002 while a year is typed, and counting across many years
   would stall the page. The server refuses such dates anyway (`crosses_year`,
   `year_not_allowed`).
@@ -194,7 +198,7 @@ The two confirm forms (cancel a request, remove a holiday) have no fields.
   "Back to My leave".
 - When the action refuses with a form error (the request changed after the page loaded): the same
   as "when it can't". The form shows the message only: no text, no button and no second link. The
-  link back at the top of the page is the one link (002 amendments B7 and B8).
+  link back at the top of the page is the one link (as in 002).
 - After the cancel: go to `/my-leave?notice=cancelled` (with `year=<next year>` when the request
   is for next year).
 
@@ -407,7 +411,7 @@ means a number of days as in "Labels" ("1 day", "2 days", "0.5 days").
 | `year_not_allowed` | Start date | "Choose dates in <this year> or <next year>." |
 | `half_day_two_dates` | Half day | "A half day must start and end on the same day." |
 | `reason_too_long` | Reason | "Reason must be 500 characters or fewer" |
-| `overlap` | Start date | "You already have leave on <dates of the other request>. Choose other dates." The dates show as one day or as "<start> to <end>", never with "(half day)" (amendment C2): a half day blocks its whole date |
+| `overlap` | Start date | "You already have leave on <dates of the other request>. Choose other dates." The dates show as one day or as "<start> to <end>", never with "(half day)": a half day blocks its whole date |
 | `no_working_days` | Start date | "These dates have no working days. Choose other dates." |
 | `over_balance` | Leave type | "You have <available as a number> <leave type name> day available. This request needs <needed as a number>." with "day" when available is 1, otherwise "days". Example: "You have 2 Annual days available. This request needs 3." |
 | `comment_required` | Comment | "Enter a comment to say why you are rejecting this request." |
@@ -473,7 +477,7 @@ Server actions. Each one checks with the guard again, whatever the page did.
 - For `year_not_allowed`, `alloc_year_invalid` and `holiday_year_not_allowed`, the action adds this
   year and next year (from `parseYear(undefined, today)`) to what it returns, so the form can show
   them.
-- **The year in a redirect (amendment C1).** A change function returns no date, so the action
+- **The year in a redirect.** A change function returns no date, so the action
   works the year out itself, with `yearOf`:
 
   | Action | Year from |
