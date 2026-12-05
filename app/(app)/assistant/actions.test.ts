@@ -856,7 +856,7 @@ describe("D4: the checks on an answer", () => {
 describe("out of credits (owner, 5 Dec 2026)", () => {
   const OUT_OF_CREDITS = {
     status: "out_of_credits",
-    text: "Biscuit has run out of credits for now ☹️ You can still see your balances in My leave, or ask the HR team.",
+    text: "I've run out of credits for now ☹️ You can still see your balances in My leave, or ask the HR team.",
     next: ["my_leave"],
     // What is left comes with it, so the line under the box keeps up (v1.2.1).
     questionsLeft: LEFT,

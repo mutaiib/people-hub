@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { askAction, questionsLeftAction } from "@/app/(app)/assistant/actions";
-import { AskPanel } from "@/components/assistant/ask-panel";
-import { ASSISTANT_TEXT } from "@/components/assistant/text";
+import { NameByLook } from "@/components/assistant/name-by-look";
+import { PageAskPanel } from "@/components/assistant/page-ask-panel";
+import { ASSISTANT_TEXT, assistantIntro } from "@/components/assistant/text";
 import { Page } from "@/components/ui/page";
 import { NoAccess } from "@/components/no-access";
 import { authorize } from "@/lib/auth/guard";
@@ -27,8 +28,9 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
   const policyGate = topic === "leave_policy" ? await authorize("assistant.read_policy", { kind: "none" }) : null;
   const policies = policyGate?.ok ? await listPolicyDocuments(policyGate.grant) : [];
 
+  // The page names the assistant by this device's look: Orange, or Biscuit (Story 12 check 37).
   return (
-    <Page title={ASSISTANT_TEXT.heading} help={ASSISTANT_TEXT.intro}>
+    <Page title={ASSISTANT_TEXT.heading} help={<NameByLook text={assistantIntro} />}>
       <div className="flex w-full flex-col gap-6">
         {policies.length > 0 ? (
           <SectionCard title={POLICY_TASK_TEXT.heading}>
@@ -40,13 +42,12 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
                 </section>
               ))}
               <p className="m-0">
-                {POLICY_TASK_TEXT.doneLead} <TextLink href="/onboarding">{POLICY_TASK_TEXT.doneLink}</TextLink>
+                <NameByLook text={POLICY_TASK_TEXT.doneLead} /> <TextLink href="/onboarding">{POLICY_TASK_TEXT.doneLink}</TextLink>
               </p>
             </div>
           </SectionCard>
         ) : null}
-        {/* No pet shows here, so small talk is Biscuit with no animal sound (Story 12 check 37). */}
-        <AskPanel ask={askAction} loadQuestionsLeft={questionsLeftAction} look="off" />
+        <PageAskPanel ask={askAction} loadQuestionsLeft={questionsLeftAction} />
       </div>
     </Page>
   );

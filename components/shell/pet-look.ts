@@ -24,7 +24,10 @@ export const PET_LOOKS: readonly { value: PetLook; label: string }[] = [
   { value: "off", label: ASSISTANT_TEXT.petLookOff },
 ];
 
-/** The pet's name on screen: Biscuit, or Orange for the orange cat (the owner's own cat's name). */
+/**
+ * The assistant's name everywhere on screen (006 Story 12 check 37): Orange for the orange cat (the
+ * owner's own cat's name), Biscuit for every other look and with the pet off.
+ */
 export function petNameFor(look: PetLook): string {
   return look === "orange" ? ASSISTANT_TEXT.petNameOrange : ASSISTANT_TEXT.petName;
 }
@@ -40,8 +43,8 @@ export function lookFromRequest(value: unknown): PetLook {
 
 /**
  * How the pet talks in small talk (006 Story 12 check 37), with the name the screen shows. Orange is
- * a ginger cat who says "Mew"; Pup and Corgi are Biscuit the pup, as before; Mochi, Orb and the HR
- * assistant page (Off) are Biscuit, a cheerful helper with no animal sound.
+ * a ginger cat who says "Mew"; Pup and Corgi are Biscuit the pup, as before; Mochi, Orb and Off are
+ * Biscuit, a cheerful helper with no animal sound. The HR assistant page sends the device's look too.
  */
 export function petVoiceFor(look: PetLook): PetVoice {
   const name = petNameFor(look);

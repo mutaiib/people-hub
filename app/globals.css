@@ -1535,6 +1535,12 @@ html[data-pet-look="corgi"] .ph-pet-spot:not([data-look="corgi"]),
 html[data-pet-look="orb"] .ph-pet-spot:not([data-look="orb"]),
 html[data-pet-look="mochi"] .ph-pet-spot:not([data-look="mochi"]),
 html[data-pet-look="orange"] .ph-pet-spot:not([data-look="orange"]) { visibility: hidden; }
+/* The assistant's name in words the server draws (Story 12 check 37; name-by-look.tsx): Orange's
+   words by default, Biscuit's once <html> is marked with a look called Biscuit. The same early
+   script marks it before the first paint, so neither name flashes. */
+.ph-name-biscuit { display: none; }
+html:is([data-pet-look="pup"], [data-pet-look="corgi"], [data-pet-look="orb"], [data-pet-look="mochi"], [data-pet-look="off"]) .ph-name-orange { display: none; }
+html:is([data-pet-look="pup"], [data-pet-look="corgi"], [data-pet-look="orb"], [data-pet-look="mochi"], [data-pet-look="off"]) .ph-name-biscuit { display: inline; }
 .ph-pet-spot[data-away] .pet-lid-up { transform: translateY(92%); }
 .ph-pet-spot[data-away] .pet-closed { opacity: 1; }
 .ph-pet-zzz {

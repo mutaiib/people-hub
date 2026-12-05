@@ -22,7 +22,7 @@ type Props = {
   /** A small line above the title, such as today's date on Home. */
   eyebrow?: string;
   /** One line under the title that says what the page is for. Pass "" to keep its space when there is nothing to say. */
-  help?: string;
+  help?: React.ReactNode;
   /** The message after an action: a `Notice`. */
   notice?: React.ReactNode;
   /** Shown left of the title, such as a person's avatar. */
