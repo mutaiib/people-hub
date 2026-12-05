@@ -331,3 +331,148 @@ form .astryx-field [data-variant="detached"][data-type] {
   .ph-burst { display: block; }
   .ph-burst-bit { animation: ph-burst-out 1200ms cubic-bezier(0.2, 0.7, 0.3, 1) 150ms both; }
 }
+
+/* Phone pass (check 39). Everything below is phone-only (under 768 px); 1440 is unchanged. */
+
+/* The phone tab bar (components/shell/bottom-nav.tsx). --ph-bottom-nav-h is its height without the
+   safe-area inset; anything fixed at the bottom-right (Biscuit) sits above
+   calc(var(--ph-bottom-nav-h) + env(safe-area-inset-bottom, 0px)). It is 0 from md up. */
+:root { --ph-bottom-nav-h: 0px; }
+@media (max-width: 767px) {
+  :root { --ph-bottom-nav-h: 3.75rem; }
+  .ph-bottom-nav {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 40;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: color-mix(in srgb, white 88%, transparent);
+    -webkit-backdrop-filter: saturate(1.4) blur(12px);
+    backdrop-filter: saturate(1.4) blur(12px);
+    border-top: 1px solid var(--color-border);
+  }
+  .ph-bottom-nav ul {
+    display: flex;
+    height: var(--ph-bottom-nav-h);
+    margin: 0;
+    padding: 0 0.25rem;
+    list-style: none;
+  }
+  .ph-bottom-nav li { flex: 1 1 0; min-width: 0; }
+  .ph-bottom-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    width: 100%;
+    height: 100%;
+    min-height: 3rem;
+    border: 0;
+    background: none;
+    color: var(--color-text-secondary);
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* More is an Astryx Button drawn like the other tabs. */
+  .ph-bottom-nav-more .astryx-button {
+    flex-direction: column;
+    gap: 0.125rem;
+    width: 100%;
+    height: 100%;
+    min-height: 3rem;
+    padding: 0;
+    border-radius: 0;
+    background: none !important;
+    color: var(--color-text-secondary);
+  }
+  .ph-bottom-nav-more .astryx-button > span,
+  .ph-bottom-nav-more .astryx-button > span > span:has(> .ph-bottom-nav-pill) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.125rem;
+    padding: 0;
+  }
+  .ph-bottom-nav-more[data-on] .astryx-button { color: var(--ph-navy); }
+  .ph-bottom-nav-more[data-on] .ph-bottom-nav-pill { background-color: var(--ph-navy-tint); }
+  .ph-bottom-nav-item:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: -2px; border-radius: 0.5rem; }
+  .ph-bottom-nav-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.5rem;
+    height: 1.75rem;
+    border-radius: 9999px;
+    background-color: transparent;
+  }
+  .ph-bottom-nav-pill * { color: inherit; }
+  .ph-bottom-nav-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 500;
+  }
+  .ph-bottom-nav-item[aria-current="page"],
+  .ph-bottom-nav-item[data-on] { color: var(--ph-navy); }
+  .ph-bottom-nav-item[aria-current="page"] .ph-bottom-nav-pill,
+  .ph-bottom-nav-item[data-on] .ph-bottom-nav-pill { background-color: var(--ph-navy-tint); }
+
+  /* The main area ends above the bar, so the bar never hides the last line of a page. */
+  #astryx-app-shell-main { padding-bottom: calc(var(--ph-bottom-nav-h) + env(safe-area-inset-bottom, 0px)); }
+
+  /* The top bar keeps only the app name: More in the tab bar opens the menu, so its own toggle hides. */
+  [data-testid="mobile-nav-toggle"] { display: none; }
+}
+/* Tap targets of 44 px on a phone (check 39). Buttons, switch segments, tabs and fields grow to
+   44 px; a small icon button is 44 px wide too. A text link or a small icon keeps its look and gets
+   an invisible 44 px hit area around it instead, so rows keep their spacing. */
+@media (max-width: 767px) {
+  .astryx-button,
+  .astryx-segmented-control-item,
+  .astryx-tab,
+  .astryx-selector,
+  .astryx-collapsible-trigger,
+  div:has(> input:is([type="text"], [type="email"], [type="tel"], [type="search"], [type="number"], [type="password"])) { min-height: 2.75rem !important; }
+  .astryx-button[aria-label],
+  .astryx-segmented-control-item { min-width: 2.75rem !important; }
+  /* A tick box's real input is an invisible layer over the drawn box: it grows to 44 px, centred. */
+  input[type="checkbox"][style], input[type="checkbox"] { width: 2.75rem !important; height: 2.75rem !important; }
+  .ph-link a,
+  .ph-see-all a,
+  .ph-tap-24 button,
+  .ph-hit-44,
+  .astryx-selector button,
+  .astryx-date-input button[aria-label="Open calendar"],
+  button[aria-label="Toggle children"] { position: relative; }
+  .ph-link a::after,
+  .ph-see-all a::after,
+  .ph-tap-24 button::after,
+  .ph-hit-44::after,
+  .astryx-selector button::after,
+  .astryx-date-input button[aria-label="Open calendar"]::after,
+  button[aria-label="Toggle children"]::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 2.75rem);
+    height: max(100%, 2.75rem);
+    transform: translate(-50%, -50%);
+  }
+  /* A row of switch segments or tabs that doesn't fit scrolls sideways in its own row. */
+  .ph-switch, .astryx-tab-strip { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  /* Long names and emails break at a sensible point instead of running out of their box. */
+  #astryx-app-shell-main :is(p, dd, td, h1, h2, h3, a) { overflow-wrap: anywhere; }
+}
+
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .ph-bottom-nav-item,
+  .ph-bottom-nav-more .astryx-button,
+  .ph-bottom-nav-pill { transition: color 150ms ease-out, background-color 150ms ease-out; }
+}
