@@ -10,3 +10,13 @@
 body {
   background: var(--color-background-body);
 }
+
+/* A page arrives whole with a short fade instead of snapping in (006 N1). */
+@keyframes ph-fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.ph-fade-in { animation: ph-fade-in 180ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .ph-fade-in { animation: none; }
+}

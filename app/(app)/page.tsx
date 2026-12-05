@@ -8,7 +8,6 @@ import { ApprovalsPart } from "@/app/(app)/_home/approvals-part";
 import { approvalNotice } from "@/app/(app)/approvals/approval-notice";
 import { FiguresPart } from "@/app/(app)/_home/figures-part";
 import { PartBoundary } from "@/components/home/part-boundary";
-import { Suspense } from "react";
 import { ChangesPart } from "@/app/(app)/_home/changes-part";
 import { BalancesPart } from "@/app/(app)/_home/balances-part";
 import { HeadcountPart } from "@/app/(app)/_home/headcount-part";
@@ -24,7 +23,6 @@ import { MY_LEAVE_TEXT } from "@/components/leave/text";
 import { NoAccess } from "@/components/no-access";
 import { Notice } from "@/components/ui/notice";
 import { Page } from "@/components/ui/page";
-import { FiguresLoading } from "@/components/ui/states";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { listMyTasks } from "@/lib/data/onboarding";
 import { getConfig } from "@/lib/config";
@@ -137,8 +135,7 @@ export default async function HomePage({
     >
       {company.ok ? (
         <PartBoundary>
-          <Suspense fallback={<FiguresLoading />}>
-            <FiguresPart
+          <FiguresPart
               today={todayInZone(getConfig().COMPANY_TIME_ZONE, new Date())}
               grants={{
                 approvals: approvals.ok ? approvals.grant : null,
@@ -147,7 +144,6 @@ export default async function HomePage({
                 company: company.grant,
               }}
             />
-          </Suspense>
         </PartBoundary>
       ) : null}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[2fr_1fr]">

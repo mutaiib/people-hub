@@ -42,7 +42,7 @@ export function Page({
   children,
 }: Props) {
   return (
-    <div className={`w-full p-4 md:p-6 ${WIDTHS[width]}`}>
+    <div className={`ph-fade-in w-full p-4 md:p-6 ${WIDTHS[width]}`}>
       <VStack gap={4}>
         {back ? <BackLink label={back.label} href={back.href} /> : null}
         {notice}
