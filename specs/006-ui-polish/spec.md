@@ -243,6 +243,9 @@ earlier the same day.
 29. Given a phone, when People or the Activity log opens, then its filters sit behind one **Filters**
     button that shows how many are on. (§6, Story 4)
 30. Given the finished module, then no page, part or screen text is left that nothing uses. (§6)
+31. Given any screen, then everything reads a little bigger by default: body text 16 px, help text
+    14 px, headings one step up, buttons and fields one size taller, set once in the theme. Nothing
+    scrolls sideways at 390 px. (§6; owner, 5 Dec 2026)
 
 ## Rules
 
