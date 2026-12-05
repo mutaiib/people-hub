@@ -87,7 +87,7 @@ export function LeaveMeterKey() {
       {(
         [
           ["Left", METER.left],
-          ["Pending", METER.pending],
+          ["Waiting", METER.pending],
           ["Used", METER.used],
         ] as const
       ).map(([label, color]) => (

@@ -13,7 +13,7 @@ import type { LeaveRequestStatus } from "@/lib/types";
 export { firstName };
 
 export const REQUEST_STATUS_LABELS: Record<LeaveRequestStatus, string> = {
-  pending: "Pending",
+  pending: VOCAB.waiting.full,
   approved: "Approved",
   rejected: "Rejected",
   cancelled: "Cancelled",
@@ -64,15 +64,15 @@ export const TAB_TITLES = {
 export const BALANCE_TEXT = {
   heading: (year: number) => `Balances for ${year}`,
   daysLeft: "days left",
-  usedLine: (used: number, pending: number) => (pending > 0 ? `${formatNumber(used)} used · ${formatNumber(pending)} pending` : `${formatNumber(used)} used`),
+  usedLine: (used: number, pending: number) => (pending > 0 ? `${formatNumber(used)} used · ${formatNumber(pending)} waiting` : `${formatNumber(used)} used`),
   ofLine: (allocated: number | null, pending: number) =>
     allocated === null
-      ? pending > 0 ? `${formatNumber(pending)} pending` : "No yearly limit"
-      : pending > 0 ? `of ${formatNumber(allocated)} · ${formatNumber(pending)} pending` : `of ${formatNumber(allocated)}`,
+      ? pending > 0 ? `${formatNumber(pending)} waiting` : "No yearly limit"
+      : pending > 0 ? `of ${formatNumber(allocated)} · ${formatNumber(pending)} waiting` : `of ${formatNumber(allocated)}`,
   whyLabel: "How this is worked out",
   allocated: "Allocated",
   used: "Used",
-  pending: "Pending",
+  pending: VOCAB.waiting.short,
   available: "Days left",
   noTypes: "There are no leave types yet.",
   // How a card's number is worked out (006 Story 9 check 6, LV-1; contracts/balances.md §2).
@@ -84,7 +84,7 @@ export const BALANCE_TEXT = {
   nothingBooked: "Nothing booked yet.",
   /** A booking's status, in the words used for a request everywhere (006 Story 11 check 25). */
   bookingStatus: (status: "pending" | "approved", endDate: string, today: string) =>
-    status === "pending" ? "waiting for approval" : endDate < today ? "taken" : "approved",
+    status === "pending" ? VOCAB.waiting.full.toLowerCase() : endDate < today ? "taken" : "approved",
 };
 
 export const PENDING_TEXT = {
@@ -389,7 +389,7 @@ const MESSAGES: Record<LeaveMessageKey, (d: MessageDetails) => string> = {
   end_not_approved: () => "Only approved leave can be ended early.",
   end_not_started: () => "This leave hasn't started. Cancel it instead.",
   end_leave_over: () => "This leave has already ended, so it can't change.",
-  not_pending: () => "This request is no longer pending.",
+  not_pending: () => "This request is no longer waiting for approval.",
   requester_exited: (d) => `${d.firstName} has exited. This request can't be decided.`,
   approve_over_balance: (d) =>
     `${d.firstName} has ${formatDays(d.available ?? 0)} of ${d.typeName} left for ${d.year}. This request needs ${formatDays(d.needed ?? 0)}.`,
