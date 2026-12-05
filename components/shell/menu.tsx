@@ -14,7 +14,7 @@ type Item = { id: SectionId; label: string; href: string };
 export type MenuGroup = { title: string; items: Item[] };
 
 /** The menu links in the design's groups. It marks the page the person is on. */
-export function Menu({ groups, assistant }: { groups: MenuGroup[]; assistant?: Section }) {
+export function Menu({ groups, assistant, barIds = [] }: { groups: MenuGroup[]; assistant?: Section; /** The tab bar's pages: on a phone the menu leaves them out. */ barIds?: SectionId[] }) {
   // With Biscuit off on this device, the HR assistant joins the menu, under My leave.
   const isPetOff = useSyncExternalStore(subscribeLook, () => readLook() === "off", () => false);
   const pathname = usePathname();
@@ -44,6 +44,7 @@ export function Menu({ groups, assistant }: { groups: MenuGroup[]; assistant?: S
           href={item.href}
           icon={navIcon(item.id)}
           isSelected={isOn(item.href)}
+          data-in-bar={barIds.includes(item.id) ? "" : undefined}
         />
       ))}
     </SideNavSection>

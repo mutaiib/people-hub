@@ -5,6 +5,7 @@ import { useFormStatus } from "react-dom";
 import { BottomSheet } from "@astryxdesign/core/BottomSheet";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Selector } from "@astryxdesign/core/Selector";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -101,12 +102,18 @@ export function LogFilters({ actors, people, filters }: Props) {
           variant="secondary"
           onClick={() => setIsSheetOpen(true)}
         />
-        <BottomSheet isOpen={isSheetOpen} onOpenChange={setIsSheetOpen} label={ACTIVITY_TEXT.filtersSheet} padding={4}>
+        {/* As tall as its fields, with its title and Clear filters at the top (phone review, 5 Dec). */}
+        <BottomSheet isOpen={isSheetOpen} onOpenChange={setIsSheetOpen} label={ACTIVITY_TEXT.filtersSheet} padding={4} height="hug">
           <form method="get" action="/activity-log" aria-label={ACTIVITY_TEXT.filterLegend}>
             <VStack gap={4}>
+              <HStack hAlign="between" vAlign="center" gap={2}>
+                <Heading level={2}>{ACTIVITY_TEXT.filtersSheet}</Heading>
+                <span className={on > 0 ? "" : "invisible"}>
+                  <Button label={ACTIVITY_TEXT.clear} href="/activity-log" variant="ghost" size="sm" />
+                </span>
+              </HStack>
               {fields("100%")}
               <ApplyButton label={ACTIVITY_TEXT.filtersDone} />
-              <Button label={ACTIVITY_TEXT.clear} href="/activity-log" variant="ghost" />
             </VStack>
           </form>
         </BottomSheet>

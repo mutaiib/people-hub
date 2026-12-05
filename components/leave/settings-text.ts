@@ -18,6 +18,8 @@ export const SETTINGS_TEXT = {
   typeColumns: { name: "Name", daysPerYear: "Days per year", paid: "Paid", status: "Status" },
   edit: "Edit",
   editLabel: (name: string) => `Edit ${name}`,
+  /** A leave type's yearly days on a phone row: "18 days a year". */
+  daysPerYearLine: (days: string) => `${days} ${days === "1" ? "day" : "days"} a year`,
   typesCaption: "Leave types",
   noTypes: "There are no leave types yet.",
   typesNote: "Days per year is what a person gets when they have no days set for that year. Someone who joins during the year gets it for the months left, rounded down to a half day.",

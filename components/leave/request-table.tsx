@@ -66,6 +66,17 @@ export function RequestTable(props: Props) {
       rows={requests}
       rowKey={(request) => request.id}
       actionLabel={LABELS.actions}
+      // On a phone: the leave type with its status at the right, then the dates and days
+      // and who decides, in quiet lines; no labels (Story 12 check 11).
+      phone={{
+        end: (request) => <StatusBadge kind="request" status={request.status} />,
+        line: (request) => (
+          <VStack gap={0}>
+            <DateText start={request.startDate} end={request.endDate} halfDay={request.halfDay} today={today} note={formatDays(request.workingDays)} />
+            <DecisionLines request={request} waitingFor={waitingFor} />
+          </VStack>
+        ),
+      }}
       renderCell={(request, key) => {
         switch (key) {
           case "leaveType":
@@ -114,20 +125,30 @@ export function RequestTable(props: Props) {
  * A Cancelled request that names a decider was approved first, so it says "Approved by".
  */
 function StatusAndDecision({ request, waitingFor }: { request: Row; waitingFor: Props["waitingFor"] }) {
-  const { status, decidedByName, decisionComment } = request;
-  let who = "";
-  if (status === "pending") who = waitingFor ? REQUEST_TABLE_TEXT.waitingFor(waitingFor.approverName) : "";
-  else if (decidedByName) who = status === "cancelled" ? REQUEST_TABLE_TEXT.approvedBy(decidedByName) : REQUEST_TABLE_TEXT.by(decidedByName);
-  const note = status === "pending" ? null : decisionComment;
+  const { who, note } = decision(request, waitingFor);
   return (
     <VStack gap={1}>
       <span>
-        <StatusBadge kind="request" status={status} compact={status === "pending" && who !== ""} />
+        <StatusBadge kind="request" status={request.status} compact={request.status === "pending" && who !== ""} />
       </span>
       {who ? <Text type="supporting">{who}</Text> : null}
       {note ? <Text type="supporting">{note}</Text> : null}
     </VStack>
   );
+}
+
+/** "for Vikram Rao" or "by Vikram Rao", and the decision note: the phone row's quiet lines under the dates. */
+function DecisionLines({ request, waitingFor }: { request: Row; waitingFor: Props["waitingFor"] }) {
+  const { who, note } = decision(request, waitingFor);
+  if (!who && !note) return null;
+  return <Text type="supporting">{[who, note].filter(Boolean).join(" · ")}</Text>;
+}
+
+function decision({ status, decidedByName, decisionComment }: Row, waitingFor: Props["waitingFor"]): { who: string; note: string | null } {
+  let who = "";
+  if (status === "pending") who = waitingFor ? REQUEST_TABLE_TEXT.waitingFor(waitingFor.approverName) : "";
+  else if (decidedByName) who = status === "cancelled" ? REQUEST_TABLE_TEXT.approvedBy(decidedByName) : REQUEST_TABLE_TEXT.by(decidedByName);
+  return { who, note: status === "pending" ? null : decisionComment };
 }
 
 /** Whether the link shows. The cancel page and its action ask the guard and the rule again. */

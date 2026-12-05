@@ -114,7 +114,8 @@ export default async function HomePage({
       <Button
         label={MY_LEAVE_TEXT.applyButton}
         href="/my-leave/apply"
-        variant={approvals.ok ? "secondary" : "primary"}
+        // A new hire's main step is the Welcome card's next task, so Apply steps back (phone review, 5 Dec).
+        variant={approvals.ok || welcomeTask ? "secondary" : "primary"}
       />
     );
   }
@@ -191,7 +192,8 @@ export default async function HomePage({
               <OnboardingPart grant={onboarding.grant} today={today} />
             </Part>
           ) : null}
-          {offWeek.ok ? leaveCard("both", "order-4") : leaveCard("calendar", "order-6")}
+          {/* On a phone the month card is dropped: Your requests already lists those days (Story 12 check 11). */}
+          {offWeek.ok ? leaveCard("both", "order-4") : leaveCard("calendar", "order-6 max-md:hidden")}
           {offWeek.ok || !applyGate?.ok ? null : (
             <Part heading={headings.holidays} isSelfFramed className="order-7 lg:order-none">
               <HolidaysPart grant={applyGate.grant} today={today} />

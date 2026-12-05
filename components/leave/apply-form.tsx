@@ -313,7 +313,8 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
                   </span>
                 </Text>
               </div>
-              <div className="ph-date-pair grid grid-cols-2 gap-x-3">
+              {/* Side by side from md up; stacked on a phone, where half the width cuts "Choose a date" off. */}
+              <div className="ph-date-pair grid grid-cols-1 gap-x-3 md:grid-cols-2">
                 <DateField
                   label={APPLY_TEXT.startDate}
                   name={"startDate" satisfies LeaveField}

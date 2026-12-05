@@ -58,6 +58,13 @@ export function LogTable({ entries, page, hasOlder, filters }: Props) {
               )
             }
             rowAction={(entry) => <LogDetails entry={entry} />}
+            // On a phone: the sentence, then when in quiet words, and the details behind a small
+            // button at the right instead of a line of its own (Story 12 check 11).
+            phone={{
+              line: (entry) => <Timestamp value={entry.whenIso} format="auto" />,
+              end: (entry) => <LogDetails entry={entry} isCompact />,
+              action: null,
+            }}
             actionLabel={ACTIVITY_TEXT.details}
           />
         </SectionCard>

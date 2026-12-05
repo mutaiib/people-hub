@@ -559,13 +559,13 @@ vitest, lint and the production build pass; `npm run eval:smoke` passes if any p
 - [x] T152 [Rule] [US12] Questions left: the limiter reports what is left for the person; the chat shows it under the box and disables send at zero (check 3). Tests first.
 - [x] T153 [US12] "This device" card on My profile: Biscuit's look Pup, Orb or Off (Off adds "HR assistant" to the menu, opening the assistant page), "Play animations", "Put Biscuit back in the corner"; all in localStorage (check 4).
 - [x] T154 [US12] The role note writes in on each Home visit; every animation honours "Play animations" and reduced motion (checks 5, 6).
-- [ ] T155 [US12] Phone pass at 390 px for every role and main screen: remove long empty stretches, keep fixed bars off content, fix awkward interactions (check 7).
+- [x] T155 [US12] Phone pass at 390 px for every role and main screen: remove long empty stretches, keep fixed bars off content, fix awkward interactions (check 7).
 - [ ] T156 [US12] Design and flow review of every main screen as each role at 1440 px; fix what it finds within the rules.
 - [ ] T157 Docs and specs match the shipped app; files that don't belong in the final version are removed.
 - [x] T158 [Rule] [US12] Approve selected asks first in a dialog listing each request; the notice offers Undo for the batch, each under leave.undo_approve (check 8). Tests first.
 - [x] T159 [US12] Apply's date picker marks weekends and holidays, shows days left, blocks end dates past the balance; the summary never shows a negative number (check 9).
-- [ ] T160 [US12] Biscuit on phones: size, tap versus drag, never over the bottom bar or main buttons, bubble on screen, full-screen chat above the keyboard (check 10).
-- [ ] T161 [US12] Calmer phone cards: one main fact and one action each (check 11).
+- [x] T160 [US12] Biscuit on phones: size, tap versus drag, never over the bottom bar or main buttons, bubble on screen, full-screen chat above the keyboard (check 10).
+- [x] T161 [US12] Calmer phone cards: one main fact and one action each (check 11).
 - [ ] T162 Every claim in the build email is true, with evidence: each write and its activity_log row in one transaction (with a test), prompts tested against the fixed eval set before each change (with a guard), each open PRD decision traced to a spec line. Eval part done: `evals/last-run.json` and its guard test (contracts/evals.md §10).
 - [x] T163 [US12] No link changes data or settings: drop `?pet=` and the reset deep link (`?step=reset`), add `app/robots.ts` disallowing all, keep the Biscuit lab dev-only (check 12).
 - [x] T180 [US12] Holidays named on every month calendar (read for the month with the page's own grant); Home's month key; "3 days off · 2 waiting" count (checks 13, 14).

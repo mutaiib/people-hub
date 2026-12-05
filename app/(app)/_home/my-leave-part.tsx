@@ -11,6 +11,7 @@ import { LeaveCalendar } from "@/components/ui/leave-calendar";
 import { DonutLegend, LeaveDonut } from "@/components/ui/leave-donut";
 import { SectionCard } from "@/components/ui/section-card";
 import { MoreRow } from "@/app/(app)/_home/more-row";
+import { TextLink } from "@/components/ui/link";
 import { EmptyList } from "@/components/ui/states";
 import type { Grant } from "@/lib/auth/guard";
 import { yearOf } from "@/lib/domain/leave-days";
@@ -57,7 +58,10 @@ export async function MyLeavePart({
             ))}
           </HStack>
         </div>
-        <DonutLegend hasWaiting={limited.slice(0, cap).some((card) => card.pending > 0)} hasUsed={limited.slice(0, cap).some((card) => card.used > 0)} />
+        {/* A phone drops the key: each ring says "N waiting" under its name instead (Story 12 check 11). */}
+        <div className="hidden md:block">
+          <DonutLegend hasWaiting={limited.slice(0, cap).some((card) => card.pending > 0)} hasUsed={limited.slice(0, cap).some((card) => card.used > 0)} />
+        </div>
         {limited.length > cap ? <MoreRow href="/my-leave" count={limited.length - cap} /> : null}
       </VStack>
     );
@@ -65,6 +69,12 @@ export async function MyLeavePart({
     <div className="home-compact-calendar">
       <LeaveCalendar month={month} days={requestDays(requests, month, monthHolidays)} today={today} nav={calendarNav("/", params, month, today)} isCompact />
     </div>
+  );
+  // On a phone the month is one link to My leave's Calendar tab, not a grid (Story 12 check 11).
+  const calendarLink = (
+    <p className="md:hidden">
+      <TextLink href="/my-leave?tab=calendar">{MY_LEAVE_PART_TEXT.seeCalendar}</TextLink>
+    </p>
   );
   if (cards.length === 0) {
     return (
@@ -91,7 +101,8 @@ export async function MyLeavePart({
     <SectionCard title={HOME_TEXT.headings.myLeave} href="/my-leave" linkLabel={HOME_TEXT.openMyLeave}>
       <VStack gap={6}>
         {donuts}
-        {calendar}
+        {calendarLink}
+        <div className="hidden md:block">{calendar}</div>
       </VStack>
     </SectionCard>
   );

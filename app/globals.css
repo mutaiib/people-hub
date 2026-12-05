@@ -68,13 +68,28 @@ button[data-date][data-ph-mark~="booked"]::after { border-radius: 1px; }
 
 /* "See all" arrow link: a 24 px target with a visible focus ring (Story 11 checks 13 and 21). */
 
-/* Action dialog (components/ui/action-dialog.tsx): the close button is a 44 px target and the
-   dialog is a full-height sheet on a phone. */
+/* Action dialog (components/ui/action-dialog.tsx): the close button is a 44 px target. On a phone
+   the dialog is a bottom sheet as tall as its content, over the dimmed page, with its buttons side by
+   side at the bottom in thumb reach (Story 12 check 7). --ph-keyboard is the height the on-screen
+   keyboard takes (action-dialog.tsx), so the sheet and its fields sit right above it. */
 @media (max-width: 767px) {
   .ph-action-dialog button[aria-label*="lose" i] { min-width: 2.75rem; min-height: 2.75rem; }
-  dialog:has(.ph-action-dialog) { width: 100vw !important; max-width: 100vw !important; height: 100dvh; max-height: 100dvh !important; border-radius: 0; }
-  /* On a desktop the dialog's top edge is fixed at 12vh (action-dialog.tsx); the phone sheet starts at the top. */
-  dialog:has(.ph-action-dialog) { --x-top: 0px !important; --x-insetInlineStart: 0px !important; }
+  dialog:has(.ph-action-dialog) {
+    --x-top: auto !important;
+    --x-bottom: var(--ph-keyboard, 0px) !important;
+    --x-insetInlineStart: 0px !important;
+    inset: auto 0 var(--ph-keyboard, 0px) 0 !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: auto !important;
+    max-height: calc(100dvh - var(--ph-keyboard, 0px) - 2rem) !important;
+    border-radius: 1.25rem 1.25rem 0 0;
+    overflow-y: auto;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  dialog:has(.ph-action-dialog) > * { height: auto !important; max-height: none !important; }
+  .ph-action-dialog .ph-button-row > * { flex: 1 1 0; min-width: 0; }
+  .ph-action-dialog .ph-button-row button { width: 100%; }
 }
 
 /* Home's My leave card shows the shared leave calendar small (006 Story 11 check 38): cells as short
@@ -134,6 +149,10 @@ form .astryx-field [data-variant="detached"][data-type] {
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: none; }
 }
+@keyframes ph-sheet-in {
+  from { opacity: 0.6; translate: 0 2rem; }
+  to { opacity: 1; translate: 0 0; }
+}
 @keyframes ph-dialog-in {
   from { opacity: 0; scale: 0.98; }
   to { opacity: 1; scale: 1; }
@@ -151,6 +170,7 @@ form .astryx-field [data-variant="detached"][data-type] {
   .ph-ring-fill { animation: ph-ring-fill 600ms ease-out both; }
   .ph-banner-in { animation: ph-notice-in 160ms ease-out both; }
   dialog[open]:has(.ph-action-dialog) { animation: ph-dialog-in 160ms ease-out both; }
+  @media (max-width: 767px) { dialog[open]:has(.ph-action-dialog) { animation: ph-sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both; } }
 
   /* Buttons already press to 0.98 in Astryx (its :active rule), so nothing is added for them. */
 
@@ -369,9 +389,8 @@ form .astryx-field [data-variant="detached"][data-type] {
     bottom: 0;
     z-index: 40;
     padding-bottom: env(safe-area-inset-bottom, 0px);
-    background: color-mix(in srgb, white 88%, transparent);
-    -webkit-backdrop-filter: saturate(1.4) blur(12px);
-    backdrop-filter: saturate(1.4) blur(12px);
+    /* Solid, so text scrolling under the bar never shows through it (phone review, 5 Dec). */
+    background: var(--color-background-card, #fff);
     border-top: 1px solid var(--color-border);
   }
   .ph-bottom-nav ul {
@@ -451,6 +470,12 @@ form .astryx-field [data-variant="detached"][data-type] {
 
   /* The top bar keeps only the app name: More in the tab bar opens the menu, so its own toggle hides. */
   [data-testid="mobile-nav-toggle"] { display: none; }
+  /* More lists only what the tab bar lacks (phone review, 5 Dec); a group left empty hides its title. */
+  .astryx-mobile-nav-drawer [data-in-bar] { display: none !important; }
+  .astryx-mobile-nav-drawer .astryx-side-nav-section:not(:has(.astryx-side-nav-item:not([data-in-bar]))) { display: none; }
+  /* The menu sheet is plain white: the app name in navy, no half-width haze behind it. */
+  .astryx-mobile-nav-drawer .ph-brand-band::before { display: none; }
+  .astryx-mobile-nav-drawer .ph-brand-band, .astryx-mobile-nav-drawer .ph-brand-band * { color: var(--ph-navy); }
 }
 /* Tap targets of 44 px on a phone (check 39). Buttons, switch segments, tabs and fields grow to
    44 px; a small icon button is 44 px wide too. A text link or a small icon keeps its look and gets
@@ -490,6 +515,14 @@ form .astryx-field [data-variant="detached"][data-type] {
   }
   /* A row of switch segments or tabs that doesn't fit scrolls sideways in its own row. */
   .ph-switch, .astryx-tab-strip { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  /* Radio choices are 44 px rows on a phone, so a thumb hits the one it means (phone review, 5 Dec). */
+  .astryx-radio-list-item { min-height: 2.75rem; display: flex; align-items: center; }
+  :has(> .astryx-radio-list-item) { row-gap: 0 !important; }
+  /* Tabs sit closer on a phone, so My leave's four (Waiting, Coming, Past, Calendar) fit at 360 px. */
+  .astryx-tab { padding-inline: 0.3125rem !important; }
+  /* Balance cards two to a row, so four leave types take one screen, not two. */
+  .ph-balance-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 0.75rem !important; }
+  .ph-balance-grid > * { padding: 0.875rem !important; }
   /* Long names and emails break at a sensible point instead of running out of their box. */
   #astryx-app-shell-main :is(p, dd, td, h1, h2, h3, a) { overflow-wrap: anywhere; }
 }
@@ -544,10 +577,21 @@ form .astryx-field [data-variant="detached"][data-type] {
   --ph-pet-reach: calc(var(--ph-pet-gap) + var(--ph-pet-orb) + 0.75rem);
 }
 @media (max-width: 767px) {
-  /* On a phone the pet sits just above the bottom tab bar. */
-  :root { --ph-pet-orb: 3.75rem; --ph-pet-dog: 4.25rem; --ph-pet-gap: calc(var(--ph-bottom-nav-h, 0px) + 12px); }
+  /* On a phone the pet is smaller and sits just above the bottom tab bar, or above a form's pinned
+     button bar when the page has one (Story 12 check 10). */
+  :root { --ph-pet-orb: 3rem; --ph-pet-dog: 3.25rem; --ph-pet-gap: calc(var(--ph-bottom-nav-h, 0px) + 12px); }
+  :root:has(.ph-form-bar) { --ph-pet-gap: calc(var(--ph-bottom-nav-h, 0px) + 4.375rem + 12px); }
+  /* Room under every page for the pet, so the last row, a pager or a calendar corner scrolls clear
+     of it. A spacer after the page, not padding: the form's pinned bar keeps its place on the tab bar. */
+  #astryx-app-shell-main:has(> .ph-pet-spot)::after { content: ""; display: block; height: calc(var(--ph-pet-reach) - var(--ph-bottom-nav-h, 0px)); }
+  /* While the page scrolls the pet slides half off its edge (pet.tsx), so it never sits on a button. */
+  .ph-pet-spot[data-tuck="right"] { translate: 60% 0; }
+  .ph-pet-spot[data-tuck="left"] { translate: -60% 0; }
   :root:has(.ph-pet-spot[data-variant="dog"]) { --ph-pet-reach: calc(var(--ph-pet-gap) + var(--ph-pet-dog-height) + 0.5rem); }
   .ph-pet-spot[data-variant="dog"] { bottom: var(--ph-pet-gap); }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .ph-pet-spot { transition: translate 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 }
 :root:has(.ph-pet-spot[data-variant="dog"]) { --ph-pet-reach: calc(var(--ph-pet-gap) + var(--ph-pet-dog-height) + 0.5rem); }
 /* The page keeps room at the bottom so the pet never covers the last row. */
@@ -570,7 +614,6 @@ form .astryx-field [data-variant="detached"][data-type] {
   display: block;
   -webkit-touch-callout: none;
   user-select: none;
-  touch-action: manipulation;
   width: 100%;
   height: 100%;
   padding: 0;
@@ -631,7 +674,9 @@ form .astryx-field [data-variant="detached"][data-type] {
 .ph-pet .pet-ear-r { transform-box: fill-box; transform-origin: 20% 95%; }
 .ph-pet .pet-paw-l, .ph-pet .pet-paw-r { transform-box: fill-box; transform-origin: 50% 100%; }
 /* Dragging: the pet lifts over a soft shadow; it lands with a small puff. */
-.ph-pet-spot { touch-action: none; }
+/* The pet handles its own touches (pet.tsx): a quick swipe that starts on it scrolls the page, a held
+   touch lifts it and then drags it. */
+.ph-pet-spot, .ph-pet { touch-action: none; }
 .ph-pet-spot::before {
   content: "";
   position: absolute;
@@ -910,17 +955,20 @@ form .astryx-field [data-variant="detached"][data-type] {
   .ph-pet-bubble-head { padding-top: 1.125rem; }
   .ph-pet-bubble-tools button { min-width: 2.75rem; min-height: 2.75rem; }
   .ph-pet-bubble { translate: 0 var(--sheet-y, 0px); }
-  /* On a phone the bubble is a bottom sheet over the tab bar; dvh keeps the box above the keyboard. */
+  /* On a phone the chat fills what the person can see (Story 12 check 10). pet.tsx sets the visible
+     area's height and top from window.visualViewport, so the box sits right above the keyboard. */
   .ph-pet-bubble {
-    inset: auto 0 0 0 !important;
+    inset: var(--ph-vv-top, 0px) 0 auto 0 !important;
     width: 100%;
     max-width: none;
-    height: 85dvh !important;
-    max-height: 100dvh;
-    border-radius: 1.25rem 1.25rem 0 0;
+    height: var(--ph-vv-h, 100dvh) !important;
+    max-height: none;
+    border-radius: 0;
     padding-bottom: env(safe-area-inset-bottom);
     transform-origin: calc(100% - 2.5rem) 100%;
   }
+  .ph-pet-bubble-head { border-radius: 0; padding-top: calc(1.125rem + env(safe-area-inset-top)); }
+  .ph-pet-bubble:focus { outline: none; }
   .ph-pet-bubble::after { display: none; }
 }
 
@@ -1383,13 +1431,14 @@ form :is(.astryx-selector, .astryx-date-input, .astryx-text-input, .astryx-text-
 /* Half day: off until the start and end are the same day. Off reads clearly but stays readable. */
 .ph-half-day:has([data-disabled]) .astryx-checkbox-label { color: var(--color-text-primary); }
 .ph-half-day .astryx-checkbox-indicator[data-disabled] { opacity: 1; border-style: dashed; border-color: var(--color-border-emphasized); background: var(--color-background-muted); }
-/* The page's action bar: at the end of the form; pinned to the bottom of a phone screen. */
+/* The page's action bar: at the end of the form; pinned to the bottom of a phone screen, flush on the
+   tab bar. The scroller's own padding already ends above the tab bar, so the bar's offset is 0. */
 @media (max-width: 767px) {
   .ph-form-bar {
     position: sticky;
-    bottom: var(--ph-bottom-nav-h, 0px);
+    bottom: 0;
     z-index: 5;
-    padding-block: 0.75rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    padding-block: 0.75rem;
     background: var(--color-background-card);
     border-top: 1px solid var(--color-border);
   }
@@ -1434,14 +1483,27 @@ form .astryx-field-status span:has(> .astryx-field-status-icon) { height: 1rem !
   /* Request rows: a 32 px avatar, top-aligned with the name. */
   .ph-request-row .astryx-avatar,
   .ph-stacked-list .astryx-avatar { width: 2rem !important; height: 2rem !important; font-size: 0.75rem; }
+  /* A compact phone row (DataList `phone`, Story 12 check 11): the title (avatar and name) with an
+     optional badge or button at its right, then one quiet line. The whole row opens the title's link;
+     a button or link of its own sits above that. */
+  .ph-phone-row { position: relative; }
+  .ph-phone-row-top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 2.75rem; }
+  .ph-phone-row-title { flex: 1 1 auto; min-width: 0; }
+  .ph-phone-row-end { flex-shrink: 0; position: relative; z-index: 1; }
+  .ph-phone-row-line { font-size: 0.875rem; line-height: 1.35; color: var(--color-text-secondary); }
+  .ph-phone-row:has(.ph-phone-row-title .astryx-avatar) .ph-phone-row-line { padding-left: 2.5rem; }
+  .ph-phone-row:has(.ph-phone-row-title .astryx-avatar) .ph-row-action { padding-left: 2.5rem; }
+  .ph-phone-row-title a { position: static !important; }
+  .ph-phone-row-title a::after { content: ""; position: absolute; inset: 0; width: auto !important; height: auto !important; transform: none !important; left: 0 !important; top: 0 !important; }
+  .ph-phone-row .ph-row-action, .ph-phone-row-line a, .ph-phone-row-line button { position: relative; z-index: 1; }
   .ph-request-row .ph-avatar { align-self: start; }
   /* Approve and Reject: one compact row under the details, starting at the text's left edge.
      The buttons are 36 px tall; an invisible layer keeps each tap area at 44 px. */
   .ph-row-action .astryx-stack { justify-content: flex-start !important; }
   /* Leave rings: three even columns from the card's left edge to its right, so no ring wraps alone. */
   .ph-ring-row > .astryx-stack { display: grid !important; grid-template-columns: repeat(3, auto); justify-content: space-between; column-gap: 0.5rem; }
-  .ph-row-action .astryx-button { min-height: 2.25rem !important; height: 2.25rem; position: relative; }
-  .ph-row-action .astryx-button::after {
+  .ph-row-action .astryx-button:not(dialog *) { min-height: 2.25rem !important; height: 2.25rem; position: relative; }
+  .ph-row-action .astryx-button:not(dialog *)::after {
     content: "";
     position: absolute;
     left: 0;

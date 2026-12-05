@@ -43,7 +43,8 @@ export function PersonPage({
   return (
     <Page
       title={person.fullName}
-      help={`${person.jobTitle} · ${person.departmentName} · ${VOCAB.joined(person.joinDate, companyToday())} ${formatDate(person.joinDate)}`}
+      // "Joined Tue 16 Jan 2024" stays on one line (no-break spaces), so a phone never splits the date.
+      help={`${person.jobTitle} · ${person.departmentName} · ${`${VOCAB.joined(person.joinDate, companyToday())} ${formatDate(person.joinDate)}`.replace(/ /g, "\u00a0")}`}
       breadcrumbs={crumbs}
       notice={notice}
       media={<PersonAvatar name={person.fullName} size="lg" />}

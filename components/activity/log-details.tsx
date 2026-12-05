@@ -1,6 +1,8 @@
 "use client";
 
 import { Button } from "@astryxdesign/core/Button";
+import { Icon } from "@astryxdesign/core/Icon";
+import { ChevronRight } from "lucide-react";
 import { Popover } from "@astryxdesign/core/Popover";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -12,7 +14,7 @@ import { ACTIVITY_TEXT } from "@/components/activity/text";
  * The detail of one change, one click away. It opens over the page, so nothing on screen moves.
  * Each line reads "Label: before → after", or the one value there is.
  */
-export function LogDetails({ entry }: { entry: Described }) {
+export function LogDetails({ entry, isCompact = false }: { entry: Described; /** On a phone row: a small icon button at the row's right. */ isCompact?: boolean }) {
   const lines = [
     entry.about ? { label: ACTIVITY_TEXT.aboutDetail, before: null, after: entry.about } : null,
     ...entry.changes,
@@ -30,7 +32,11 @@ export function LogDetails({ entry }: { entry: Described }) {
         </VStack>
       }
     >
-      <Button label={ACTIVITY_TEXT.details} variant="ghost" aria-label={ACTIVITY_TEXT.detailsFor(entry.sentence)} />
+      {isCompact ? (
+        <Button label={ACTIVITY_TEXT.details} variant="ghost" isIconOnly icon={<Icon icon={ChevronRight} />} aria-label={ACTIVITY_TEXT.detailsFor(entry.sentence)} />
+      ) : (
+        <Button label={ACTIVITY_TEXT.details} variant="ghost" aria-label={ACTIVITY_TEXT.detailsFor(entry.sentence)} />
+      )}
     </Popover>
   );
 }

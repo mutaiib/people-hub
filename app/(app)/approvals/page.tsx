@@ -102,6 +102,8 @@ export default async function ApprovalsPage({
               param="show"
               defaultValue="mine"
               value={view}
+              // The same size as List | Calendar beside it (phone review, 5 Dec).
+              size="sm"
               choices={[
                 { value: "mine", label: HR_APPROVALS_TEXT.forYou, count: counts.mine },
                 { value: "all", label: HR_APPROVALS_TEXT.allWaiting, count: counts.all },
