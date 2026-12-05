@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } f
 import { Text } from "@astryxdesign/core/Text";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
-import { formatDate } from "@/components/leave/text";
+import { formatDate } from "@/components/ui/format";
 import { ProgressMeter } from "@/components/onboarding/progress-meter";
 import { CHECKLIST_TEXT, doneByText, ownerLabel, progressLine } from "@/components/onboarding/text";
 import { todayInZone } from "@/lib/domain/dates";

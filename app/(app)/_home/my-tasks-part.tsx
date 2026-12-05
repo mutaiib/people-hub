@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } f
 import { Text } from "@astryxdesign/core/Text";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { MY_TASKS_TEXT } from "@/components/home/text";
-import { formatDate } from "@/components/leave/text";
+import { formatDate } from "@/components/ui/format";
 import type { Grant } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { listMyTasks } from "@/lib/data/onboarding";

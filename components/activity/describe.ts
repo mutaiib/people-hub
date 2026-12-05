@@ -1,8 +1,10 @@
 // Turns one activity log row into words (contracts/changes.md section 4; contracts/routes.md,
 // "About", "Field labels" and "Values"; spec FR-038, FR-039; DA-2). Pure.
 
-import { ABOUT_TEXT, HIDDEN_KEYS, VALUE_TEXT, fieldLabel, formatDateTime, logKindLabel, previousText } from "@/components/activity/text";
-import { REQUEST_STATUS_LABELS, formatDate, formatRequestDates } from "@/components/leave/text";
+import { ABOUT_TEXT, HIDDEN_KEYS, VALUE_TEXT, fieldLabel, logKindLabel, previousText } from "@/components/activity/text";
+import { formatDateTime } from "@/components/ui/format";
+import { REQUEST_STATUS_LABELS } from "@/components/leave/text";
+import { formatDate, formatRequestDates } from "@/components/ui/format";
 import { ROLE_LABELS, STATUS_LABELS } from "@/components/people/text";
 import type { LogNames, LogRow } from "@/lib/domain/activity";
 

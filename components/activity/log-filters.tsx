@@ -9,7 +9,7 @@ import { Link } from "@astryxdesign/core/Link";
 import { Selector } from "@astryxdesign/core/Selector";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { ACTIVITY_TEXT, logKindLabel } from "@/components/activity/text";
-import { formatDate } from "@/components/people/text";
+import { formatDate } from "@/components/ui/format";
 import { LOG_KINDS, type LogFilters as Filters } from "@/lib/domain/activity";
 
 // DateInput passes `name` on to its input, but its props type leaves form attributes out.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { directoryCount, formatDate, MESSAGE_KEYS, messageText, worksHere } from "./text";
+import { directoryCount, MESSAGE_KEYS, messageText, worksHere } from "./text";
 
 describe("messageText", () => {
   it("has text for every message key", () => {
@@ -36,25 +36,6 @@ describe("messageText takes full names and cuts the first name itself (B6)", () 
 
   it("already_exited", () => {
     expect(messageText("already_exited", { first: "Aditi Reddy" })).toBe("Aditi has already exited.");
-  });
-});
-
-describe("formatDate", () => {
-  it("writes the day, month name and year", () => {
-    expect(formatDate("2026-12-03")).toBe("3 December 2026");
-  });
-
-  // The join date field shows a refused value through this. A crafted post can send one that is not
-  // a real date; it must come back as typed, not throw (and lose the form) or show another date.
-  it.each(["2026-13-01", "2026-02-30", "tomorrow"])("gives back %s as it is when it is not a real date", (text) => {
-    expect(formatDate(text)).toBe(text);
-  });
-});
-
-// B8: formatDate asks the one date rule, lib/domain/dates.ts, what a real date is.
-describe("formatDate follows isCalendarDate", () => {
-  it("gives back a year below 100 as it is, as the date rule refuses it", () => {
-    expect(formatDate("0050-01-01")).toBe("0050-01-01");
   });
 });
 

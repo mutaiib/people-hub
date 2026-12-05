@@ -3,13 +3,8 @@ import { Link } from "@astryxdesign/core/Link";
 import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
-import {
-  LABELS,
-  REQUEST_STATUS_LABELS,
-  REQUEST_TABLE_TEXT,
-  formatDays,
-  formatRequestDates,
-} from "@/components/leave/text";
+import { LABELS, REQUEST_STATUS_LABELS, REQUEST_TABLE_TEXT } from "@/components/leave/text";
+import { formatDays, formatRequestDates } from "@/components/ui/format";
 import type { LeaveRequestStatus } from "@/lib/types";
 
 type Row = {

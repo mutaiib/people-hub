@@ -2,12 +2,13 @@
 // "Page not found" and "Try again" are COMMON_TEXT in components/people/text.ts. "Something went
 // wrong" is written by app/(app)/error.tsx, which the leave form pages render.
 
-import { COMMON_TEXT, firstName, formatDate } from "@/components/people/text";
+import { COMMON_TEXT, firstName } from "@/components/people/text";
+import { formatDateWithWeekday, formatDays, formatNumber, formatRequestDates } from "@/components/ui/format";
 import type { LeaveRefusal } from "@/lib/domain/leave-decisions";
 import type { LeaveMessageKey } from "@/lib/domain/leave-input";
 import type { LeaveRequestStatus } from "@/lib/types";
 
-export { firstName, formatDate };
+export { firstName };
 
 export const REQUEST_STATUS_LABELS: Record<LeaveRequestStatus, string> = {
   pending: "Pending",
@@ -15,29 +16,6 @@ export const REQUEST_STATUS_LABELS: Record<LeaveRequestStatus, string> = {
   rejected: "Rejected",
   cancelled: "Cancelled",
 };
-
-/** The date with its weekday: "Tuesday, 26 January 2027". `isoDate` is a real YYYY-MM-DD date. */
-export function formatDateWithWeekday(isoDate: string): string {
-  const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: "UTC" }).format(
-    new Date(`${isoDate}T00:00:00Z`),
-  );
-  return `${weekday}, ${formatDate(isoDate)}`;
-}
-
-export function formatRequestDates(start: string, end: string, halfDay: boolean): string {
-  if (halfDay) return `${formatDate(start)} (half day)`;
-  if (start === end) return formatDate(start);
-  return `${formatDate(start)} to ${formatDate(end)}`;
-}
-
-/** A number of days without the word: "18", "0.5". */
-export function formatNumber(n: number): string {
-  return String(n);
-}
-
-export function formatDays(n: number): string {
-  return n === 1 ? "1 day" : `${formatNumber(n)} days`;
-}
 
 /** The working-day count under the dates of the apply form. */
 export function workingDaysLine(n: number): string {

@@ -12,7 +12,8 @@ import { Link } from "@astryxdesign/core/Link";
 import { Selector } from "@astryxdesign/core/Selector";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
-import { ADD_TEXT, COMMON_TEXT, FIELD_TEXT, FORM_TEXT, formatDate, messageText } from "@/components/people/text";
+import { ADD_TEXT, COMMON_TEXT, FIELD_TEXT, FORM_TEXT, messageText } from "@/components/people/text";
+import { formatDate } from "@/components/ui/format";
 import { NO_MANAGER, type FieldName } from "@/lib/domain/employee-input";
 
 type Values = Partial<Record<FieldName, string>>;

@@ -1,6 +1,5 @@
 // Screen text for the People screens, word for word from specs/002-people/contracts/routes.md.
 
-import { isCalendarDate } from "@/lib/domain/dates";
 import type { MessageKey } from "@/lib/domain/employee-input";
 import type { MessageNames } from "@/lib/domain/people-decisions";
 import type { EmployeeStatus, Role } from "@/lib/types";
@@ -16,20 +15,6 @@ export const STATUS_LABELS: Record<EmployeeStatus, string> = {
   active: "Active",
   exited: "Exited",
 };
-
-/**
- * A calendar date written YYYY-MM-DD, shown as "3 December 2026". Text that is not a real date, as
- * a refused join date can be, comes back as it is: it never throws and never shows another date.
- */
-export function formatDate(isoDate: string): string {
-  if (!isCalendarDate(isoDate)) return isoDate;
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${isoDate}T00:00:00Z`));
-}
 
 /** The first word of the full name. */
 export function firstName(fullName: string): string {

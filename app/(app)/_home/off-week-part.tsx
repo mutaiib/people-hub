@@ -4,7 +4,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
 import { OFF_WEEK_TEXT, weekLine } from "@/components/home/text";
-import { formatRequestDates } from "@/components/leave/text";
+import { formatRequestDates } from "@/components/ui/format";
 import type { Grant } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { listOffThisWeek } from "@/lib/data/home";

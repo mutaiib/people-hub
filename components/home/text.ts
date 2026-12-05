@@ -3,7 +3,8 @@
 // APPROVALS_TEXT, APPROVALS_NOTICES.approved, BALANCE_TEXT and waitingCount from
 // components/leave/text.ts; peopleCount and COMMON_TEXT.tryAgain from components/people/text.ts.
 
-import { APPROVALS_TEXT, MY_LEAVE_TEXT, formatDate } from "@/components/leave/text";
+import { APPROVALS_TEXT, MY_LEAVE_TEXT } from "@/components/leave/text";
+import { formatDate } from "@/components/ui/format";
 import { CHECKLIST_TEXT, ONBOARDING_TEXT } from "@/components/onboarding/text";
 
 export function seeAllApprovals(n: number): string {

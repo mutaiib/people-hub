@@ -3,8 +3,7 @@
 // already hold are imported from them.
 
 import { APPROVALS_TEXT, LABELS } from "@/components/leave/text";
-import { COMMON_TEXT, formatDate, peopleCount } from "@/components/people/text";
-import { todayInZone } from "@/lib/domain/dates";
+import { COMMON_TEXT, peopleCount } from "@/components/people/text";
 
 const KIND_LABELS: Record<string, string> = {
   "employee.create": "Added an employee",
@@ -107,19 +106,6 @@ export const ABOUT_TEXT = {
   noTask: "An onboarding task",
   other: "Another record",
 };
-
-/** "4 December 2026, 14:05": the moment in `timeZone`, on a 24-hour clock. */
-export function formatDateTime(iso: string, timeZone: string): string {
-  const moment = new Date(iso);
-  const time = new Intl.DateTimeFormat("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    timeZone,
-  }).format(moment);
-  // The date and the time are joined here: Intl puts "at" or "," between them by version.
-  return `${formatDate(todayInZone(timeZone, moment))}, ${time}`;
-}
 
 /** The old values of "Set days for everyone": how many people had each. `none` is no row. */
 export function previousText(previous: Record<string, unknown>): string {

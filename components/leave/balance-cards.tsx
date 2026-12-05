@@ -4,7 +4,8 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { BALANCE_TEXT, LABELS, formatNumber } from "@/components/leave/text";
+import { BALANCE_TEXT, LABELS } from "@/components/leave/text";
+import { formatNumber } from "@/components/ui/format";
 import type { Card as Balance } from "@/lib/domain/leave-balance";
 
 /** One card per leave type with its four numbers. */

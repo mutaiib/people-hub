@@ -31,3 +31,4 @@ supabase/.branches/
 # OS and editor
 .DS_Store
 *.log
+.vitest/

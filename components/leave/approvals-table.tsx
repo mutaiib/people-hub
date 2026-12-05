@@ -5,7 +5,8 @@ import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
 import type { DecisionState } from "@/app/(app)/approvals/actions";
 import { ApproveButton } from "@/components/leave/approve-button";
-import { APPROVALS_TEXT, LABELS, formatDays, formatRequestDates, waitingCount } from "@/components/leave/text";
+import { APPROVALS_TEXT, LABELS, waitingCount } from "@/components/leave/text";
+import { formatDays, formatRequestDates } from "@/components/ui/format";
 
 type Row = {
   requestId: string;

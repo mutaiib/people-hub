@@ -4,7 +4,7 @@ import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } f
 import { Text } from "@astryxdesign/core/Text";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
-import { StatusBadge } from "@/components/people/status-badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { COMMON_TEXT, DIRECTORY_TEXT, directoryCount } from "@/components/people/text";
 import type { EmployeeStatus } from "@/lib/types";
 
@@ -65,7 +65,7 @@ export function DirectoryTable({ rows, total }: { rows: Row[]; total: number }) 
                 )}
               </TableCell>
               <TableCell>
-                <StatusBadge status={row.status} />
+                <StatusBadge kind="employee" status={row.status} />
               </TableCell>
             </TableRow>
           ))}

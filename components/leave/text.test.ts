@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APPLY_TEXT, formatDays, formatRequestDates, MESSAGE_KEYS, messageText, workingDaysLine } from "./text";
+import { APPLY_TEXT, MESSAGE_KEYS, messageText, workingDaysLine } from "./text";
 
 describe("messageText", () => {
   it("has text for every message key", () => {
@@ -25,16 +25,6 @@ describe("messageText", () => {
 });
 
 describe("how numbers and dates show", () => {
-  it("counts days", () => {
-    expect(formatDays(0.5)).toBe("0.5 days");
-    expect(formatDays(1)).toBe("1 day");
-  });
-
-  it("shows the dates of a request", () => {
-    expect(formatRequestDates("2026-03-03", "2026-03-05", false)).toBe("3 March 2026 to 5 March 2026");
-    expect(formatRequestDates("2026-03-03", "2026-03-03", true)).toBe("3 March 2026 (half day)");
-  });
-
   it("words the working-day count", () => {
     expect(workingDaysLine(1)).toBe("This request uses 1 working day");
   });

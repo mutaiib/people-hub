@@ -2,7 +2,8 @@
 // specs/004-onboarding/contracts/routes.md. "Try again" and "Page not found" are COMMON_TEXT in
 // components/people/text.ts.
 
-import { LABELS, firstName, formatDate } from "@/components/leave/text";
+import { LABELS, firstName } from "@/components/leave/text";
+import { formatDate } from "@/components/ui/format";
 import { COMMON_TEXT, STATUS_LABELS } from "@/components/people/text";
 import type { OnboardingMessageKey } from "@/lib/domain/onboarding";
 import type { EmployeeStatus, OnboardingOwner } from "@/lib/types";
@@ -92,6 +93,7 @@ export const CHECKLIST_TEXT = {
   actions: LABELS.actions,
   overdueBadge: "Overdue",
   toDo: "To do",
+  doneBadge: "Done",
   markDone: "Mark as done",
   markDoneLabel: (title: string) => `Mark ${title} as done`,
   noTasksOnboarding: "This checklist has no tasks.",

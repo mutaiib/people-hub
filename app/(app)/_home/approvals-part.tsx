@@ -6,7 +6,8 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { approveFromHomeAction } from "@/app/(app)/actions";
 import { HOME_APPROVALS_TEXT, seeAllApprovals } from "@/components/home/text";
 import { ApproveButton } from "@/components/leave/approve-button";
-import { APPROVALS_TEXT, LABELS, formatDays, formatRequestDates, waitingCount } from "@/components/leave/text";
+import { APPROVALS_TEXT, LABELS, waitingCount } from "@/components/leave/text";
+import { formatDays, formatRequestDates } from "@/components/ui/format";
 import type { Grant } from "@/lib/auth/guard";
 import { listPendingForApprover } from "@/lib/data/leave";
 

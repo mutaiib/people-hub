@@ -7,17 +7,9 @@ import { List, ListItem } from "@astryxdesign/core/List";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { StatusBadge } from "@/components/people/status-badge";
-import {
-  COMMON_TEXT,
-  PROFILE_TEXT,
-  ROLE_LABELS,
-  STATUS_LABELS,
-  firstName,
-  formatDate,
-  noticeText,
-  type Notice,
-} from "@/components/people/text";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { COMMON_TEXT, PROFILE_TEXT, ROLE_LABELS, STATUS_LABELS, firstName, noticeText, type Notice } from "@/components/people/text";
+import { formatDate } from "@/components/ui/format";
 import type { EmployeeStatus, Role } from "@/lib/types";
 
 type Person = {
@@ -59,7 +51,7 @@ export function Profile({ person, notice, actions, contact, onLeaveIds }: Props)
           <Heading level={1}>{person.fullName}</Heading>
           <HStack gap={2} vAlign="center" wrap="wrap">
             <Text>{person.jobTitle}</Text>
-            <StatusBadge status={person.status} />
+            <StatusBadge kind="employee" status={person.status} />
           </HStack>
         </VStack>
         {notice ? <Banner status="success" title={noticeText(notice, first)} /> : null}

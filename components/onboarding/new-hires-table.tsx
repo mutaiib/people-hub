@@ -3,7 +3,7 @@ import { Link } from "@astryxdesign/core/Link";
 import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
-import { formatDate } from "@/components/leave/text";
+import { formatDate } from "@/components/ui/format";
 import { ProgressMeter } from "@/components/onboarding/progress-meter";
 import { ONBOARDING_TEXT, doneOfText, nextTaskText, overdueText, percentText } from "@/components/onboarding/text";
 import type { Progress } from "@/lib/domain/onboarding";
