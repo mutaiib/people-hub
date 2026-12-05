@@ -27,7 +27,6 @@ const NOT_YET: string[] = [
  * switch is `components/ui/switch.tsx`). Each screen group clears its own file.
  */
 const SWITCH_NOT_YET: string[] = [
-  "components/leave/approvals-switch.tsx",
   "components/leave/year-switch.tsx",
   "components/home/tasks-switch.tsx",
   "app/(app)/leave-settings/settings-tabs.tsx",

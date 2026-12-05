@@ -41,6 +41,12 @@ Next.js shows the nearest `error.tsx` above a page (002 T068).
 
 ## HR assistant: `/assistant`
 
+Module 006 changed this screen. A suggested question is sent at once, and the question shows
+while the answer is worked out (006 spec, Story 11, check 7). Links to Apply for leave and My
+leave show under a balance or leave answer, outside its text (Story 10, check 12). Some words
+changed too, such as "Try asking" for "Examples". `components/assistant/text.ts` holds the
+current words. The fixed replies, messages and rules below still hold.
+
 - Heading 1: "HR assistant"
 - Intro, under the heading: "Ask about your leave balances, company holidays and the leave
   policy."

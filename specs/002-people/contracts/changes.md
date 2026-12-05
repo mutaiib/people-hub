@@ -222,7 +222,7 @@ decideOwnContact(current: EmployeeRow, raw)
   dates, a log entry with `before` null and `checklist_tasks` equal to the number of tasks; an
   empty form → every required key at once; a taken email in another letter case, and one taken by
   an Exited person → `email_taken`; an unknown department → `department_required`; a manager whose
-  role is Employee → `manager_not_allowed`; "No manager" → ok; an empty template → ok with no
+  role is Employee → `manager_not_allowed` (since 006: ok, with a promotion); "No manager" → ok; an empty template → ok with no
   tasks and `checklist_tasks` 0.
 - `decideEdit`: `current` null → `not_found`; Exited → `exited_read_only` with the full name in
   `names.exited_read_only.first`; nothing changed →
@@ -284,6 +284,9 @@ checkExit(status: EmployeeStatus, directReportCount: number)
 - Checks in order: manager not in `people` → `manager_required`; same as `employeeId` →
   `manager_self`; manager Exited or role `employee` → `manager_not_allowed`; walking up from the
   manager through `managerId` reaches `employeeId` → `manager_loop`.
+- Changed in 006 (Story 10, check 9): role `employee` is no longer refused. Only an Exited manager
+  gives `manager_not_allowed`. `managerToPromote` names the Employee chosen, and the same save
+  makes them a Manager, with its own log entry.
 - For a loop, `chain` holds the full names from the chosen manager up to the employee. The message
   uses the first and the last.
 - The walk stops after `people.length` steps, so bad data that already has a loop can't hang it.
@@ -298,8 +301,8 @@ above 0 → `exit_has_reports`. `count` is the number it was given, in both case
 
 **Required tests** (`reporting.test.ts`): no manager; a valid move; own manager; a loop of two
 (A's manager set to B, where B reports to A); a loop of three; a loop of five; a move to an
-unrelated branch that is not a loop; a manager who is Exited; a manager whose role is Employee; a
-manager whose role is HR Admin (ok); an id that is not in the list; data that already holds a
+unrelated branch that is not a loop; a manager who is Exited; a manager whose role is Employee
+(since 006: ok); a manager whose role is HR Admin (ok); an id that is not in the list; data that already holds a
 loop (returns, does not hang); an add (`employeeId` null). `checkRoleChange`: to Employee with 0
 reports (ok), with 1, with 12; to Manager with 12 (ok); HR Admin to Employee with 3. `checkExit`:
 0 reports (ok), 1, 12, already Exited, an Onboarding person with 0 (ok), an Exited person with 2
@@ -388,7 +391,7 @@ calls `grantedEmployeeId(grant, …allowed actions)` and reads that person only.
 
 | Function | Grant | Returns |
 |---|---|---|
-| `listDirectory(grant, { q, departmentId, status })` | `employee.list` | `{ rows, total }` (amendment B11, kept). `rows`: the directory rows (data-model), by name, at most `DIRECTORY_LIMIT`, which is now **50** (amendment B12). `total`: how many people match the filters, before the cut. One query: the `where` and `order by` as before, plus `count(*) over ()` and `limit`. No match → `{ rows: [], total: 0 }`. `total` is a number, and no row carries it. B12 changes only the number. The page calls it only when a search or filter is set |
+| `listDirectory(grant, { q, departmentId, status })` | `employee.list` | `{ rows, total }` (amendment B11, kept). `rows`: the directory rows (data-model), by name, at most `DIRECTORY_LIMIT`, which is now **50** (amendment B12; 006 Story 11, check 1 replaces the cut with pages). `total`: how many people match the filters, before the cut. One query: the `where` and `order by` as before, plus `count(*) over ()` and `limit`. No match → `{ rows: [], total: 0 }`. `total` is a number, and no row carries it. B12 changes only the number. The page calls it only when a search or filter is set |
 | `listDepartmentCounts(grant)` (amendment B12) | `employee.list` | One item for every department, by name: `{ id, name, count }`. `count` is how many Onboarding and Active people are in it (`status in ('onboarding', 'active')`), 0 for a department with nobody. One grouped query: `departments` left-joined to `employees` on the department and those two statuses, `group by` the department, `order by` its name. `count` is a number (the database gives it as text). It reads no person's name or any other field. The page calls it only for the opening view, and adds the counts up for "<n> people work here" |
 | `listDepartments(grant)` | `employee.list`, `employee.create` or `employee.edit` | `id`, `name`, by name |
 | `getProfile(grant)` | `employee.view` | The granted person's profile fields and direct reports (not Exited ones: `status <> 'exited'`, B3), or null |
@@ -416,8 +419,7 @@ And one grant-free read in `lib/data/employees.ts`, used only by the guard (rese
 
 In phase 1 a grant names the user and the action only. A grant Sara gets for her own record would
 also pass a data function asked about someone else. Phase 2 has the first per-person reads, so it
-closes this before any of them ships (coordinator decision, 2026-12-04; 001 batch-09 builder
-report, section 5, question 1).
+closes this before any of them ships (decided 2026-12-04, from a question in 001's guard work).
 
 001 as built already has this (001 task T050), and phase 2 keeps it: the grant's fields are
 `readonly`; `authorize()` freezes the grant; the user in it is a frozen copy (`SignedInUser`);

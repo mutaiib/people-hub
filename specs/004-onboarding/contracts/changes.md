@@ -16,6 +16,9 @@ The UUID check is `UUID_PATTERN` in `lib/domain/sign-in.ts`.
 
 All dates are `YYYY-MM-DD` text. Moments are ISO text (`2026-12-04T09:30:00.000Z`).
 
+Module 006 added two task changes to `lib/domain/onboarding.ts`: undoing a mark, and the
+contact-details task done by the contact form. The spec's "Changed later, in 006" lists them.
+
 ## 1. Pure rules
 
 All in `lib/domain/`, with no database, clock or network. Tests are written first and seen to

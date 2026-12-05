@@ -1,27 +1,30 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/HStack";
 import { Heading } from "@astryxdesign/core/Heading";
 import { VStack } from "@astryxdesign/core/VStack";
 import { approveFromPersonLeaveAction } from "@/app/(app)/approvals/actions";
 import { approvalNotice } from "@/app/(app)/approvals/approval-notice";
-import { ApproveButton, NoteButton } from "@/components/leave/approve-button";
+import { ApproveButton, NoteButton, RejectButton } from "@/components/leave/approve-button";
 import { BalanceCards } from "@/components/leave/balance-cards";
-import { RequestTable, isInProgress } from "@/components/leave/request-table";
+import { RequestGroups } from "@/components/leave/request-groups";
+import { isInProgress } from "@/components/leave/request-table";
 import {
-  APPROVALS_TEXT,
   BALANCE_TEXT,
+  YEAR_TEXT,
   END_TEXT,
   PERSON_LEAVE_TEXT,
   REQUEST_TABLE_TEXT,
   TAB_TITLES,
   firstName,
 } from "@/components/leave/text";
-import { YearSwitch } from "@/components/leave/year-switch";
 import { NoAccess } from "@/components/no-access";
 import { COMMON_TEXT } from "@/components/people/text";
 import { formatRequestDates } from "@/components/ui/format";
+import { LeaveMeterKey } from "@/components/ui/leave-meter";
 import { Notice } from "@/components/ui/notice";
+import { Switch } from "@/components/ui/switch";
 import { Page } from "@/components/ui/page";
 import { authorize, employeeTarget, leaveRequestTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
@@ -97,15 +100,8 @@ export default async function PersonLeavePage({
         <ApproveButton
           action={approveFromPersonLeaveAction.bind(null, requestTarget.requestId)}
           fullName={person.fullName}
-          emphasis="secondary"
         >
-          <Button
-            href={`/approvals/${requestTarget.requestId}/reject?from=person`}
-            label={APPROVALS_TEXT.reject}
-            aria-label={APPROVALS_TEXT.rejectLabel(person.fullName)}
-            variant="secondary"
-            size="sm"
-          />
+          <RejectButton requestId={requestTarget.requestId} fullName={person.fullName} from="person" />
           <NoteButton requestId={requestTarget.requestId} fullName={person.fullName} from="person" />
         </ApproveButton>,
       );
@@ -165,24 +161,30 @@ export default async function PersonLeavePage({
         ) : undefined
       }
     >
-      <VStack gap={6}>
-        <VStack gap={3}>
-          <Heading level={2}>{BALANCE_TEXT.heading(year)}</Heading>
-          <YearSwitch basePath={`${profileHref}/leave`} year={year} thisYear={thisYear} nextYear={nextYear} />
+      <VStack gap={8}>
+        <VStack gap={4}>
+          <HStack hAlign="between" vAlign="center" wrap="wrap" gap={3}>
+            <Heading level={2}>{BALANCE_TEXT.heading(year)}</Heading>
+            <Switch
+              label={YEAR_TEXT.switchLabel}
+              param="year"
+              defaultValue={String(thisYear)}
+              value={String(year)}
+              choices={[
+                { value: String(thisYear), label: String(thisYear) },
+                { value: String(nextYear), label: String(nextYear) },
+              ]}
+            />
+          </HStack>
           <BalanceCards cards={cards} />
+          <LeaveMeterKey />
         </VStack>
-        <VStack gap={3}>
-          <Heading level={2}>{PERSON_LEAVE_TEXT.requestsHeading}</Heading>
-          <RequestTable
-            inCard
-            requests={requests}
-            caption={PERSON_LEAVE_TEXT.caption}
-            emptyText={PERSON_LEAVE_TEXT.noRequests(first)}
-            waitingFor={{ approverName }}
-            rowAction={actions.size > 0 ? (request) => actions.get(request.id) ?? null : undefined}
-            showCancel={false}
-          />
-        </VStack>
+        <RequestGroups
+          requests={requests}
+          today={today}
+          waitingFor={{ approverName }}
+          rowAction={actions.size > 0 ? (request) => actions.get(request.id) ?? null : undefined}
+        />
       </VStack>
     </Page>
   );

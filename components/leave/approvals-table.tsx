@@ -1,12 +1,15 @@
 import { Text } from "@astryxdesign/core/Text";
+import { HStack } from "@astryxdesign/core/HStack";
 import { VStack } from "@astryxdesign/core/VStack";
 import type { DecisionState } from "@/app/(app)/approvals/actions";
+import { TickBox } from "@/components/leave/approval-batch";
 import { ApproveButton, NoteButton, RejectButton } from "@/components/leave/approve-button";
 import { PersonCell } from "@/components/ui/person";
 import { RequestDates } from "@/components/leave/request-dates";
 import { APPROVALS_TEXT, LABELS, waitingCount } from "@/components/leave/text";
 import { DataList } from "@/components/ui/data-list";
 import { formatDays } from "@/components/ui/format";
+import { LeaveMeter } from "@/components/ui/leave-meter";
 import { EmptyList } from "@/components/ui/states";
 import type { TeamLeave } from "@/lib/domain/approval-list";
 
@@ -20,8 +23,9 @@ export type ApprovalRow = {
   endDate: string;
   halfDay: boolean;
   workingDays: number;
-  /** Null means no limit. */
-  available: number | null;
+  /** The days the person has left once this is approved, and the year's days for the meter. Null means no limit. */
+  leftAfter: number | null;
+  yearDays: number | null;
   reason: string | null;
   /** Who else on the team is off on those dates (006 Story 10 check 4). */
   alsoOff: TeamLeave[];
@@ -50,9 +54,12 @@ export function ApprovalsTable({
   rows,
   showManager,
   text = YOUR_LIST,
+  selectable = false,
 }: {
   rows: ApprovalRow[];
   showManager: boolean;
+  /** Each row has a tick box for Approve selected; the page wraps the table in an `ApprovalBatch`. */
+  selectable?: boolean;
   text?: ApprovalsListText;
 }) {
   if (rows.length === 0) {
@@ -65,7 +72,7 @@ export function ApprovalsTable({
     ...(showManager ? [{ key: "manager", label: columns.manager }] : []),
     { key: "leaveType", label: columns.leaveType },
     { key: "dates", label: columns.dates },
-    { key: "available", label: columns.available, align: "end" as const },
+    { key: "available", label: columns.available },
   ];
 
   return (
@@ -81,11 +88,10 @@ export function ApprovalsTable({
           switch (key) {
             case "employee":
               return (
-                <PersonCell
-                  name={row.fullName}
-                  href={`/people/${row.employeeId}`}
-                  size="xsm"
-                />
+                <HStack gap={2} vAlign="center">
+                  {selectable ? <TickBox requestId={row.requestId} fullName={row.fullName} /> : null}
+                  <PersonCell name={row.fullName} href={`/people/${row.employeeId}`} size="xsm" />
+                </HStack>
               );
             case "manager":
               return row.managerName ?? LABELS.noManager;
@@ -98,22 +104,14 @@ export function ApprovalsTable({
                 <RequestDates {...row} note={formatDays(row.workingDays)} />
               );
             default:
-              return (
-                <div className="md:text-right">
-                  <Text hasTabularNumbers>
-                    {row.available === null
-                      ? LABELS.noLimit
-                      : formatDays(row.available)}
-                  </Text>
-                </div>
-              );
+              return <LeftAfter {...row} />;
           }
         }}
         rowAction={(row) => (
           <div className="md:flex md:justify-end">
             <ApproveButton action={row.approve} fullName={row.fullName}>
-              <NoteButton requestId={row.requestId} fullName={row.fullName} />
               <RejectButton requestId={row.requestId} fullName={row.fullName} />
+              <NoteButton requestId={row.requestId} fullName={row.fullName} />
             </ApproveButton>
           </div>
         )}
@@ -122,8 +120,40 @@ export function ApprovalsTable({
   );
 }
 
+/**
+ * "16 days left after", with a small meter of the year beside it (006 Story 11 checks 2 and 16).
+ * No meter when the type has no limit. The words carry the same facts as the meter.
+ */
+export function LeftAfter({
+  typeName,
+  leftAfter,
+  yearDays,
+}: {
+  typeName: string;
+  leftAfter: number | null;
+  yearDays: number | null;
+}) {
+  if (leftAfter === null) return <Text>{LABELS.noLimit}</Text>;
+  return (
+    <VStack gap={1}>
+      <Text hasTabularNumbers>{APPROVALS_TEXT.leftAfter(leftAfter)}</Text>
+      {yearDays !== null && yearDays > 0 ? (
+        <div className="w-32 max-w-full">
+          <LeaveMeter
+            name={APPROVALS_TEXT.leftAfterMeter(typeName)}
+            allocated={yearDays}
+            used={Math.max(0, yearDays - leftAfter)}
+            pending={0}
+            size="small"
+          />
+        </div>
+      ) : null}
+    </VStack>
+  );
+}
+
 /** The leave type, with the person's reason in grey under it when they gave one (003 FR-006, Story 3). */
-function TypeAndReason({
+export function TypeAndReason({
   typeName,
   reason,
 }: {

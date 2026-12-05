@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Link } from "@astryxdesign/core/Link";
+import { Text } from "@astryxdesign/core/Text";
 
 type ButtonVariant = "primary" | "secondary" | "destructive";
 
@@ -56,6 +57,10 @@ type ActionsProps = {
   cancelHref?: string;
   /** `destructive` for a step that can't be undone, such as an exit. */
   variant?: Exclude<ButtonVariant, "secondary">;
+  /** Turns the main button off. Give a `reason` so the person knows why. */
+  isDisabled?: boolean;
+  /** Why the main button is off, in words. Shown beside the buttons; the space is always kept. */
+  reason?: string;
 };
 
 /**
@@ -63,11 +68,25 @@ type ActionsProps = {
  * secondary button. On a phone they stack and fill the width. The main button keeps its width while
  * it sends. It must sit inside the `<form>`.
  */
-export function FormActions({ submitLabel, pendingLabel, cancelLabel, cancelHref, variant = "primary" }: ActionsProps) {
+export function FormActions({ submitLabel, pendingLabel, cancelLabel, cancelHref, variant = "primary", isDisabled = false, reason }: ActionsProps) {
+  const id = useId();
+  const shown = isDisabled && reason ? reason : "";
   return (
-    <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-3 [&>*]:w-full md:[&>*]:w-auto">
-      <SubmitButton label={submitLabel} pendingLabel={pendingLabel} variant={variant} />
-      {cancelHref ? <Button label={cancelLabel} href={cancelHref} variant="secondary" /> : null}
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-3 [&>*]:w-full md:[&>*]:w-auto">
+        {isDisabled ? (
+          <Button type="submit" label={submitLabel} variant={variant} isDisabled aria-describedby={shown ? id : undefined} />
+        ) : (
+          <SubmitButton label={submitLabel} pendingLabel={pendingLabel} variant={variant} />
+        )}
+        {cancelHref ? <Button label={cancelLabel} href={cancelHref} variant="secondary" /> : null}
+      </div>
+      {/* Always drawn, so the line appearing moves nothing. */}
+      <span className="block min-h-6">
+        <Text as="p" type="supporting" id={id}>
+          {shown}
+        </Text>
+      </span>
     </div>
   );
 }

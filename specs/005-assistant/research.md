@@ -36,9 +36,8 @@ Open Points 2).
 
 **Why Chat Completions** (coordinator decision D1):
 
-- The owner's other project calls the same address with the same key, over plain `fetch`, and
-  it works (`../interview-starter/.claude/reference/order-desk/lib/ai/openai.ts`). It uses
-  `gpt-4.1-mini`, so D1 started with that model.
+- Another of the owner's projects calls the same address over plain `fetch`, and it works. It
+  uses `gpt-4.1-mini`, so D1 started with that model.
 - Chat Completions does the two things we need: the AI can ask for our tools, and the last
   message can be held to a JSON shape (section 5).
 

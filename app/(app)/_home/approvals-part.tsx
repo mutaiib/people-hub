@@ -3,7 +3,8 @@ import { PersonCell } from "@/components/ui/person";
 import { approveFromHomeAction } from "@/app/(app)/actions";
 import { HOME_TEXT } from "@/components/home/text";
 import { SectionCard } from "@/components/ui/section-card";
-import { ApproveButton, RejectButton } from "@/components/leave/approve-button";
+import { LeftAfter, TypeAndReason } from "@/components/leave/approvals-table";
+import { ApproveButton, NoteButton, RejectButton } from "@/components/leave/approve-button";
 import { APPROVALS_TEXT, LABELS } from "@/components/leave/text";
 import { DataList } from "@/components/ui/data-list";
 import { formatDays } from "@/components/ui/format";
@@ -38,6 +39,7 @@ export async function ApprovalsPart({ grant, emphasis }: { grant: Grant; emphasi
             { key: "employee", label: columns.employee, isMain: true },
             { key: "leaveType", label: columns.leaveType },
             { key: "dates", label: columns.dates },
+            { key: "leftAfter", label: columns.available },
           ]}
           rows={waiting.slice(0, SHOWN)}
           rowKey={(row) => row.requestId}
@@ -47,7 +49,9 @@ export async function ApprovalsPart({ grant, emphasis }: { grant: Grant; emphasi
               case "employee":
                 return <PersonCell name={row.fullName} href={`/people/${row.employeeId}`} />;
               case "leaveType":
-                return row.typeName;
+                return <TypeAndReason typeName={row.typeName} reason={row.reason} />;
+              case "leftAfter":
+                return <LeftAfter {...row} />;
               default:
                 return <RequestDates {...row} note={formatDays(row.workingDays)} />;
             }
@@ -55,6 +59,7 @@ export async function ApprovalsPart({ grant, emphasis }: { grant: Grant; emphasi
           rowAction={(row) => (
             <ApproveButton action={approveFromHomeAction.bind(null, row.requestId)} fullName={row.fullName} emphasis={emphasis}>
               <RejectButton requestId={row.requestId} fullName={row.fullName} />
+              <NoteButton requestId={row.requestId} fullName={row.fullName} />
             </ApproveButton>
           )}
         />

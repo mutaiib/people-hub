@@ -118,7 +118,7 @@ As any user, every control behaves the way the question it asks does.
 8. Given Priya on People, when she downloads the list, then she gets a CSV of the people and fields
    she sees on screen.
 
-### Story 10: Every workflow reaches its end (P1) · ER-1, ER-3, ER-4, LV-2, LV-4, LV-5, LV-6, OB-1, OB-2, DA-2, AI-3 · added 5 Dec 2026 (owner, after the workflow review in delivery/workflow-review.md)
+### Story 10: Every workflow reaches its end (P1) · ER-1, ER-3, ER-4, LV-2, LV-4, LV-5, LV-6, OB-1, OB-2, DA-2, AI-3 · added 5 Dec 2026 (owner, after a workflow review of every screen)
 
 1. Given Arjun approves Sara's request, then the notice names her dates and offers **Undo**, which
    puts it back to waiting; My team shows each report's next leave.
@@ -156,7 +156,7 @@ As any user, every control behaves the way the question it asks does.
     requests, one per year, each counted against that year's days; both years must be this year or
     next (LV-2).
 
-### Story 11: Each role's main task works in one obvious move (P1) · §2, §6, ER-2, ER-3, LV-2, LV-5, OB-3, DA-1, DA-2, AI-1 · added 5 Dec 2026 (owner, from the full-screen critique in `.impeccable/critique/2026-12-05T08-58-21Z__app-app.md`)
+### Story 11: Each role's main task works in one obvious move (P1) · §2, §6, ER-2, ER-3, LV-2, LV-5, OB-3, DA-1, DA-2, AI-1 · added 5 Dec 2026 (owner, from a full-screen design critique; 47 findings, F1–F47, plus the owner's own notes)
 
 The owner lifted the 3 PM scope freeze for these checks. Checks 1, 4 and 8 replace decisions logged
 earlier the same day.

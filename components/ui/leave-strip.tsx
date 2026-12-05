@@ -16,7 +16,7 @@ export type StripRow = {
 };
 
 type Props = {
-  /** `week`: Monday to Friday, who is off each day. `weeks`: the coming weeks, one cell a day. `year`: one line a month. */
+  /** `week`: Monday to Friday, who is off each day. `weeks`: the coming weeks, one cell a day. `year`: twelve small month calendars. */
   mode: "week" | "weeks" | "year";
   /** `week`: the Monday. `weeks`: the first day shown. `year`: any day of that year, such as 2026-01-01. */
   from: string;
@@ -80,7 +80,7 @@ function stateOn(rows: StripRow[], day: string): "approved" | "waiting" | null {
 }
 
 function Cell({ day, state, today }: { day: string; state: "approved" | "waiting" | null; today: string }) {
-  const mark = state === "approved" ? FILLED : state === "waiting" ? OUTLINED : isWeekend(day) ? "bg-[var(--color-background-muted)] opacity-50" : "bg-[var(--color-background-muted)]";
+  const mark = state === "approved" ? FILLED : state === "waiting" ? OUTLINED : isWeekend(day) ? "bg-[var(--color-border)] opacity-50" : "bg-[var(--color-border)]";
   return (
     <span
       className={`block h-4 min-w-0 flex-1 rounded-[3px] ${mark} ${day === today ? "outline outline-2 outline-offset-1 outline-[var(--color-text-primary)]" : ""}`}
@@ -90,7 +90,7 @@ function Cell({ day, state, today }: { day: string; state: "approved" | "waiting
 
 /**
  * One strip part for leave, three ways: a Monday-to-Friday week (who is off each day), the coming
- * weeks, and a whole year by month. Approved days are filled and waiting days are outlined; today is
+ * weeks, and a whole year as twelve small month calendars. Approved days are filled and waiting days are outlined; today is
  * marked; a key in words sits under it. The strip has a text alternative that says the same facts,
  * and fits 390 px with no sideways scroll.
  */
@@ -168,20 +168,26 @@ function ComingWeeks({ from, weeks, today, rows }: { from: string; weeks: number
 function YearMonths({ from, today, rows }: { from: string; today: string; rows: StripRow[] }) {
   const year = from.slice(0, 4);
   return (
-    <div className="flex flex-col gap-1">
+    <div className="grid grid-cols-3 gap-x-3 gap-y-3 sm:grid-cols-4 lg:grid-cols-6">
       {Array.from({ length: 12 }, (_, m) => {
-        const first = `${year}-${String(m + 1).padStart(2, "0")}-01`;
+        const mm = String(m + 1).padStart(2, "0");
+        const first = `${year}-${mm}-01`;
         const length = new Date(Date.UTC(Number(year), m + 1, 0)).getUTCDate();
+        const lead = (weekday(first) + 6) % 7; // blank cells so Monday starts each row
         return (
-          <div key={first} className="flex items-center gap-2">
-            <span className="w-8 shrink-0">
-              <Text type="supporting">{formatMonthShort(first)}</Text>
-            </span>
-            <span className="grid min-w-0 flex-1 gap-px" style={{ gridTemplateColumns: "repeat(31, minmax(0, 1fr))" }}>
-              {Array.from({ length: 31 }, (_, d) => {
-                if (d >= length) return <span key={d} />;
-                const day = `${year}-${String(m + 1).padStart(2, "0")}-${String(d + 1).padStart(2, "0")}`;
-                return <Cell key={day} day={day} state={stateOn(rows, day)} today={today} />;
+          <div key={first} className="min-w-0">
+            <Text type="supporting" weight="semibold">
+              {formatMonthShort(first)}
+            </Text>
+            <span className="mt-1 grid gap-0.5" style={{ gridTemplateColumns: "repeat(7, minmax(0, 1fr))" }}>
+              {Array.from({ length: lead }, (_, i) => (
+                <span key={`b${i}`} />
+              ))}
+              {Array.from({ length }, (_, d) => {
+                const day = `${year}-${mm}-${String(d + 1).padStart(2, "0")}`;
+                const state = stateOn(rows, day);
+                const mark = state === "approved" ? FILLED : state === "waiting" ? OUTLINED : isWeekend(day) ? "bg-[var(--color-border)] opacity-50" : "bg-[var(--color-border)]";
+                return <span key={day} className={`block aspect-square min-w-0 rounded-[3px] ${mark} ${day === today ? "outline outline-2 outline-offset-1 outline-[var(--color-text-primary)]" : ""}`} />;
               })}
             </span>
           </div>

@@ -5,6 +5,9 @@ text word for word. Everything in the route contracts of 001, 002 and 003 still 
 "You don't have access to this", "Page not found", "Something went wrong", `Cache-Control:
 no-store`, how forms show errors, and the labels in 003's "Labels used on every screen".
 
+Module 006 changed Home, the checklist and the Activity log screens. The spec's "Changed later, in
+006" lists what changed. Where this contract and 006 differ, 006 holds.
+
 Words in `<angle brackets>` are filled in. `<first name>` is the first word of the full name.
 
 ## Addresses

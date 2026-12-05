@@ -1,6 +1,6 @@
 # Goal: PeopleHub look, done by 3:00 PM IST (5 Dec 2026)
 
-Design reference for this run (not kept in the repo): `/tmp/claude-1000/s/666022565014/scratchpad/design-reference/` (the `*.dc.html` names below).
+Design reference for this run: kept outside the repo (the `*.dc.html` names below).
 
 Owner's target: every screen looks like the design in the design reference, is built from Astryx's own
 components and templates, says little, shows data at a glance, and passes WCAG 2.2 AA at 1440 and
