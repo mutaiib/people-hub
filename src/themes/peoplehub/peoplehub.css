@@ -139,7 +139,7 @@
     --text-code-size: var(--font-size-base);
     --text-code-weight: var(--font-weight-normal);
     --text-code-leading: 1.4286;
-    --text-supporting-size: var(--font-size-sm);
+    --text-supporting-size: calc(13px * var(--_dynamic-type-footnote, 1));
     --text-supporting-weight: var(--font-weight-normal);
     --text-supporting-leading: 1.6667;
     --text-display-1-size: var(--font-size-5xl);

@@ -12,7 +12,8 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { LeaveErrorSummary, useAttempt } from "@/components/leave/apply-form";
-import { TYPE_FORM_TEXT, messageText } from "@/components/leave/text";
+import { messageText } from "@/components/leave/text";
+import { TYPE_FORM_TEXT } from "@/components/leave/settings-text";
 import type { SettingsField } from "@/lib/domain/leave-settings";
 
 type Props = {

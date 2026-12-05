@@ -1,6 +1,6 @@
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
-import { Link } from "@astryxdesign/core/Link";
+import { TextLink } from "@/components/ui/link";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -11,7 +11,7 @@ type Props = {
   back?: { label: string; href: string };
   /** A small line above the title, such as today's date on Home. */
   eyebrow?: string;
-  /** One line under the title that says what the page is for. */
+  /** One line under the title that says what the page is for. Pass "" to keep its space when there is nothing to say. */
   help?: string;
   /** The message after an action: a `Notice`. */
   notice?: React.ReactNode;
@@ -55,8 +55,9 @@ export function Page({
                 <Heading level={1}>{title}</Heading>
                 {titleAside}
               </HStack>
-              {help ? (
-                <Text as="p" type="supporting">
+              {/* A page that passes `help` (even "") always draws the line and keeps its height, so a list that fills or empties moves nothing. */}
+              {help !== undefined ? (
+                <Text as="p" type="supporting" className="min-h-[1.5em]">
                   {help}
                 </Text>
               ) : null}
@@ -113,11 +114,11 @@ export function WelcomePage({ name, tagline, children }: { name: string; tagline
 /** The way back above a drill-down page's title: an arrow and where it goes. */
 export function BackLink({ label, href }: { label: string; href: string }) {
   return (
-    <Link href={href} isStandalone>
+    <TextLink href={href}>
       <HStack gap={1} vAlign="center">
         <AppIcon name="arrowLeft" />
         {label}
       </HStack>
-    </Link>
+    </TextLink>
   );
 }

@@ -5,7 +5,7 @@ import type { FormState } from "@/app/(app)/people/actions";
 import { VStack } from "@astryxdesign/core/VStack";
 import { ErrorSummary, useAttempt } from "@/components/people/employee-form";
 import { COMMON_TEXT, EXIT_TEXT, FIELD_TEXT, messageText } from "@/components/people/text";
-import { FormButtons } from "@/components/people/form-buttons";
+import { FormActions } from "@/components/ui/form";
 import { PersonPicker } from "@/components/ui/person-picker";
 import type { FieldName } from "@/lib/domain/employee-input";
 import type { Role } from "@/lib/types";
@@ -24,7 +24,7 @@ type Props = {
  * check 7; ER-4). The server checks the choice again; this form decides nothing.
  */
 export function MoveReportsForm({ action, choices, count, cancelHref }: Props) {
-  const [state, formAction, isPending] = useActionState(action, { values: {}, fieldErrors: {} });
+  const [state, formAction] = useActionState(action, { values: {}, fieldErrors: {} });
   const attempt = useAttempt(state);
 
   return (
@@ -32,10 +32,9 @@ export function MoveReportsForm({ action, choices, count, cancelHref }: Props) {
       <VStack gap={3} maxWidth={560}>
         <ErrorSummary state={state} />
         <ManagerField key={attempt} state={state} choices={choices} />
-        <FormButtons
+        <FormActions
           submitLabel={EXIT_TEXT.moveSubmit(count)}
           pendingLabel="Moving…"
-          isPending={isPending}
           cancelLabel={COMMON_TEXT.cancel}
           cancelHref={cancelHref}
         />

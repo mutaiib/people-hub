@@ -1,5 +1,5 @@
 import { HStack } from "@astryxdesign/core/HStack";
-import { Link } from "@astryxdesign/core/Link";
+import { TextLink } from "@/components/ui/link";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 
@@ -33,9 +33,7 @@ export function CountBars({
         <VStack as="li" key={row.id} gap={0}>
           <HStack gap={3} vAlign="center">
             <div className="w-28 shrink-0 truncate">
-              <Link href={row.href} isStandalone>
-                {row.name}
-              </Link>
+              <TextLink href={row.href}>{row.name}</TextLink>
             </div>
             <span aria-hidden="true" className="block min-w-0 flex-1">
               {row.count > 0 && largest > 0 ? (

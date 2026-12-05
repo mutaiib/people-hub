@@ -5,7 +5,7 @@ import type { FormState } from "@/app/(app)/people/actions";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { ErrorSummary } from "@/components/people/employee-form";
-import { FormButtons } from "@/components/people/form-buttons";
+import { FormActions } from "@/components/ui/form";
 import { COMMON_TEXT, EXIT_TEXT } from "@/components/people/text";
 
 type Props = {
@@ -17,7 +17,7 @@ type Props = {
 
 /** The "are you sure" step before an exit. The server decides again whether the exit may happen. */
 export function ExitConfirm({ action, first, cancelHref }: Props) {
-  const [state, formAction, isPending] = useActionState(action, { values: {}, fieldErrors: {} });
+  const [state, formAction] = useActionState(action, { values: {}, fieldErrors: {} });
 
   // The action refused because of how the person's record stands now. Pressing the button again would
   // only repeat that, so the message is all that is left (amendment B7). The page already has the way
@@ -35,10 +35,9 @@ export function ExitConfirm({ action, first, cancelHref }: Props) {
       <VStack gap={3} maxWidth={560}>
         <ErrorSummary state={state} />
         <Text as="p">{EXIT_TEXT.explanation(first)}</Text>
-        <FormButtons
+        <FormActions
           submitLabel={EXIT_TEXT.submit}
           pendingLabel="Exiting…"
-          isPending={isPending}
           cancelLabel={COMMON_TEXT.cancel}
           cancelHref={cancelHref}
           variant="destructive"

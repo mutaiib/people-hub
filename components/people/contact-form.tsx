@@ -6,7 +6,7 @@ import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { ErrorSummary, useAttempt } from "@/components/people/employee-form";
-import { FormButtons } from "@/components/people/form-buttons";
+import { FormActions } from "@/components/ui/form";
 import { COMMON_TEXT, FIELD_TEXT, messageText } from "@/components/people/text";
 
 type Props = {
@@ -22,7 +22,7 @@ type Props = {
 
 /** A person's own phone and emergency contact. The server checks every value. */
 export function ContactForm({ action, initial, cancelHref, submitLabel = COMMON_TEXT.saveChanges, from }: Props) {
-  const [state, formAction, isPending] = useActionState(action, { values: initial, fieldErrors: {} });
+  const [state, formAction] = useActionState(action, { values: initial, fieldErrors: {} });
   const attempt = useAttempt(state);
 
   return (
@@ -31,10 +31,9 @@ export function ContactForm({ action, initial, cancelHref, submitLabel = COMMON_
       <VStack gap={3} maxWidth={560}>
         <ErrorSummary state={state} />
         <Fields key={attempt} state={state} />
-        <FormButtons
+        <FormActions
           submitLabel={submitLabel}
           pendingLabel="Saving…"
-          isPending={isPending}
           cancelLabel={COMMON_TEXT.cancel}
           cancelHref={cancelHref}
         />

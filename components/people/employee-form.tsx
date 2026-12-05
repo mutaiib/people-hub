@@ -16,7 +16,7 @@ import {
   FORM_TEXT,
   messageText,
 } from "@/components/people/text";
-import { FormButtons } from "@/components/people/form-buttons";
+import { FormActions } from "@/components/ui/form";
 import { DateField } from "@/components/ui/date-field";
 import { PersonPicker } from "@/components/ui/person-picker";
 import { isCalendarDate } from "@/lib/domain/dates";
@@ -48,7 +48,7 @@ export function EmployeeForm({
   cancelHref,
   today,
 }: Props) {
-  const [state, formAction, isPending] = useActionState(action, {
+  const [state, formAction] = useActionState(action, {
     values: initial,
     fieldErrors: {},
   });
@@ -68,10 +68,9 @@ export function EmployeeForm({
           initialManagerId={initial.managerId ?? ""}
           today={today}
         />
-        <FormButtons
+        <FormActions
           submitLabel={mode === "add" ? ADD_TEXT.submit : COMMON_TEXT.saveChanges}
           pendingLabel={mode === "add" ? "Adding…" : "Saving…"}
-          isPending={isPending}
           cancelLabel={COMMON_TEXT.cancel}
           cancelHref={cancelHref}
         />

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { addLeaveTypeAction } from "@/app/(app)/leave-settings/actions";
 import { LeaveTypeForm } from "@/components/leave/leave-type-form";
-import { TAB_TITLES, TYPE_FORM_TEXT } from "@/components/leave/text";
+import { TAB_TITLES } from "@/components/leave/text";
+import { TYPE_FORM_TEXT } from "@/components/leave/settings-text";
 import { Page } from "@/components/ui/page";
 import { NoAccess } from "@/components/no-access";
 import { authorize } from "@/lib/auth/guard";

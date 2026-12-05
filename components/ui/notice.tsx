@@ -12,6 +12,8 @@ type Props = {
   /** `success` after a save: a dark toast at the bottom. `neutral` for a sensitive change such as an exit or a rejection: a calm banner. */
   tone: "success" | "neutral";
   /** One "Undo" button. It posts `fields` to `action`. */
+  /** Keeps the banner's place free while there is no message, for a notice that appears without a page load. */
+  reserve?: boolean;
   undo?: { label: string; action: (formData: FormData) => void | Promise<void>; fields: Record<string, string> };
 };
 
@@ -30,7 +32,7 @@ function UndoForm({ undo, isOnToast }: { undo: NonNullable<Props["undo"]>; isOnT
  * The message after an action. The status region is always there, so a screen reader hears a new
  * notice. After a save it shows as a toast with "Undo" (006 look); a sensitive change stays a banner.
  */
-export function Notice({ text, tone, undo }: Props) {
+export function Notice({ text, tone, undo, reserve = false }: Props) {
   const showToast = useToast();
   const isToast = tone === "success" && Boolean(text);
 
@@ -53,6 +55,8 @@ export function Notice({ text, tone, undo }: Props) {
       </VisuallyHidden>
       {text && !isToast ? (
         <Banner status="info" title={text} endContent={undo ? <UndoForm undo={undo} isOnToast={false} /> : undefined} />
+      ) : reserve ? (
+        <div aria-hidden className="min-h-14" />
       ) : null}
     </>
   );

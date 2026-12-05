@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import type { ConfirmState } from "@/app/(app)/my-leave/actions";
 import { VStack } from "@astryxdesign/core/VStack";
 import { LeaveErrorSummary } from "@/components/leave/apply-form";
-import { FormButtons, SubmitButton } from "@/components/leave/form-buttons";
+import { FormActions } from "@/components/ui/form";
 
 type Props = {
   action: (previous: ConfirmState, formData: FormData) => Promise<ConfirmState>;
@@ -35,10 +35,12 @@ export function ConfirmForm({ action, submitLabel, cancelLabel, cancelHref, pend
     <form action={formAction}>
       <VStack gap={4} maxWidth={560}>
         {children}
-        <FormButtons
+        <FormActions
+          submitLabel={submitLabel}
+          pendingLabel={pendingLabel}
+          variant="destructive"
           cancelLabel={cancelLabel}
           cancelHref={cancelHref}
-          submit={<SubmitButton label={submitLabel} pendingLabel={pendingLabel} variant="destructive" />}
         />
       </VStack>
     </form>
