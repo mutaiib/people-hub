@@ -17,8 +17,10 @@ function render(state: FormState): string {
     createElement(ExitConfirm, {
       action: async () => state,
       first: "Meera",
+      fullName: "Meera Iyer",
       cancelHref: "/people/meera",
       today: "2026-12-05",
+      defaultDay: "2026-12-04",
       joinDate: "2024-01-15",
     }),
   );
@@ -48,7 +50,7 @@ describe("ExitConfirm after a refusal (B8)", () => {
 
 // Why and when (006 Story 11 check 36; ER-1 red line of 5 Dec 2026).
 describe("ExitConfirm asks why and the last working day", () => {
-  it("offers the five reasons, the last working day with today first, and the note only HR sees", () => {
+  it("offers the five reasons, the last working day starting on the last working day (Story 12 check 15), and the note only HR sees", () => {
     const html = render({ values: {}, fieldErrors: {} });
 
     expect(html).toContain("Why are they leaving?");
@@ -57,7 +59,7 @@ describe("ExitConfirm asks why and the last working day", () => {
     expect(html).toContain('name="exitReason"');
     expect(html).toContain("Last working day");
     expect(html).toContain('name="lastDay"');
-    expect(html).toContain('value="2026-12-05"');
+    expect(html).toContain('value="2026-12-04"');
     expect(html).toContain("Note (optional; only HR sees it)");
     expect(html).toContain('name="exitNote"');
   });
