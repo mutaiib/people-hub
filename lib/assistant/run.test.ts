@@ -42,12 +42,14 @@ const GOOD_ANSWER = "You have 13 days of annual leave available.";
 
 let errorSpy: MockInstance<typeof console.error>;
 let warnSpy: MockInstance<typeof console.warn>;
+let infoSpy: MockInstance<typeof console.info>;
 
 beforeEach(() => {
   // The loop logs one line when it gives up, or after a retry. Keep them out of the test
   // output, and read them below.
   errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
   warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+  infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
 });
 
 afterEach(() => {
@@ -785,6 +787,21 @@ describe("the log line", () => {
 
     expect(errorSpy).not.toHaveBeenCalled();
     expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it("a final writes one usage line with counts and cents, and no question (amended 5 Dec 2026, cost)", async () => {
+    const withUsage = (client: AssistantClient): AssistantClient => ({
+      async create(body, options) {
+        const reply = await client.create(body, options);
+        return { ...reply, usage: { prompt_tokens: 2000, completion_tokens: 50, prompt_tokens_details: { cached_tokens: 1536 } } };
+      },
+    });
+    await run([finalText("answer", GOOD_ANSWER)], { question, wrap: withUsage });
+
+    expect(infoSpy).toHaveBeenCalledTimes(1);
+    expect(infoSpy).toHaveBeenCalledWith("assistant usage:", "in 2000 (1536 cached), out 50, 1 calls, 0.21 cents");
+    const logged = infoSpy.mock.calls[0].map(String).join(" ");
+    expect(logged).not.toContain(question);
   });
 
   it("an error that is not tried again logs its reason with retries 0", async () => {

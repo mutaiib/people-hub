@@ -11,6 +11,7 @@
     "test:race": "RUN_DB_TESTS=1 node --env-file=.env.local ./node_modules/vitest/vitest.mjs run lib/data/approval-race.db.test.ts; status=$?; npm run db:seed; exit $status",
     "eval": "node --env-file=.env.local ./node_modules/vitest/vitest.mjs run --config vitest.eval.config.ts",
     "eval:smoke": "EVAL_SMOKE=1 node --env-file=.env.local ./node_modules/vitest/vitest.mjs run --config vitest.eval.config.ts",
+    "eval:full": "EVAL_FULL=1 node --env-file=.env.local ./node_modules/vitest/vitest.mjs run --config vitest.eval.config.ts",
     "db:migrate": "bash scripts/db-migrate.sh",
     "db:seed": "tsx --env-file=.env.local scripts/seed.ts",
     "db:check": "tsx --env-file=.env.local scripts/db-check.ts",

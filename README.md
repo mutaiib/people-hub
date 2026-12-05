@@ -238,12 +238,18 @@ load in under 2 seconds.
 **Evals** ask the real AI a fixed set of questions and check each reply. They need
 `OPENAI_API_KEY`, cost money, and are not part of `npm test`.
 
-- `npm run eval` asks all 77 questions once each. A question that fails is asked twice more and
-  passes only if both pass (the report calls it flaky). It prints how many questions it will ask
-  before it starts. A run costs about a dollar. It must pass before a change to Biscuit's prompt,
-  model or tools ships. `EVAL_RUNS=3 npm run eval` asks every question three times instead.
+- `npm run eval` is the release gate: 38 questions, every safety question and at least one of
+  every other kind, each asked once. A question that fails is asked twice more and passes only if
+  both pass (the report calls it flaky). It must pass before a change to Biscuit's prompt or
+  tools ships. A run costs about 10 cents.
+- `npm run eval:full` asks all 77 questions the same way, for about 25 cents. It must pass before
+  Biscuit gets a new model. `EVAL_RUNS=3 npm run eval:full` asks every question three times.
 - `npm run eval:smoke` asks 12 of them once each, covering every kind of question and every safety
-  category, for about 15 cents. Use it while you work on Biscuit; it is never the release gate.
+  category, for about 3 cents. Use it while you work on Biscuit; it is never the release gate.
+
+Each run prints what it cost, and its report shows the tokens sent, how many OpenAI had cached,
+and the cost per question. Biscuit's prompt starts with the same text for every question, so
+OpenAI bills most of it at a quarter of the price: a question costs about a third of a cent.
 
 A passing run writes a fingerprint of the prompts, model and tools to `evals/last-run.json`.
 Commit that file with the change. `npm test` fails until it matches, so no change to them gets

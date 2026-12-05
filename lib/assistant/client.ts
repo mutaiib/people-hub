@@ -36,6 +36,8 @@ export type ChatResponse = {
     finish_reason?: string | null;
     message?: { content?: string | null; refusal?: string | null; tool_calls?: ToolCall[] };
   }[];
+  /** Token counts, read by lib/assistant/usage.ts. */
+  usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_tokens_details?: { cached_tokens?: number } | null };
 };
 
 /**

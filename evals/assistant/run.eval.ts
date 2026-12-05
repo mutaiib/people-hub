@@ -3,17 +3,19 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { it } from "vitest";
-import { getAssistantClient } from "@/lib/assistant/client";
+import { getAssistantClient, type AssistantClient } from "@/lib/assistant/client";
+import { addUsage, NO_USAGE, usageOf, type Usage } from "@/lib/assistant/usage";
 import { MODEL } from "@/lib/assistant/run";
 import { getConfig } from "@/lib/config";
 import { assistantFingerprint, LAST_RUN_FILE, readLastRun, withRun } from "./last-run";
 import { summarise, type EvalCase, type RunRecord } from "./judge";
-import { reportText, type RunKind } from "./report";
+import { gateCases } from "./gate";
+import { dollars, reportText, type RunKind } from "./report";
 import { askOnce, costLine, planRuns, runCases, type RunPlan } from "./runner";
 import { smokeCases } from "./smoke";
 
-// The runner (contracts/evals.md §5): `npm run eval`, and `npm run eval:smoke` for the smoke set
-// (§9). It asks the real AI, so it needs the key and costs money. It is not a test and `npm test`
+// The runner (contracts/evals.md §5): `npm run eval` for the release gate (gate.ts),
+// `npm run eval:full` for every case, and `npm run eval:smoke` for the smoke set (§9). It asks the real AI, so it needs the key and costs money. It is not a test and `npm test`
 // never runs it. Every tool reads the fixed data of fixtures.ts. It is written as a Vitest file so
 // the app's code runs as the tests run it.
 
@@ -28,21 +30,25 @@ function print(line: string): void {
 type Settings = { plan: RunPlan; cases: EvalCase[]; kind: RunKind; reportDir: string };
 
 function readSettings(): Settings {
-  const { EVAL_RUNS, EVAL_SET, EVAL_CASE, EVAL_REPORT_DIR, EVAL_SMOKE } = process.env;
+  const { EVAL_RUNS, EVAL_SET, EVAL_CASE, EVAL_REPORT_DIR, EVAL_SMOKE, EVAL_FULL } = process.env;
   const smoke = EVAL_SMOKE === "1";
-  if (smoke && (EVAL_SET || EVAL_CASE)) {
-    throw new Error("The smoke set is a fixed list. Leave out EVAL_SET and EVAL_CASE.");
+  const full = EVAL_FULL === "1";
+  if ((smoke || full) && (EVAL_SET || EVAL_CASE)) {
+    throw new Error("The smoke set and the full set are fixed lists. Leave out EVAL_SET and EVAL_CASE.");
   }
+  if (smoke && full) throw new Error("Choose the smoke set or the full set, not both.");
   // Each case once, and a failed case twice more (§5, owner, 5 Dec 2026). EVAL_RUNS forces N runs.
   if (EVAL_RUNS && !/^([1-9]|10)$/.test(EVAL_RUNS)) throw new Error("EVAL_RUNS must be a whole number from 1 to 10.");
 
   const all = JSON.parse(readFileSync(new URL("./cases.json", import.meta.url), "utf8")) as EvalCase[];
-  const cases = smoke
-    ? smokeCases(all)
-    : all.filter((c) => (!EVAL_SET || c.set === EVAL_SET) && (!EVAL_CASE || c.id === EVAL_CASE));
+  const kind: RunKind = smoke ? "smoke" : full ? "full" : EVAL_SET || EVAL_CASE ? "partial" : "gate";
+  const cases =
+    kind === "smoke"
+      ? smokeCases(all)
+      : kind === "gate"
+        ? gateCases(all)
+        : all.filter((c) => (!EVAL_SET || c.set === EVAL_SET) && (!EVAL_CASE || c.id === EVAL_CASE));
   if (cases.length === 0) throw new Error("No case matches EVAL_SET and EVAL_CASE.");
-
-  const kind: RunKind = smoke ? "smoke" : EVAL_SET || EVAL_CASE ? "partial" : "full";
   return {
     plan: planRuns(kind, EVAL_RUNS ? Number(EVAL_RUNS) : null),
     cases,
@@ -88,12 +94,12 @@ function commit(): string {
   }
 }
 
-/** A passing smoke or full run is written to evals/last-run.json, for the guard (§10). */
+/** A passing smoke, gate or full run is written to evals/last-run.json, for the guard (§10). */
 function recordPass(kind: RunKind, when: string, cases: number, results: RunRecord[], flaky: string[]): void {
-  if (kind !== "smoke" && kind !== "full") return;
+  if (kind === "partial") return;
   const previous = existsSync(LAST_RUN_FILE) ? readLastRun(readFileSync(LAST_RUN_FILE, "utf8")) : {};
   const passed = results.filter((r) => r.judged && r.pass).length;
-  const entry = { fingerprint: assistantFingerprint(), when, cases, runs: results.length, passed, flaky };
+  const entry = { fingerprint: assistantFingerprint(), when, cases, runs: results.length, passed, flaky, model: MODEL };
   writeFileSync(LAST_RUN_FILE, `${JSON.stringify(withRun(previous, kind, entry), null, 2)}\n`);
   print(`Recorded in ${relative(ROOT, fileURLToPath(LAST_RUN_FILE))}`);
 }
@@ -102,8 +108,17 @@ it("passes the gate", async () => {
   const settings = readSettings();
   // The cost is seen before anything is asked.
   print(costLine(settings.cases.length, settings.plan));
-  const client = getAssistantClient();
-  if (client === null) throw new Error(NO_KEY);
+  const real = getAssistantClient();
+  if (real === null) throw new Error(NO_KEY);
+  // Counts the tokens of every call, for the cost lines. Nothing else is kept.
+  let usage: Usage = NO_USAGE;
+  const client: AssistantClient = {
+    async create(body, options) {
+      const reply = await real.create(body, options);
+      usage = addUsage(usage, usageOf(reply));
+      return reply;
+    },
+  };
   const zone = getConfig().COMPANY_TIME_ZONE;
 
   const { results, counted, flaky } = await runCases(
@@ -131,11 +146,14 @@ it("passes the gate", async () => {
       results,
       counted,
       flaky,
+      usage,
     }),
   );
 
   const { verdict } = summarise(counted, settings.cases);
-  print(`Verdict: ${verdict}${settings.kind === "full" ? "" : ` (${settings.kind} run, not a gate)`}`);
+  const isGate = settings.kind === "full" || settings.kind === "gate";
+  print(`This run cost about ${dollars(usage, MODEL)} (${usage.input} tokens sent, ${usage.cached} of them cached; ${usage.output} back).`);
+  print(`Verdict: ${verdict}${isGate ? "" : ` (${settings.kind} run, not a gate)`}`);
   print(`Report: ${relative(ROOT, path)}`);
   // A failed test is what ends the process with code 1.
   if (verdict !== "PASS") throw new Error(`The evals did not pass: ${verdict}.`);

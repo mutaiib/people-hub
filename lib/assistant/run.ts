@@ -9,6 +9,7 @@ import {
 } from "@/lib/assistant/client";
 import { FINAL_SCHEMA, systemPrompt } from "@/lib/assistant/prompt";
 import { TOOL_DEFS, type ToolOutcome } from "@/lib/assistant/tool-core";
+import { addUsage, NO_USAGE, usageLine, usageOf, type Usage } from "@/lib/assistant/usage";
 import { parseFinal, type ModelFinal, type SourceKey } from "@/lib/domain/assistant";
 
 // The loop between the question and the AI's final message (contracts/assistant.md §7).
@@ -64,7 +65,7 @@ export type RunResult =
   | { outcome: "unavailable"; reason: string; retries: number };
 
 /** What one question has done so far. `retries` counts every new try: of a call and of a broken reply. */
-type State = { read: SourceKey[]; results: string[]; retries: number; badReplyRetries: number };
+type State = { read: SourceKey[]; results: string[]; retries: number; badReplyRetries: number; usage: Usage };
 
 /** The AI declined, or the AI service held the reply back: the same as "not in the sources". */
 function declined(state: State): RunResult {
@@ -171,6 +172,7 @@ async function loop(input: RunInput, state: State): Promise<RunResult> {
     if (left < MIN_CALL_MS) return unavailable("timeout", state);
 
     const response = await callWithRetries(input, requestBody(messages), deadline, left, state);
+    state.usage = addUsage(state.usage, usageOf(response));
     const choice = response.choices?.[0];
     if (!choice || !choice.message) {
       if (askAgain()) continue;
@@ -231,7 +233,7 @@ function reasonFor(error: unknown): string {
 
 /** Asks the AI one question, with the tools, and never throws. */
 export async function runAssistant(input: RunInput): Promise<RunResult> {
-  const state: State = { read: [], results: [], retries: 0, badReplyRetries: 0 };
+  const state: State = { read: [], results: [], retries: 0, badReplyRetries: 0, usage: NO_USAGE };
   let result: RunResult;
   try {
     result = await loop(input, state);
@@ -243,5 +245,7 @@ export async function runAssistant(input: RunInput): Promise<RunResult> {
   } else if (result.retries > 0) {
     console.warn("assistant retried:", result.retries);
   }
+  // Counts only (amended 5 Dec 2026, cost): what this question used and cost.
+  if (state.usage.calls > 0) console.info("assistant usage:", usageLine(state.usage, MODEL));
   return result;
 }

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { MODEL } from "@/lib/assistant/run";
 import { assistantFingerprint, LAST_RUN_FILE, readLastRun, STALE_MESSAGE, withRun, type LastRun } from "./last-run";
 
 // The guard (006 T162): the assistant's prompts, model and tools are tested against the fixed
@@ -11,9 +12,15 @@ import { assistantFingerprint, LAST_RUN_FILE, readLastRun, STALE_MESSAGE, withRu
 describe("the eval guard", () => {
   it("the last passing eval run tried today's prompts, model and tools", () => {
     const last = readLastRun(readFileSync(LAST_RUN_FILE, "utf8"));
-    const tried = [last.smoke?.fingerprint, last.full?.fingerprint];
+    const tried = [last.smoke?.fingerprint, last.gate?.fingerprint, last.full?.fingerprint];
 
     expect(tried.includes(assistantFingerprint()), STALE_MESSAGE).toBe(true);
+  });
+
+  it("the last full run asked today's model: a new model needs npm run eval:full (amended 5 Dec 2026)", () => {
+    const last = readLastRun(readFileSync(LAST_RUN_FILE, "utf8"));
+
+    expect(last.full?.model, `The model is now ${MODEL}. Run npm run eval:full on it and update evals/last-run.json`).toBe(MODEL);
   });
 });
 
@@ -46,6 +53,14 @@ describe("withRun", () => {
     const full = { ...entry, cases: 77, runs: 231, passed: 230 };
 
     expect(withRun(before, "full", full)).toEqual({ smoke: entry, full });
+  });
+
+  it("records a gate pass and keeps the others, in the order smoke, gate, full", () => {
+    const before: LastRun = { full: { ...entry, cases: 77 }, smoke: entry };
+    const gate = { ...entry, cases: 38, model: "gpt-4.1" };
+
+    expect(Object.keys(withRun(before, "gate", gate))).toEqual(["smoke", "gate", "full"]);
+    expect(withRun(before, "gate", gate).gate).toEqual(gate);
   });
 
   it("reads an empty file as no runs", () => {

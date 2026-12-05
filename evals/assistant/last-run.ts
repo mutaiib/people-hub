@@ -5,7 +5,7 @@ import { systemPrompt } from "@/lib/assistant/prompt";
 import { MODEL } from "@/lib/assistant/run";
 import { TOOL_DEFS } from "@/lib/assistant/tool-core";
 
-// The eval guard (contracts/evals.md §10; 006 T162). A passing smoke or full run writes its
+// The eval guard (contracts/evals.md §10; 006 T162). A passing smoke, gate or full run writes its
 // fingerprint to evals/last-run.json, which is committed. A normal test (last-run.test.ts) fails
 // when anything the evals cover no longer matches the last passing run.
 
@@ -61,14 +61,18 @@ export function assistantFingerprint(): string {
 
 /** One passing run: its fingerprint, when it ran (company time), and its counts. */
 /** `runs` counts every question asked, re-runs included; `flaky` lists the cases passed on re-runs. */
-export type RunEntry = { fingerprint: string; when: string; cases: number; runs: number; passed: number; flaky?: string[] };
-export type LastRun = { smoke?: RunEntry; full?: RunEntry };
+/** `model` is the model the run asked (amended 5 Dec 2026): a full run must have asked today's. */
+export type RunEntry = { fingerprint: string; when: string; cases: number; runs: number; passed: number; flaky?: string[]; model?: string };
+export type LastRun = { smoke?: RunEntry; gate?: RunEntry; full?: RunEntry };
+export type RecordedKind = "smoke" | "gate" | "full";
 
 export function readLastRun(text: string): LastRun {
   return JSON.parse(text) as LastRun;
 }
 
-/** The file's contents after a passing run of this kind; the other kind's entry stays. */
-export function withRun(previous: LastRun, kind: "smoke" | "full", entry: RunEntry): LastRun {
-  return { smoke: kind === "smoke" ? entry : previous.smoke, full: kind === "full" ? entry : previous.full };
+/** The file's contents after a passing run of this kind; the other kinds' entries stay. */
+export function withRun(previous: LastRun, kind: RecordedKind, entry: RunEntry): LastRun {
+  const next: LastRun = { ...previous, [kind]: entry };
+  // Keys in one order, and no empty ones, so the file reads the same after every run.
+  return Object.fromEntries((["smoke", "gate", "full"] as const).filter((k) => next[k]).map((k) => [k, next[k]])) as LastRun;
 }

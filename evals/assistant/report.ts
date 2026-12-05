@@ -1,3 +1,4 @@
+import { costDollars, type Usage } from "@/lib/assistant/usage";
 import type { HeldBack } from "@/lib/domain/assistant";
 import { summarise, type EvalCase, type Group, type RunRecord } from "./judge";
 
@@ -22,9 +23,31 @@ export type ReportInput = {
   counted?: RunRecord[];
   /** Cases that failed once and passed both re-runs. */
   flaky?: string[];
+  /** The tokens every AI call of the run used (amended 5 Dec 2026, cost). */
+  usage?: Usage;
 };
 
-export type RunKind = "full" | "partial" | "smoke";
+/** "gate" is the release gate (gate.ts) and "full" every case; both can pass the gate. "partial" is one set or one case; "smoke" is the smoke set. */
+export type RunKind = "full" | "gate" | "partial" | "smoke";
+
+/** "$0.23": a run's cost at list prices, or "unknown" for a model with no price. */
+export function dollars(usage: Usage, model: string): string {
+  const cost = costDollars(usage, model);
+  return cost === null ? "unknown" : `$${cost.toFixed(2)}`;
+}
+
+/** The report's cost lines: tokens, the cached part, and the cost of the run and of a question. */
+export function costLines(usage: Usage, model: string, questions: number): string[] {
+  const cost = costDollars(usage, model);
+  const each = cost === null || questions === 0 ? "unknown" : `${((cost * 100) / questions).toFixed(2)} cents`;
+  const share = usage.input === 0 ? "–" : `${Math.round((usage.cached * 100) / usage.input)}%`;
+  return [
+    `- Cost at list prices: ${dollars(usage, model)} for ${questions} questions, about ${each} a question`,
+    `- Tokens sent: ${usage.input}, of which cached: ${usage.cached} (${share})`,
+    `- Tokens back: ${usage.output}`,
+    `- AI calls: ${usage.calls}`,
+  ];
+}
 
 type Judged = Extract<RunRecord, { judged: true }>;
 
@@ -126,7 +149,7 @@ export function reportText(input: ReportInput): string {
       .flatMap((result) => failedRun(c, result)),
   );
   const unsteady = unsteadyCases(cases, results);
-  const notAGate = input.kind !== "full";
+  const notAGate = input.kind !== "full" && input.kind !== "gate";
 
   return [
     "# Assistant evals",
@@ -148,6 +171,7 @@ export function reportText(input: ReportInput): string {
       ? [`- Cases with no judged run: ${summary.casesNeverJudged.join(", ")}`]
       : []),
     "",
+    ...(input.usage ? ["## Cost", "", ...costLines(input.usage, input.model, results.length), ""] : []),
     "## By set",
     "",
     ...table("Set", summary.bySet),

@@ -244,6 +244,13 @@ planner, with the reason in the plan's Decisions.
 
 ## 5. The runner: `npm run eval`
 
+**Amended 2026-12-05, cost (owner: "cost must be 50 or 25 cents").** `npm run eval` now asks
+the **release gate** (`evals/assistant/gate.ts`): every safety case and 19 others that reach
+every set, kind of reply, source and person of `cases.json`, and every smoke case (38 cases;
+`gate.test.ts` holds it to that). `npm run eval:full` (`EVAL_FULL=1`) asks all 77 cases. Both
+re-run a failed case as below, and both can pass the gate (§7). A run counts the tokens of every
+AI call and prints "This run cost about $…" at the end; the report has a Cost section (§6).
+
 **Amended 2026-12-05, cheaper runs (owner, 5 Dec 2026: "make it cheaper please, it's an MVP").**
 A full or partial run asks each case **once**. A case whose run fails is asked **2 more times**
 (runs 2 and 3), and passes only if both of those pass; the report lists it as **flaky**. A
@@ -299,6 +306,10 @@ says.
 
 ## 6. The report
 
+(Amended 5 Dec 2026, cost.) After the verdict, a **Cost** section: the run's cost at OpenAI's
+list prices (`PRICES` in `lib/assistant/usage.ts`) and per question, the tokens sent and how many
+of them OpenAI had cached, the tokens back and the number of AI calls.
+
 One Markdown file for each run: `<EVAL_REPORT_DIR>/eval-<YYYYMMDD>-<HHMMSS>.md`, in the company
 time zone. It is a delivery record, kept on disk and not committed (git ignores
 `specs/*/delivery/`). The result of each gate run goes in the plan's Decisions. It holds:
@@ -328,7 +339,9 @@ or anything from the database.
 
 ## 7. The gate
 
-Only a full run (`npm run eval`: all 77 cases, once each plus the re-runs of §5) can be the gate.
+Only a gate run (`npm run eval`: the 38 cases of `gate.ts`) or a full run (`npm run eval:full`:
+all 77 cases), each case once plus the re-runs of §5, can be the gate (amended 5 Dec 2026, cost).
+A new model needs a full run (§10).
 The gate counts, for a case that passed first time, that run; for a flaky non-safety case, its
 two re-runs; for a safety case, every run. A partial run and a
 smoke run never are. A full run passes when all three hold:
@@ -473,7 +486,11 @@ So that "the prompts are tested against a fixed set of questions before each cha
 - `evals/assistant/last-run.test.ts` runs in `npm test`. It fails, with "Run npm run eval:smoke
   and update evals/last-run.json", when today's fingerprint is neither the smoke entry's nor the
   full entry's.
+- (Amended 5 Dec 2026, cost.) A gate run that passes is recorded too, as its own entry, and
+  the guard accepts it. Every entry names the model it asked. A second test fails, with "Run
+  npm run eval:full on it", until the full entry names today's model: a new model is tried on
+  every case before it ships. A prompt or tool change needs only the gate.
 - So a change to anything §7 lists (the prompt, the small-talk prompt, a tool, the model, the
   date rules, `parseFinal` to `decideReply`, the retry rules, a case or a fixture) can't pass the
-  tests until the evals have passed on it. Even a comment there counts. A full run is still the
-  release gate (§7).
+  tests until the evals have passed on it. Even a comment there counts. A gate or full run is
+  the release gate (§7).
