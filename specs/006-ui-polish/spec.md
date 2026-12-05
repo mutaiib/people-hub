@@ -540,7 +540,7 @@ earlier the same day.
     their hover colour, and the confirms on a phone fade in with a short rise from the bottom, as the
     other dialogs do. Picking a choice never shifts a label, even by a pixel. Every move is a fade or a slide,
     and all of it is off with animations off or reduced motion.
-37. Biscuit's chat lines up (owner, 6 Dec 2026): the name, each reply, its source line, its links and
+39. Biscuit's chat lines up (owner, 6 Dec 2026): the name, each reply, its source line, its links and
     the questions to tap share one left edge, and the asker's messages end where the box ends.
     Questions to tap are one column of buttons of equal width with their words at the left, under a
     reply or centred under "Try asking"; none looks picked until it has focus. A reply keeps the same
