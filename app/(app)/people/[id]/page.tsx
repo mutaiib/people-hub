@@ -88,8 +88,8 @@ export default async function ProfilePage({
   const buttons: { label: string; href: string }[] = [
     editGate.ok && !isExited ? { label: PROFILE_TEXT.editButton, href: withFrom(`${profileHref}/edit`, from) } : null,
     ownContactGate.ok ? { label: PROFILE_TEXT.editContactButton, href: "/my-profile" } : null,
-    // Leave is a tab for anyone else; the person themselves has no tab, so the button stays.
-    leaveGate.ok && leaveGate.user.id === target.employeeId ? { label: PROFILE_LINK_TEXT.viewLeave, href: leaveGate.user.id === target.employeeId ? leaveHref : withFrom(leaveHref, from) } : null,
+    // Leave is a link on every profile, where leave.view allows it (check 38); the leave page's breadcrumbs lead back.
+    leaveGate.ok ? { label: PROFILE_LINK_TEXT.viewLeave, href: leaveGate.user.id === target.employeeId ? leaveHref : withFrom(leaveHref, from) } : null,
     onboardingGate.ok && person.status === "onboarding"
       ? { label: ONBOARDING_LINK_TEXT.viewChecklist, href: withFrom(`/onboarding/${target.employeeId}`, from) }
       : null,
@@ -100,14 +100,11 @@ export default async function ProfilePage({
   const actions = (
     <>
       {buttons.map((button, i) => (
-        <Button key={button.href} label={button.label} href={button.href} variant={i === 0 ? "primary" : "secondary"} />
+        <Button key={button.href} label={button.label} aria-label={button.label === PROFILE_LINK_TEXT.viewLeave ? "Leave" : undefined} href={button.href} variant={i === 0 ? "primary" : "secondary"} />
       ))}
       {moreItems.length > 0 ? <MoreMenu items={moreItems} /> : null}
     </>
   );
-
-  const ownProfile = leaveGate.user.id === target.employeeId;
-  const showTabs = leaveGate.ok && !ownProfile;
 
   return (
     <PersonPage
@@ -115,7 +112,6 @@ export default async function ProfilePage({
       person={person}
       from={from}
       active="profile"
-      showTabs={showTabs}
       notice={<NoticeToast tone="success" text={notice ? noticeText(notice, firstName(person.fullName)) : undefined} />}
       action={buttons.length > 0 || moreItems.length > 0 ? actions : undefined}
     >

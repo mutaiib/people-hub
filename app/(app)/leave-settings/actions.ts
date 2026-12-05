@@ -18,8 +18,7 @@ import {
   restoreHoliday,
   setAllocationForEveryone,
 } from "@/lib/data/leave-settings-changes";
-import { isCalendarDate, todayInZone } from "@/lib/domain/dates";
-import { yearOf } from "@/lib/domain/leave-days";
+import { todayInZone } from "@/lib/domain/dates";
 import { parseYear, type LeaveMessageKey } from "@/lib/domain/leave-input";
 import type { SettingsField, SettingsFieldErrors, SettingsRefusal } from "@/lib/domain/leave-settings";
 
@@ -120,13 +119,13 @@ export async function setAllocationAction(_previous: SettingsFormState, formData
 }
 
 /**
- * The settings page showing the year of this holiday date, with a notice if there is one. A dialog's
+ * The Holidays tab (one list of every year), with a notice if there is one. A dialog's
  * save adds a one-time nonce (withNonce), so a second save of the same kind still closes the dialog
  * and shows its message (code review, 5 Dec 2026).
  */
-function holidaysAddress(holidayDate: string, notice?: "holiday_added" | "holiday_saved" | "holiday_removed"): string {
-  const year = `/leave-settings?tab=holidays&year=${yearOf(holidayDate.trim())}`;
-  return notice ? `${year}&notice=${notice}` : year;
+function holidaysAddress(notice?: "holiday_added" | "holiday_saved" | "holiday_removed"): string {
+  const page = "/leave-settings?tab=holidays";
+  return notice ? `${page}&notice=${notice}` : page;
 }
 
 /** HR adds a holiday. */
@@ -140,7 +139,7 @@ export async function addHolidayAction(_previous: SettingsFormState, formData: F
 
   revalidatePath("/", "layout");
   // The holiday was saved, so the posted date is a real date.
-  redirect(withNonce(holidaysAddress(values.holidayDate ?? "", "holiday_added")));
+  redirect(withNonce(holidaysAddress("holiday_added")));
 }
 
 /** HR changes a holiday. The page binds `holidayId`; a holiday is a setting, not a person. */
@@ -157,7 +156,7 @@ export async function editHolidayAction(
   if (!result.ok) return refused(values, result);
 
   revalidatePath("/", "layout");
-  redirect(withNonce(holidaysAddress(values.holidayDate ?? "", result.changed ? "holiday_saved" : undefined)));
+  redirect(withNonce(holidaysAddress(result.changed ? "holiday_saved" : undefined)));
 }
 
 /**
@@ -168,7 +167,7 @@ export async function removeHolidayAction(holidayId: string, _previous: RemoveHo
   const gate = await authorize("leave.configure", { kind: "none" });
   if (!gate.ok) return { formError: "no_access" };
 
-  // removeHoliday returns no date, so the year for the redirect is read first (amendment C1).
+  // removeHoliday returns no date, so the holiday is read first for the Undo notice (amendment C1).
   const holiday = await getHoliday(gate.grant, postedId(holidayId));
   if (!holiday) return { formError: "holiday_not_found" };
 
@@ -178,7 +177,7 @@ export async function removeHolidayAction(holidayId: string, _previous: RemoveHo
   revalidatePath("/", "layout");
   // The removed date goes with the notice, so the page can look up the removal and offer Undo
   // (006 spec R-2). The name is not sent: Undo takes it from the removal's log row.
-  redirect(withNonce(`${holidaysAddress(holiday.holidayDate, "holiday_removed")}&date=${holiday.holidayDate}`));
+  redirect(withNonce(`${holidaysAddress("holiday_removed")}&date=${holiday.holidayDate}`));
 }
 
 /**
@@ -192,8 +191,7 @@ export async function undoRemoveHolidayAction(formData: FormData): Promise<void>
   const { holidayDate } = readFields(formData, ["holidayDate"]);
   const date = holidayDate?.trim() ?? "";
   const result = await restoreHoliday(gate.grant, date, companyToday(), new Date().toISOString());
-  // A refused undo may hold a date that is not real: then the page shows this year.
-  const address = isCalendarDate(date) ? `${holidaysAddress(date)}&` : "/leave-settings?tab=holidays&";
+  const address = "/leave-settings?tab=holidays&";
   if (!result.ok) return redirect(`${address}notice=holiday_restore_refused`);
 
   revalidatePath("/", "layout");

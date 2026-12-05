@@ -1,35 +1,43 @@
-import { HStack } from "@astryxdesign/core/HStack";
-import { Heading } from "@astryxdesign/core/Heading";
 import { VStack } from "@astryxdesign/core/VStack";
-import { requestDays } from "@/components/leave/calendar-days";
-import { RequestGroups } from "@/components/leave/request-groups";
-import { REQUESTS_TEXT } from "@/components/leave/text";
-import { LeaveCalendar, type CalendarNav } from "@/components/ui/leave-calendar";
-import { ViewSwitch, type LeaveView } from "@/components/ui/view-switch";
+import { RequestGroupList, splitRequests, type RequestGroup } from "@/components/leave/request-groups";
+import { REQUEST_GROUP_TEXT } from "@/components/leave/text";
+import type { RequestRow } from "@/components/leave/request-table";
+import { PageTabs } from "@/components/ui/page-tabs";
+import { viewHref } from "@/components/ui/one-time";
 
-type Groups = React.ComponentProps<typeof RequestGroups>;
+type Query = Record<string, string | string[] | undefined>;
+type Groups = Omit<React.ComponentProps<typeof RequestGroupList>, "group" | "rows"> & { requests: RequestRow[] };
+
+const TABS = ["waiting", "coming", "past", "calendar"] as const;
+type RequestTab = (typeof TABS)[number];
 
 /**
- * The Requests part of My leave and a person's leave (006 Story 11 checks 33 and 37): a title with
- * List | Calendar beside it, then the groups or the month. The list shows first.
+ * The requests of My leave and a person's leave (006 Story 11 check 38): tabs Waiting | Coming |
+ * Past | Calendar, kept in the address as `?tab=`, with the counts in the labels. With no `?tab=`
+ * it opens on Waiting when something waits, else Coming. The calendar is the page's own node, so
+ * each page decides whose leave it shows. The tab strip is the same on every tab.
  */
 export function RequestsView({
-  view,
-  month,
-  nav,
-  ...groups
-}: { view: LeaveView; month: { key: string; start: string; end: string }; nav: CalendarNav } & Groups) {
+  path,
+  query,
+  calendar,
+  requests,
+  ...rest
+}: { path: string; query: Query; calendar: React.ReactNode } & Groups) {
+  const split = splitRequests(requests, rest.today);
+  const asked = TABS.find((value) => value === query.tab);
+  const tab: RequestTab = asked ?? (split.waiting.length > 0 ? "waiting" : "coming");
+  const label = (key: RequestGroup) => `${REQUEST_GROUP_TEXT[key].heading} · ${split[key].length}`;
+  const labels: Record<RequestTab, string> = { waiting: label("waiting"), coming: label("coming"), past: label("past"), calendar: "Calendar" };
+  // The default depends on the rows, so every tab writes its name: nothing jumps when a count changes.
   return (
     <VStack gap={4}>
-      <HStack hAlign="between" vAlign="center" wrap="wrap" gap={3}>
-        <Heading level={2}>{REQUESTS_TEXT.heading}</Heading>
-        <ViewSwitch defaultLabel={REQUESTS_TEXT.listView} value={view} />
-      </HStack>
-      {view === "calendar" ? (
-        <LeaveCalendar month={month} days={requestDays(groups.requests, month)} today={groups.today} nav={nav} />
-      ) : (
-        <RequestGroups {...groups} />
-      )}
+      <PageTabs
+        label="Requests shown"
+        value={tab}
+        tabs={TABS.map((value) => ({ value, label: labels[value], href: viewHref(path, query, "tab", value, "") }))}
+      />
+      {tab === "calendar" ? calendar : <RequestGroupList {...rest} group={tab} rows={split[tab]} />}
     </VStack>
   );
 }

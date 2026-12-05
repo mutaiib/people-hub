@@ -62,7 +62,7 @@ export function DataList<Row>({ caption, columns, rows, rowKey, renderCell, rowA
             <TableRow>
               {lead ? <TableHeaderCell style={{ width: LEAD_WIDTH }}>{lead.header}</TableHeaderCell> : null}
               {columns.map((column) => (
-                <TableHeaderCell key={column.key} style={column.width ? { width: column.width } : undefined}>{column.align === "end" ? <HStack justify="end">{column.label}</HStack> : column.label}</TableHeaderCell>
+                <TableHeaderCell key={column.key} style={column.width ? { width: column.width } : undefined}>{column.align === "end" ? <div className="text-right">{column.label}</div> : column.label}</TableHeaderCell>
               ))}
               {rowAction ? (
                 <TableHeaderCell style={actionWidth ? { width: actionWidth } : undefined}>
@@ -77,7 +77,7 @@ export function DataList<Row>({ caption, columns, rows, rowKey, renderCell, rowA
               <TableRow key={rowKey(row)}>
                 {lead ? <TableCell>{lead.cell(row)}</TableCell> : null}
                 {columns.map((column) => (
-                  <TableCell key={column.key}>{column.align === "end" ? <Text as="div" type="inherit" justify="end" hasTabularNumbers>{renderCell(row, column.key)}</Text> : renderCell(row, column.key)}</TableCell>
+                  <TableCell key={column.key}>{column.align === "end" ? <div className="text-right tabular-nums">{renderCell(row, column.key)}</div> : renderCell(row, column.key)}</TableCell>
                 ))}
                 {rowAction ? (
                   <TableCell>

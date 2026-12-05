@@ -102,6 +102,11 @@ export const MY_LEAVE_TEXT = {
   title: "My leave",
   applyButton: "Apply for leave",
   noRequests: "No requests yet",
+  /** The Calendar tab: whose leave it shows (managers and HR). */
+  calendarWhoLabel: "Calendar shows",
+  calendarMine: "Mine",
+  calendarTeam: "Team",
+  nobodyThisMonth: "Nobody is off this month.",
   loadError: "We can't load your leave.",
 };
 
@@ -110,16 +115,6 @@ export const REQUEST_GROUP_TEXT = {
   waiting: { heading: "Waiting", empty: "Nothing waiting for a decision." },
   coming: { heading: "Coming", empty: "No leave coming up." },
   past: { heading: "Past", empty: "No past leave." },
-  /** The Past group folds away when it has more rows than this. */
-  pastFoldsAbove: 3,
-  showPast: (n: number) => `Show past (${n})`,
-};
-
-/** The Requests part of My leave and a person's leave: a title, List | Calendar, and the groups. */
-export const REQUESTS_TEXT = {
-  heading: "Requests",
-  listView: "List",
-  none: "No requests yet.",
 };
 
 /** The year switch on My leave and a person's leave. */
@@ -338,7 +333,7 @@ export const RECORD_TEXT = {
 
 /** The one addition to /people/[id]. */
 export const PROFILE_LINK_TEXT = {
-  viewLeave: "View leave",
+  viewLeave: "Leave ↗",
 };
 
 /** What a message needs besides its key: the rules' own `details` (contracts/changes.md §1). */

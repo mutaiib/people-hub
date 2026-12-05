@@ -6,8 +6,6 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { AllocationForm } from "@/components/leave/allocation-form";
 import { HolidaysTable } from "@/components/leave/holidays-table";
-import { calendarMonth, calendarNav } from "@/components/ui/calendar-nav";
-import { readView } from "@/components/ui/view-switch";
 import { LeaveTypesTable } from "@/components/leave/leave-types-table";
 import { ALLOCATION_TEXT, SETTINGS_NOTICES, SETTINGS_TEXT } from "@/components/leave/settings-text";
 import { NoAccess } from "@/components/no-access";
@@ -48,15 +46,14 @@ export default async function LeaveSettingsPage({
 
   const query = await searchParams;
   const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
-  const view = readView(query.view);
-  // The holidays calendar shows the month in the address and reads that month's year (Story 11 check 33).
-  const month = calendarMonth(query.month, today);
-  const { thisYear, nextYear, year: askedYear } = parseYear(query.year, today);
-  const year = view === "calendar" ? Number(month.key.slice(0, 4)) : askedYear;
-  const [types, holidays] = await Promise.all([
+  // The holidays of this year and next, in one list grouped by year (Story 11 check 38).
+  const { thisYear, nextYear, year: allocationYear } = parseYear(query.year, today);
+  const [types, thisYearHolidays, nextYearHolidays] = await Promise.all([
     listLeaveTypes(configureGate.grant),
-    listHolidays(configureGate.grant, year),
+    listHolidays(configureGate.grant, thisYear),
+    listHolidays(configureGate.grant, nextYear),
   ]);
+  const holidays = [...thisYearHolidays, ...nextYearHolidays];
   // The tab comes from `?tab=` only: every redirect that lands on a tab names it, so a notice left in
   // the address never holds a tab in place (code review, 5 Dec 2026).
   const tab: SettingsTab = TABS.find((value) => value === query.tab) ?? "types";
@@ -103,20 +100,12 @@ export default async function LeaveSettingsPage({
               leaveTypes={types.map(({ id, name }) => ({ id, name }))}
               thisYear={thisYear}
               nextYear={nextYear}
+              year={allocationYear}
             />
           </VStack>
         ) : null}
         {tab === "holidays" ? (
-          <HolidaysTable
-            holidays={holidays}
-            year={year}
-            thisYear={thisYear}
-            nextYear={nextYear}
-            today={today}
-            view={view}
-            month={month}
-            nav={calendarNav("/leave-settings", query, month, today)}
-          />
+          <HolidaysTable holidays={holidays} thisYear={thisYear} today={today} />
         ) : null}
       </VStack>
     </Page>
