@@ -13,7 +13,8 @@ type Props = {
   action: (previous: DecisionState, formData: FormData) => Promise<DecisionState>;
   /** The requester's first name. */
   first: string;
-  cancelHref: string;
+  /** The page the dialog opened on; the action sends the person back there (approvals, approvals_all, home or person). */
+  from: string;
   /**
    * Approve with an optional note instead (006 Story 10 check 14): the same one field, not required,
    * and the primary button approves.
@@ -25,7 +26,7 @@ type Props = {
  * The comment a rejection needs, or the optional note with an approval. The server checks it, and
  * whether the request can still be decided.
  */
-export function RejectForm({ action, first, cancelHref, approve = false }: Props) {
+export function RejectForm({ action, first, from, approve = false }: Props) {
   const [state, formAction] = useActionState(action, { values: {}, fieldErrors: {} });
   const attempt = useAttempt(state);
 
@@ -33,7 +34,7 @@ export function RejectForm({ action, first, cancelHref, approve = false }: Props
   // has the way back at the top.
   if (state.formError) {
     return (
-      <VStack gap={4} maxWidth={560}>
+      <VStack gap={4}>
         <LeaveErrorSummary state={state} />
       </VStack>
     );
@@ -41,7 +42,8 @@ export function RejectForm({ action, first, cancelHref, approve = false }: Props
 
   return (
     <form action={formAction} noValidate>
-      <VStack gap={4} maxWidth={560}>
+      <VStack gap={4}>
+        <input type="hidden" name="from" value={from} />
         <LeaveErrorSummary state={state} />
         <Comment key={attempt} state={state} first={first} approve={approve} />
         <FormActions
@@ -49,7 +51,6 @@ export function RejectForm({ action, first, cancelHref, approve = false }: Props
           pendingLabel={approve ? PENDING_TEXT.approve : PENDING_TEXT.reject}
           variant={approve ? "primary" : "destructive"}
           cancelLabel={REJECT_TEXT.cancel}
-          cancelHref={cancelHref}
         />
       </VStack>
     </form>

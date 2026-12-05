@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
 
@@ -8,7 +9,7 @@ type Props = {
   /** The visible title, also the dialog's spoken name: "Reject this request". */
   title: string;
   /** The button on the page that opens the dialog. */
-  trigger: { label: string; variant?: "primary" | "secondary" | "destructive" | "ghost"; size?: "sm" | "md" };
+  trigger: { label: string; variant?: "primary" | "secondary" | "destructive" | "ghost"; size?: "sm" | "md"; /** A longer name for a screen reader, such as "Reject Sara's request". */ accessibleName?: string };
   /** The form of the action. It stays mounted only while the dialog is open, so it starts empty each time. */
   children: React.ReactNode;
   /** Called when the dialog closes, however it closed. */
@@ -42,13 +43,25 @@ export function useCloseWhen(done: boolean): void {
  */
 export function ActionDialog({ title, trigger, children, onClose }: Props) {
   const [isOpen, setIsOpen] = useState(false);
+  // A save redirects to the same page with a notice. Client state survives that, so the dialog
+  // closes itself whenever the address changes.
+  const address = `${usePathname()}?${useSearchParams().toString()}`;
+  const opened = useRef(address);
+  useEffect(() => {
+    if (isOpen && opened.current !== address) {
+      setIsOpen(false);
+      onClose?.();
+    }
+    if (!isOpen) opened.current = address;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [address, isOpen]);
   const close = () => {
     setIsOpen(false);
     onClose?.();
   };
   return (
     <>
-      <Button label={trigger.label} variant={trigger.variant ?? "secondary"} size={trigger.size} onClick={() => setIsOpen(true)} />
+      <Button label={trigger.label} aria-label={trigger.accessibleName} variant={trigger.variant ?? "secondary"} size={trigger.size} onClick={() => setIsOpen(true)} />
       <Dialog
         isOpen={isOpen}
         onOpenChange={(open) => {
@@ -60,7 +73,9 @@ export function ActionDialog({ title, trigger, children, onClose }: Props) {
         padding={0}
       >
         <div className="ph-action-dialog">
-          <DialogHeader title={title} onOpenChange={(open) => { if (!open) close(); }} />
+          <div className="px-4 pt-4 md:px-6 md:pt-6">
+            <DialogHeader title={title} onOpenChange={(open) => { if (!open) close(); }} />
+          </div>
           <div className="p-4 md:p-6">
             <CloseContext.Provider value={close}>{isOpen ? children : null}</CloseContext.Provider>
           </div>

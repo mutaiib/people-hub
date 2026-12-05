@@ -6,22 +6,20 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { VStack } from "@astryxdesign/core/VStack";
 import { approveFromPersonLeaveAction } from "@/app/(app)/approvals/actions";
 import { approvalNotice } from "@/app/(app)/approvals/approval-notice";
-import { ApproveButton, NoteButton, RejectButton } from "@/components/leave/approve-button";
+import { ApproveButton } from "@/components/leave/approve-button";
+import { ApproveNoteDialog, CancelDialog, EndDialog, RejectDialog, type RequestFacts } from "@/components/leave/request-dialogs";
 import { BalanceCards } from "@/components/leave/balance-cards";
 import { RequestGroups } from "@/components/leave/request-groups";
 import { isInProgress } from "@/components/leave/request-table";
 import {
   BALANCE_TEXT,
   YEAR_TEXT,
-  END_TEXT,
   PERSON_LEAVE_TEXT,
-  REQUEST_TABLE_TEXT,
   TAB_TITLES,
   firstName,
 } from "@/components/leave/text";
 import { NoAccess } from "@/components/no-access";
 import { COMMON_TEXT } from "@/components/people/text";
-import { formatRequestDates } from "@/components/ui/format";
 import { LeaveMeterKey } from "@/components/ui/leave-meter";
 import { Notice } from "@/components/ui/notice";
 import { Switch } from "@/components/ui/switch";
@@ -93,7 +91,7 @@ export default async function PersonLeavePage({
     if (!open && !inProgress) continue;
     const requestTarget = await leaveRequestTarget(request.id);
     if (!requestTarget) continue;
-    const dates = formatRequestDates(request.startDate, request.endDate, request.halfDay);
+    const facts: RequestFacts = { ...request, requestId: requestTarget.requestId, fullName: person.fullName };
     if (request.status === "pending" && (await authorize("leave.approve", requestTarget)).ok) {
       actions.set(
         request.id,
@@ -101,8 +99,8 @@ export default async function PersonLeavePage({
           action={approveFromPersonLeaveAction.bind(null, requestTarget.requestId)}
           fullName={person.fullName}
         >
-          <RejectButton requestId={requestTarget.requestId} fullName={person.fullName} from="person" />
-          <NoteButton requestId={requestTarget.requestId} fullName={person.fullName} from="person" />
+          <RejectDialog request={facts} from="person" />
+          <ApproveNoteDialog request={facts} from="person" />
         </ApproveButton>,
       );
     } else if (inProgress) {
@@ -110,25 +108,13 @@ export default async function PersonLeavePage({
       if (requestTarget.employeeId !== user.id && (await authorize("leave.end_early", requestTarget)).ok) {
         actions.set(
           request.id,
-          <Button
-            label={END_TEXT.link}
-            aria-label={END_TEXT.linkLabel(request.typeName, dates)}
-            href={`/my-leave/requests/${requestTarget.requestId}/end`}
-            variant="secondary"
-            size="sm"
-          />,
+<EndDialog request={facts} from="person" forFirst={first} />,
         );
       }
     } else if (requestTarget.employeeId !== user.id && (await authorize("leave.cancel", requestTarget)).ok) {
       actions.set(
         request.id,
-        <Button
-          href={`/my-leave/requests/${requestTarget.requestId}/cancel`}
-          label={REQUEST_TABLE_TEXT.cancelLink}
-          aria-label={PERSON_LEAVE_TEXT.cancelLabel(request.typeName, dates)}
-          variant="secondary"
-          size="sm"
-        />,
+<CancelDialog request={facts} from="person" forFirst={first} />,
       );
     }
   }

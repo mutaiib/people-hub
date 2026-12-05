@@ -3,7 +3,8 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { VStack } from "@astryxdesign/core/VStack";
 import type { DecisionState } from "@/app/(app)/approvals/actions";
 import { TickBox } from "@/components/leave/approval-batch";
-import { ApproveButton, NoteButton, RejectButton } from "@/components/leave/approve-button";
+import { ApproveButton } from "@/components/leave/approve-button";
+import { ApproveNoteDialog, RejectDialog } from "@/components/leave/request-dialogs";
 import { PersonCell } from "@/components/ui/person";
 import { RequestDates } from "@/components/leave/request-dates";
 import { APPROVALS_TEXT, LABELS, waitingCount } from "@/components/leave/text";
@@ -55,11 +56,14 @@ export function ApprovalsTable({
   showManager,
   text = YOUR_LIST,
   selectable = false,
+  from = "approvals",
 }: {
   rows: ApprovalRow[];
   showManager: boolean;
   /** Each row has a tick box for Approve selected; the page wraps the table in an `ApprovalBatch`. */
   selectable?: boolean;
+  /** The page the dialogs return to. */
+  from?: "approvals" | "approvals_all";
   text?: ApprovalsListText;
 }) {
   if (rows.length === 0) {
@@ -110,8 +114,8 @@ export function ApprovalsTable({
         rowAction={(row) => (
           <div className="md:flex md:justify-end">
             <ApproveButton action={row.approve} fullName={row.fullName}>
-              <RejectButton requestId={row.requestId} fullName={row.fullName} />
-              <NoteButton requestId={row.requestId} fullName={row.fullName} />
+              <RejectDialog request={row} from={from} />
+              <ApproveNoteDialog request={row} from={from} />
             </ApproveButton>
           </div>
         )}

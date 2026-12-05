@@ -213,6 +213,9 @@ export const END_TEXT = {
     `${first ? `${first}'s` : "Your"} leave will end on ${formatDate(lastDay)}. ${formatDays(days)} from today on go back to ${first ? "their" : "your"} balance.`,
   cancelled: (days: number, first?: string) =>
     `No working day has been taken yet, so the whole request is cancelled. ${formatDays(days)} go back to ${first ? `${first}'s` : "your"} balance.`,
+  /** What happens, in one line. The server works out the count. */
+  confirm: (first?: string) =>
+    `${first ? `${first}'s` : "Your"} leave ends yesterday. The days from today on go back to ${first ? "their" : "your"} balance.`,
   undoNote: "You can't undo this.",
   submit: "End leave",
   keep: "Keep leave",
@@ -246,6 +249,8 @@ export const APPROVALS_TEXT = {
   leftAfterMeter: (typeName: string) => `${typeName} after this request`,
   approve: "Approve",
   reject: "Reject",
+  /** The spoken name of the arrow beside the Home card title. */
+  openLabel: "Open Approvals",
   approveLabel: (fullName: string) => `Approve ${fullName}'s request`,
   rejectLabel: (fullName: string) => `Reject ${fullName}'s request`,
   caption: "Requests waiting for you",
@@ -324,6 +329,8 @@ export const REJECT_TEXT = {
   reason: (reason: string | null) => `Reason: ${reason ?? LABELS.noReason}`,
   comment: (first: string) => `Comment for ${first}`,
   commentHelp: (first: string) => `${first} will see this`,
+  /** One line that says what happens next. */
+  next: (first: string) => `The days go back to ${first}. ${first} sees your comment.`,
   submit: "Reject request",
   cancel: COMMON_TEXT.cancel,
 };

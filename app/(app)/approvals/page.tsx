@@ -52,6 +52,7 @@ export default async function ApprovalsPage({
       rows={rows.map((row) => ({ ...row, approve: approveLeaveAction.bind(null, row.requestId) }))}
       showManager={isHr}
       selectable
+      from={all ? "approvals_all" : "approvals"}
       text={{
         caption: all ? HR_APPROVALS_TEXT.allCaption : APPROVALS_TEXT.caption,
         count: all ? allWaitingCount : waitingCount,
@@ -60,8 +61,8 @@ export default async function ApprovalsPage({
     />
   );
 
-  // The help line always shows, so the list filling or emptying moves nothing.
-  const help = rows.length > 0 ? (all ? allWaitingCount : waitingCount)(rows.length) : "";
+  // The help line always shows (a no-break space when empty, so its line is the same height), so the list filling or emptying moves nothing.
+  const help = rows.length > 0 ? (all ? allWaitingCount : waitingCount)(rows.length) : "\u00a0";
 
   return (
     <Page title={APPROVALS_TEXT.title} help={help} notice={notice}>
