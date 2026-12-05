@@ -34,7 +34,7 @@ Next.js shows the nearest `error.tsx` above a page (002 T068).
 
 | Address | Its `error.tsx` | Text |
 |---|---|---|
-| `/assistant` | its own, `app/(app)/assistant/error.tsx` | "We can't load Biscuit." (006; it was "We can't load the HR assistant.") |
+| `/assistant` | its own, `app/(app)/assistant/error.tsx` | "We can't load the HR assistant." (006 named Biscuit here until 6 Dec 2026; the error can't know the look) |
 
 - It is a `"use client"` file in the shape of `app/(app)/my-leave/error.tsx`. Its props are
   `error` and `retry`. "Try again" is `COMMON_TEXT.tryAgain` from `components/people/text.ts`.
@@ -50,11 +50,14 @@ Module 006 changed this screen, and these are its words as built (amended 5 Dec 
 chat opens in Biscuit's bubble on every page; the bubble's differences are noted.
 
 - Heading 1: "HR assistant"
-- One line under the heading, in the secondary text style: "Biscuit answers from your leave,
-  holidays and the leave policy. It sees only your own data."
+- One line under the heading, in the secondary text style: "Orange answers from your leave,
+  holidays and the leave policy. It sees only your own data." It names the look's pet (006 Story
+  12 check 37, 6 Dec 2026): Orange, the default, or Biscuit when this device has Pup, Corgi, Orb,
+  Mochi or Off. The server sends both and CSS shows one from `<html data-pet-look>`, so the right
+  name is there from the first paint.
 - The chat, as Astryx chat parts (`ChatLayout`, `ChatComposer`):
-  - The box's label: "Your question". Its placeholder: "Your question" on the page, "Ask Biscuit
-    about your leave…" in the bubble. Up to 500 characters; it grows to 4 lines. Enter sends;
+  - The box's label: "Your question". Its placeholder: "Your question" on the page, "Ask Orange
+    about your leave…" in the bubble ("Ask Biscuit…" for the other looks). Up to 500 characters; it grows to 4 lines. Enter sends;
     Shift+Enter starts a new line.
   - The send button is an arrow. It is off while a reply is on its way and when no questions are
     left.
@@ -64,7 +67,7 @@ chat opens in Biscuit's bubble on every page; the bubble's differences are noted
   1. "How many sick days do I have left?"
   2. "Is 26 January a holiday?"
   3. "Do unused days carry over to next year?"
-- Each question shows at once as the person's message. The reply shows under it as Biscuit's,
+- Each question shows at once as the person's message. The reply shows under it under the look's name (Orange, or Biscuit),
   with the source line under an answer, then any questions to tap and any links to Apply for leave
   or My leave (006 Story 10 check 12), outside the reply's text. In the bubble, an answer fades in
   word by word and each message shows its time on the 24-hour clock on hover.
@@ -129,8 +132,8 @@ A quiet line under the box, its height kept from the start so nothing moves when
 | `empty` | "Type a question first." | Under the box, as the box's error (`role="alert"`) |
 | `too_long` | "Your question is too long. Keep it under 500 characters." | The same place |
 | `limited` | "You have asked a lot of questions. Try again in a while, or ask the HR team." | As the reply to that question |
-| `unavailable` | "Biscuit isn't available right now. You can see your balances in My leave, or ask the HR team." | In an alert under the form, with the button "Try again" |
-| `out_of_credits` | "Biscuit has run out of credits for now ☹️ You can still see your balances in My leave, or ask the HR team." | As the reply to that question, with the My leave link under it; Biscuit looks sad (ears down, a small frown) until the next question or for a minute (owner, 5 Dec 2026) |
+| `unavailable` | "The HR assistant isn't available right now. You can see your balances in My leave, or ask the HR team." | In an alert under the form, with the button "Try again" |
+| `out_of_credits` | "I've run out of credits for now ☹️ You can still see your balances in My leave, or ask the HR team." | As the reply to that question, with the My leave link under it; the pet looks sad (ears down, a small frown) until the next question or for a minute (owner, 5 Dec 2026) |
 | `no_access` | "You don't have access to this" | In the alert under the form |
 
 - "Try again" sends the text that is in the box again. The question stays in the box after
@@ -146,10 +149,10 @@ A quiet line under the box, its height kept from the start so nothing moves when
 |---|---|
 | Loading the page | A skeleton in the shape of the page |
 | Empty (no question yet) | The line under the heading, "Try asking" and the three questions |
-| Waiting for a reply | The question as the person's message, then Biscuit's message "Looking that up…" with three dots (`role="status"`). The box and the send button are off |
+| Waiting for a reply | The question as the person's message, then the assistant's message "Looking that up…" with three dots (`role="status"`). The box and the send button are off |
 | The reply takes longer than 30 seconds in the browser | The `unavailable` message and "Try again" |
 | The action fails or the connection drops | The `unavailable` message and "Try again" |
-| The page itself fails | "We can't load Biscuit." and a button "Try again" (`error.tsx`) |
+| The page itself fails | "We can't load the HR assistant." and a button "Try again" (`error.tsx`) |
 
 ## Action
 

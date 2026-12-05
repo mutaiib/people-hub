@@ -1176,8 +1176,9 @@ greeting, a thank-you, or chat such as "how are you") does not go to the assista
   6 Dec 2026). `lookFromRequest` keeps only a value on the list of looks (`PET_LOOKS`); anything
   else, or nothing, is `orange`. `petVoiceFor` gives the name, kind, manner and sound: Orange, "a
   small, gentle ginger cat", "like a friendly kitten", "Mew"; Pup and Corgi, Biscuit, "a small,
-  gentle, cheerful pup", "like a friendly pup", "Woof"; Mochi, Orb and Off (the HR assistant page),
-  Biscuit, "a small, cheerful helper", "like a friendly helper", no sound. Only the prompt's first
+  gentle, cheerful pup", "like a friendly pup", "Woof"; Mochi, Orb and Off, Biscuit, "a small,
+  cheerful helper", "like a friendly helper", no sound. The pet's bubble and the HR assistant page
+  both send the device's look. Only the prompt's first
   sentence ("You are {name}, {kind} who lives inside PeopleHub, an HR app.") and the manner at the
   end of its second change; every other sentence is the same for every look. The look picks words
   only: it never changes who is asking, what is read or what is allowed, and a real question

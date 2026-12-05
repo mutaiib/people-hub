@@ -560,14 +560,22 @@ earlier the same day.
       gives a small hop with three little stars when an answer arrives, naps, and has its own sad
       (out of credits) and tired (small-talk limit) pose. The chat header's face matches the look
       and blinks with it.
-    - As Orange (so by default), the pet's own words name it Orange instead of Biscuit: the hello
+    - The assistant takes the look's name everywhere on screen (6 Dec 2026), one name per device:
+      Orange as Orange (so by default), and Biscuit as Pup, Corgi, Orb or Mochi or with the pet
+      Off. A person who keeps Orange never meets the name Biscuit. The name shows in the hello
       bubble ("Hi Sara! I'm Orange…"), the pet's button ("Ask Orange"), the chat header, the name
-      on its messages, its box ("Ask Orange about your leave…"), the zzz and This device's
-      buttons. The HR assistant page and the answers to questions keep the name Biscuit.
+      on its messages, its box ("Ask Orange about your leave…"), the zzz, This device's buttons,
+      the HR assistant page's line under the heading ("Orange answers from your leave…"), the name
+      on that page's answers, and the leave policy task's last line ("Ask Orange below…"). Words
+      that can't know the look name no one: This device's picker is headed "Pet", the page's error
+      is "We can't load the HR assistant.", and the server's replies are "The HR assistant isn't
+      available right now…" and "I've run out of credits for now ☹️…". The HR assistant page shows
+      the right name from the first paint: the other name never flashes and nothing moves.
     - Small talk (hello, thanks, chat) uses the chosen look's name and manner (owner, 6 Dec 2026):
       as Orange, a gentle ginger kitten who says "Mew" and never "Woof" or pup; as Pup or Corgi,
-      Biscuit the pup, as before; as Mochi or Orb, and on the HR assistant page, Biscuit, a cheerful
-      helper with no animal sound. The chat sends the look with each message; the server takes only
+      Biscuit the pup, as before; as Mochi, Orb or Off, Biscuit, a cheerful helper with no animal
+      sound. The chat sends the look with each message, on the HR assistant page too, so the page's
+      small talk uses the name the page shows; the server takes only
       a look on the list (anything else is Orange), and the look never changes who is asking, what
       is read or what is allowed. Small talk also knows the cat ("good kitty", "meow", "hi Orange").
     - The page keeps room below its last row for the tallest look, whatever the pick (Off too, so
