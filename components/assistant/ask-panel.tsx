@@ -21,6 +21,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { useEffect, useRef, useState } from "react";
 import {
   ASSISTANT_TEXT,
+  petPlaceholder,
   EXAMPLES,
   EXAMPLES_LABEL,
   NEXT_STEP_LINKS,
@@ -71,6 +72,7 @@ export function AskPanel({
   greeting,
   isBubble = false,
   onNavigate,
+  name = ASSISTANT_TEXT.petName,
   frameClassName = "mx-auto flex h-[calc(100dvh-220px)] min-h-[420px] w-full max-w-[760px] flex-col",
 }: {
   ask: (question: string) => Promise<ChatResult>;
@@ -88,6 +90,8 @@ export function AskPanel({
   isBubble?: boolean;
   /** Told when a next-step link is followed: Biscuit then shrinks back to the corner and keeps the chat. */
   onNavigate?: () => void;
+  /** The pet's name on its messages and in its box: Orange as Orange (006 Story 12 check 37). */
+  name?: string;
   /** The box around the chat: the page's height by default, the side panel's in the pet's panel. */
   frameClassName?: string;
 }) {
@@ -99,7 +103,7 @@ export function AskPanel({
   // The question being answered: shown as the asker's bubble straight away.
   const [asked, setAsked] = useState<string | null>(null);
   const box = useRef<ChatComposerInputHandle>(null);
-  const botName = ASSISTANT_TEXT.petName;
+  const botName = name;
   const lastSent = useRef("");
   // How many questions are left this hour: read when the chat opens, then from each reply.
   const [questionsLeft, setQuestionsLeft] = useState<QuestionsLeft | null>(null);
@@ -259,7 +263,7 @@ export function AskPanel({
                 <ChatComposerInput
                   handleRef={box}
                   label={ASSISTANT_TEXT.boxLabel}
-                  placeholder={isBubble ? ASSISTANT_TEXT.petPlaceholder : ASSISTANT_TEXT.boxLabel}
+                  placeholder={isBubble ? petPlaceholder(name) : ASSISTANT_TEXT.boxLabel}
                   value={question}
                   onChange={(value) =>
                     setQuestion(value.slice(0, QUESTION_MAX))

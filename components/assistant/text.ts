@@ -8,8 +8,6 @@ export const ASSISTANT_TEXT = {
   heading: "HR assistant",
   intro: "Biscuit answers from your leave, holidays and the leave policy. It sees only your own data.",
   boxLabel: "Your question",
-  /** The placeholder in Biscuit's chat bubble. */
-  petPlaceholder: "Ask Biscuit about your leave…",
   examplesHeading: "Try asking",
   lookingUp: "Looking that up…",
   loadError: "We can't load Biscuit.",
@@ -51,6 +49,11 @@ export const ASSISTANT_TEXT = {
 };
 
 /** Biscuit's first line in its chat bubble. */
+/** The pet's chat box, in the chosen look's name (006 Story 12 check 37). */
+export function petPlaceholder(name: string = ASSISTANT_TEXT.petName): string {
+  return `Ask ${name} about your leave…`;
+}
+
 export function petChatHello(firstName: string): string {
   return firstName ? `Hi ${firstName}! What would you like to know?` : "Hi! What would you like to know?";
 }

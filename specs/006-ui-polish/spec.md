@@ -531,9 +531,11 @@ earlier the same day.
       (out of credits) and tired (small-talk limit) pose. The chat header's face matches the look
       and blinks with it.
     - As Orange (so by default), the pet's own words name it Orange instead of Biscuit: the hello
-      bubble ("Hi Sara! I'm Orange…"), the pet's button ("Ask Orange"), the chat header, the zzz
-      and This device's buttons. The HR assistant page, the chat's messages and its box, and
-      Biscuit's fixed and AI replies keep the name Biscuit for now.
+      bubble ("Hi Sara! I'm Orange…"), the pet's button ("Ask Orange"), the chat header, the name
+      on its messages, its box ("Ask Orange about your leave…"), the zzz and This device's
+      buttons. The HR assistant page and Biscuit's fixed and AI replies keep the name Biscuit.
+    - On a computer the page keeps room below its last row for the look's full height, and a
+      message (toast) stops short of the pet's corner, so neither hides behind the other.
     - Nothing moves with reduced motion or "Play animations" off, and no move shifts the page.
 38. Biscuit can nap out of the way (owner, 5 Dec 2026). Given the pet, then a double click or double
     tap sends it to sleep off-screen: its eyes close and it sinks below the bottom edge. Only a small

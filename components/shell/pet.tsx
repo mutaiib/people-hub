@@ -1140,6 +1140,7 @@ export function Pet({ firstName }: { firstName: string }) {
           onBusyChange={onBusyChange}
           onResult={onResult}
           greeting={petChatHello(firstName)}
+          name={name}
           isBubble
           onNavigate={() => close("minimise")}
           frameClassName="flex min-h-0 w-full flex-1 flex-col"
