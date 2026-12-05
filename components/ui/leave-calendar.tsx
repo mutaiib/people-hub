@@ -42,6 +42,7 @@ export function LeaveCalendar({
   hasAvatars = false,
   perDay = 2,
   aside,
+  isCompact = false,
 }: {
   month: { key: string; start: string; end: string };
   days: CalendarDay[];
@@ -53,6 +54,8 @@ export function LeaveCalendar({
   perDay?: number;
   /** A short line after the month's name that keeps its place, such as "Nobody is off this month." */
   aside?: string;
+  /** Home's small calendar: no spacer under the last week, so the card ends there. */
+  isCompact?: boolean;
 }) {
   const byDate = new Map(days.map((day) => [day.date, day]));
   const first = weekOf(month.start).start;
@@ -149,7 +152,7 @@ export function LeaveCalendar({
         {hasAvatars ? <StripKey showToday={false} /> : null}
       </VStack>
       {/* One row's height and its gap for each week the month didn't need. */}
-      {weeks < WEEKS ? <div aria-hidden="true" style={{ height: `calc(${WEEKS - weeks} * var(--ph-week))` }} className="[--ph-week:3rem] md:[--ph-week:76px]" /> : null}
+      {weeks < WEEKS && !isCompact ? <div aria-hidden="true" style={{ height: `calc(${WEEKS - weeks} * var(--ph-week))` }} className="[--ph-week:3rem] md:[--ph-week:76px]" /> : null}
     </CalendarShell>
   );
 }

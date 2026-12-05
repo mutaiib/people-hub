@@ -124,11 +124,14 @@ export default async function HomePage({
   const notice = approval ?? <Notice text={leaveNotice} tone="success" />;
   const { headings } = HOME_TEXT;
 
-  const myLeave = leave?.ok ? (
-    <Part heading={headings.myLeave} isSelfFramed className="order-4 lg:order-none">
-      <MyLeavePart grant={leave.grant} today={today} params={searchQuery} />
-    </Part>
-  ) : null;
+  // Managers and HR have Who's off beside it, so My leave is one card in the right column. Everyone
+  // else gets two cards, the days left on the left and the month on the right, so no column is empty.
+  const leaveCard = (part: "both" | "days" | "calendar", order: string) =>
+    leave?.ok ? (
+      <Part heading={part === "days" ? headings.daysLeft : part === "calendar" ? headings.leaveMonth : headings.myLeave} isSelfFramed className={`${order} lg:order-none`}>
+        <MyLeavePart grant={leave.grant} today={today} params={searchQuery} part={part} />
+      </Part>
+    ) : null;
 
   return (
     <Page
@@ -165,7 +168,7 @@ export default async function HomePage({
               <WhosOffPart grant={offWeek.grant} today={today} />
             </Part>
           ) : null}
-          {offWeek.ok ? null : myLeave}
+          {offWeek.ok ? null : leaveCard("days", "order-4")}
         </div>
         <div className="contents lg:flex lg:flex-col lg:gap-4">
           {onboarding?.ok ? (
@@ -173,7 +176,7 @@ export default async function HomePage({
               <OnboardingPart grant={onboarding.grant} today={today} />
             </Part>
           ) : null}
-          {offWeek.ok ? myLeave : null}
+          {offWeek.ok ? leaveCard("both", "order-4") : leaveCard("calendar", "order-5")}
         </div>
       </div>
     </Page>

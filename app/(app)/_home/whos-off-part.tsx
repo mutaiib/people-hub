@@ -1,31 +1,38 @@
 import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { loadOffWeek } from "@/app/(app)/_home/reads";
+import { loadOffMonth } from "@/app/(app)/_home/reads";
 import { HOME_TEXT, WHOS_OFF_TEXT } from "@/components/home/text";
+import { formatShortDate } from "@/components/ui/format";
 import { PersonAvatar } from "@/components/ui/person";
 import { TextLink } from "@/components/ui/link";
 import { SectionCard } from "@/components/ui/section-card";
 import type { Grant } from "@/lib/auth/guard";
+import { addDays } from "@/lib/domain/dates";
 
 /**
- * Home, "Who's off" (Story 11 check 38), for managers and HR: today only, a face and a name for each
- * person off, "(half day)" where it applies. The arrow opens the team calendar on My leave. It reads
- * the week's leave the reads already limit to what the viewer may see, and keeps today's rows.
+ * Home, "Who's off" (Story 11 check 38), for managers and HR: a face and a name for each person off
+ * today, "(half day)" where it applies. When nobody is off today, the card shows the next day within
+ * the coming 7 days that has someone off, and the title names it ("Who's off · Mon 7 Dec"). Only when
+ * all 7 days are empty does it say "No one off this week". The arrow opens the team calendar on My
+ * leave. Approved leave only; the reads limit it to what the viewer may see.
  */
 export async function WhosOffPart({ grant, today }: { grant: Grant; today: string }) {
-  const { rows } = await loadOffWeek(grant, today);
-  const people = rows
-    .filter((row) => row.startDate <= today && row.endDate >= today)
-    .sort((a, b) => a.fullName.localeCompare(b.fullName));
+  const dates = Array.from({ length: 7 }, (_, i) => addDays(today, i));
+  const keys = [...new Set(dates.map((date) => date.slice(0, 7)))];
+  const months = await Promise.all(keys.map((key) => loadOffMonth(grant, key, today)));
+  const byDate = new Map(months.flatMap(({ days }) => days.map((day) => [day.date, day.people.filter((p) => !p.waiting)] as const)));
+  const shownDate = dates.find((date) => (byDate.get(date) ?? []).length > 0);
+  const people = shownDate ? byDate.get(shownDate)! : [];
+  const title = shownDate && shownDate !== today ? `${HOME_TEXT.headings.whosOff} · ${formatShortDate(shownDate, today)}` : HOME_TEXT.headings.whosOff;
   return (
-    <SectionCard title={HOME_TEXT.headings.whosOff} href="/my-leave?tab=calendar&who=team" linkLabel={WHOS_OFF_TEXT.openLabel}>
+    <SectionCard title={title} href="/my-leave?tab=calendar&who=team" linkLabel={WHOS_OFF_TEXT.openLabel}>
       {people.length === 0 ? (
         <Text type="supporting">{WHOS_OFF_TEXT.noOne}</Text>
       ) : (
         <VStack as="ul" gap={2}>
           {people.map((row) => (
-            <li key={`${row.employeeId} ${row.startDate}`}>
+            <li key={row.employeeId}>
               <HStack gap={3} vAlign="center">
                 <PersonAvatar name={row.fullName} size="stack" />
                 <span className="min-w-0">

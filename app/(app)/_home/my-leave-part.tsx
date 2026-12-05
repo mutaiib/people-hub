@@ -22,38 +22,64 @@ export async function MyLeavePart({
   grant,
   today,
   params,
+  part = "both",
 }: {
+  /** "both": one card. "days" and "calendar": the two halves as cards of their own, for a page with room for two columns. */
+  part?: "both" | "days" | "calendar";
   grant: Grant;
   today: string;
   params: Record<string, string | string[] | undefined>;
 }) {
   const { cards, requests } = await loadOverview(grant, yearOf(today));
   const month = calendarMonth(params.month, today);
+  const donuts = (
+    <HStack gap={4} wrap="wrap" vAlign="start">
+      {cards.map((card) =>
+        card.allocated !== null && card.allocated > 0 ? (
+          <LeaveDonut key={card.leaveTypeId} name={card.name} allocated={card.allocated} used={card.used} pending={card.pending} />
+        ) : (
+          <div key={card.leaveTypeId} className="flex min-h-[72px] flex-col items-center justify-center gap-1">
+            <Text type="supporting" weight="medium">
+              {card.name}
+            </Text>
+            <Text type="supporting">{MY_LEAVE_PART_TEXT.noLimit}</Text>
+          </div>
+        ),
+      )}
+    </HStack>
+  );
+  const calendar = (
+    <div className="home-compact-calendar">
+      <LeaveCalendar month={month} days={requestDays(requests, month)} today={today} nav={calendarNav("/", params, month, today)} isCompact />
+    </div>
+  );
+  if (cards.length === 0) {
+    return (
+      <SectionCard title={HOME_TEXT.headings.myLeave} href="/my-leave" linkLabel={HOME_TEXT.openMyLeave}>
+        <EmptyList title={BALANCE_TEXT.noTypes} icon="calendar" />
+      </SectionCard>
+    );
+  }
+  if (part === "days") {
+    return (
+      <SectionCard title={HOME_TEXT.headings.daysLeft} href="/my-leave" linkLabel={HOME_TEXT.openMyLeave}>
+        {donuts}
+      </SectionCard>
+    );
+  }
+  if (part === "calendar") {
+    return (
+      <SectionCard title={HOME_TEXT.headings.leaveMonth} href="/my-leave" linkLabel={HOME_TEXT.openMyLeave}>
+        {calendar}
+      </SectionCard>
+    );
+  }
   return (
     <SectionCard title={HOME_TEXT.headings.myLeave} href="/my-leave" linkLabel={HOME_TEXT.openMyLeave}>
-      {cards.length === 0 ? (
-        <EmptyList title={BALANCE_TEXT.noTypes} icon="calendar" />
-      ) : (
-        <VStack gap={4}>
-          <HStack gap={4} wrap="wrap" vAlign="start">
-            {cards.map((card) =>
-              card.allocated !== null && card.allocated > 0 ? (
-                <LeaveDonut key={card.leaveTypeId} name={card.name} allocated={card.allocated} used={card.used} pending={card.pending} />
-              ) : (
-                <div key={card.leaveTypeId} className="flex min-h-[72px] flex-col items-center justify-center gap-1">
-                  <Text type="supporting" weight="medium">
-                    {card.name}
-                  </Text>
-                  <Text type="supporting">{MY_LEAVE_PART_TEXT.noLimit}</Text>
-                </div>
-              ),
-            )}
-          </HStack>
-          <div className="home-compact-calendar">
-            <LeaveCalendar month={month} days={requestDays(requests, month)} today={today} nav={calendarNav("/", params, month, today)} />
-          </div>
-        </VStack>
-      )}
+      <VStack gap={4}>
+        {donuts}
+        {calendar}
+      </VStack>
     </SectionCard>
   );
 }
