@@ -8,14 +8,31 @@ import { NoAccess } from "@/components/no-access";
 import { PeopleEmpty } from "@/components/people/empty";
 import { DirectoryFilters } from "@/components/people/directory-filters";
 import { DirectoryPager } from "@/components/people/directory-pager";
+import { OrgChart } from "@/components/people/org-chart";
+import { Switch } from "@/components/ui/switch";
 import { DirectoryTable } from "@/components/people/directory-table";
-import { DIRECTORY_TEXT, PAGE_SIZES, directoryHelp } from "@/components/people/text";
+import { DIRECTORY_TEXT, ORG_TEXT, PAGE_SIZES, directoryHelp } from "@/components/people/text";
 import { companyToday } from "@/components/ui/today";
 import { authorize } from "@/lib/auth/guard";
-import { listDepartmentCounts, listDirectory } from "@/lib/data/people";
+import { listDepartmentCounts, listDirectory, listOrgChart } from "@/lib/data/people";
 import { directoryLastPage, parseDirectoryPage, parseDirectoryQuery } from "@/lib/domain/directory-query";
 
 export const metadata: Metadata = { title: DIRECTORY_TEXT.title };
+
+function PeopleViewSwitch({ value }: { value: "list" | "org" }) {
+  return (
+    <Switch
+      label={ORG_TEXT.switchLabel}
+      param="view"
+      defaultValue="list"
+      value={value}
+      choices={[
+        { value: "list", label: ORG_TEXT.list },
+        { value: "org", label: ORG_TEXT.orgChart },
+      ]}
+    />
+  );
+}
 
 export default async function PeoplePage({
   searchParams,
@@ -32,6 +49,19 @@ export default async function PeoplePage({
   const addGate = await authorize("employee.create", { kind: "none" });
 
   const params = await searchParams;
+  const isOrg = params.view === "org";
+  if (isOrg) {
+    // The org chart has no search, filters or pages: everyone who has not left, under their manager.
+    const chart = await listOrgChart(listGate.grant);
+    return (
+      <Page title={DIRECTORY_TEXT.title} help={ORG_TEXT.help} action={addGate.ok ? <Button label={DIRECTORY_TEXT.addButton} href="/people/new" variant="primary" /> : undefined}>
+        <VStack gap={3}>
+          <PeopleViewSwitch value="org" />
+          <OrgChart rows={chart} />
+        </VStack>
+      </Page>
+    );
+  }
   const departments = await listDepartmentCounts(listGate.grant);
   const query = parseDirectoryQuery(
     params,
@@ -79,6 +109,7 @@ export default async function PeoplePage({
     >
       {hasPeople ? (
         <VStack gap={3}>
+          <PeopleViewSwitch value="list" />
           <DirectoryFilters
             departments={departments}
             q={query.q}

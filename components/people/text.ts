@@ -317,3 +317,14 @@ export const MY_TEAM_TEXT = {
   noNextLeave: "None planned",
   empty: "No one reports to you yet",
 };
+
+/** The People view switch and the org chart (006 Story 11 check 39). */
+export const ORG_TEXT = {
+  switchLabel: "People view",
+  list: "List",
+  orgChart: "Org chart",
+  help: "Everyone who has not left, under their manager.",
+  treeLabel: "Organisation chart",
+  inTeam: (count: number) => `${count} in team`,
+  empty: "No one to show yet.",
+};
