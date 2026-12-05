@@ -5,6 +5,7 @@ import { SideNav, SideNavHeading } from "@astryxdesign/core/SideNav";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Menu, type MenuGroup } from "@/components/shell/menu";
 import { PersonBadge } from "@/components/shell/person-badge";
+import { Pet } from "@/components/shell/pet";
 import type { Section } from "@/lib/domain/sections";
 import type { SectionId } from "@/lib/types";
 import type { Role } from "@/lib/types";
@@ -38,7 +39,8 @@ function groupSections(sections: Section[], role: Role): MenuGroup[] {
   return groups.filter((group) => group.items.length > 0);
 }
 
-/** The frame around every signed-in page: app name, then the user card, then the menu. */
+/** The frame around every signed-in page: app name, then the user card, then the menu. When the
+ * person may use the HR assistant, its pet sits at the bottom right of every page. */
 export function Shell({
   fullName,
   role,
@@ -46,6 +48,7 @@ export function Shell({
   sections,
   children,
 }: Props) {
+  const hasPet = sections.some((section) => section.id === "assistant");
   return (
     <AppShell
       sideNav={
@@ -69,6 +72,7 @@ export function Shell({
       }
     >
       {children}
+      {hasPet ? <Pet firstName={fullName.trim().split(/\s+/)[0] ?? ""} /> : null}
     </AppShell>
   );
 }

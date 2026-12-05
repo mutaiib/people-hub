@@ -11,7 +11,33 @@ export const ASSISTANT_TEXT = {
   examplesHeading: "Try asking",
   lookingUp: "Looking that up…",
   loadError: "We can't load the HR assistant.",
+  /** The pet, Biscuit (006 check 39): its button, its chat bubble's title, its hover bubbles. */
+  petLabel: "Ask Biscuit",
+  petName: "Biscuit",
+  /** Shown only, never read out or played. */
+  petWoof: "Woof!",
+  petHi: "Hi!",
+  /** The buttons on Biscuit's chat bubble. */
+  closeLabel: "Close",
+  minimiseLabel: "Minimise",
+  /** The line under Biscuit's name in its chat bubble. */
+  petAbout: "Answers from your leave, holidays and policy",
+  /** My profile's Biscuit card. */
+  petLookHelp: "Choose how Biscuit looks. Saved on this device.",
+  petLookLabel: "Biscuit's look",
+  petLookPup: "Pup",
+  petLookOrb: "Orb",
 };
+
+/** Biscuit's first line in its chat bubble. */
+export function petChatHello(firstName: string): string {
+  return firstName ? `Hi ${firstName}! What would you like to know?` : "Hi! What would you like to know?";
+}
+
+/** Biscuit's hello, once a visit (006 check 39). */
+export function petGreeting(firstName: string): string {
+  return firstName ? `Hi ${firstName}! I'm Biscuit. Ask me about your leave.` : "Hi! I'm Biscuit. Ask me about your leave.";
+}
 
 export const EXAMPLES: readonly string[] = [
   "How many sick days do I have left?",
