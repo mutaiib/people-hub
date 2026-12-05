@@ -271,3 +271,65 @@ form .astryx-field [data-variant="detached"][data-type] {
     animation: ph-skeleton-shimmer 1.8s ease-in-out infinite;
   }
 }
+
+/* Checklist motion (check 39): the checklist reads as steps (components/onboarding/checklist.tsx).
+   A round 28 px tick fills navy and draws its check while it posts; the ring fills to the new
+   value; rows rise in once; the last task gets a small grainy burst. Every move is a transform,
+   an opacity or a stroke offset, inside the motion guard, so nothing on screen changes size. */
+.ph-steps { list-style: none; margin: 0; padding: 0; }
+.ph-steps > .ph-step + .ph-step { border-top: 1px solid var(--color-border); }
+.ph-step-next { background-color: color-mix(in srgb, var(--ph-navy) 7%, transparent); }
+.ph-next-label { color: var(--ph-navy); letter-spacing: 0.02em; }
+.ph-steps > .ph-step-done + .ph-step-done { border-top: 1px solid var(--color-border); }
+.ph-tick-slot { display: inline-flex; flex-shrink: 0; width: 1.75rem; height: 1.75rem; margin-top: -0.125rem; }
+.ph-tick-slot-next { margin-top: 1.8125rem; }
+@media (max-width: 47.99rem) { .ph-next-action { padding-left: 2.75rem; } }
+.ph-tick button { width: 1.75rem; height: 1.75rem; min-width: 1.75rem; min-height: 1.75rem; padding: 0; border-radius: 9999px; }
+.ph-tick-mark, .ph-quiet-circle { display: block; flex-shrink: 0; width: 1.75rem; height: 1.75rem; }
+.ph-tick span:has(> .ph-tick-mark) { width: 1.75rem; height: 1.75rem; }
+.ph-tick-circle { fill: transparent; stroke: var(--ph-navy); stroke-width: 2; }
+.ph-quiet-circle circle { fill: none; stroke: var(--color-border-emphasized); stroke-width: 2; }
+.ph-tick-check { fill: none; stroke: var(--color-on-dark); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.ph-tick button:hover .ph-tick-circle { fill: var(--ph-navy-tint); }
+.ph-tick[data-pending] .ph-tick-circle, .ph-tick[data-done] .ph-tick-circle { fill: var(--ph-navy); }
+.ph-tick[data-pending] .ph-tick-check, .ph-tick[data-done] .ph-tick-check { stroke-dashoffset: 0; }
+.ph-owner-chip {
+  display: inline-flex; align-items: center; gap: 0.375rem;
+  padding: 0.125rem 0.625rem; border-radius: 9999px;
+  background-color: var(--ph-navy-tint); color: var(--ph-navy);
+}
+.ph-owner-chip * { color: var(--ph-navy); }
+.ph-ring-wrap { width: 4.75rem; height: 4.75rem; }
+.ph-burst { position: absolute; inset: 0; pointer-events: none; display: none; }
+.ph-burst-bit {
+  position: absolute; top: 50%; left: 50%; width: 0.5rem; height: 0.5rem; margin: -0.25rem;
+  border-radius: 2px; background-color: var(--c);
+  background-image: url('/grain-tile.svg'); background-size: 60px 60px;
+  opacity: 0;
+}
+.ph-burst-bit:nth-child(3n) { border-radius: 9999px; }
+.ph-navy-bar .astryx-progress-bar-fill { background-color: var(--ph-navy); }
+.ph-dot { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 9999px; background-color: var(--color-success); flex-shrink: 0; }
+
+@keyframes ph-step-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ph-burst-out {
+  0% { opacity: 0; transform: rotate(var(--a)) translateX(0) scale(0.4); }
+  15% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--d)) rotate(200deg) scale(0.9); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ph-step, .ph-step-done { animation: ph-step-in 220ms ease-out both; animation-delay: calc(var(--i, 0) * 30ms); }
+  .ph-tick-check { transition: stroke-dashoffset 250ms ease-out; }
+  .ph-tick-circle { transition: fill 120ms ease-out; }
+  .ph-tick button { transition: transform 120ms ease-out; }
+  .ph-tick button:hover { transform: scale(1.08); }
+  .ph-tick button:active { transform: scale(0.92); }
+  .ph-ring-move { transition: stroke-dasharray 600ms ease-out; }
+  .ph-burst { display: block; }
+  .ph-burst-bit { animation: ph-burst-out 1200ms cubic-bezier(0.2, 0.7, 0.3, 1) 150ms both; }
+}

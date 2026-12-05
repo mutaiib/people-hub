@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { one, readNotice } from "@/app/(app)/onboarding/checklist-notice";
 import { PersonAvatar } from "@/components/ui/person";
-import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { completeTaskAction } from "@/app/(app)/onboarding/actions";
 import { NoAccess } from "@/components/no-access";
@@ -102,6 +101,7 @@ export default async function ChecklistPage({
           person.status === "onboarding" ? CHECKLIST_TEXT.noTasksOnboarding : CHECKLIST_TEXT.noChecklist(person.fullName)
         }
         timeZone={timeZone}
+        celebrate={one(query.notice) === "all_done"}
         // The new hire's own contact and policy tasks link to where they are done (006 Story 10).
         taskHref={own ? (task) => taskHref(task) : undefined}
         renderAction={
@@ -109,14 +109,9 @@ export default async function ChecklistPage({
             ? (task) => {
                 if (task.doneBy !== null || !completable.has(task.taskId)) return null;
                 // The contact-details task has no Mark as done: saving the contact form does it
-                // (006 Story 10 check 15). The server refuses a mark too.
-                if (templateTaskKey(task) === "contact_details") {
-                  return (
-                    <Link href="/my-profile?edit=contact" hasUnderline>
-                      {CHECKLIST_TEXT.addContact}
-                    </Link>
-                  );
-                }
+                // (006 Story 10 check 15). The server refuses a mark too. Its title and the Next
+                // card link to the form (check 39), so its tick is the quiet circle.
+                if (templateTaskKey(task) === "contact_details") return null;
                 return <CompleteButton action={completeTaskAction.bind(null, task.taskId)} title={task.title} />;
               }
             : undefined
