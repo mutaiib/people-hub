@@ -56,6 +56,53 @@ export class AssistantHttpError extends Error {
   }
 }
 
+/**
+ * The AI account has run out of credits (owner, 5 Dec 2026): OpenAI answered 429 or 402 with the
+ * code "insufficient_quota" or "billing_not_active". It is not an AssistantHttpError, so the loop
+ * does not try again. It holds nothing: never the key, the request or the reply's body.
+ */
+export class AssistantOutOfCreditsError extends Error {
+  constructor() {
+    super("AI service is out of credits");
+    this.name = "AssistantOutOfCreditsError";
+  }
+}
+
+/** The codes OpenAI gives when the account has no credits left or its billing is off. */
+const OUT_OF_CREDITS_CODES: ReadonlySet<string> = new Set(["insufficient_quota", "billing_not_active"]);
+
+/**
+ * True when an error reply's body says the account is out of credits: `error.code` or
+ * `error.type` is one of the codes above. Reads only those two fields. Never throws: a body that
+ * is not JSON, or has another shape, gives false.
+ */
+export function isOutOfCreditsBody(text: string): boolean {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  if (typeof parsed !== "object" || parsed === null) return false;
+  const error = (parsed as { error?: unknown }).error;
+  if (typeof error !== "object" || error === null) return false;
+  const { code, type } = error as { code?: unknown; type?: unknown };
+  return (typeof code === "string" && OUT_OF_CREDITS_CODES.has(code)) || (typeof type === "string" && OUT_OF_CREDITS_CODES.has(type));
+}
+
+/**
+ * Only for a 429 or a 402: reads the body to tell "out of credits" from "too many requests".
+ * Nothing from the body is kept or logged. A body that can't be read counts as not out of credits.
+ */
+async function isOutOfCredits(res: Response): Promise<boolean> {
+  if (res.status !== 429 && res.status !== 402) return false;
+  try {
+    return isOutOfCreditsBody(await res.text());
+  } catch {
+    return false;
+  }
+}
+
 /** A number of seconds, whole or decimal, not below 0. */
 const SECONDS = /^\d+(\.\d+)?$/;
 /** An HTTP date, as servers send it: "Fri, 04 Dec 2026 10:00:03 GMT". */
@@ -87,8 +134,8 @@ export type AssistantClient = {
 
 /**
  * The client, or null when there is no key. Each create() makes one request and never retries.
- * The key goes only in the Authorization header. Nothing here is logged, and an error reply's
- * body is never read.
+ * The key goes only in the Authorization header. Nothing here is logged. An error reply's body
+ * is read only for a 429 or a 402, and only to find the out-of-credits code (owner, 5 Dec 2026).
  */
 export function getAssistantClient(): AssistantClient | null {
   const key = getAssistantKey();
@@ -103,6 +150,7 @@ export function getAssistantClient(): AssistantClient | null {
         signal: AbortSignal.timeout(options.timeout),
         cache: "no-store",
       });
+      if (!res.ok && (await isOutOfCredits(res))) throw new AssistantOutOfCreditsError();
       if (!res.ok) throw new AssistantHttpError(res.status, retryAfterMs(res.headers.get("retry-after"), Date.now()));
       return (await res.json()) as ChatResponse;
     },

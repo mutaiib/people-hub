@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FixedKind } from "@/lib/domain/assistant";
 import type { Role } from "@/lib/types";
-import { fixedReplyText, sourceLine, unavailableText } from "./text";
+import { fixedReplyText, outOfCreditsText, sourceLine, unavailableText } from "./text";
 
 describe("sourceLine", () => {
   it("names one source", () => {
@@ -65,5 +65,14 @@ describe("unavailableText", () => {
     expect(unavailableText).toBe(
       "Biscuit isn't available right now. You can see your balances in My leave, or ask the HR team.",
     );
+  });
+});
+
+describe("outOfCreditsText (owner, 5 Dec 2026)", () => {
+  it("is the owner's words, with the sad face", () => {
+    expect(outOfCreditsText).toBe(
+      "Biscuit has run out of credits for now \u2639\uFE0F You can still see your balances in My leave, or ask the HR team.",
+    );
+    expect(outOfCreditsText).toContain("☹️");
   });
 });

@@ -43,6 +43,8 @@ export function PetOrbArt({ className }: { className?: string }) {
         <PetEye cx={51} cy={42} side="r" size={5.6} lid={LID} />
         {/* A tiny smile. */}
         <path className="pet-smile" d="M36.4 51 Q38.2 53.6 40 51.2 Q41.8 53.6 43.6 51" fill="none" stroke="#0A1030" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        {/* Sad (out of credits): a small frown. */}
+        <path className="pet-frown" d="M36.6 53.6 Q40 50.2 43.4 53.6" fill="none" stroke="#0A1030" strokeWidth="1.6" strokeLinecap="round" />
         {/* Happy squint on a hover: two soft arcs. */}
         <g className="pet-squint" fill="none" stroke="#0A1030" strokeWidth="2.4" strokeLinecap="round">
           <path d="M23.5 43 Q29 37 34.5 43" />
