@@ -67,7 +67,7 @@ export type AskResult =
   | { status: "invalid"; text: string }
   | { status: "limited"; text: string }
   | { status: "unavailable" }
-  | { status: "out_of_credits"; text: string; next?: NextStep[] }   // owner, 5 Dec 2026 (§9b)
+  | { status: "out_of_credits"; text: string; next?: NextStep[] }   // owner, 5 Dec 2026 (§9d)
   | { status: "no_access" };
 
 cleanQuestion(raw: string): string                                                    // D4
@@ -632,8 +632,8 @@ date with no year" with "Dates go to the tool" and leaves the other cases as the
   `kind` enum equals `REPLY_KINDS`.
 
 **What tests can't show.** Whether `gpt-4.1` follows this text is seen only with real
-questions. Since D4 those are the evals (`contracts/evals.md`): `npm run eval` asks every case
-once, asks a case that fails twice more, and reports (owner, 5 Dec 2026: cheaper runs,
+questions. Since D4 those are the evals (`contracts/evals.md`): `npm run eval` asks the 38 cases
+of the release gate (`npm run eval:full` every case) once, asks a case that fails twice more, and reports (owner, 5 Dec 2026: cheaper runs,
 `contracts/evals.md` §5; it was three times each). If the gate fails, the builder changes nothing; the planner changes
 this section first.
 
@@ -1062,7 +1062,7 @@ The file starts with `"use server"` and exports this one function and nothing el
    `invalid` with the text for `empty` or `too_long`. From here on only `checked.question` is
    used.
 3. `client = getAssistantClient()`. Null → `unavailable`.
-   3b. (Owner, 5 Dec 2026) Out of credits less than five minutes ago (§9b) → `out_of_credits`, at
+   3b. (Owner, 5 Dec 2026) Out of credits less than five minutes ago (§9d) → `out_of_credits`, at
    once: no limiter, no data grants, no AI call.
 4. `questionLimiter.tryTake(gate.user.id, Date.now())`. False → `limited` with its text.
 5. The three data grants, as `contracts/permissions.md` lists: `authorize('assistant.read_policy',
@@ -1164,20 +1164,6 @@ question, and the live site (`npm start`) prints none.
 - With `@/lib/auth/guard` mocked, the grants in this file are stand-in objects. That is allowed
   only here: `makeToolRunner` and `runAssistant` are mocked too, so nothing checks them.
 
-### 9b. Out of credits (owner, 5 Dec 2026)
-
-- The action gives `runAssistant` and `smallTalkChat` the client wrapped by `watchCredits`
-  (`lib/assistant/credits.ts`), which notes when an `AssistantOutOfCreditsError` passes through
-  and throws it on unchanged. The loop, the prompt, small talk and the tools don't change.
-- A question whose call ran out of credits → `{ status: "out_of_credits", text: outOfCreditsText,
-  next: ["my_leave"] }`, not `unavailable`, and one line `console.error("assistant out of
-  credits")`. That question was already counted by the limiter.
-- `creditsMemory` keeps the moment in memory for five minutes (`OUT_OF_CREDITS_HOLD_MS`), for the
-  whole app (one account), and a restart forgets it. Meanwhile a question gets `out_of_credits` at
-  step 3b, and small talk gets its fixed `smallTalkReply` without the AI or the small-talk count.
-  After five minutes the AI is tried again.
-- No key is still `unavailable`. Greetings and the other fixed replies work as before.
-
 ### 9a. Small talk (006 check 39, added 5 Dec 2026)
 
 After step 2, a message that is only small talk (`smallTalk` in `lib/domain/assistant.ts`: a
@@ -1220,6 +1206,20 @@ questionsLeftAction(): Promise<QuestionsLeft | null>   // the file's second expo
   no AI key, and otherwise the same `QuestionsLeft`. It takes nothing from the limiter. The chat
   calls it each time it opens, and again `waitMs` after reaching 0.
 - The count is in the server's memory, like the limiter: a restart gives everyone 20 again.
+
+### 9d. Out of credits (owner, 5 Dec 2026)
+
+- The action gives `runAssistant` and `smallTalkChat` the client wrapped by `watchCredits`
+  (`lib/assistant/credits.ts`), which notes when an `AssistantOutOfCreditsError` passes through
+  and throws it on unchanged. The loop, the prompt, small talk and the tools don't change.
+- A question whose call ran out of credits → `{ status: "out_of_credits", text: outOfCreditsText,
+  next: ["my_leave"] }`, not `unavailable`, and one line `console.error("assistant out of
+  credits")`. That question was already counted by the limiter.
+- `creditsMemory` keeps the moment in memory for five minutes (`OUT_OF_CREDITS_HOLD_MS`), for the
+  whole app (one account), and a restart forgets it. Meanwhile a question gets `out_of_credits` at
+  step 3b, and small talk gets its fixed `smallTalkReply` without the AI or the small-talk count.
+  After five minutes the AI is tried again.
+- No key is still `unavailable`. Greetings and the other fixed replies work as before.
 
 ## 10. The date rules: `lib/domain/assistant-dates.ts` (D4)
 
