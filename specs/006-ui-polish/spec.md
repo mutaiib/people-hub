@@ -185,7 +185,8 @@ earlier the same day.
 10. Given a new hire opens Home, then it welcomes them and shows how far through their checklist
     they are ("5 of 8 done"). (OB-3, DA-1)
 11. Given the Activity log, then each change reads as one plain sentence, such as "Priya approved
-    Manish Sharma's half day on Mon 7 Dec". (DA-2)
+    Manish Sharma's half day on Mon 7 Dec". A change of manager alone (Move all, its Undo) says
+    where the person went: "Priya Nair moved Shreya Yadav to Meera Iyer's team" (owner, 6 Dec). (DA-2)
 12. Given any tab or switch that changes what a page shows, then the page address keeps it, so Back
     and links return to it.
 13. Given a phone, then every button and link is at least 24 px tall and wide, and Approve and Reject
