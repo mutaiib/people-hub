@@ -383,6 +383,8 @@ earlier the same day.
 3. Given the chat is open, then it shows how many questions are left this hour, under the box. At
    zero the send button is disabled and the line says when asking opens again. (AI-1)
    The help reply of check 1 (no AI at all) and small talk don't count toward the 20 questions.
+   A question that ends in "Biscuit isn't available" or "out of credits" still shows the new count
+   under the box, so the line never stands still while the count runs down (v1.2.1).
 4. Given **My profile**, then a "This device" card holds settings kept only in this browser:
    Biscuit's look (Pup, Orb or Off), "Play animations" (on or off), and "Put Biscuit back in the
    corner". Off removes the pet from every page and adds **HR assistant** to the menu, which opens
@@ -409,11 +411,15 @@ earlier the same day.
    last date that fits. The summary never shows a negative number; over the balance, it says how
    many days they picked and how many they have. Types with no yearly limit are unaffected. The
    server check on Send is unchanged. (LV-2)
+   The hint over the dates keeps room for two lines at every width, so picking a date never moves
+   the Start and End fields (v1.2.1).
 10. Given a phone, then Biscuit is sized for it: a tap opens the chat, a drag moves him without
     scrolling the page or opening the chat, he never covers the bottom bar or a main button, his
     bubble fits on screen, and the chat fills the screen with the box above the keyboard.
     A quick swipe on him scrolls the page and a hold of about 0.3 s lifts him to drag; while the
     page scrolls he tucks half off the edge. The assistant page has no pet at any width.
+    Every page leaves room under its last row, so the row scrolls clear of him, and his hello
+    bubble hides while any dialog is open (v1.2.1).
 11. Given a phone, then each card shows one main fact and one main action at a glance. Extra
     detail moves behind "+ N more" or a link, and legends that only the desktop needs are dropped.
     Lists show a name and one quiet line per row; the rest is one tap away on the row's page. On
@@ -430,17 +436,24 @@ earlier the same day.
     first (003 FR-016). (LV-5)
 14. Company holidays show on every month calendar (Home, My leave, Approvals, a person's leave)
     with the holiday's name, and on Home's small month a grey bar with a key (Off, Waiting, Holiday).
+    On a phone, where a day's holiday is a grey bar, the month's holidays are named in a list under
+    the grid ("Fri 25 Dec · Christmas Day"). The Approvals calendar's key adds Holiday when the month
+    has one (v1.2.1).
 15. A month's count on one person's calendar counts only approved days as off: "3 days off · 2
     waiting". Waiting days use the dashed style (a light bar on Home), never colour alone.
+    A calendar of people counts the same way: "3 people off · 2 waiting", where only someone with
+    approved leave that month is off. The count is never cut off: on a narrow calendar it sits on
+    its own line under the month's name (v1.2.1).
 16. Following a next-step link in Biscuit's chat shrinks the chat back to Biscuit and keeps the
     conversation. Home's My tasks keeps its "For" and "Due" columns at fixed widths. My team shows
-    "Starts Mon 14 Dec" for someone whose join date is still ahead.
+    "Starts Mon 14 Dec" for someone whose join date is still ahead, on a phone too (v1.2.1).
 
 17. Given a done task on a checklist that isn't finished, then the person who marked it done, or
     HR, can reopen it with a quiet **Reopen** beside it, with no question asked. The notice says
     "Reopened “<task>”." and offers **Undo**. The reopen is logged ("Arjun Mehta reopened
     “Welcome meeting and team introductions” for Dev Malhotra"), and the progress count and Home's
     onboarding bars count it as open again. (OB-3; owner, 5 Dec 2026)
+    The notice uses the same curly quotes as the Activity log (v1.2.1).
 18. The public actions (the sign-in page, signing in, Switch user, Reset demo data, `/api/status`)
     each ask `can()` first, as a visitor who is not signed in; `can()` allows a visitor those five
     actions on no record, and nothing else. What anyone sees or may do is unchanged (Principle II).
@@ -480,7 +493,11 @@ earlier the same day.
 28. A disabled button's reason is a visible line next to it: Approve selected says "Tick one or more
     requests first" under it, and Download CSV says why there is nothing to download. In Apply's date picker,
     days already booked can't be picked and read "Your leave". The Approve and Reject dialogs show
-    the person's balance for that type ("Isha has 4 Casual days; 3 left after this").
+    the person's balance for that type.
+    The dialogs' days left are the ones the person's own balance shows, with waiting days (this
+    request's too) taken off: Approve says "Sara has 11 days of Annual left, with this request taken
+    off"; Reject says "Sara has 11 days of Annual left; 13 after this" and "Sara keeps these days"
+    (v1.2.1).
 29. A screen reader hears each control's own name: optional fields aren't announced as required,
     each holiday's Edit and Remove name the holiday, two requests from one person differ by their
     dates, the selected department chip is announced as pressed, and calendar days can be reached

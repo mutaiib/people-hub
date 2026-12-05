@@ -491,10 +491,10 @@ describe("steps 6 to 8: the tools and the loop", () => {
     expect(mocks.makeToolRunner.mock.calls[0][1]).toBe("2026-12-03");
   });
 
-  it("runAssistant returns unavailable → unavailable", async () => {
+  it("runAssistant returns unavailable → unavailable, with what is left (v1.2.1)", async () => {
     mocks.runAssistant.mockResolvedValue({ outcome: "unavailable", reason: "timeout", retries: 0 } satisfies RunResult);
 
-    await expect(askAction(QUESTION)).resolves.toEqual({ status: "unavailable" });
+    await expect(askAction(QUESTION)).resolves.toEqual({ status: "unavailable", questionsLeft: LEFT });
   });
 
   it("makeToolRunner throws → unavailable, with one log line that holds only the word error", async () => {
@@ -502,7 +502,7 @@ describe("steps 6 to 8: the tools and the loop", () => {
       throw new Error("The balances grant is not for the asker's own record.");
     });
 
-    await expect(askAction(QUESTION)).resolves.toEqual({ status: "unavailable" });
+    await expect(askAction(QUESTION)).resolves.toEqual({ status: "unavailable", questionsLeft: LEFT });
 
     expect(mocks.runAssistant).not.toHaveBeenCalled();
     expect(consoleError).toHaveBeenCalledTimes(1);
@@ -747,7 +747,7 @@ describe("D4: the checks on an answer", () => {
 
     const result = await askAction(QUESTION);
 
-    expect(result).toEqual({ status: "unavailable" });
+    expect(result).toEqual({ status: "unavailable", questionsLeft: LEFT });
     expect(JSON.stringify(result)).not.toContain(AI_TEXT);
     expect(consoleError).toHaveBeenCalledTimes(1);
     expect(consoleError).toHaveBeenCalledWith("assistant unavailable:", "error");
@@ -771,6 +771,8 @@ describe("out of credits (owner, 5 Dec 2026)", () => {
     status: "out_of_credits",
     text: "Biscuit has run out of credits for now ☹️ You can still see your balances in My leave, or ask the HR team.",
     next: ["my_leave"],
+    // What is left comes with it, so the line under the box keeps up (v1.2.1).
+    questionsLeft: LEFT,
   };
 
   /** A client whose every call says the account is out of credits. */
@@ -836,7 +838,7 @@ describe("out of credits (owner, 5 Dec 2026)", () => {
 
   it("a plain unavailable result (no out-of-credits error) stays unavailable and is not remembered", async () => {
     mocks.runAssistant.mockResolvedValue({ outcome: "unavailable", reason: "rate_limited", retries: 2 } satisfies RunResult);
-    await expect(askAction(QUESTION)).resolves.toEqual({ status: "unavailable" });
+    await expect(askAction(QUESTION)).resolves.toEqual({ status: "unavailable", questionsLeft: LEFT });
 
     mocks.runAssistant.mockResolvedValue(finalResult("answer", AI_TEXT, ["balances"]));
     expect((await askAction(QUESTION)).status).toBe("answer");
@@ -875,5 +877,60 @@ describe("out of credits (owner, 5 Dec 2026)", () => {
     // And a real question gets the out-of-credits reply at once.
     await expect(askAction(QUESTION)).resolves.toEqual(OUT_OF_CREDITS);
     expect(mocks.runAssistant).not.toHaveBeenCalled();
+  });
+});
+
+describe("the count after a failed question (v1.2.1, 006 Story 12 check 3)", () => {
+  // A question the limiter took counts even when Biscuit can't answer it, so the reply carries the
+  // new count, as an answer does; otherwise the line under the box stands still while it runs down.
+  it("runAssistant returns unavailable → unavailable with what is left", async () => {
+    mocks.runAssistant.mockResolvedValue({ outcome: "unavailable", reason: "error", retries: 0 } satisfies RunResult);
+
+    await expect(askAction(QUESTION)).resolves.toEqual({ status: "unavailable", questionsLeft: LEFT });
+    expect(mocks.remaining).toHaveBeenCalledWith(ASKER_ID, NOW.getTime());
+  });
+
+  it("something throws after the question was taken → unavailable with what is left", async () => {
+    mocks.listEmployeeNames.mockRejectedValue(new Error("down"));
+
+    await expect(askAction(QUESTION)).resolves.toEqual({ status: "unavailable", questionsLeft: LEFT });
+  });
+
+  it("each failed question counts down: 19, then 18", async () => {
+    mocks.runAssistant.mockResolvedValue({ outcome: "unavailable", reason: "error", retries: 0 } satisfies RunResult);
+    mocks.remaining.mockReturnValueOnce(19).mockReturnValueOnce(18);
+
+    const first = await askAction(QUESTION);
+    const second = await askAction(QUESTION);
+
+    expect(first).toEqual({ status: "unavailable", questionsLeft: { left: 19, againAt: null, waitMs: null } });
+    expect(second).toEqual({ status: "unavailable", questionsLeft: { left: 18, againAt: null, waitMs: null } });
+  });
+
+  it("the AI says out of credits → out_of_credits with what is left", async () => {
+    mocks.getAssistantClient.mockReturnValue({ create: vi.fn(async () => Promise.reject(new AssistantOutOfCreditsError())) });
+    mocks.runAssistant.mockImplementation(async (input: RunInput): Promise<RunResult> => {
+      await input.client.create({} as ChatRequest, { timeout: 1000 }).catch(() => undefined);
+      return { outcome: "unavailable", reason: "error", retries: 0 };
+    });
+
+    const result = await askAction(QUESTION);
+    expect(result).toMatchObject({ status: "out_of_credits", questionsLeft: LEFT });
+  });
+
+  it("out of credits remembered: no question is taken, and the reply carries the count as it is", async () => {
+    creditsMemory.noteOut(NOW.getTime());
+    mocks.remaining.mockReturnValue(20);
+
+    const result = await askAction(QUESTION);
+    expect(result).toMatchObject({ status: "out_of_credits", questionsLeft: { left: 20, againAt: null, waitMs: null } });
+    expect(mocks.tryTake).not.toHaveBeenCalled();
+  });
+
+  it("no key → unavailable with no count: no question was taken and there is no line to keep", async () => {
+    mocks.getAssistantClient.mockReturnValue(null);
+
+    await expect(askAction(QUESTION)).resolves.toEqual({ status: "unavailable" });
+    expect(mocks.remaining).not.toHaveBeenCalled();
   });
 });

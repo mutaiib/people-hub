@@ -274,8 +274,13 @@ export const APPROVALS_TEXT = {
   /** Only when approving would leave the person below zero (check 38). */
   notEnough: (short: number) => `Not enough days: ${formatDays(short)} short`,
   // The balance in the Approve and Reject dialogs (006 Story 12 check 28).
+  /**
+   * The dialogs' balance line (v1.2.1, 006 Story 12 check 28): the days left on the person's own
+   * card. Approve: "Sara has 11 days of Annual left, with this request taken off." Reject adds what
+   * it is after: "…; 13 after this."
+   */
   balance: (first: string, typeName: string, has: number, after: number | null) =>
-    `${first} has ${formatDays(has)} of ${typeName} left${after === null ? "." : `; ${formatNumber(after)} after this.`}`,
+    `${first} has ${formatDays(has)} of ${typeName} left${after === null ? ", with this request taken off." : `; ${formatNumber(after)} after this.`}`,
   approve: "Approve",
   reject: "Reject",
   /** The spoken name of the arrow beside the Home card title. */
@@ -362,8 +367,8 @@ export const REJECT_TEXT = {
   reason: (reason: string | null) => `Reason: ${reason ?? LABELS.noReason}`,
   comment: (first: string) => `Comment for ${first}`,
   commentHelp: (first: string) => `Required. ${first} will see this.`,
-  /** One line that says what happens next. */
-  next: (first: string) => `The days go back to ${first}. ${first} sees your comment.`,
+  /** One line that says what happens next. Nothing was taken from the balance, so they keep the days (v1.2.1). */
+  next: (first: string) => `${first} keeps these days. ${first} sees your comment.`,
   submit: "Reject",
 };
 

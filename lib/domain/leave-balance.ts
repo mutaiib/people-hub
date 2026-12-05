@@ -168,6 +168,23 @@ export function daysLeftAfter(
   return allocated - used - countWorkingDays(request.startDate, request.endDate, request.halfDay, holidays);
 }
 
+/**
+ * The days left the Approve and Reject dialogs show (v1.2.1, 006 Story 12 check 28): the number on
+ * the person's own balance card, `available`, which already has every waiting request of that type
+ * and year taken off, this one too. So approving leaves it as it is (`after` is null), and
+ * rejecting gives this request's `requestDays` back. Null for a type with no limit, and below zero
+ * (waiting requests that add up to more than is left), so a dialog never shows a negative number.
+ * The approval's own check is daysLeftAfter, unchanged.
+ */
+export function decisionDaysLeft(
+  available: number | null,
+  requestDays: number,
+  decision: "approve" | "reject",
+): { left: number; after: number | null } | null {
+  if (available === null || available < 0) return null;
+  return { left: available, after: decision === "approve" ? null : available + requestDays };
+}
+
 /** The approved and pending requests of one type that start in `year`, oldest first, with their days. */
 export function cardRequests(
   requests: BalanceRequest[],

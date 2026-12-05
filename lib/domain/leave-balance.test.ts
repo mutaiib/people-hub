@@ -5,6 +5,7 @@ import {
   buildCards,
   daysGiven,
   daysLeftAfter,
+  decisionDaysLeft,
   lateJoinerDays,
   monthsLeftInJoinYear,
   type Allocation,
@@ -570,5 +571,52 @@ describe("daysLeftAfter", () => {
       expect(approval.ok).toBe(true);
       expect(daysLeftAfter(null, [req], req, NONE)).toBeNull();
     });
+  });
+});
+
+// v1.2.1 (006 Story 12 check 28): the Approve and Reject dialogs show the days left on the
+// person's own balance card, so the two never disagree. `available` already has every waiting
+// request of that type and year taken off, this one too: approving leaves it as it is, rejecting
+// gives this request's days back.
+describe("decisionDaysLeft", () => {
+  it("no limit: null for both", () => {
+    expect(decisionDaysLeft(null, 2, "approve")).toBeNull();
+    expect(decisionDaysLeft(null, 2, "reject")).toBeNull();
+  });
+
+  it("Approve: the card's number, with nothing after", () => {
+    expect(decisionDaysLeft(11, 2, "approve")).toEqual({ left: 11, after: null });
+  });
+
+  it("Reject: the card's number, and this request's days back after", () => {
+    expect(decisionDaysLeft(11, 2, "reject")).toEqual({ left: 11, after: 13 });
+  });
+
+  it("a half day comes back as 0.5", () => {
+    expect(decisionDaysLeft(4, 0.5, "reject")).toEqual({ left: 4, after: 4.5 });
+  });
+
+  it("an exact balance: 0 left is shown, on both sides", () => {
+    expect(decisionDaysLeft(0, 2, "approve")).toEqual({ left: 0, after: null });
+    expect(decisionDaysLeft(0, 2, "reject")).toEqual({ left: 0, after: 2 });
+  });
+
+  it("below zero (waiting requests that add up to more than is left): no line, never a negative number", () => {
+    expect(decisionDaysLeft(-0.5, 2, "approve")).toBeNull();
+    expect(decisionDaysLeft(-1, 2, "reject")).toBeNull();
+  });
+
+  it("Sara's case: 18 given, 3 approved, this request and another waiting of 2 days each → 11 on her card and in both dialogs", () => {
+    const sara = [
+      request("approved", "2026-03-02", "2026-03-04"),
+      request("pending", "2026-03-05", "2026-03-06", { id: "this" }),
+      request("pending", "2026-03-09", "2026-03-10", { id: "other" }),
+    ];
+    const card = balance(18, sara, "annual", 2026, NONE);
+    expect(card.available).toBe(11);
+    expect(decisionDaysLeft(card.available, 2, "approve")).toEqual({ left: 11, after: null });
+    expect(decisionDaysLeft(card.available, 2, "reject")).toEqual({ left: 11, after: 13 });
+    // The approval's own check is unchanged: it counts approved days only, so this one still fits.
+    expect(daysLeftAfter(18, sara, { id: "this", leaveTypeId: "annual", startDate: "2026-03-05", endDate: "2026-03-06", halfDay: false }, NONE)).toBe(13);
   });
 });

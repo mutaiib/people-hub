@@ -7,6 +7,7 @@ import { FILLED, OUTLINED, StripKey, TODAY_RING } from "@/components/ui/leave-st
 import { PersonAvatar } from "@/components/ui/person";
 import { RovingGrid } from "@/components/ui/roving-grid";
 import { CALENDAR_TEXT } from "@/components/ui/text";
+import { formatShortDate } from "@/components/ui/format";
 import type { CalendarBase } from "@/components/ui/calendar-nav";
 import { addDays } from "@/lib/domain/dates";
 import { weekOf } from "@/lib/domain/home";
@@ -71,7 +72,11 @@ export function LeaveCalendar({
   const count = hasAvatars ? new Set(inMonth.flatMap((day) => day.entries.map((e) => e.id))).size : inMonth.length;
   // One person's month: a day with any approved leave is "off"; a day with only waiting leave is "waiting" (not counted as off).
   const waitingDays = inMonth.filter((day) => day.entries.every((e) => e.waiting)).length;
-  const countText = count > 0 ? (hasAvatars ? CALENDAR_TEXT.peopleOff(count) : (isCompact ? CALENDAR_TEXT.daysOffShort : CALENDAR_TEXT.daysOffWaiting)(count - waitingDays, waitingDays)) : undefined;
+  // A calendar of people counts the same way: someone with any approved leave this month is off (v1.2.1).
+  const peopleOff = new Set(inMonth.flatMap((day) => day.entries.filter((e) => !e.waiting).map((e) => e.id))).size;
+  const countText = count > 0 ? (hasAvatars ? CALENDAR_TEXT.peopleOffWaiting(peopleOff, count - peopleOff) : (isCompact ? CALENDAR_TEXT.daysOffShort : CALENDAR_TEXT.daysOffWaiting)(count - waitingDays, waitingDays)) : undefined;
+  // The month's holidays: named in their cells from tablet width up, in a list under a phone's grid.
+  const holidays = days.filter((day) => day.holiday !== null && day.date >= month.start && day.date <= month.end);
   const shownEach = hasAvatars ? perDay : Math.min(perDay, 2);
 
   return (
@@ -156,11 +161,25 @@ export function LeaveCalendar({
             );
           })}
         </RovingGrid>
-        {hasAvatars ? <StripKey showToday={false} /> : null}
+        {hasAvatars ? <StripKey showToday={false} showHoliday={holidays.length > 0} /> : null}
         {isCompact && !hasAvatars ? <CompactKey /> : null}
       </VStack>
-      {/* One row's height and its gap for each week the month didn't need. */}
-      {weeks < WEEKS && !isCompact ? <div aria-hidden="true" style={{ height: `calc(${WEEKS - weeks} * var(--ph-week))` }} className="[--ph-week:3rem] md:[--ph-week:76px]" /> : null}
+      {/* One row's height and its gap for each week the month didn't need. A phone's list of the
+          month's holidays sits in that room, so it moves nothing in a short month (v1.2.1). */}
+      <div style={weeks < WEEKS && !isCompact ? { minHeight: `calc(${WEEKS - weeks} * var(--ph-week))` } : undefined} className="[--ph-week:3rem] md:[--ph-week:76px]">
+        {holidays.length > 0 ? (
+          <ul aria-label={CALENDAR_TEXT.holidaysLabel} className="flex flex-col gap-1 pt-3 md:hidden">
+            {holidays.map((day) => (
+              <li key={day.date} className="flex items-center gap-2">
+                <span aria-hidden="true" className="inline-block h-2 w-4 shrink-0 rounded-sm bg-[var(--color-border)]" />
+                <Text type="supporting" hasTabularNumbers>
+                  {CALENDAR_TEXT.holidayLine(formatShortDate(day.date, today), day.holiday ?? "")}
+                </Text>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
     </CalendarShell>
   );
 }

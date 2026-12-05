@@ -151,6 +151,8 @@ export function AskPanel({
     onResult?.(result.status);
     setAsked(null);
     if ("questionsLeft" in result && result.questionsLeft) setQuestionsLeft(result.questionsLeft);
+    // No reply in time: the server may still have taken the question, so the count is read again.
+    else if (result.status === "unavailable" && loadQuestionsLeft) loadQuestionsLeft().then((value) => value && setQuestionsLeft(value), () => {});
 
     const add = (entry: Omit<Entry, "question" | "at">) =>
       setVisit((entries) => [
