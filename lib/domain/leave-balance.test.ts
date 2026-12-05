@@ -548,6 +548,22 @@ describe("daysLeftAfter", () => {
       }
     });
 
+    // Review fix (006 T120): across the new year, with a holiday on 1 Jan in the next year.
+    it.each([
+      ["exactly enough across the new year", 6, true],
+      ["half a day short across the new year", 5.5, false],
+    ])("%s", (_name, given, fits) => {
+      const req = row("r", "pending", "2026-12-28", "2027-01-05");
+      const holidays = new Set(["2027-01-01"]);
+      const snapshot = { leaveTypes: TYPES, allocations: [{ leaveTypeId: "annual", year: 2026, days: given }], requests: [req], holidays };
+      const approval = decideApprove(req, { status: "active", fullName: "Sara Khan" }, snapshot, { deciderId: "arjun", now: "2026-12-01T09:00:00Z" });
+      const left = daysLeftAfter(given, [req], req, holidays);
+
+      expect(approval.ok).toBe(fits);
+      expect(left! >= 0).toBe(approval.ok);
+      expect(left).toBe(given - 6);
+    });
+
     it("a type with no limit: null, and the approval never refuses for days", () => {
       const req = row("r", "pending", "2026-03-02", "2026-03-31", false, "unpaid");
       const approval = decideApprove(req, { status: "active", fullName: "Sara Khan" }, { leaveTypes: TYPES, allocations: [], requests: [req], holidays: NONE }, { deciderId: "arjun", now: "2026-03-01T09:00:00Z" });

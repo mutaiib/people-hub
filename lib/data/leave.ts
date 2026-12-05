@@ -314,8 +314,10 @@ export async function listPendingForApprover(grant: Grant, view: ApprovalView = 
   if (rows.length === 0) return [];
 
   const ids = [...new Set(rows.map((row) => row.employeeId))];
-  // The holidays of every year in which a listed request starts (amendment C1).
-  const years = new Set(rows.map((row) => yearOf(row.startDate)));
+  // The holidays of every year in which a listed request starts, and of the year after, as the
+  // approval's own check reads them (loadSnapshot: this year and the next), so a request across the
+  // new year counts its days the same way here and on approval (amendment C1; 006 review fix).
+  const years = new Set(rows.flatMap((row) => [yearOf(row.startDate), yearOf(row.startDate) + 1]));
   // "Also off then": the teams of the listed requesters, across the listed dates (006 T073).
   const managerIds = [...new Set(rows.flatMap((row) => (row.managerId === null ? [] : [row.managerId])))];
   const firstStart = rows.reduce((min, row) => (row.startDate < min ? row.startDate : min), rows[0].startDate);

@@ -1379,6 +1379,55 @@ describe("approveSelectedAction: two of one person's requests that together don'
   });
 });
 
+// Review fix (006 T120): the real guard on a mixed batch. Arjun ticks his report's request, a request
+// from someone on another team, and his own. can() lets only the first through: one transaction, one
+// log row, and the other two named no_access, with no transaction begun for either.
+describe("approveSelectedAction: the real guard on a mixed batch", () => {
+  const OTHER_TEAM_REQUEST_ID = "7b1d3f5a-9c2e-4d6f-8a0b-1c3e5a7b9d31";
+  const ARJUNS_OWN_REQUEST_ID = "7b1d3f5a-9c2e-4d6f-8a0b-1c3e5a7b9d32";
+  const OTHER_PERSON_ID = "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b61";
+  const OTHER_MANAGER_ID = "9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b62";
+
+  it("approves only his report's request; the other team's and his own are no_access and begin nothing", async () => {
+    const saras = storedRequest(SARAS_REQUEST_ID, "2026-12-07", "2026-12-08", "pending");
+    mocks.readSessionEmployeeId.mockResolvedValue(arjun.id);
+    mocks.getSessionUser.mockResolvedValue(arjun);
+    mocks.getLeaveRequestFacts.mockImplementation(async (requestId: string) => {
+      if (requestId === SARAS_REQUEST_ID) {
+        queueApproval({ request: saras, allocations: ALLOCATION_ROWS, requests: [saras] });
+        return { requestId, employeeId: SARA_ID, managerId: ARJUN_ID };
+      }
+      if (requestId === OTHER_TEAM_REQUEST_ID) return { requestId, employeeId: OTHER_PERSON_ID, managerId: OTHER_MANAGER_ID };
+      if (requestId === ARJUNS_OWN_REQUEST_ID) return { requestId, employeeId: ARJUN_ID, managerId: PRIYA_ID };
+      return null;
+    });
+    const data = new FormData();
+    for (const id of [SARAS_REQUEST_ID, OTHER_TEAM_REQUEST_ID, ARJUNS_OWN_REQUEST_ID]) data.append("request", id);
+
+    const thrown = await approveSelectedAction(data).then(
+      () => null,
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    );
+
+    const address = new URL(/^redirect\((.*)\)$/.exec(thrown ?? "")![1], "http://x");
+    expect(address.pathname).toBe("/approvals");
+    expect(address.searchParams.get("notice")).toBe("approved_selected");
+    expect(address.searchParams.get("approved")).toBe(SARAS_REQUEST_ID);
+    expect(address.searchParams.get("refused")).toBe(`${OTHER_TEAM_REQUEST_ID}.no_access,${ARJUNS_OWN_REQUEST_ID}.no_access`);
+
+    // Exactly one transaction, committed, and one log row in it, for Sara's request.
+    expect(fake.transactions).toHaveLength(1);
+    expect(fake.transactions[0].state).toBe("committed");
+    const logs = fake.queriesWith(LOG_INSERT);
+    expect(logs).toHaveLength(1);
+    expect(logs[0].handle).toBe(fake.transactions[0].handle);
+    // Nothing was read or written about the two refused requests.
+    const named = fake.queries.filter((q) => q.values.some((v) => v === OTHER_TEAM_REQUEST_ID || v === ARJUNS_OWN_REQUEST_ID));
+    expect(named).toEqual([]);
+    expect(writes().every((q) => q.handle === fake.transactions[0].handle)).toBe(true);
+  });
+});
+
 describe("rejectLeave: one transaction, one query at a time", () => {
   it.each([
     ["a pending request with a comment (saved)", () => queueRejection(), { comment: "Busy week" }],

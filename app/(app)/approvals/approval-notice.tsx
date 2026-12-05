@@ -119,6 +119,18 @@ async function ApprovedNotice({ requestId, from }: { requestId: string; from: Fr
 
 const NAMED_REFUSALS: readonly NamedRefusal[] = ["approve_over_balance", "not_pending", "requester_exited", "failed"];
 
+/** How many ids the notice reads at once: each is a guard call and a read (006 review fix). */
+const READS_AT_ONCE = 5;
+
+/** `read` for each item, at most READS_AT_ONCE at a time, the answers in the order given. */
+async function readInTurn<T, R>(items: readonly T[], read: (item: T) => Promise<R>): Promise<R[]> {
+  const answers: R[] = [];
+  for (let start = 0; start < items.length; start += READS_AT_ONCE) {
+    answers.push(...(await Promise.all(items.slice(start, start + READS_AT_ONCE).map(read))));
+  }
+  return answers;
+}
+
 /**
  * The request behind one id from the address, read only if the guard lets the asker approve it
  * (leave.approve), with the asker's id. Null for any id the asker may not see.
@@ -140,14 +152,15 @@ async function readThroughGuard(requestId: string) {
  */
 async function selectedNotice(params: Params, text: SelectedNoticeText): Promise<React.ReactNode | null> {
   const { approved, refused } = readSelectedResult(params);
-  const named = refused.filter((item): item is { requestId: string; why: NamedRefusal } =>
-    NAMED_REFUSALS.some((key) => key === item.why),
-  );
-  // Read side by side: each is its own guard call and its own read.
-  const [approvedReads, refusedReads] = await Promise.all([
-    Promise.all(approved.map(readThroughGuard)),
-    Promise.all(named.map((item) => readThroughGuard(item.requestId))),
-  ]);
+  // At most APPROVE_SELECTED_MAX ids are read in all, as one batch can hold: the approved first, then
+  // the refused ones the notice names, in the address's order (006 review fix).
+  const named = refused
+    .filter((item): item is { requestId: string; why: NamedRefusal } => NAMED_REFUSALS.some((key) => key === item.why))
+    .slice(0, Math.max(0, APPROVE_SELECTED_MAX - approved.length));
+  // Each is its own guard call and its own read, a few at a time.
+  const reads = await readInTurn([...approved, ...named.map((item) => item.requestId)], readThroughGuard);
+  const approvedReads = reads.slice(0, approved.length);
+  const refusedReads = reads.slice(approved.length);
 
   const count = approvedReads.filter(
     (read) => read !== null && read.request.status === "approved" && read.request.decidedBy === read.userId,

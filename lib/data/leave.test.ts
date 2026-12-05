@@ -223,6 +223,31 @@ describe("listPendingForApprover: days left after", () => {
     expect(row.leftAfter).toBe(4);
   });
 
+  // Review fix (006 T120): a request that crosses the new year counts the next year's holidays too,
+  // as the approval's own check does (loadSnapshot reads this year and the next).
+  it("a request from 28 Dec to 5 Jan reads the holidays of both years: 1 Jan is not counted", async () => {
+    mocks.readSessionEmployeeId.mockResolvedValue(arjun.id);
+    mocks.getSessionUser.mockResolvedValue(arjun);
+    const gate = await authorize("leave.list_pending", { kind: "none" });
+    if (!gate.ok) throw new Error("no grant");
+    const crossing = { ...pending("10000000-0000-4000-8000-000000000009", SARA_ID, "Sara Khan", ARJUN_ID), startDate: "2026-12-28", endDate: "2027-01-05" };
+    fake.queueRows("where r.status = 'pending'", [crossing]);
+    fake.queueRows("from leave_types", [{ id: ANNUAL_ID, daysPerYear: "18.0" }]);
+    fake.queueRows("and status in ('pending', 'approved')", [
+      { employeeId: SARA_ID, leaveTypeId: ANNUAL_ID, startDate: "2026-12-28", endDate: "2027-01-05", halfDay: false, status: "pending" },
+    ]);
+    fake.queueRows("from holidays", [{ date: "2027-01-01" }]);
+    fake.queueRows("join_date", [{ id: SARA_ID, joinDate: "2020-01-01" }]);
+
+    const [row] = await listPendingForApprover(gate.grant);
+
+    const [holidays] = fake.queriesWith("from holidays");
+    expect(holidays.values).toContainEqual({ helper: { first: ["2026", "2027"], rest: [] } });
+    // 28–31 Dec and 4–5 Jan: 6 working days; 1 Jan is a holiday, 2–3 Jan a weekend.
+    expect(row.workingDays).toBe(6);
+    expect(row.leftAfter).toBe(12);
+  });
+
   it("a type with no limit: both null", async () => {
     const [row] = await arjunsRows({ typeDays: null });
 

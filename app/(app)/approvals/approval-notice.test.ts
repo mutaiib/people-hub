@@ -198,6 +198,54 @@ describe("the notice after Approve selected", () => {
     expect(mocks.leaveRequestTarget).not.toHaveBeenCalled();
   });
 
+  // Review fix (006 T120): an address can name up to 50 approved and 50 refused ids. The notice reads
+  // at most APPROVE_SELECTED_MAX of them in all, approved first, and only a few at a time.
+  describe("how much one address can make it read", () => {
+    const ids = (prefix: string, n: number) =>
+      Array.from({ length: n }, (_, i) => `${prefix}${String(i).padStart(12, "0")}`);
+    const APPROVED = ids("7b1d3f5a-9c2e-4d6f-8a0b-", 50);
+    const REFUSED = ids("8c2e4a6b-0d3f-4e7a-9b1c-", 50);
+
+    beforeEach(() => {
+      for (const id of [...APPROVED, ...REFUSED]) REQUESTS[id] = summary({ fullName: `P ${id.slice(-3)}` });
+    });
+
+    it("reads at most 50 ids in all, approved and refused together, the approved first", async () => {
+      await selectedNotice({ approved: APPROVED.join(","), refused: REFUSED.map((id) => `${id}.failed`).join(",") });
+
+      const read = mocks.leaveRequestTarget.mock.calls.map(([id]) => id);
+      expect(read).toHaveLength(50);
+      expect(new Set(read)).toEqual(new Set(APPROVED));
+    });
+
+    it("fills what is left of the 50 with refused ids", async () => {
+      await selectedNotice({ approved: APPROVED.slice(0, 45).join(","), refused: REFUSED.slice(0, 10).map((id) => `${id}.failed`).join(",") });
+
+      const read = mocks.leaveRequestTarget.mock.calls.map(([id]) => id);
+      expect(read).toHaveLength(50);
+      expect(read.filter((id) => REFUSED.includes(id))).toEqual(REFUSED.slice(0, 5));
+    });
+
+    it("reads at most 5 at a time", async () => {
+      let open = 0;
+      let most = 0;
+      mocks.leaveRequestTarget.mockImplementation(async (id: string) => {
+        open += 1;
+        most = Math.max(most, open);
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        open -= 1;
+        return { kind: "leave_request", requestId: id, employeeId: "e", managerId: "arjun" };
+      });
+
+      const props = await selectedNotice({ approved: APPROVED.slice(0, 20).join(","), refused: REFUSED.slice(0, 10).map((id) => `${id}.failed`).join(",") });
+
+      expect(most).toBeGreaterThan(1);
+      expect(most).toBeLessThanOrEqual(5);
+      expect(mocks.leaveRequestTarget).toHaveBeenCalledTimes(30);
+      expect(props?.text).toMatch(/^20 approved\./);
+    });
+  });
+
   it("a refused batch with an unknown reason shows nothing", async () => {
     expect(await approvalNotice({ notice: "selected_refused", why: "hacked" }, "approvals", { selected: TEXT })).toBeNull();
   });
