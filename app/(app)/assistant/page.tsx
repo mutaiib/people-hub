@@ -19,7 +19,7 @@ export default async function AssistantPage() {
 
   return (
     <Page title={ASSISTANT_TEXT.heading} help={ASSISTANT_TEXT.intro}>
-      <div className="w-full max-w-[760px]">
+      <div className="w-full">
         <AskPanel ask={askAction} />
       </div>
     </Page>

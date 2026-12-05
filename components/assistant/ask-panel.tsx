@@ -10,7 +10,6 @@ import {
   ChatMessage,
   ChatMessageBubble,
   ChatMessageList,
-  ChatSystemMessage,
 } from "@astryxdesign/core/Chat";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
@@ -64,12 +63,14 @@ export function AskPanel({
   const [boxError, setBoxError] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [isWaiting, setIsWaiting] = useState(false);
+  // The question being answered: shown as the asker's bubble straight away.
+  const [asked, setAsked] = useState<string | null>(null);
   const box = useRef<ChatComposerInputHandle>(null);
 
-  async function send() {
+  async function send(text: string = question) {
     if (isWaiting) return;
     setProblem(null);
-    const checked = checkQuestion(question);
+    const checked = checkQuestion(text);
     if (!checked.ok) {
       setBoxError(questionErrorText(checked.error));
       box.current?.focus();
@@ -77,8 +78,10 @@ export function AskPanel({
     }
     setBoxError(null);
     setIsWaiting(true);
+    setAsked(checked.question);
     const result = await replyInTime(ask, checked.question);
     setIsWaiting(false);
+    setAsked(null);
 
     const add = (entry: Omit<Entry, "question">) =>
       setVisit((entries) => [
@@ -123,14 +126,14 @@ export function AskPanel({
     void send();
   }
 
+  /** A tapped suggestion is sent at once. */
   function pickExample(example: string) {
     setQuestion(example);
-    setBoxError(null);
-    box.current?.focus();
+    void send(example);
   }
 
   return (
-    <div className="flex h-[calc(100dvh-220px)] min-h-[420px] flex-col">
+    <div className="mx-auto flex h-[calc(100dvh-220px)] min-h-[420px] w-full max-w-[760px] flex-col">
       <ChatLayout
         density="compact"
         emptyState={
@@ -168,6 +171,8 @@ export function AskPanel({
             <ChatComposer
               density="compact"
               onSubmit={() => void send()}
+              value={question}
+              onChange={(value) => setQuestion(value.slice(0, QUESTION_MAX))}
               isDisabled={isWaiting}
               status={
                 boxError ? { type: "error", message: boxError } : undefined
@@ -191,7 +196,7 @@ export function AskPanel({
           </VStack>
         }
       >
-        {visit.length === 0 && !isWaiting ? null : (
+        {visit.length === 0 && asked === null ? null : (
           <ChatMessageList density="compact" isStreaming={isWaiting}>
             {visit.flatMap((entry, index) => [
               <ChatMessage key={`q${index}`} sender="user">
@@ -234,10 +239,26 @@ export function AskPanel({
                 </ChatMessageBubble>
               </ChatMessage>,
             ])}
+            {asked !== null ? (
+              <ChatMessage key="asked" sender="user">
+                <ChatMessageBubble>
+                  <span style={AS_TYPED}>{asked}</span>
+                </ChatMessageBubble>
+              </ChatMessage>
+            ) : null}
             {isWaiting ? (
-              <ChatSystemMessage key="waiting">
-                <span role="status">{ASSISTANT_TEXT.lookingUp}</span>
-              </ChatSystemMessage>
+              <ChatMessage key="waiting" sender="assistant" name={ASSISTANT_TEXT.heading}>
+                <ChatMessageBubble>
+                  <span role="status" className="inline-flex items-center gap-2">
+                    <span aria-hidden className="inline-flex gap-1">
+                      <span className="size-1.5 animate-pulse rounded-full bg-current" />
+                      <span className="size-1.5 animate-pulse rounded-full bg-current [animation-delay:150ms]" />
+                      <span className="size-1.5 animate-pulse rounded-full bg-current [animation-delay:300ms]" />
+                    </span>
+                    {ASSISTANT_TEXT.lookingUp}
+                  </span>
+                </ChatMessageBubble>
+              </ChatMessage>
             ) : null}
           </ChatMessageList>
         )}

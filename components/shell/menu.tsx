@@ -1,11 +1,13 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { Icon } from "@astryxdesign/core/Icon";
+import { UserRound } from "lucide-react";
 import { SideNavItem, SideNavSection } from "@astryxdesign/core/SideNav";
 import { navIcon } from "@/components/ui/nav-icons";
 import type { SectionId } from "@/lib/types";
 
-type Item = { id: SectionId; label: string; href: string };
+type Item = { id: SectionId | "my_profile"; label: string; href: string };
 export type MenuGroup = { title: string; items: Item[] };
 
 /** The menu links in the design's groups. It marks the page the person is on. */
@@ -27,7 +29,7 @@ export function Menu({ groups }: { groups: MenuGroup[] }) {
           key={item.id}
           label={item.label}
           href={item.href}
-          icon={navIcon(item.id)}
+          icon={item.id === "my_profile" ? <Icon icon={UserRound} size="sm" /> : navIcon(item.id)}
           isSelected={isOn(item.href)}
         />
       ))}
