@@ -19,6 +19,30 @@ All dates are `YYYY-MM-DD` text. Moments are ISO text (`2026-12-04T09:30:00.000Z
 Module 006 added two task changes to `lib/domain/onboarding.ts`: undoing a mark, and the
 contact-details task done by the contact form. The spec's "Changed later, in 006" lists them.
 
+**Reopen (006 Story 12 check 17; owner, 5 Dec 2026).** Two more, each written under the people
+lock with its log row in one transaction:
+
+```ts
+decideReopenTask(task, hire, ctx: { doerId: string; doerIsHr: boolean })
+  → TaskRefusal | { ok: true; log: LogEntry }          // action "onboarding.reopen_task"
+decideUndoReopen(task, hire, latest: LatestChecklistChange | null, ctx: { doerId: string })
+  → TaskRefusal | { ok: true; set: { doneBy: string; doneAt: string }; log: LogEntry }  // "onboarding.undo_reopen"
+```
+
+- Reopen, first refusal wins: no task → `task_not_found`; open → `task_open`; the contact-details
+  task → `contact_task`; the doer is neither the person who marked it nor an HR Admin →
+  `reopen_not_allowed`; the person is Exited → `hire_exited`; Active (the checklist is finished)
+  → `checklist_finished`. Otherwise `done_by` and `done_at` become null; the log has them in
+  `before` and nulls in `after`. The status never changes.
+- Undo of a reopen: no task → `task_not_found`; done → `task_already_done`; Exited →
+  `hire_exited`; the newest log row about the checklist is not this doer's `onboarding.reopen_task`
+  of this task, or its `before` has no `done_by` and `done_at` → `reopen_changed`; the person is
+  not Onboarding → `hire_not_onboarding`. Otherwise `done_by` and `done_at` go back to the
+  `before` of that row. A checklist being reopened has another open task, so this never finishes
+  it.
+- Activity log: "<who> reopened “<task>” for <new hire>" and "<who> marked “<task>” done again for
+  <new hire>".
+
 ## 1. Pure rules
 
 All in `lib/domain/`, with no database, clock or network. Tests are written first and seen to

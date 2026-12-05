@@ -7,7 +7,7 @@ import {
   onboardingTaskTarget,
   type Grant,
 } from "@/lib/auth/guard";
-import { completeTask, undoTask } from "@/lib/data/onboarding-changes";
+import { completeTask, reopenTask, undoReopen, undoTask } from "@/lib/data/onboarding-changes";
 import { can } from "@/lib/domain/permissions";
 import type { FakeHandle } from "@/tests/helpers/fake-tx";
 import type { Action, CurrentUser, EmployeeStatus, OnboardingOwner } from "@/lib/types";
@@ -824,6 +824,145 @@ describe("undoTask", () => {
       "select pg_advisory_xact_lock(7002)",
       fake.queriesWith(TASK_READ)[0].text,
     ]);
+  });
+});
+
+// reopenTask(grant) and undoReopen(grant) (006 Story 12 check 17; owner, 5 Dec 2026): the person who
+// marked a task done, or an HR Admin, reopens it until the checklist is finished; Undo puts the mark
+// back as it was. Each under the people lock, with its one log row, in one transaction.
+describe("reopenTask and undoReopen", () => {
+  const LATEST_READ = "from activity_log";
+  const DONE_AT = "2026-12-01T09:30:00.000Z";
+
+  /** A real onboarding.reopen_task grant for one of Kabir's tasks, signed in as `user`. */
+  async function reopenGrant(user: CurrentUser, taskId: string, owner: OnboardingOwner) {
+    mocks.readSessionEmployeeId.mockResolvedValue(user.id);
+    mocks.getSessionUser.mockResolvedValue(user);
+    mocks.getOnboardingTaskFacts.mockResolvedValue({ taskId, owner, employeeId: KABIR_ID, managerId: ARJUN_ID });
+    const target = await onboardingTaskTarget(taskId);
+    if (!target) throw new Error("Kabir's task should be found");
+    const result = await authorize("onboarding.reopen_task", target);
+    if (!result.ok) throw new Error(`${user.fullName} should be allowed to reopen task ${taskId}`);
+    return result.grant;
+  }
+
+  /** Kabir's manager task, done by `doneBy`, as the read names its columns. */
+  function managerTaskRow(doneBy: string | null = ARJUN_ID) {
+    return { id: MANAGER_TASK_ID, employeeId: KABIR_ID, owner: "manager", sortOrder: 2, doneBy, doneAt: doneBy ? DONE_AT : null };
+  }
+
+  it("a grant for complete_task can't reopen: it throws before any query", async () => {
+    const { grant } = await priyasHrGrant();
+
+    await expect(reopenTask(grant)).rejects.toThrow(
+      'A grant for "onboarding.complete_task" was used where only [onboarding.reopen_task] is allowed.',
+    );
+    expect(fake.queries).toHaveLength(0);
+  });
+
+  it("Arjun reopens his own mark: lock, task, new hire, one update, one log row, in one transaction", async () => {
+    const grant = await reopenGrant(arjun, MANAGER_TASK_ID, "manager");
+    fake.queueRows(TASK_READ, [managerTaskRow()]);
+    fake.queueRows(HIRE_READ, [hireRow()]);
+
+    const result = await reopenTask(grant);
+
+    expect(result).toEqual({ ok: true });
+    expect(fake.transactions).toHaveLength(1);
+    expect(fake.transactions[0].state).toBe("committed");
+    const handle = fake.transactions[0].handle;
+    expect(fake.queries.every((q) => q.handle === handle)).toBe(true);
+    const [lock, taskRead, hireRead, update, logInsert, ...rest] = fake.queries;
+    expect(rest).toEqual([]);
+    expect(lock.text).toBe("select pg_advisory_xact_lock(7002)");
+    expect(taskRead.values).toEqual([MANAGER_TASK_ID]);
+    expect(hireRead.values).toEqual([KABIR_ID]);
+    expect(update.text).toBe(
+      "update onboarding_tasks set done_by = null, done_at = null where id = $1 and done_by = $2",
+    );
+    expect(update.values).toEqual([MANAGER_TASK_ID, ARJUN_ID]);
+    expect(logInsert.values).toEqual([
+      ARJUN_ID,
+      "onboarding.reopen_task",
+      "onboarding_task",
+      MANAGER_TASK_ID,
+      { json: { done_by: ARJUN_ID, done_at: DONE_AT } },
+      { json: { done_by: null, done_at: null } },
+    ]);
+    expect(fake.queriesWith(HIRE_UPDATE)).toHaveLength(0);
+  });
+
+  it("Priya (HR) reopens a task Arjun marked; the log names Priya as the one who did it", async () => {
+    const grant = await reopenGrant(priya, MANAGER_TASK_ID, "manager");
+    fake.queueRows(TASK_READ, [managerTaskRow(ARJUN_ID)]);
+    fake.queueRows(HIRE_READ, [hireRow()]);
+
+    expect(await reopenTask(grant)).toEqual({ ok: true });
+    const [logInsert] = fake.queriesWith(LOG_INSERT);
+    expect(logInsert.values[0]).toBe(PRIYA_ID);
+  });
+
+  it.each([
+    ["someone else marked it", managerTaskRow(PRIYA_ID), hireRow(), "reopen_not_allowed"],
+    ["the checklist is finished", managerTaskRow(), hireRow("active"), "checklist_finished"],
+    ["the task is open", managerTaskRow(null), hireRow(), "task_open"],
+  ])("a refusal (%s) writes nothing and rolls back", async (_what, task, hire, formError) => {
+    const grant = await reopenGrant(arjun, MANAGER_TASK_ID, "manager");
+    fake.queueRows(TASK_READ, [task]);
+    fake.queueRows(HIRE_READ, [hire]);
+
+    const result = await reopenTask(grant);
+
+    expect(result).toEqual({ ok: false, formError });
+    expect(writes()).toEqual([]);
+    expect(fake.transactions[0].state).toBe("rolled_back");
+  });
+
+  it("undoReopen puts Arjun's mark back as it was, after reading the latest change, in one transaction", async () => {
+    const grant = await reopenGrant(priya, MANAGER_TASK_ID, "manager");
+    fake.queueRows(TASK_READ, [managerTaskRow(null)]);
+    fake.queueRows(HIRE_READ, [hireRow()]);
+    fake.queueRows(LATEST_READ, [
+      {
+        action: "onboarding.reopen_task",
+        entityId: MANAGER_TASK_ID,
+        actorId: PRIYA_ID,
+        before: { done_by: ARJUN_ID, done_at: DONE_AT },
+        after: { done_by: null, done_at: null },
+      },
+    ]);
+
+    const result = await undoReopen(grant);
+
+    expect(result).toEqual({ ok: true });
+    expect(fake.transactions[0].state).toBe("committed");
+    const [lock, , , latestRead, update, logInsert, ...rest] = fake.queries;
+    expect(rest).toEqual([]);
+    expect(lock.text).toBe("select pg_advisory_xact_lock(7002)");
+    expect(latestRead.text).toContain("before");
+    expect(update.text).toBe(
+      "update onboarding_tasks set done_by = $1, done_at = $2 where id = $3 and done_by is null",
+    );
+    expect(update.values).toEqual([ARJUN_ID, DONE_AT, MANAGER_TASK_ID]);
+    expect(logInsert.values).toEqual([
+      PRIYA_ID,
+      "onboarding.undo_reopen",
+      "onboarding_task",
+      MANAGER_TASK_ID,
+      { json: { done_by: null, done_at: null } },
+      { json: { done_by: ARJUN_ID, done_at: DONE_AT } },
+    ]);
+  });
+
+  it("undoReopen after someone else's change: reopen_changed, nothing written", async () => {
+    const grant = await reopenGrant(priya, MANAGER_TASK_ID, "manager");
+    fake.queueRows(TASK_READ, [managerTaskRow(null)]);
+    fake.queueRows(HIRE_READ, [hireRow()]);
+    fake.queueRows(LATEST_READ, [{ action: "onboarding.complete_task", entityId: HR_TASK_ID, actorId: PRIYA_ID, before: null, after: {} }]);
+
+    expect(await undoReopen(grant)).toEqual({ ok: false, formError: "reopen_changed" });
+    expect(writes()).toEqual([]);
+    expect(fake.transactions[0].state).toBe("rolled_back");
   });
 });
 

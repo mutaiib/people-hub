@@ -2,7 +2,7 @@ import "server-only";
 
 import { AssistantOutOfCreditsError, type AssistantClient } from "@/lib/assistant/client";
 
-// Out of credits (owner, 5 Dec 2026; contracts/assistant.md §9b). When the AI account has no
+// Out of credits (owner, 5 Dec 2026; contracts/assistant.md §9d). When the AI account has no
 // credits left, Biscuit says so at once. The action remembers it for five minutes, in memory only
 // (a restart forgets it), so the next questions get the message without calling the AI. Then it
 // tries again. The account is one for the whole app, so the memory is not per person.

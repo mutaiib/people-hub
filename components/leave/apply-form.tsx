@@ -1,9 +1,11 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useId, useMemo, useState } from "react";
 import type { ApplyFormState } from "@/app/(app)/my-leave/actions";
 import { FormActions, FormGroup, useAnswerCount, type Problem } from "@/components/ui/form";
 import { ApplySummary } from "@/components/leave/apply-summary";
+import { lastDateThatFits } from "@/components/leave/last-fit";
+import { Text } from "@astryxdesign/core/Text";
 import { Card } from "@astryxdesign/core/Card";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
@@ -21,7 +23,7 @@ import type { AvailableByYear } from "@/components/leave/available-by-year";
 import { DateField } from "@/components/ui/date-field";
 import { addDays, isCalendarDate } from "@/lib/domain/dates";
 import type { DateMarks } from "@/components/ui/date-field";
-import { countWorkingDays, yearOf } from "@/lib/domain/leave-days";
+import { countWorkingDays, isWorkingDay, yearOf } from "@/lib/domain/leave-days";
 import type { LeaveField, LeaveMessageKey } from "@/lib/domain/leave-input";
 import { findOverlap } from "@/lib/domain/leave-overlap";
 
@@ -186,13 +188,39 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
       })
     : undefined;
   const short = shortPart !== undefined;
-  // Send is off for the same two cases the server refuses (006 Story 11 checks 9 and 17).
-  // The reason beside Send says it once, with the numbers; there is no second warning above (check 15).
+  // Send is off for the same two cases the server refuses (006 Story 11 checks 9 and 17). The
+  // reason sits right beside Send, with the numbers (006 Story 12 check 9); the summary shows no
+  // second warning (check 15).
   const blockedReason = overlap
     ? APPLY_TEXT.blockedOverlap(overlap.startDate, overlap.endDate, record?.first)
     : shortPart && chosen
-      ? APPLY_TEXT.blockedShort(chosen.name, leftIn(shortPart.year) ?? 0, shortPart.year, shortPart.count, record?.first)
+      ? APPLY_TEXT.blockedShort(
+          leftIn(shortPart.year) ?? 0,
+          shortPart.count,
+          record?.first,
+          crosses || shortPart.year !== thisYear ? shortPart.year : undefined,
+        )
       : null;
+
+  // The end-date cap (006 Story 12 check 9): end dates past the days left can't be picked. Only a
+  // preview, counted as the server counts; the server's check on Send is unchanged. Types with no
+  // yearly limit have no cap.
+  const latest = `${thisYear + 1}-12-31`;
+  const holidaySet = useMemo(() => new Set(holidays.map(({ date }) => date)), [holidays]);
+  const lastFit = chosen && isCalendarDate(start) ? lastDateThatFits(start, leftIn, holidaySet, latest) : null;
+  const hintId = useId();
+  const hint = !chosen
+    ? APPLY_TEXT.hint.noType
+    : left === null
+      ? APPLY_TEXT.hint.noLimit(chosen.name)
+      : lastFit === null || left <= 0
+        ? APPLY_TEXT.hint.left(left, chosen.name, year, record?.first)
+        : left < 1 && isWorkingDay(start, holidaySet)
+          ? APPLY_TEXT.hint.halfOnly(left)
+          : yearOf(lastFit) > yearOf(start)
+            ? APPLY_TEXT.hint.upToNextYear(left, year, lastWorkingDay(start, lastFit, holidaySet), record?.first)
+            : APPLY_TEXT.hint.upTo(left, lastWorkingDay(start, lastFit, holidaySet), record?.first);
+
   // The calendar marks weekends, holidays and days the person already has leave on.
   const marks = useMemo<DateMarks>(
     () => ({
@@ -230,7 +258,6 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
       crosses={crosses}
       parts={parts}
       skipped={skipped}
-      warning={blockedReason}
       first={record?.first}
     />
   );
@@ -241,7 +268,7 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
       cancelLabel={APPLY_TEXT.cancel}
       cancelHref={cancelHref}
       isDisabled={!!blockedReason}
-      reason={blockedReason ? APPLY_TEXT.blockedSeeSummary : undefined}
+      reason={blockedReason ?? undefined}
       problems={leaveProblems({ ...state, fieldErrors: Object.fromEntries(Object.entries(state.fieldErrors).filter(([field]) => !changed.has(field))) }, {
         leaveTypeId: APPLY_TEXT.leaveType,
         startDate: APPLY_TEXT.startDate,
@@ -277,7 +304,17 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
                 status={status("leaveTypeId")}
                 width="100%"
               />
-              <div className="ph-date-pair grid grid-cols-2 gap-x-3">
+              {/* The days left and the last date that fits, over the dates so an open calendar never
+                  covers it. Its room is kept (two lines on a phone), so a new hint moves nothing. */}
+              <div className="-mt-2 mb-3 flex min-h-[2lh] items-start gap-1.5 sm:min-h-[1lh]">
+                <Text as="p" type="supporting" id={hintId} hasTabularNumbers>
+                  <span key={hint} className="ph-summary-value">
+                    {hint}
+                  </span>
+                </Text>
+              </div>
+              {/* Side by side from md up; stacked on a phone, where half the width cuts "Choose a date" off. */}
+              <div className="ph-date-pair grid grid-cols-1 gap-x-3 md:grid-cols-2">
                 <DateField
                   label={APPLY_TEXT.startDate}
                   name={"startDate" satisfies LeaveField}
@@ -294,8 +331,10 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
                   value={value("endDate")}
                   onChange={changeEnd}
                   min={value("startDate") || `${thisYear}-01-01`}
-                  max={`${thisYear + 1}-12-31`}
+                  max={lastFit ?? latest}
                   marks={marks}
+                  limit={lastFit ? { after: lastFit, label: APPLY_TEXT.pastLimit } : undefined}
+                  describedBy={hintId}
                   status={status("endDate")}
                 />
               </div>
@@ -313,9 +352,10 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
             </FormGroup>
             <FormGroup title={APPLY_TEXT.groupAbout}>
               <TextArea
-                label={record?.reason ?? APPLY_TEXT.reason}
+                label={record?.reason ?? APPLY_TEXT.reasonName}
                 description={record?.reasonHelp}
-                isRequired={record !== undefined}
+                // Optional when asking, so a screen reader doesn't hear "required" (Story 12 check 29).
+                {...(record !== undefined ? { isRequired: true } : { isOptional: true })}
                 htmlName={"reason" satisfies LeaveField}
                 value={value("reason")}
                 onChange={set("reason")}
@@ -341,6 +381,12 @@ function bookedDays(taken: { startDate: string; endDate: string }[]): Record<str
     for (let day = startDate, n = 0; day <= endDate && n < 400; day = addDays(day, 1), n++) days[day] = APPLY_TEXT.bookedMark;
   }
   return days;
+}
+
+/** The last working day from `start` to `end`, for the hint: "up to Fri 11 Dec", not the Sunday after. */
+function lastWorkingDay(start: string, end: string, holidays: ReadonlySet<string>): string {
+  for (let day = end; day > start; day = addDays(day, -1)) if (isWorkingDay(day, holidays)) return day;
+  return start;
 }
 
 /** Saturday and Sunday are never counted, so a holiday on one is not named. */

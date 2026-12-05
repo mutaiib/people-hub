@@ -1,20 +1,18 @@
 <!--
 Sync Impact Report
-- Version change: 2.0.0 → 2.1.0
-- Why MINOR: Principles I and X change materially. Delivery logs and evidence stay on disk and
-  are no longer committed, and decisions that shape the app go in the spec or plan.
+- Version change: 2.2.0 → 2.3.0
+- Why MINOR: Principle X's eval rule changes materially. A release whose prompt or tools changed
+  now needs the release gate (every safety case and at least one of every other kind, 38 of the
+  77 cases); the full set is needed for a new model. Safety coverage is unchanged.
 - Modified principles:
-  - I. Spec-Driven Development: a decision that changes how the app works goes in the module's
-    spec or plan; the delivery log is local.
-  - III. Test-First Business Rules: browser-check screenshots are kept locally.
-  - X. Delivery: the delivery log, screenshots, videos, QA notes and reviews are local only
-    (`specs/*/delivery/` and `.delivery/` are ignored by git). The secrets rule is now complete
-    here; `AGENTS.md` points to it.
-- Modified sections: Governance (the local role files are no longer named as guidance in git).
+  - X. Delivery ("Evals for AI"): the release gate for a prompt or tool change; the full set for
+    a new model.
+- Modified sections: none.
 - Added or removed sections: none.
-- Templates and guidance: ✅ AGENTS.md (points to this file instead of repeating it), ✅ README.md.
+- Templates and guidance: ✅ `.specify/templates/plan-template.md` (Evals line), ✅ AGENTS.md,
+  ✅ README.md, ✅ `specs/005-assistant/contracts/evals.md` §5, §7, §10.
 - Deferred TODOs: none.
-- Approval: owner decision, 2026-12-05.
+- Approval: owner decision, 2026-12-05 (cost: "cost must be 50 or 25 cents").
 - Reports for earlier versions are in this file's git history.
 -->
 
@@ -52,6 +50,8 @@ and takes minutes to read.
 ### II. Server-Enforced Permissions (NON-NEGOTIABLE)
 
 - The server MUST check every read and every write with one function: `can(user, action, target)`.
+- The public actions (the sign-in page, signing in and out, Reset demo data, the status page) MUST
+  go through `can()` too, asked as a visitor (`user` null); `can()` allows a visitor only those.
 - `can()` MUST match the role table in PRD §5 exactly.
 - The UI MAY hide a button only when the server would refuse that action anyway. Hiding is never the
   check.
@@ -162,8 +162,9 @@ keep the risk small (AI-1 to AI-4).
 - **One review per module.** One reviewer checks code and security together, on a strong model.
   Rule code is also reviewed as it is written.
 - **Evals for AI.** Run the small set before any change to a prompt, a model or a tool: about 12
-  cases, one run, covering every kind of question and every safety category. Run the full set
-  before a release whose model, prompt or tools changed.
+  cases, one run, covering every kind of question and every safety category. Run the release gate
+  (every safety case and at least one case of every other kind) before a release whose prompt or
+  tools changed, and the full set before a release with a new model.
 - **Ship each module live.** Cut a release branch, deploy, run one scripted live check per role,
   then tag. Save screenshots and a short video for each module, locally.
 - **Time-box and report.** Each module has a target time. The coordinator reports progress and a
@@ -264,4 +265,4 @@ work and short loops save time; the checks stay where a mistake costs most.
 - `AGENTS.md` holds runtime guidance for agents, and `CLAUDE.md` imports it. Neither may
   contradict this file, and neither repeats it. Local notes in `.delivery/` follow it too.
 
-**Version**: 2.1.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-05
+**Version**: 2.3.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-05

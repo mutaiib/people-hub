@@ -15,7 +15,7 @@ type Props = {
   linkLabel?: string;
   /** Text on the right when there is no link, such as the week. */
   aside?: string;
-  /** Controls on the right, before "See all", such as a switch. */
+  /** Controls on the right of the title, before the link, such as a switch. */
   tools?: React.ReactNode;
   children: React.ReactNode;
 };

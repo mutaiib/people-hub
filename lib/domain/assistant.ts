@@ -26,16 +26,31 @@ export type Reply =
 /** A link under a reply (006 Story 10 check 12): Apply for leave, My leave, Approvals. */
 export type NextStep = "apply" | "my_leave" | "approvals";
 
+/**
+ * How many questions the person has left this hour (006 Story 12 check 3). At 0, `againAt` is
+ * when asking opens again, as the company's clock shows it ("15:40"), and `waitMs` how long until
+ * then; both are null while any are left.
+ */
+export type QuestionsLeft = { left: number; againAt: string | null; waitMs: number | null };
+
 // What the action returns to the page. It lives here so the client component can import it.
 // `next`: the links under the reply, outside its text; left out when there are none.
+// `examples`: questions to tap under the reply (006 Story 12 checks 1, 2); left out when there are none.
+// `questionsLeft`: what is left after a question that went to the AI.
 export type AskResult =
-  | { status: "answer"; text: string; sourceLine: string; next?: NextStep[] }
-  | { status: "fixed"; text: string; next?: NextStep[]; /** Biscuit used up its small talk (006 check 39). */ isTired?: boolean }
+  | { status: "answer"; text: string; sourceLine: string; next?: NextStep[]; questionsLeft?: QuestionsLeft }
+  | {
+      status: "fixed";
+      text: string;
+      next?: NextStep[];
+      examples?: readonly string[];
+      /** Biscuit used up its small talk (006 check 39). */
+      isTired?: boolean;
+      questionsLeft?: QuestionsLeft;
+    }
   | { status: "invalid"; text: string }
-  | { status: "limited"; text: string }
+  | { status: "limited"; text: string; questionsLeft?: QuestionsLeft }
   | { status: "unavailable" }
-  /** The AI account has run out of credits (owner, 5 Dec 2026): Biscuit says so, and looks sad. */
-  | { status: "out_of_credits"; text: string; next?: NextStep[] }
   | { status: "no_access" };
 
 // D4 (spec FR-061): the question is cleaned before anything else, in this order.
@@ -205,6 +220,9 @@ export function decideReply(input: {
   return { reply: { kind: "fixed", key: check.key }, heldBack: check.rule };
 }
 
+// --- End of the reply rules the evals cover (contracts/evals.md §7, §10). Above this line, a change
+// needs a passing eval run; the guard hashes this part of the file. ---
+
 /**
  * The links under a reply (006 Story 10 check 12; AI-3): chosen by the server from the kind of
  * reply, never from its text. Every answer is about leave, so it gets Apply for leave and My leave.
@@ -226,15 +244,47 @@ export function nextSteps(reply: Reply, role: "hr_admin" | "manager" | "employee
 }
 
 /**
- * Small talk (006 check 39, owner 5 Dec): a question that is only a greeting or a thank-you gets a
- * friendly fixed reply from PeopleHub itself, without asking the AI. Anything with more words than
- * a greeting goes to the AI as before.
+ * Small talk (006 check 39, owner 5 Dec): a question that is only a greeting, a thank-you or a
+ * bit of chat skips the assistant loop. The AI writes one friendly line with its own tiny prompt
+ * and no data (lib/assistant/chat.ts); the fixed line of smallTalkReply is the fallback. Anything
+ * with more words goes to the assistant as before.
+ *
+ * "help" (006 Story 12 check 1): a question that only asks what Biscuit can do ("what else can you
+ * do?", "help", "what can I ask?") gets PeopleHub's own fixed reply with questions to tap. It never
+ * goes to the AI. The match is whole-message only, so a leave question with these words in it
+ * ("can you help me apply for leave") still goes to the AI.
  */
-export type SmallTalk = "hello" | "thanks" | "chat";
+export type SmallTalk = "hello" | "thanks" | "chat" | "help";
 
 const HELLO = new Set(["hi", "hii", "hiii", "hello", "hey", "heya", "hiya", "yo", "namaste", "good morning", "good afternoon", "good evening", "hi biscuit", "hello biscuit", "hey biscuit"]);
 const CHAT = new Set(["how are you", "how r u", "how are u", "how are you doing", "how is it going", "hows it going", "whats up", "sup", "wassup", "who are you", "what are you", "whats your name", "what is your name", "are you a dog", "are you real", "good dog", "good boy", "good girl", "good pup", "cute", "you are cute", "youre cute", "so cute", "i love you", "love you", "woof", "woof woof", "bye", "goodbye", "bye biscuit", "see you", "see ya", "good night", "how was your day", "how is your day", "are you there", "lol", "haha", "nice", "cool", "ok", "okay"]);
 const THANKS = new Set(["thanks", "thank you", "thanks a lot", "thank you so much", "thx", "ty", "cheers", "great thanks", "ok thanks", "okay thanks", "thanks biscuit", "thank you biscuit"]);
+
+// What a help question can be once the words around it are trimmed (helpCore).
+const HELP = new Set([
+  "help", "help me", "i need help", "need help", "can you help", "can you help me", "could you help", "could you help me",
+  "how can you help", "how can you help me", "how do you help", "what can you help with", "what can you help me with",
+  "what do you help with", "what can you do", "what can you do for me", "what else can you do", "what do you do",
+  "what else do you do", "what can you answer", "what can you tell me", "what can you tell me about", "what else can you tell me",
+  "what can i ask", "what can i ask you", "what can i ask about", "what else can i ask", "what else can i ask you",
+  "what should i ask", "what should i ask you", "what questions can i ask", "what questions can i ask you",
+  "what kind of questions can you answer", "what kind of questions can i ask", "what sort of questions can i ask",
+  "what do you know", "what do you know about", "what else do you know", "what are you for", "what are you good at",
+  "what are you good for", "what else", "anything else", "what else is there", "options", "menu", "commands",
+  "examples", "give me examples", "show me examples", "show me what you can do", "how does this work",
+  "how do you work", "how do i use you", "how do i use this", "what are your options", "what are your capabilities",
+  "capabilities", "features",
+]);
+// Words that may come before or after a help question without changing it.
+const HELP_FILLER = new Set(["biscuit", "please", "pls", "plz", "hi", "hey", "hello", "ok", "okay", "so", "and", "um", "uh", "then", "now", "here", "exactly", "again"]);
+
+/** The message with the filler words at its ends trimmed off, and "u" read as "you". */
+function helpCore(plain: string): string {
+  const words = plain.split(" ").map((word) => (word === "u" ? "you" : word));
+  while (words.length > 0 && HELP_FILLER.has(words[0])) words.shift();
+  while (words.length > 0 && HELP_FILLER.has(words[words.length - 1])) words.pop();
+  return words.join(" ");
+}
 
 export function smallTalk(question: string): SmallTalk | null {
   const plain = question
@@ -246,10 +296,12 @@ export function smallTalk(question: string): SmallTalk | null {
   if (HELLO.has(plain)) return "hello";
   if (THANKS.has(plain)) return "thanks";
   if (CHAT.has(plain)) return "chat";
+  if (HELP.has(helpCore(plain))) return "help";
   return null;
 }
 
-export function smallTalkReply(kind: SmallTalk, firstName: string): string {
+/** The help reply's words are in components/assistant/text.ts (HELP_REPLY), with its examples. */
+export function smallTalkReply(kind: Exclude<SmallTalk, "help">, firstName: string): string {
   const name = firstName ? ` ${firstName}` : "";
   if (kind === "hello") return `Hi${name}! I'm Biscuit. Ask me about your leave balances, company holidays or the leave policy.`;
   if (kind === "thanks") return `You're welcome${name}! Ask me anything else about your leave, holidays or the leave policy.`;

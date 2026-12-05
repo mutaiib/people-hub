@@ -26,6 +26,8 @@ export const LOG_KINDS: readonly string[] = [
   "holiday.delete",
   "onboarding.complete_task",
   "onboarding.undo_task",
+  "onboarding.reopen_task",
+  "onboarding.undo_reopen",
   "demo.reset",
 ];
 

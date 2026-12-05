@@ -19,6 +19,7 @@ const GAP = 2;
 export const DONUT_TEXT = {
   left: "Left",
   waiting: "Waiting for approval",
+  waitingCount: (days: number) => `${formatNumber(days)} waiting`,
   used: "Used",
   tip: (name: string, left: number, pending: number, used: number, allocated: number) =>
     `${name}: ${formatNumber(left)} left, ${formatNumber(pending)} waiting, ${formatNumber(used)} used, of ${formatNumber(allocated)} days`,
@@ -92,6 +93,12 @@ export function LeaveDonut({ name, allocated, used, pending, size = "md" }: { na
       <Text type="supporting" weight="medium">
         {name}
       </Text>
+      {/* On a phone, where the key under the rings is dropped, the striped part says itself (Story 12 check 11). */}
+      {pending > 0 ? (
+        <Text type="supporting" hasTabularNumbers className="-mt-1.5 md:hidden">
+          {DONUT_TEXT.waitingCount(pending)}
+        </Text>
+      ) : null}
     </div>
   );
 }

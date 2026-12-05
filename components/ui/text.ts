@@ -39,6 +39,15 @@ export const CALENDAR_TEXT = {
   nextMonth: "Next month",
   /** The month's count beside its name: "3 days off" on one person's calendar. */
   daysOff: (n: number) => `${n} ${n === 1 ? "day" : "days"} off`,
+  /** One person's month: "3 days off · 2 waiting", or "2 days waiting" when none is approved yet. */
+  daysOffWaiting: (off: number, waiting: number) =>
+    off === 0 ? `${waiting} ${waiting === 1 ? "day" : "days"} waiting` : `${off} ${off === 1 ? "day" : "days"} off${waiting > 0 ? ` · ${waiting} waiting` : ""}`,
+  /** The same in Home's narrow card: "3 off · 2 waiting". */
+  daysOffShort: (off: number, waiting: number) => (off === 0 ? `${waiting} waiting` : `${off} off${waiting > 0 ? ` · ${waiting} waiting` : ""}`),
+  /** The small key under Home's month. */
+  keyApproved: "Off",
+  keyWaiting: "Waiting",
+  keyHoliday: "Holiday",
   /** "4 people off" on a calendar of people. */
   peopleOff: (n: number) => `${n} ${n === 1 ? "person" : "people"} off`,
   /** "December 2026" for a month key written YYYY-MM. */

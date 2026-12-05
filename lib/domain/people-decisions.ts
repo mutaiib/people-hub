@@ -616,3 +616,67 @@ export function decideMoveReports(current: EmployeeRow | null, raw: RawInput, pe
     ...promotionFor(manager.id, people),
   };
 }
+
+export type MoveBackDecision = Refusal | { ok: true; set: { manager_id: string }; log: LogEntry; promotion?: Promotion };
+
+/**
+ * The Undo after Move all, for one person (006 Story 12 check 23): put them back under the manager
+ * they had, under the same manager rule as a single edit (checkManager, and an Employee chosen
+ * becomes a Manager). `current` is the person's stored row, loaded under the people lock; null when
+ * there is no such person. Only `managerId` (the manager they go back to) and `fromManagerId` (the
+ * one they were moved to) are read from `raw`.
+ *
+ * Refuses, in order: no row, or a manager value that is empty or No manager → `not_found`; an
+ * Exited person → `exited_read_only`; someone whose manager is no longer `fromManagerId` (moved
+ * again since) → `move_back_changed`; then checkManager's refusal on the manager field (the manager
+ * has exited → `manager_not_allowed`, a loop → `manager_loop`, the person → `manager_self`).
+ * Otherwise sets `manager_id` only, with one `employee.edit` log entry.
+ */
+export function decideMoveBack(current: EmployeeRow | null, raw: RawInput, people: Person[]): MoveBackDecision {
+  const managerId = readManagerId(trimmed(raw, "managerId"));
+  const fromManagerId = (raw.fromManagerId ?? "").trim();
+  if (current === null || managerId === null || managerId === "" || fromManagerId === "") {
+    return { ok: false, fieldErrors: {}, formError: "not_found" };
+  }
+  if (current.status === "exited") {
+    return {
+      ok: false,
+      fieldErrors: {},
+      formError: "exited_read_only",
+      names: { exited_read_only: { first: current.full_name } },
+    };
+  }
+  if (current.manager_id !== fromManagerId) {
+    return {
+      ok: false,
+      fieldErrors: {},
+      formError: "move_back_changed",
+      names: { move_back_changed: { first: current.full_name } },
+    };
+  }
+
+  const check = checkManager(current.id, managerId, people);
+  if (!check.ok) {
+    if (check.reason === "manager_loop" && check.chain && check.chain.length > 0) {
+      return {
+        ok: false,
+        fieldErrors: { managerId: "manager_loop" },
+        names: { manager_loop: { first: check.chain[0], last: check.chain[check.chain.length - 1] } },
+      };
+    }
+    return { ok: false, fieldErrors: { managerId: check.reason } };
+  }
+
+  return {
+    ok: true,
+    set: { manager_id: managerId },
+    log: {
+      action: "employee.edit",
+      entityType: "employee",
+      entityId: current.id,
+      before: { manager_id: fromManagerId },
+      after: { manager_id: managerId },
+    },
+    ...promotionFor(managerId, people),
+  };
+}

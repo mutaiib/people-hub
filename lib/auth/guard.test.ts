@@ -4,6 +4,7 @@ import {
   authorize,
   employeeTarget,
   filterCompletable,
+  filterReopenable,
   filterDecidable,
   filterNewHires,
   filterOffWeek,
@@ -1357,6 +1358,26 @@ describe("filterCompletable", () => {
   ])("as an Exited %s, keeps nothing", (_role, person) => {
     expect(filterCompletable).toBeTypeOf("function");
     expect(filterCompletable(person, allTaskRows)).toEqual([]);
+  });
+});
+
+// filterReopenable(): the "Reopen" buttons on done tasks (006 Story 12 check 17).
+// onboarding.reopen_task decides each row: an HR Admin every task, anyone else as for marking it.
+describe("filterReopenable", () => {
+  const allTaskRows = [...kabirsTasks, ...noManagerTasks];
+  const labels = (rows: TaskRow[]) => rows.map((row) => row.label);
+
+  it("as Priya (HR Admin), keeps every task, a new hire's own included", () => {
+    expect(labels(filterReopenable(priya, allTaskRows))).toEqual(labels(allTaskRows));
+  });
+
+  it("as Arjun and as Kabir, keeps the same rows as filterCompletable", () => {
+    expect(labels(filterReopenable(arjun, allTaskRows))).toEqual(labels(filterCompletable(arjun, allTaskRows)));
+    expect(labels(filterReopenable(kabir, allTaskRows))).toEqual(labels(filterCompletable(kabir, allTaskRows)));
+  });
+
+  it("as an Exited HR Admin, keeps nothing", () => {
+    expect(filterReopenable({ ...priya, status: "exited" as const }, allTaskRows)).toEqual([]);
   });
 });
 

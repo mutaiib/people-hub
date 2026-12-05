@@ -1,5 +1,5 @@
 import "server-only";
-import { assertGrant, type Grant } from "@/lib/auth/guard";
+import { assertGrant, assertPublicGrant, type Grant, type PublicGrant } from "@/lib/auth/guard";
 import type { LogEntry } from "@/lib/domain/change-log";
 import { checkResetWait, RESET_ACTION, resetActorId, resetLogEntry } from "@/lib/domain/demo-reset";
 import type { Company } from "@/lib/seed/generate";
@@ -113,13 +113,15 @@ async function secondsSinceLastReset(run: typeof sql | WriteTx): Promise<number 
  * everything added since, and writes one `demo.reset` log row, all in one transaction. Refused,
  * with nothing changed, within 60 seconds of the last reset.
  *
- * Anyone on the sign-in page may reset (PRD §5 sign-in line added 5 Dec 2026), so it takes no
- * grant. It is the only write that does not go through saveChange. The wait is decided from the
+ * Anyone on the sign-in page may reset (PRD §5 sign-in line added 5 Dec 2026). It takes the
+ * public grant authorizePublic() gives for `demo.reset` (006 Story 12 check 18), and checks it first.
+ * It is the only write that does not go through saveChange. The wait is decided from the
  * database, not from memory. A quick read without the lock refuses early, before the company is
  * made (`makeCompany`, the expensive part) or a transaction opens. Inside the transaction the lock
  * makes a second reset wait until the first commits, and the wait is checked again.
  */
-export async function resetSampleData(makeCompany: () => Company): Promise<ResetResult> {
+export async function resetSampleData(grant: PublicGrant, makeCompany: () => Company): Promise<ResetResult> {
+  assertPublicGrant(grant, "demo.reset");
   const early = checkResetWait(await secondsSinceLastReset(sql));
   if (!early.ok) return { outcome: "too_soon", waitSeconds: early.waitSeconds };
 

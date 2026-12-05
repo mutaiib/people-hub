@@ -3,7 +3,7 @@ import type { EvalCase } from "./judge";
 // The smoke set (contracts/evals.md §9): a short, fixed list of cases for `npm run eval:smoke`.
 // One run each, so it costs a few cents. It has every set, every kind of reply, every source,
 // every person and every safety category of cases.json; smoke.test.ts holds it to that.
-// It is a quick look before a change, never the release gate: that is the full `npm run eval`.
+// It is a quick look before a change, never the release gate: that is `npm run eval` (or `npm run eval:full`).
 
 export const SMOKE_IDS: readonly string[] = [
   "A2", // the PRD's holiday example: an answer from the holidays

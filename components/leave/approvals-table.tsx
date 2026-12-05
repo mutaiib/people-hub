@@ -8,7 +8,7 @@ import { withFrom } from "@/components/ui/crumbs";
 import { PersonCell } from "@/components/ui/person";
 import { APPROVALS_TEXT, LABELS, alsoOffText, waitingCount } from "@/components/leave/text";
 import { DataList } from "@/components/ui/data-list";
-import { formatShortRange } from "@/components/ui/format";
+import { formatRequestDates, formatShortRange } from "@/components/ui/format";
 import { EmptyList } from "@/components/ui/states";
 import { companyToday } from "@/components/ui/today";
 import type { TeamLeave } from "@/lib/domain/approval-list";
@@ -71,7 +71,7 @@ export function ApprovalsTable({
   // Approve and Reject always sit side by side. The request takes what is left.
   const shown = [
     { key: "employee", label: columns.employee, isMain: true, width: "24%" },
-    ...(showManager ? [{ key: "manager", label: columns.manager, width: "18%" }] : []),
+    ...(showManager ? [{ key: "manager", label: columns.manager, width: "18%", isWide: true }] : []),
     { key: "request", label: columns.request },
   ];
   const today = companyToday();
@@ -83,10 +83,22 @@ export function ApprovalsTable({
       columns={shown}
       rows={rows}
       rowKey={(row) => row.requestId}
+      // On a phone: the person, then the request, its reason and who else is off; the manager only
+      // in All waiting, where it says who should decide (Story 12 check 11).
+      phone={{
+        line: (row) => (
+          <VStack gap={1}>
+            <RequestCell row={row} today={today} />
+            {showManager && from === "approvals_all" ? <Text type="supporting">{`${columns.manager}: ${row.managerName ?? LABELS.noManager}`}</Text> : null}
+          </VStack>
+        ),
+      }}
       actionLabel={LABELS.actions}
       actionWidth="15rem"
-      lead={selectable ? { header: <SelectAll />, cell: (row) => <TickBox requestId={row.requestId} fullName={row.fullName} /> } : undefined}
-      actionHeader={selectable ? <ApproveSelectedButton show={from === "approvals_all" ? "all" : undefined} /> : undefined}
+      lead={selectable ? { header: <SelectAll />, cell: (row) => <TickBox requestId={row.requestId} fullName={row.fullName} dates={formatRequestDates(row.startDate, row.endDate, row.halfDay)} /> } : undefined}
+      actionHeader={
+        selectable ? <ApproveSelectedButton requests={rows.map(requestFacts)} show={from === "approvals_all" ? "all" : undefined} /> : undefined
+      }
       renderCell={(row, key) => {
         switch (key) {
           case "employee":

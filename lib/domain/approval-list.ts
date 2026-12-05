@@ -41,6 +41,15 @@ export function pendingCounts(rows: readonly { managerId: string | null }[], use
   return { mine: narrowApprovalList(user.id, rows, "mine").length, all: rows.length };
 }
 
+/**
+ * Home's waiting list (006 Story 12 check 12): the leave that starts soonest first, the most urgent
+ * decision on top. Ties keep the order given, the order they were sent (the sort is stable). A new
+ * list; `rows` is not changed. Dates are YYYY-MM-DD text, compared as text.
+ */
+export function soonestFirst<T extends { startDate: string }>(rows: readonly T[]): T[] {
+  return [...rows].sort((a, b) => (a.startDate < b.startDate ? -1 : a.startDate > b.startDate ? 1 : 0));
+}
+
 /** One waiting or approved leave of someone on a requester's team. */
 export type TeamLeave = {
   employeeId: string;
@@ -113,28 +122,78 @@ function firstText(value: string | string[] | undefined): string {
 }
 
 /**
+ * The ids and reasoned ids under `doneKey` and `keptKey` of an address. Only well-formed ids and
+ * `reasons` are kept, each id once (done wins), at most APPROVE_SELECTED_MAX of each.
+ */
+function readIdLists<R extends string>(
+  params: Record<string, string | string[] | undefined>,
+  doneKey: string,
+  keptKey: string,
+  reasons: readonly R[],
+): { done: string[]; kept: { requestId: string; why: R }[] } {
+  const seen = new Set<string>();
+  const done: string[] = [];
+  for (const id of firstText(params[doneKey]).split(",")) {
+    if (done.length >= APPROVE_SELECTED_MAX) break;
+    if (!UUID_PATTERN.test(id) || seen.has(id)) continue;
+    seen.add(id);
+    done.push(id);
+  }
+  const kept: { requestId: string; why: R }[] = [];
+  for (const item of firstText(params[keptKey]).split(",")) {
+    if (kept.length >= APPROVE_SELECTED_MAX) break;
+    const [requestId = "", why, ...rest] = item.split(".");
+    const reason = reasons.find((key) => key === why);
+    if (rest.length > 0 || !reason || !UUID_PATTERN.test(requestId) || seen.has(requestId)) continue;
+    seen.add(requestId);
+    kept.push({ requestId, why: reason });
+  }
+  return { done, kept };
+}
+
+/**
  * The approved and refused ids from Approve selected's landing address
  * (?approved=<id>,<id>&refused=<id>.<reason>,…). Anyone can type an address, so only well-formed ids
  * and known reasons are kept, each id once (approved wins), at most APPROVE_SELECTED_MAX of each.
  * This only cleans the address: the notice still asks the guard about every id.
  */
 export function readSelectedResult(params: Record<string, string | string[] | undefined>): SelectedResult {
-  const seen = new Set<string>();
-  const approved: string[] = [];
-  for (const id of firstText(params.approved).split(",")) {
-    if (approved.length >= APPROVE_SELECTED_MAX) break;
-    if (!UUID_PATTERN.test(id) || seen.has(id)) continue;
-    seen.add(id);
-    approved.push(id);
-  }
-  const refused: SelectedResult["refused"] = [];
-  for (const item of firstText(params.refused).split(",")) {
-    if (refused.length >= APPROVE_SELECTED_MAX) break;
-    const [requestId = "", why, ...rest] = item.split(".");
-    const reason = SELECTED_REFUSALS.find((key) => key === why);
-    if (rest.length > 0 || !reason || !UUID_PATTERN.test(requestId) || seen.has(requestId)) continue;
-    seen.add(requestId);
-    refused.push({ requestId, why: reason });
-  }
-  return { approved, refused };
+  const { done, kept } = readIdLists(params, "approved", "refused", SELECTED_REFUSALS);
+  return { approved: done, refused: kept };
+}
+
+/**
+ * Why one request stayed approved after the batch Undo (006 Story 12 check 8): undoApproval's own
+ * refusal, the guard's "no_access", or "failed" when the database gave an error.
+ */
+export type UndoneRefusal =
+  | "no_access"
+  | "not_found"
+  | "not_approved"
+  | "not_your_approval"
+  | "undo_leave_started"
+  | "undo_recorded_leave"
+  | "failed";
+
+export const UNDONE_REFUSALS: readonly UndoneRefusal[] = [
+  "no_access",
+  "not_found",
+  "not_approved",
+  "not_your_approval",
+  "undo_leave_started",
+  "undo_recorded_leave",
+  "failed",
+];
+
+/** What the batch Undo did, as its landing address names it. */
+export type UndoneResult = { undone: string[]; kept: { requestId: string; why: UndoneRefusal }[] };
+
+/**
+ * The undone and kept ids from the batch Undo's landing address
+ * (?undone=<id>,<id>&kept=<id>.<reason>,…), cleaned as readSelectedResult cleans its own. The notice
+ * still asks the guard about every id.
+ */
+export function readUndoneResult(params: Record<string, string | string[] | undefined>): UndoneResult {
+  const { done, kept } = readIdLists(params, "undone", "kept", UNDONE_REFUSALS);
+  return { undone: done, kept };
 }

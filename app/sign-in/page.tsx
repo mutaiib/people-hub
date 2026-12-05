@@ -11,17 +11,20 @@ import { Notice } from "@/components/ui/notice";
 import { SignInLayout } from "@/components/sign-in/sign-in-layout";
 import { EmptyList } from "@/components/ui/states";
 import { listDemoUsers } from "@/lib/data/employees";
+import { authorizePublic } from "@/lib/auth/guard";
 
 export const metadata: Metadata = { title: "Sign in" };
 
 export default async function SignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string | string[]; notice?: string | string[]; step?: string | string[]; who?: string | string[] }>;
+  searchParams: Promise<{ error?: string | string[]; notice?: string | string[]; who?: string | string[] }>;
 }) {
   // Waited for first, so the page is built for each request and never reads the database at build time.
-  const { error, notice, step, who } = await searchParams;
-  const people = await listDemoUsers();
+  const { error, notice, who } = await searchParams;
+  // A public page, still asked of can() first (006 Story 12 check 18).
+  const gate = await authorizePublic("sign_in.view");
+  const people = gate.ok ? await listDemoUsers(gate.grant) : [];
   const signedOut = notice === "signed_out" && typeof who === "string" ? signedOutName(who, people) : null;
 
   return (
@@ -40,8 +43,8 @@ export default async function SignInPage({
 
         {people.length === 0 ? <EmptyList title={SIGN_IN_TEXT.empty} /> : <SignInForm people={people} />}
 
-        <section id="reset-demo" aria-label={RESET_TEXT.heading}>
-          <ResetConfirm startOpen={step === "reset"} />
+        <section aria-label={RESET_TEXT.heading}>
+          <ResetConfirm />
         </section>
       </VStack>
     </SignInLayout>

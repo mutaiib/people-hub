@@ -9,6 +9,7 @@ import {
   decideAdd,
   decideEdit,
   decideExit,
+  decideMoveBack,
   decideMoveReports,
   decideOwnContact,
   type ContactColumns,
@@ -42,6 +43,8 @@ export type ChangeResult =
        * check 15): "done", or "all_done" when it was their last open task and they are now Active.
        */
       contactTask?: "done" | "all_done";
+      /** Move all only: who moved, for the notice's Undo (006 Story 12 check 23). */
+      moved?: string[];
     }
   | Refusal;
 
@@ -370,7 +373,44 @@ export async function moveReports(grant: Grant, input: RawInput): Promise<Change
 
     // 5. Saved: one log row per person moved, then the promotion's.
     const [first, ...rest] = [...moves.map((move) => move.log), ...(promotion ? [promotion.log] : [])];
-    return { outcome: "saved", result: { ok: true, employeeId: id, changed: true }, log: [first, ...rest] };
+    return { outcome: "saved", result: { ok: true, employeeId: id, changed: true, moved: moves.map((move) => move.id) }, log: [first, ...rest] };
+  });
+}
+
+/**
+ * The Undo after Move all, for one person (006 Story 12 check 23): HR puts them back under the
+ * manager they had. The person is the grant's target (employee.edit, as a single manager edit):
+ * there is no id parameter. Only `managerId` (back to) and `fromManagerId` (moved to) are read from
+ * `input`. One `update employees` sets manager_id, only while they still report to `fromManagerId`,
+ * with one `employee.edit` log row (and an Employee gone back to becomes a Manager, with theirs),
+ * together or not at all. A refusal writes nothing.
+ */
+export async function moveBack(grant: Grant, input: RawInput): Promise<ChangeResult> {
+  const id = grantedEmployeeId(grant, "employee.edit");
+
+  return saveChange<ChangeResult>(grant, async (tx) => {
+    // 1. Lock, then load the person and everyone.
+    await lockPeople(tx);
+    const current = await loadEmployeeRow(tx, id);
+    const { people } = await loadSnapshot(tx, false);
+
+    // 2. The rules decide, as for a single manager edit.
+    const decision = decideMoveBack(current, { managerId: input.managerId, fromManagerId: input.fromManagerId }, people);
+    if (!decision.ok) return { outcome: "refused", result: decision };
+
+    // 3. Only the manager, and only while they still report to the one they were moved to.
+    const fromManagerId = (input.fromManagerId ?? "").trim();
+    await tx`
+      update employees
+      set manager_id = ${decision.set.manager_id}, updated_at = now()
+      where id = ${id} and manager_id = ${fromManagerId}
+    `;
+
+    // 4. An Employee gone back to becomes a Manager.
+    if (decision.promotion) await promote(tx, decision.promotion);
+
+    // 5. Saved: saveChange writes the log rows with the same handle.
+    return { outcome: "saved", result: { ok: true, employeeId: id, changed: true }, log: logsOf(decision.log, decision.promotion) };
   });
 }
 

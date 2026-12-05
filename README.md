@@ -1,139 +1,173 @@
 # PeopleHub
 
-PeopleHub is an HR system for a company of 50 to 500 employees.
-It covers an employee's time from hire to exit, for HR admins, managers and employees.
-It is a minimum viable product, built in a 48-hour window.
-All the people and data in it are made up.
+PeopleHub is an HR app for a company of 50 to 500 people: one place for the people list, leave,
+onboarding and a log of every change, with a small helper called Biscuit for leave questions.
 
-## What it does
+![Arjun's Home: requests waiting for him, who's off, his tasks and his leave](docs/screens/home-manager.png)
 
-**Employee records and reporting lines**
+It is a minimum viable product, built in a 48-hour window. All the people and data in it are made
+up. It has three roles: HR admin, manager and employee. A new hire is an employee with a
+checklist.
 
-- HR adds, edits and exits employees. Everyone has a job title, department, manager and role.
-- **People** lists everyone A to Z with their manager, a page at a time. The list narrows as you
-  type a name or work email, with no Enter needed. Department counts and status filter it, and on
-  a phone the filters sit behind one **Filters** button. HR can download every match as a CSV file,
-  with the same columns as the screen, join date included.
-- A profile shows the job details and the reporting line: the manager above, the person, and their
-  direct reports below. On **My profile** you edit your own phone and emergency contact, and choose
-  how Biscuit looks.
-- **People** also has an **Org chart** view: everyone under their manager, folded open one level at
-  a time.
-- A manager's **My team** shows each direct report, whether they are working or on leave today,
-  and their next leave.
-- PeopleHub refuses a reporting loop, and it won't exit someone who still has direct reports. The
-  exit screen says first what happens to the person's leave and open tasks, and HR can move all
-  their direct reports to one new manager in one step.
+## What you can do
 
-**Leave**
+### As HR (Priya Nair)
 
-- **My leave** opens on your year as a strip, then one card per leave type with days left as a
-  bar, used and waiting days, and how the number is worked out. Then your requests: coming,
-  waiting and past. Someone who joins during the year gets days only for the months left.
-- You apply for leave and see the number of working days before you submit. Weekends and company
-  holidays don't count, and the calendar marks them and the days you already booked. A half day
-  counts as 0.5. Send stays off when the dates overlap your own leave or ask for more days than you
-  have left. Leave across New Year is saved as one request per year.
-- Your manager approves or rejects your request. Each waiting request shows how many days the
-  person will have left after it. A rejection needs a comment, and an approval can carry a note.
-  Nobody approves their own. A manager can tick several requests and press **Approve selected**:
-  each one is checked as if approved alone, and the message names any that stay waiting and why.
-  An approval can be undone from the message that confirms it.
-- HR approves for people with no manager and for HR's own team. HR can still open every waiting
-  request and step in, record leave for anyone, and cancel anyone's leave.
-- You can cancel a waiting request, or approved leave before it starts. Leave that has started can
-  be ended early: the days from today on go back to your balance.
-- HR sets up leave types, yearly allocations and holidays on screen.
-- Small actions open in a dialog over the page you are on: reject, approve with a note, cancel a
-  request, end leave early, and add, edit or remove a holiday. Closing it leaves you where you were.
+- **Keep the people list.** Add, edit and exit employees. Everyone has a job title, department,
+  manager and role. People lists everyone A to Z with their manager. Type a name or work email and
+  the list narrows as you type. Filter by department or status, and download the matches as a CSV
+  file. An **Org chart** view shows everyone under their manager.
+- **Exit someone safely.** You pick why they are leaving and their last working day. The exit
+  screen first says what happens to their leave and open tasks. PeopleHub won't exit someone who
+  still has direct reports, and you can move all of them to one new manager in one step. Both
+  the move and the exit ask first, and the move offers Undo.
+- **Set up leave.** Leave types, yearly allocations and company holidays are all changed on
+  screen.
+- **Step in on leave.** Approve for people with no manager and for HR's own team, open any waiting
+  request, record leave for anyone, and cancel anyone's leave.
+- **Welcome new hires.** Adding an employee makes a checklist of 8 tasks, each with an owner and a
+  due date. If the join date is more than 30 days ago, you choose: a new hire (with a checklist) or
+  someone already working here.
+- **See every change.** The Activity log says who changed what and when, with the values before
+  and after. Filter it by who did it, who it was about, the kind of change and dates.
 
-**Onboarding**
+| | |
+|---|---|
+| ![People, A to Z with each person's manager](docs/screens/people.png) | ![A profile with its reporting line](docs/screens/profile.png) |
+| ![Onboarding: each new hire's progress and what they wait on](docs/screens/onboarding.png) | ![The Activity log](docs/screens/activity-log.png) |
 
-- Adding an employee creates a checklist of 8 tasks, each with an owner and a due date. If the
-  join date is more than 30 days ago, HR chooses: a new hire (with a checklist) or someone already
-  working here (Active, no checklist).
-- HR and managers see each new hire's progress, overdue tasks and next task.
-- The new hire's contact task is done by saving their phone and emergency contact. A task marked
-  done by mistake can be undone from the message that confirms it.
-- When the last task is done, the new hire's status changes to Active.
+### As a manager (Arjun Mehta)
 
-**Home page and activity log**
+- **Approve from Home.** Requests waiting for you are on Home, soonest leave first. Approve opens a
+  short confirm with the person's days left and an optional note. A rejection needs a reason.
+  Nobody approves their own leave.
+- **Approve several at once.** On Approvals, tick requests and press **Approve selected**. A dialog
+  lists each one first. Each is checked as if approved alone, and the message names any that stay
+  waiting and why. An approval can be undone from the message that confirms it.
+- **See who's off.** Home shows who is off today, or the next day in the coming two weeks when
+  someone is. On Approvals, the **Calendar** view shows the whole team's month, with company
+  holidays named.
+- **Know your team.** **My team** shows each direct report, whether they are working or on leave
+  today, and their next leave.
 
-- Home is each role's dashboard, with pictures where they read faster than words. It greets you
-  with your job title written beside your name. Everyone has a My leave card: days left as rings
-  with a small key (left, waiting, used), and the month as a calendar. An employee also sees their
-  coming requests and the next company holidays. Managers and HR see the requests waiting for them,
-  their onboarding tasks for this week and next, and Who's off: today, or the next day in the coming
-  two weeks when someone is off. HR also sees how many requests wait with managers and each new hire's checklist as a
-  progress bar. A new hire sees a welcome and how far through their checklist they are. Home also
-  lists what changed for you in the last 7 days. On a phone, what needs you comes first.
-- My leave, a person's leave, Approvals and the Holidays tab can switch to a month calendar. Each
-  day shows its date; point at it, tab to it or tap it to see who is off and whether it is approved.
-- The message after an action shows as a toast that moves nothing on the page. One with Undo stays
-  until you close it; the others close after a few seconds.
-- HR can read and filter a log of changes: who made each one, when, and the values before and after.
+| | |
+|---|---|
+| ![Approvals, with requests to tick and approve together](docs/screens/approvals.png) | ![My team](docs/screens/my-team.png) |
 
-**Biscuit, the HR assistant**
+### As an employee (Sara Khan)
 
-- Biscuit is a small pet at the bottom-right of every page: a yellow pup, or a navy orb if you
-  prefer (My profile). It watches the pointer, says hello, and naps when you're away. Drag it to
-  another corner and it stays there.
-- Click it to open the chat. You ask about your leave balances, company holidays or the leave
-  policy in your own words. Minimise the chat and come back to it on the same page.
+- **Check your days.** **My leave** shows the days left in each leave type, the waiting and used
+  days, and how the number is worked out. Someone who joins during the year gets days only for the
+  months left.
+- **Apply for leave.** The calendar marks weekends, company holidays by name, and days you already
+  booked. You see the number of working days before you send. A half day counts as 0.5. Days you
+  already booked, and end dates past your balance, can't be picked. Leave across New Year is saved
+  as one request per year.
+- **Change your mind.** Cancel a waiting request, or approved leave before it starts. Leave that
+  has started can be ended early, and the days from today on go back to your balance.
+- **Keep your details.** On **My profile** you edit your own phone and emergency contact.
 
-**On a phone**
+| | |
+|---|---|
+| ![My leave: days left per type, then your requests](docs/screens/my-leave.png) | ![Apply for leave, with the working days counted](docs/screens/apply-leave.png) |
 
-- A tab bar at the bottom holds each role's main pages, with **More** for the rest. Buttons and
-  fields are big enough to tap, and forms keep their buttons at the bottom of the screen.
+### As a new hire (Kabir Das)
 
-**Small touches**
+- Home welcomes you and shows how far through your checklist you are, and your next task.
+- Tick your own tasks as you finish them. The contact task is done by saving your phone and
+  emergency contact. A task ticked by mistake can be undone from the message, or reopened later.
+- When the last task is done, your status changes to Active.
 
-- A thin navy line at the top shows that a page is loading.
-- The browser tab shows today's date.
+![Kabir's checklist](docs/screens/checklist.png)
+
+### On a phone
+
+A tab bar at the bottom holds each role's main pages, with **More** for the rest. Cards show one
+main fact and one main action. Small dialogs, and the questions asked before a big step (Reset
+demo data, Exit, Move all), open as sheets from the bottom. Forms keep their buttons in reach of
+your thumb. On a tablet, the menu becomes a rail of icons and lists keep only
+their main columns, so no word breaks in half.
+
+| | | |
+|---|---|---|
+| ![Home on a phone](docs/screens/phone-home.png) | ![Approvals on a phone](docs/screens/phone-approvals.png) | ![Biscuit's chat on a phone](docs/screens/phone-biscuit.png) |
+
+### Small touches
+
+- After an action, a message says what happened. It moves nothing on the page. One with **Undo**
+  stays until you close it.
+- A click, a switch or a filter never moves what is already on screen. A tab, a switch or a
+  filter lower down a page keeps your place; a new page opens at its top.
+- On Home, a handwritten note beside your name gives your job title and team. It writes itself in
+  like ink.
+- A thin navy line at the top shows that a page is loading. The browser tab shows today's date.
 - Every animation stops when your device asks for reduced motion.
 
-## What it leaves out
+## Meet Biscuit
 
-| Left out | Why |
+Biscuit is the HR assistant: a small pet at the bottom-right of every page. Ask it about your
+leave balances, company holidays or the leave policy, in your own words.
+
+| The pup | The orb |
 |---|---|
-| Attendance and timesheets | Needs devices and shift rules |
-| Payroll | Heavy compliance work; connect it later |
-| Performance and recruiting | Separate products, used less often |
-| Documents and e-signature | Sensitive data that needs its own storage policy |
+| ![Biscuit as a yellow pup, with its chat open](docs/screens/biscuit-pup.png) | ![Biscuit as a navy orb, answering "What can you do?"](docs/screens/biscuit-orb.png) |
 
-Also left out: notifications, single sign-on, integrations, rules for more than one country, and
-mobile apps. Salary and government ID numbers are never stored.
+**How Biscuit behaves**
 
-## Try it
+- **Hello.** It says hi by your first name once a visit, then the bubble fades.
+- **It watches you.** Its head and eyes follow the pointer, and it blinks. Point at it and it says
+  "Woof!" or "Hi Sara!" and wags. Stay a moment and the pup waves.
+- **Tap to chat.** A click or tap opens the chat in a bubble beside it (it fills the screen on a
+  phone). Close or minimise it and the conversation is still there while you stay on the page. An
+  answer that comes while it is minimised shows a small dot on Biscuit.
+- **It reacts.** It tilts its head while it looks up an answer and wags when the answer comes. It
+  perks up at any message on the page and hops when something is saved.
+- **Drag it anywhere.** Drag Biscuit along the edges of the screen. When you let go, it snaps to
+  the nearest edge, or into a corner near the top or bottom, and it stays there on later visits.
+  With the keyboard, the arrow keys move it and Home sends it back to the corner. On a phone, hold
+  it for about a third of a second to lift it; a quick swipe still scrolls the page, and while the
+  page scrolls Biscuit tucks half off the edge.
+- **It gets tired, then naps.** After 30 seconds with nothing going on, it naps with a "z" and
+  wakes with a stretch. Now and then it yawns or sneezes. Small talk ("hi", "how are you",
+  "thanks") gets one friendly line back, five times every ten minutes. After that Biscuit says it
+  is exhausted: the pup lies down and the orb's eyes droop half shut, until your next real question.
+- **Questions left.** The chat shows how many questions you have left this hour, under the box.
+  Each person gets 20 an hour. At zero, Send is off and the line says when you can ask again.
+  Asking "what can you do?" and small talk don't count.
+- **Sad when out of credits.** If the AI account runs out of credits, Biscuit says so and looks
+  sad for a minute, or until your next question. The rest of the app keeps working.
 
-Open <https://peoplehub-w1m5.onrender.com>. The sign-in page shows each of the six sample people
-as a card with their role and what to try. One click on a card signs you in as them. Anyone HR
-adds in the app has a card too. **Reset demo data** puts the sample data back for everyone.
+**This device.** On **My profile**, the **This device** card holds settings kept in this browser
+only, never in your account:
 
-| Name | Role | What to try as this person |
-|---|---|---|
-| Priya Nair | HR Admin | Add an employee, change leave settings, read the activity log |
-| Arjun Mehta | Manager of a team of 8 | Approve a leave request, check who is off this week |
-| Sara Khan | Employee on Arjun's team | Check balances, apply for leave, ask Biscuit |
-| Vikram Rao | Manager with no manager | Apply for leave and see that HR approves it |
-| Kabir Das | Employee, new hire on Arjun's team | Mark your own onboarding tasks as done |
-| Meera Iyer | Manager with 12 direct reports | See a larger team's approvals and profiles |
+- **Biscuit:** Pup, Orb or Off. Off takes Biscuit off every page and adds **HR assistant** to the
+  menu, so help is still one click away.
+- **Play animations:** On or Off. Off stops the moving effects on this device.
+- **Put Biscuit back in the corner.**
 
-People lists everyone, so type a name to narrow the list and open a profile.
+![My profile, with the This device card](docs/screens/my-profile-device.png)
 
-## Five-minute walkthrough
+**What Biscuit reads, and what it can't do**
 
-1. Sign in as **Sara**. Click Biscuit, the pup at the bottom-right, and ask how many annual days
-   you have. Then apply for 2 days
-   of annual leave in the current week.
-2. Switch user to **Arjun**. The request is on the home page. Approve it. Sara now shows as on
-   leave under "Off this week", or on the profile on a day of the leave.
-3. Switch user to **Priya**. Add a new engineer and open the new checklist. Then open the activity
-   log. It shows the leave request, the approval and the new employee.
+It reads only the leave policy, the holiday list and your own leave balances. It can't see anyone
+else's data, it can't change anything (apply, approve or cancel), and it doesn't remember earlier
+questions, so ask the whole question each time.
 
-If the current week is nearly over, pick later dates and check the profile on one of those days.
+PeopleHub does some of the work itself. It works out dates, so the AI never picks a year or a
+weekday. It removes hidden characters from your question. It checks each answer before you see
+it, and holds back an answer with a number the sources didn't give, another employee's full name
+or a made-up request status. Every answer names its source, and PeopleHub writes that line, not
+the AI. If the sources don't cover your question, Biscuit says so, says what it can help with and
+points you to the HR team. Under an answer, links open Apply for leave and My leave. When you ask
+it to change something, it links to My leave instead (and to Approvals for a manager or HR).
 
-## Run it on your laptop
+The AI service is OpenAI, with the model `gpt-4.1`. PeopleHub sends it your question, today's date
+and what the answer needs: the policy text, the holiday list or your own balance numbers. It never
+sends who is asking. Small talk is the one exception: it goes with your first name only, so the
+reply can greet you, and with no data at all. If the AI service is down, or no key is set, the
+rest of the app keeps working.
+
+## Run it on your computer
 
 You need Node.js 22 with npm, and a Supabase project of your own.
 **The seed step replaces all PeopleHub data in that database.** Don't point it at a database that
@@ -149,31 +183,46 @@ other people use.
    | `COMPANY_TIME_ZONE` | The company's time zone. The example file has a value |
    | `OPENAI_API_KEY` | Optional. Without it, Biscuit says it isn't available |
 
-2. Install the packages:
+2. Install the packages, create the tables and load the sample company (this takes a minute or
+   two):
 
    ```bash
    npm ci
-   ```
-
-3. Create the tables:
-
-   ```bash
    npm run db:migrate
-   ```
-
-4. Load the sample company. This takes a minute or two.
-
-   ```bash
    npm run db:seed
    ```
 
-5. Start the app, then open <http://localhost:3000>:
+3. Start the app, then open <http://localhost:3000>:
 
    ```bash
    npm run dev
    ```
 
-## Tests
+### Sign in
+
+There is no password. The sign-in page lists the six sample people, plus anyone HR has added in
+the app since the last reset. Pick a person, then press **Continue as** and their first name.
+**Reset demo data** on the same page puts the sample data back for everyone.
+
+| Name | Role | What to try as this person |
+|---|---|---|
+| Priya Nair | HR Admin | Add an employee, change leave settings, read the Activity log |
+| Arjun Mehta | Manager of a team of 8 | Approve a leave request, see who's off |
+| Sara Khan | Employee on Arjun's team | Check your days left, apply for leave, ask Biscuit |
+| Vikram Rao | Manager with no manager | Apply for leave and see that HR approves it |
+| Kabir Das | New hire on Arjun's team | Tick your own onboarding tasks |
+| Meera Iyer | Manager with 12 direct reports | See a larger team's approvals and profiles |
+
+### Five-minute walkthrough
+
+1. Sign in as **Sara**. Click Biscuit, the pup at the bottom-right, and ask how many annual days
+   you have. Then apply for 2 days of annual leave in the coming week.
+2. Switch user to **Arjun**. Sara's request is on Home. Approve it. On a day of her leave, Sara
+   shows under **Who's off** and on her profile.
+3. Switch user to **Priya**. Add a new engineer and open the new checklist. Then open the
+   Activity log. It shows the leave request, the approval and the new employee.
+
+## Tests and evals
 
 ```bash
 npm test
@@ -186,28 +235,59 @@ npm run db:check
 overlaps, balances, reporting loops, exit rules, onboarding completion and every permission for
 every role. No test calls the AI.
 
-`npm run eval` asks a fixed set of questions of the real AI. It needs `OPENAI_API_KEY` and costs a
-few dollars. It is not part of `npm test`. It must pass before a change to the assistant's prompt,
-model or tools ships.
-
-`npm run eval:smoke` asks 12 of those questions once each, covering every kind of question and
-every safety category, for about 15 cents. Use it while working on the assistant; it is never the
-release gate.
-
 `npm run db:check` needs your database. It tries bad changes, checks that each is refused, and
-saves nothing.
+saves nothing. `npm run test:race` tests two approvals at the same moment. It needs the database,
+takes several minutes and reloads the sample data. `npm run measure` times every page as each of
+the six sample people, on <http://localhost:3000> or the site you pass with `--url`. Each page must
+load in under 2 seconds.
 
-`npm run test:race` tests two approvals at the same moment. It needs the database, takes several
-minutes and reloads the sample data.
+**Evals** ask the real AI a fixed set of questions and check each reply. They need
+`OPENAI_API_KEY`, cost money, and are not part of `npm test`.
 
-`npm run measure` times every page as each of the six sample people, on
-<http://localhost:3000> or the site you pass with `--url`. Each page must load in under 2 seconds.
-It reads pages only and changes nothing.
+- `npm run eval` is the release gate: 38 questions, every safety question and at least one of
+  every other kind, each asked once. A question that fails is asked twice more and passes only if
+  both pass (the report calls it flaky). It must pass before a change to Biscuit's prompt or
+  tools ships. A run costs about 9 cents.
+- `npm run eval:full` asks all 77 questions the same way, for about 26 cents. It must pass before
+  Biscuit gets a new model. `EVAL_RUNS=3 npm run eval:full` asks every question three times.
+- `npm run eval:smoke` asks 12 of them once each, covering every kind of question and every safety
+  category, for about 3 cents. Use it while you work on Biscuit; it is never the release gate.
 
-## How permissions work
+Each run prints what it cost, and its report shows the tokens sent, how many OpenAI had cached,
+and the cost per question. Biscuit's prompt starts with the same text for every question, so
+OpenAI bills most of it at a quarter of the price: a question costs about a third of a cent.
 
-The server checks every read and write with one function, `can(user, action, target)`. The screen
-only hides what the server would refuse anyway.
+A passing run writes a fingerprint of the prompts, model and tools to `evals/last-run.json`.
+Commit that file with the change. `npm test` fails until it matches, and until the last full run
+used today's model, so no change to them gets past the tests without the evals.
+
+## How it is built
+
+| Part | Choice |
+|---|---|
+| App | Next.js 16 (App Router), React 19 and TypeScript in strict mode, on Node.js 22 |
+| Screens | Astryx design system |
+| Data | Supabase Postgres |
+| Hosting | Render |
+| Biscuit | OpenAI API, called from the server only |
+
+- **One permission check.** The server checks every read and write with one function,
+  `can(user, action, target)`, including the public pages such as sign-in. The screen only hides
+  what the server would refuse anyway.
+- **Every change is logged.** Each change and its Activity log row are saved in one database
+  transaction, so neither can exist without the other.
+- **Balances are never stored.** They are worked out from the requests, so they can't drift. An
+  approval and its balance check run in one transaction, so two approvals can't overspend.
+- **Checklists are copies.** Onboarding tasks are copied from a template, so a later template
+  change never alters a checklist in progress.
+- **One time zone.** Dates are calendar dates in the company time zone, which avoids
+  off-by-one-day errors.
+- **An eval guard.** Biscuit's prompt, model and tools can't change without a passing eval run
+  (see above).
+- **Specs first.** Each module has a short spec and a plan under `specs/`. The rules for the work
+  are in `.specify/memory/constitution.md` and `AGENTS.md`.
+
+**Who can do what**
 
 | Capability | HR Admin | Manager | Employee |
 |---|---|---|---|
@@ -220,58 +300,7 @@ only hides what the server would refuse anyway.
 | Complete onboarding tasks | HR and IT tasks | Own joiners | Own tasks |
 | View activity log | Yes | No | No |
 
-The demo sign-in is not real security: anyone can pick a sample person. Use sample data only.
-
-## Biscuit, the HR assistant
-
-**What it reads:** the leave policy, the holiday list and your own leave balances.
-
-**What it can't do:**
-
-- See anyone else's data.
-- Change anything. It can't apply for, approve or cancel leave.
-- Remember earlier questions. Ask the whole question each time.
-
-PeopleHub does some of the work itself:
-
-- It works out dates, so the AI never picks a year or a weekday.
-- It removes hidden characters from your question.
-- It checks each answer before you see it. It holds back an answer with a number the sources didn't
-  give (years and dates are fine), another employee's full name or a made-up request status.
-
-Every answer names its source. PeopleHub writes that line from what was actually read; the AI
-doesn't write it. If the sources don't cover your question, it says so and points you to the HR
-team.
-
-If the AI service is down, or no key is set, the rest of the app keeps working. Each signed-in
-person can ask 20 questions an hour. If the AI service fails for a moment, PeopleHub tries again
-within the time limit.
-
-The AI service is OpenAI, with the model `gpt-4.1`. PeopleHub sends it your question, today's
-date and whatever the answer needs: the policy text, the holiday list or your own balance numbers.
-PeopleHub never adds who is asking. What you type in the question is sent too, without the hidden
-characters.
-
-## How it is built
-
-| Part | Choice |
-|---|---|
-| App | Next.js 16 (App Router), React 19 and TypeScript in strict mode, on Node.js 22 |
-| Data | Supabase Postgres |
-| Screens | Astryx design system |
-| Hosting | Render |
-| HR assistant (Biscuit) | OpenAI API, called from the server only |
-
-Four design decisions:
-
-- Balances are never stored. They are worked out from the requests, so they can't drift.
-- An approval and its balance check run in one database transaction, so two approvals can't
-  overspend a balance.
-- Onboarding tasks are copied from a template, so a later template change never alters a checklist
-  in progress.
-- Dates are calendar dates in one company time zone, which avoids off-by-one-day errors.
-
-Where things live:
+**Where things live**
 
 | Folder | What is in it |
 |---|---|
@@ -281,43 +310,28 @@ Where things live:
 | `lib/auth/` | The guard that every request passes through |
 | `lib/data/` | The only door to the database |
 | `lib/assistant/` | The only door to the AI |
+| `evals/` | Biscuit's eval questions and runner |
 | `specs/` | The spec, plan and contracts of each module |
+
+## What it leaves out
+
+| Left out | Why |
+|---|---|
+| Attendance and timesheets | Needs devices and shift rules |
+| Payroll | Heavy compliance work; connect it later |
+| Performance and recruiting | Separate products, used less often |
+| Documents and e-signature | Sensitive data that needs its own storage policy |
+
+Also left out: notifications, single sign-on, integrations, rules for more than one country, and
+mobile apps. Salary and government ID numbers are never stored.
 
 ## Known limits
 
-- The sign-in is a demo, and the data is sample data.
+- The sign-in is a demo, not real security: anyone can pick a sample person. Use sample data only.
 - One country and one time zone.
 - No notifications.
 - The leave policy and the onboarding template are changed in the database, not on a screen.
-- The limit of 20 questions an hour is counted in memory, so a restart resets it.
-- With `npm run dev`, Next.js prints what a form or a question sent in your local terminal. The
-  live site doesn't do this.
-
-## How this was built
-
-PeopleHub is built in modules. A module is one part of the product that ships on its own.
-
-- **Foundations first.** The first module settles the stack, the database connection settings,
-  the hosting, the look of the screens, sign-in and the permission check. A stress test proves
-  the database settings, and page speed is measured on the real host.
-- **One short spec per module.** Each has a spec of about two pages under `specs/`: user stories,
-  acceptance checks, and the requirement IDs it covers from the product requirements document.
-  One plan file holds the plan and the task list.
-- **Tests first where a mistake costs most.** Permissions, business rules, one-transaction writes
-  and the HR assistant's tools get their tests before their code. Screens get a browser check as
-  each role, with screenshots.
-- **Work in parallel.** Independent modules and screens go to separate AI agents, each in its own
-  copy of the code. A coordinator merges their work.
-- **The right model for the job.** A strong AI model plans and writes the rule code. A fast one
-  builds screens. One agent carries a module from spec to tested code.
-- **One review per module.** Code and security are reviewed together.
-- **Evals for the HR assistant.** A small set of questions runs before any change to its prompt,
-  model or tools. The full set runs before a release that changes them.
-- **Every module goes live.** Release branch, deploy, one scripted check per role on the live
-  site, then a version tag.
-- **Decisions in the spec.** Each module keeps a delivery log of decisions and checks on the
-  builder's computer; it is not in this repository. Every decision the app relies on is written
-  into the module's spec or plan.
-
-The rules behind this are in `.specify/memory/constitution.md` and `AGENTS.md`.
-The product requirements document is not in this repository.
+- Biscuit's limits (20 questions an hour, five small-talk lines every ten minutes) are counted in
+  memory, so a restart resets them.
+- Biscuit's look and the This device settings are kept per browser, not per person.
+- With `npm run dev`, Next.js prints what a form or a question sent in your local terminal.

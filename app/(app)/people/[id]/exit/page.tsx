@@ -5,9 +5,10 @@ import { notFound } from "next/navigation";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { exitEmployeeAction, moveReportsAction } from "@/app/(app)/people/actions";
+import { exitEmployeeAction, moveReportsAction, undoMoveAction } from "@/app/(app)/people/actions";
 import { NoAccess } from "@/components/no-access";
 import { ExitConfirm } from "@/components/people/exit-confirm";
+import { lastWorkingDayOnOrBefore } from "@/components/people/exit-day";
 import { MoveReportsForm } from "@/components/people/move-reports-form";
 import { COMMON_TEXT, EXIT_TEXT, firstName, messageText } from "@/components/people/text";
 import { DataList } from "@/components/ui/data-list";
@@ -19,6 +20,7 @@ import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { todayInZone } from "@/lib/domain/dates";
 import { getProfile, listManagerChoices } from "@/lib/data/people";
+import { listHolidays } from "@/lib/data/leave";
 import { checkExit } from "@/lib/domain/reporting";
 
 type Params = Promise<{ id: string }>;
@@ -77,13 +79,14 @@ export default async function ExitEmployeePage({
     : [];
   const query = await searchParams;
   const from = readFrom(query.from);
-  const moved = query.notice === "moved" && exit.ok;
+  const notice = await moveNotice(query, exit.ok, first, target.employeeId);
+  const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
 
   return (
     <Page
       title={EXIT_TEXT.title(person.fullName)}
       breadcrumbs={trail(rootCrumb(from, PEOPLE_CRUMB), { label: person.fullName, href: withFrom(profileHref, from) }, { label: "Record exit" })}
-      notice={<Notice text={moved ? EXIT_TEXT.moved(first) : undefined} tone="success" />}
+      notice={<Notice text={notice?.text} tone="success" undo={notice?.undo} />}
       width="form"
     >
       {refusal ? (
@@ -111,7 +114,7 @@ export default async function ExitEmployeePage({
             <MoveReportsForm
               action={moveReportsAction.bind(null, target.employeeId)}
               choices={choices}
-              count={reports.length}
+              people={reports.map((report) => report.fullName)}
               cancelHref={profileHref}
             />
           ) : null}
@@ -140,12 +143,62 @@ export default async function ExitEmployeePage({
         <ExitConfirm
           action={exitEmployeeAction.bind(null, target.employeeId)}
           first={first}
+          fullName={person.fullName}
           cancelHref={profileHref}
           // The calendar offers only days the server accepts (006 Story 11 check 36).
-          today={todayInZone(getConfig().COMPANY_TIME_ZONE, new Date())}
+          today={today}
+          defaultDay={lastWorkingDayOnOrBefore(today, await holidaysUpTo(today), person.joinDate)}
           joinDate={person.joinDate}
         />
       )}
     </Page>
   );
+}
+
+/**
+ * The company's holidays of this year and last, for the last working day's starting point (006
+ * Story 12 check 24). Read under leave.configure, which only HR has, as the exit page itself; none
+ * when the guard says no.
+ */
+async function holidaysUpTo(today: string): Promise<Set<string>> {
+  const gate = await authorize("leave.configure", { kind: "none" });
+  if (!gate.ok) return new Set();
+  const year = Number(today.slice(0, 4));
+  const rows = [...(await listHolidays(gate.grant, year - 1)), ...(await listHolidays(gate.grant, year))];
+  return new Set(rows.map((row) => row.holidayDate));
+}
+
+type SearchQuery = Record<string, string | string[] | undefined>;
+
+/** One value of the address, when it came once. */
+function one(value: string | string[] | undefined): string {
+  return typeof value === "string" ? value : "";
+}
+
+/**
+ * The notice after Move all or its Undo (006 Story 12 check 23). "moved" names the new manager,
+ * read through the guard, and offers Undo with who moved; Undo's action asks the guard again for
+ * each. "move_undone" says how many went back and how many stayed.
+ */
+async function moveNotice(
+  query: SearchQuery,
+  canExit: boolean,
+  first: string,
+  employeeId: string,
+): Promise<{ text: string; undo?: { label: string; action: (formData: FormData) => Promise<void>; fields: Record<string, string | string[]> } } | null> {
+  if (query.notice === "move_undone") {
+    const undone = Number(one(query.undone)) || 0;
+    const kept = Number(one(query.kept)) || 0;
+    return { text: EXIT_TEXT.moveUndone(undone, kept, first) };
+  }
+  if (query.notice !== "moved" || !canExit) return null;
+  const moved = one(query.moved).split(",").filter(Boolean);
+  const toTarget = await employeeTarget(one(query.moved_to));
+  const toGate = toTarget ? await authorize("employee.view", toTarget) : null;
+  const manager = toGate?.ok ? await getProfile(toGate.grant) : null;
+  if (!manager || moved.length === 0) return { text: EXIT_TEXT.moved(first) };
+  return {
+    text: EXIT_TEXT.movedTo(moved.length, manager.fullName, first),
+    undo: { label: EXIT_TEXT.undo, action: undoMoveAction.bind(null, employeeId), fields: { person: moved, to: manager.id } },
+  };
 }

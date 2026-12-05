@@ -56,11 +56,13 @@ export function Page({
         {breadcrumbs ? <Crumbs crumbs={breadcrumbs} /> : null}
         {back ? <BackLink label={back.label} href={back.href} /> : null}
         {notice}
+        {/* The eyebrow sits above the whole row, so the main action lines up with the title itself (check 34). */}
+        <VStack gap={1}>
+        {eyebrow ? <Text type="supporting">{eyebrow}</Text> : null}
         <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
           <HStack gap={3} vAlign="center">
             {media}
             <VStack gap={1}>
-              {eyebrow ? <Text type="supporting">{eyebrow}</Text> : null}
               <HStack gap={2} vAlign="center" wrap="wrap">
                 <Heading level={1}>{title}</Heading>
                 {titleAside}
@@ -75,6 +77,7 @@ export function Page({
           </HStack>
           {action}
         </HStack>
+        </VStack>
         {tabs ? <PageTabs label={tabs.label} value={tabs.value} tabs={tabs.items} /> : null}
         {width === "form" ? <Card padding={5}>{children}</Card> : children}
       </VStack>

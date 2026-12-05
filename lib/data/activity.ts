@@ -8,7 +8,7 @@ import { UUID_PATTERN } from "@/lib/domain/sign-in";
 // log"). Each takes a grant first and checks it. Nothing here, or anywhere, changes or removes a
 // log row. Every filter value goes into the query as a parameter.
 
-const PAGE_SIZE = 50;
+export const PAGE_SIZE = 50;
 
 /** The keys of `before` and `after` whose values are ids, and the names each one needs. */
 const PERSON_KEYS = ["manager_id", "employee_id", "decided_by", "done_by"];
@@ -119,12 +119,13 @@ export async function listActivity(
   grant: Grant,
   filters: LogFilters,
   timeZone: string,
-): Promise<{ rows: LogRow[]; names: LogNames; hasOlder: boolean }> {
+): Promise<{ rows: LogRow[]; names: LogNames; hasOlder: boolean; total: number }> {
   assertGrant(grant, "activity_log.view");
   const { actorId, aboutId, kind, from, to, page } = filters;
   // One more than a page, to know whether there is an older one.
-  const found = await sql<FoundRow[]>`
+  const found = await sql<(FoundRow & { total: string })[]>`
     select
+      count(*) over () as total,
       id,
       actor_id as "actorId",
       action,
@@ -135,7 +136,7 @@ export async function listActivity(
       created_at as "createdAt"
     from activity_log
     where true
-      ${actorId === null ? sql`` : sql`and actor_id = ${actorId}`}
+      ${actorId === null ? sql`` : sql`and actor_id = ${actorId} and action <> 'demo.reset'`}
       ${aboutId === null ? sql`` : aboutFilter(aboutId)}
       ${kind === null ? sql`` : sql`and action = ${kind}`}
       ${from === null ? sql`` : sql`and created_at >= (${from})::date::timestamp at time zone ${timeZone}`}
@@ -144,11 +145,26 @@ export async function listActivity(
     limit ${PAGE_SIZE + 1}
     offset ${(page - 1) * PAGE_SIZE}
   `;
-  const rows = found.slice(0, PAGE_SIZE).map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
-  return { rows, names: await loadNames(rows), hasOlder: found.length > PAGE_SIZE };
+  const rows: LogRow[] = found.slice(0, PAGE_SIZE).map((row) => ({
+    id: row.id,
+    actorId: row.actorId,
+    action: row.action,
+    entityType: row.entityType,
+    entityId: row.entityId,
+    before: row.before,
+    after: row.after,
+    createdAt: row.createdAt.toISOString(),
+  }));
+  // Every matching row, not the page, for "1–50 of 135" (006 Story 12 check 31). A page past the end has none.
+  const total = found.length > 0 ? Number(found[0].total) : 0;
+  return { rows, names: await loadNames(rows), hasOlder: found.length > PAGE_SIZE, total };
 }
 
-/** Everyone who appears in the log as the person who did something, by name. */
+/**
+ * Everyone who appears in the log as the person who did something, by name. A reset names no one
+ * (006 Story 12 check 20), so its placeholder actor is not counted, and filtering by a person leaves
+ * resets out.
+ */
 export async function listLogActors(grant: Grant): Promise<{ id: string; fullName: string }[]> {
   assertGrant(grant, "activity_log.view");
   // A semi-join: each person is checked for one log row, instead of joining every log row and then
@@ -156,7 +172,7 @@ export async function listLogActors(grant: Grant): Promise<{ id: string; fullNam
   const found = await sql<{ id: string; fullName: string }[]>`
     select e.id, e.full_name as "fullName"
     from employees e
-    where exists (select 1 from activity_log a where a.actor_id = e.id)
+    where exists (select 1 from activity_log a where a.actor_id = e.id and a.action <> 'demo.reset')
     order by e.full_name
   `;
   return [...found];

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.useFakeTimers({ toFake: ["Date"] });
 vi.setSystemTime(new Date("2026-12-05T10:00:00Z"));
 
-import { formatDate, formatDateTime, formatDays, formatDue, formatRelativeDay, formatRequestDates, formatShortDate, formatShortRange } from "./format";
+import { formatDate, formatDateTime, formatDays, formatDue, formatRelativeDay, formatRequestDates, formatShortDate, formatShortRange, wholeDates } from "./format";
 
 describe("formatDate", () => {
   it("writes the day, month name and year", () => {
@@ -98,5 +98,20 @@ describe("the year at 03:00 on 1 Jan 2027 in India (still 31 Dec 2026 in UTC)", 
     at(() => {
       expect(formatDate("2026-12-21", "UTC")).toBe("Mon 21 Dec");
     });
+  });
+});
+
+describe("wholeDates", () => {
+  it("keeps each date on one line and lets a range break only at its dash", () => {
+    expect(wholeDates("Thu 14 – Fri 15 Jan 2027")).toBe("Thu 14 – Fri 15 Jan 2027");
+    expect(wholeDates("Mon 21 Dec")).toBe("Mon 21 Dec");
+  });
+});
+
+describe("formatClockTime (owner's pass, 5 Dec 2026)", () => {
+  it("is a 24-hour clock, like every other time in the app", async () => {
+    const { formatClockTime } = await import("./format");
+    expect(formatClockTime(new Date(2026, 11, 5, 22, 10).getTime())).toBe("22:10");
+    expect(formatClockTime(new Date(2026, 11, 5, 9, 5).getTime())).toBe("09:05");
   });
 });

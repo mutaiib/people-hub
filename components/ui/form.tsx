@@ -131,12 +131,15 @@ export function FormActions({
   const answerCount = useAnswerCount(answer);
 
   // On Send with problems, focus goes to the first field that shows one, in the order of the form.
+  // Only a new answer moves it: a problem clearing as its field is fixed never does (check 25).
+  const hasField = firstField !== undefined;
   useEffect(() => {
-    if (!firstField) return;
+    if (!hasField) return;
     const form = slot.current?.closest("form");
     if (!form) return;
-    (form.querySelector<HTMLElement>('[aria-invalid="true"]') ?? fieldControl(form, firstField))?.focus();
-  }, [answer, firstField]);
+    (form.querySelector<HTMLElement>('[aria-invalid="true"]') ?? (firstField ? fieldControl(form, firstField) : null))?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- firstField changes as fields are fixed; that must not move focus.
+  }, [answer, hasField]);
 
   const submit = isDisabled ? (
     <Button type="submit" label={submitLabel} variant={variant} isDisabled aria-describedby={shown ? id : undefined} />
@@ -186,17 +189,17 @@ export function FormActions({
   );
 
   // In a dialog: the kept line first, then the buttons at the bottom right, Cancel before the main
-  // button. On a phone (under 768 px) every button row sits at the left, the main button first, then
-  // Cancel (owner, check 39). Elsewhere: buttons first, then the line.
+  // button. On a phone the dialog is a bottom sheet and the two buttons share its width, Cancel
+  // then the main button, nearest the thumb (Story 12 check 7). Elsewhere: buttons first, then the line.
   if (inDialog) {
     return (
       <div className="flex flex-col gap-2">
         {line}
         <div className="ph-button-row flex flex-row flex-wrap items-center justify-start gap-3 md:justify-end">
-          <span className="order-2 inline-flex md:order-1">
+          <span className="inline-flex">
             <Button type="button" label={cancelLabel ?? ""} variant="secondary" onClick={closeDialog ?? undefined} />
           </span>
-          <span className="order-1 inline-flex md:order-2">{submit}</span>
+          <span className="inline-flex">{submit}</span>
         </div>
       </div>
     );
@@ -258,6 +261,48 @@ export function useAnswerCount(answer: unknown): number {
     setCount(count + 1);
   }
   return count;
+}
+
+/**
+ * Problems that clear as each field is fixed (006 Story 12 check 25). After an answer, a field the
+ * person fills in again no longer shows its problem, and `open` leaves it out of the line under the
+ * buttons, so "2 fields need attention" counts down as they go. Emptying the field brings it back.
+ * The next answer (Send) starts again; the server still checks everything.
+ *
+ * Put `onChange` on the `<form>`: it hears every typed field and radio by its `name`. A picker that
+ * posts from a hidden input calls `edit(field, value)` from its own onChange.
+ */
+export function useFixing(answer: unknown) {
+  const [seen, setSeen] = useState(answer);
+  const [fixed, setFixed] = useState<ReadonlySet<string>>(() => new Set());
+  let current = fixed;
+  if (seen !== answer) {
+    setSeen(answer);
+    current = new Set();
+    setFixed(current);
+  }
+  const edit = (field: string, value: string) => {
+    const filled = value.trim() !== "";
+    setFixed((previous) => {
+      if (previous.has(field) === filled) return previous;
+      const next = new Set(previous);
+      if (filled) next.add(field);
+      else next.delete(field);
+      return next;
+    });
+  };
+  const onChange = (event: React.FormEvent<HTMLFormElement>) => {
+    const target = event.target as Partial<HTMLInputElement>;
+    if (typeof target.name === "string" && target.name !== "" && typeof target.value === "string") edit(target.name, target.value);
+  };
+  return {
+    /** True once the field holds something again since the last answer: its problem is hidden. */
+    isFixed: (field: string) => current.has(field),
+    edit,
+    onChange,
+    /** The problems still open, for `FormActions`. */
+    open: (problems: Problem[]) => problems.filter((problem) => typeof problem === "string" || !current.has(problem.fieldId)),
+  };
 }
 
 /**

@@ -17,7 +17,12 @@ export const SETTINGS_TEXT = {
   addTypeButton: "Add leave type",
   typeColumns: { name: "Name", daysPerYear: "Days per year", paid: "Paid", status: "Status" },
   edit: "Edit",
+  /** What a screen reader hears for a holiday's Edit and Remove (Story 12 check 29). */
+  editNamed: (name: string) => `Edit ${name}`,
+  removeNamed: (name: string) => `Remove ${name}`,
   editLabel: (name: string) => `Edit ${name}`,
+  /** A leave type's yearly days on a phone row: "18 days a year". */
+  daysPerYearLine: (days: string) => `${days} ${days === "1" ? "day" : "days"} a year`,
   typesCaption: "Leave types",
   noTypes: "There are no leave types yet.",
   typesNote: "Days per year is what a person gets when they have no days set for that year. Someone who joins during the year gets it for the months left, rounded down to a half day.",

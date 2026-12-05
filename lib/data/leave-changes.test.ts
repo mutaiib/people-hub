@@ -1349,7 +1349,7 @@ describe("approveSelectedAction: two of one person's requests that together don'
     data.append("request", SARAS_OTHER_REQUEST_ID);
 
     await expect(approveSelectedAction(data)).rejects.toThrow(
-      `redirect(/approvals?notice=approved_selected&approved=${SARAS_REQUEST_ID}&refused=${SARAS_OTHER_REQUEST_ID}.approve_over_balance)`,
+      `redirect(/approvals?notice=approved_selected&approved=${SARAS_REQUEST_ID}&refused=${SARAS_OTHER_REQUEST_ID}.approve_over_balance&n=`,
     );
 
     // One can() check per request, for leave.approve on that request.

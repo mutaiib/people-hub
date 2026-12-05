@@ -1,12 +1,13 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import type { DecisionState } from "@/app/(app)/approvals/actions";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { VStack } from "@astryxdesign/core/VStack";
 import { leaveProblems } from "@/components/leave/apply-form";
-import { ErrorSummary, FormActions, useAnswerCount } from "@/components/ui/form";
+import { ErrorSummary, FormActions, useAnswerCount, useFixing } from "@/components/ui/form";
 import { APPROVE_TEXT, PENDING_TEXT, REJECT_TEXT, messageText } from "@/components/leave/text";
 
 type Props = {
@@ -30,6 +31,10 @@ type Props = {
 export function RejectForm({ action, first, from, approve = false }: Props) {
   const [state, formAction] = useActionState(action, { values: {}, fieldErrors: {} });
   const attempt = useAnswerCount(state);
+  // The comment's problem clears as soon as it is typed (Story 12 check 25).
+  const fixing = useFixing(state);
+  // Home's My tasks week, so the page comes back as it was (Story 12 check 30).
+  const tasks = useSearchParams().get("tasks");
 
   // The request can't be decided as it stands, so the message is all that is left. The dialog's
   // close button is the way back.
@@ -40,16 +45,17 @@ export function RejectForm({ action, first, from, approve = false }: Props) {
   }
 
   return (
-    <form action={formAction} noValidate>
+    <form action={formAction} onChange={fixing.onChange} noValidate>
       <VStack gap={4}>
         <input type="hidden" name="from" value={from} />
-        <Comment key={attempt} state={state} first={first} approve={approve} />
+        {from === "home" && tasks ? <input type="hidden" name="tasks" value={tasks} /> : null}
+        <Comment key={attempt} state={state} first={first} approve={approve} fixed={fixing.isFixed("comment")} />
         <FormActions
           submitLabel={approve ? APPROVE_TEXT.submit : REJECT_TEXT.submit}
           pendingLabel={approve ? PENDING_TEXT.approve : PENDING_TEXT.reject}
           cancelLabel={approve ? APPROVE_TEXT.cancel : REJECT_TEXT.cancel}
           closesDialog
-          problems={leaveProblems(state, { comment: approve ? APPROVE_TEXT.note(first) : REJECT_TEXT.comment(first) })}
+          problems={fixing.open(leaveProblems(state, { comment: approve ? APPROVE_TEXT.note(first) : REJECT_TEXT.comment(first) }))}
           answer={state}
         />
       </VStack>
@@ -57,9 +63,9 @@ export function RejectForm({ action, first, from, approve = false }: Props) {
   );
 }
 
-function Comment({ state, first, approve }: { state: DecisionState; first: string; approve: boolean }) {
+function Comment({ state, first, approve, fixed }: { state: DecisionState; first: string; approve: boolean; fixed: boolean }) {
   const [comment, setComment] = useState(state.values.comment ?? "");
-  const key = state.fieldErrors.comment;
+  const key = fixed ? undefined : state.fieldErrors.comment;
 
   return (
     <FormLayout defaultOptionality={approve ? "optional" : "required"}>

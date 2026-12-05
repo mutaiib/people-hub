@@ -45,7 +45,7 @@ describe("describeEntry", () => {
     ["leave.approve", "Priya Nair approved Sara Khan\u2019s leave on Tue 8 \u2013 Wed 9 Dec"],
     ["leave.reject", "Priya Nair rejected Sara Khan\u2019s leave on Tue 8 \u2013 Wed 9 Dec"],
     ["leave.cancel", "Priya Nair cancelled Sara Khan\u2019s leave on Tue 8 \u2013 Wed 9 Dec"],
-    ["leave.undo_approve", "Priya Nair undid the approval of Sara Khan\u2019s leave on Tue 8 \u2013 Wed 9 Dec"],
+    ["leave.undo_approve", "Priya Nair reopened Sara Khan\u2019s leave on Tue 8 \u2013 Wed 9 Dec for a decision"],
     ["leave.end_early", "Priya Nair ended Sara Khan\u2019s leave early (Tue 8 \u2013 Wed 9 Dec)"],
     ["leave.apply", "Priya Nair applied for Sara Khan\u2019s leave on Tue 8 \u2013 Wed 9 Dec"],
     ["leave.record", "Priya Nair recorded leave for Sara Khan on Tue 8 \u2013 Wed 9 Dec"],
@@ -58,6 +58,20 @@ describe("describeEntry", () => {
     const names: LogNames = { ...NAMES, requests: { [REQUEST]: { employeeId: PRIYA, startDate: "2026-12-21", endDate: "2026-12-23", halfDay: false } } };
     const result = describeEntry(entry({ action: "leave.apply", entityType: "leave_request", entityId: REQUEST }), names, "UTC");
     expect(result.sentence).toBe("Priya Nair applied for leave on Mon 21 \u2013 Wed 23 Dec");
+    // Cancelling their own reads "their leave", not their name twice (006 Story 12 check 32).
+    const cancelled = describeEntry(entry({ action: "leave.cancel", entityType: "leave_request", entityId: REQUEST }), names, "UTC");
+    expect(cancelled.sentence).toBe("Priya Nair cancelled their leave on Mon 21 \u2013 Wed 23 Dec");
+  });
+
+  it("tells two people with the same name apart: someone else's leave is never 'their' (code review, 5 Dec)", () => {
+    const TWIN = "00000000-0000-4000-8000-0000000000ff";
+    const names: LogNames = {
+      ...NAMES,
+      employees: { ...NAMES.employees, [TWIN]: "Priya Nair" },
+      requests: { [REQUEST]: { employeeId: TWIN, startDate: "2026-12-21", endDate: "2026-12-23", halfDay: false } },
+    };
+    const cancelled = describeEntry(entry({ action: "leave.cancel", entityType: "leave_request", entityId: REQUEST }), names, "UTC");
+    expect(cancelled.sentence).toBe("Priya Nair cancelled Priya Nair\u2019s leave on Mon 21 \u2013 Wed 23 Dec");
   });
 
   it("says half day for a half day", () => {
@@ -75,7 +89,9 @@ describe("describeEntry", () => {
     ["leave_type.edit", "leave_type", ANNUAL, "Priya Nair edited the leave type Annual"],
     ["onboarding.complete_task", "onboarding_task", TASK, "Priya Nair completed \u201cRead the leave policy\u201d for Sara Khan"],
     ["onboarding.undo_task", "onboarding_task", TASK, "Priya Nair undid \u201cRead the leave policy\u201d for Sara Khan"],
-    ["demo.reset", "demo_data", GONE, "Priya Nair reset the demo data"],
+    // 006 Story 12 check 17 (owner, 5 Dec 2026).
+    ["onboarding.reopen_task", "onboarding_task", TASK, "Priya Nair reopened \u201cRead the leave policy\u201d for Sara Khan"],
+    ["onboarding.undo_reopen", "onboarding_task", TASK, "Priya Nair marked \u201cRead the leave policy\u201d done again for Sara Khan"],
   ])("writes %s as one sentence about a record", (action, entityType, entityId, sentence) => {
     expect(describeRow({ action, entityType, entityId }).sentence).toBe(sentence);
   });
@@ -350,5 +366,16 @@ describe("describeEntry", () => {
         expect(change).toMatchObject({ before: "Tue 1 Dec 2026", after: "Mon 4 Jan" });
       });
     });
+  });
+});
+
+// 006 Story 12 check 20: anyone on the sign-in page may reset, signed in or not, so the row names no
+// person. The database keeps the sample HR Admin as its actor (the column can't be empty without a
+// migration); the log shows no one.
+describe("describeEntry: Reset demo data names no person", () => {
+  it("reads \u201cThe demo data was reset\u201d, with no one as who", () => {
+    const result = describeRow({ action: "demo.reset", entityType: "demo_data", entityId: GONE });
+    expect(result.sentence).toBe("The demo data was reset");
+    expect(result.who).toBe("");
   });
 });

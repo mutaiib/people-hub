@@ -31,7 +31,8 @@ placeholder with real screens.
 - Q: What status does a new employee get, and when is their checklist made? → A: Onboarding. The
   same save copies the 8 template tasks for them (constitution, Principle IV). The tasks stay
   invisible until phase 4.
-- Q: Which exit date can HR record? → A: Always today. There is no date field.
+- Q: Which exit date can HR record? → A: Always today. There is no date field. (Changed in 006:
+  HR now sets the last working day. See "Changed later, in 006" below.)
 - The smaller points the spec assumed without asking are listed under Assumptions. All were
   accepted.
 
@@ -52,6 +53,9 @@ here still holds.
   first says what happens to the person's leave and open tasks. HR can move all of a person's
   direct reports to one new manager in one step, then exit them. This replaces the assumption
   "Reports are moved one at a time".
+- **Exit date and reason** (006 Story 11, check 36; ER-1 as amended): HR sets the last working day
+  (today by default; not in the future, not before the join date) and picks why the person is
+  leaving. This replaces the "Always today" answer in Clarifications and FR-020's date rule.
 - **Add employee** (006 Story 10, check 8; OB-1 as amended): with a join date more than 30 days
   ago, HR chooses new hire (Onboarding, with a checklist) or already working here (Active, no
   checklist). This changes FR-014 for that case.
@@ -379,7 +383,8 @@ can't change her job title or anyone else's phone.
 - **FR-019**: An HR Admin MUST be able to exit a person who is Onboarding or Active, after a
   confirmation step [ER-1].
 - **FR-020**: Exit MUST set the status to Exited and the exit date to today in the company time
-  zone. The exit form has no date field (Clarifications).
+  zone. The exit form has no date field (Clarifications). (Changed in 006 Story 11, check 36: HR
+  sets the last working day, today by default.)
 - **FR-021**: Exit MUST be refused while anyone reports to that person. The message MUST say how
   many people report to them and what to do [ER-4].
 - **FR-022**: Exit MUST NOT change or remove the person's other records, such as leave requests.

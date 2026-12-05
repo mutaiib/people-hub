@@ -53,13 +53,20 @@ export function DirectoryTable({ rows, searched, today }: Props) {
         columns={[
           { key: "name", label: columns.name, isMain: true, width: "21%" },
           { key: "jobTitle", label: columns.jobTitle, width: "22%" },
-          { key: "department", label: columns.department, width: "13%" },
-          { key: "manager", label: columns.manager, width: "17%" },
+          { key: "department", label: columns.department, width: "13%", isWide: true },
+          { key: "manager", label: columns.manager, width: "17%", isWide: true },
           { key: "joined", label: columns.joined, width: "15%" },
           { key: "status", label: columns.status, width: "12%" },
         ]}
         rows={rows}
         rowKey={(row) => row.id}
+        // On a phone: name, then "Job title · Department"; a badge only when not Active. Manager and
+        // join date are on the profile, one tap away (Story 12 check 11).
+        phone={{
+          line: (row) =>
+            row.status === "exited" && row.exitDate ? exitLine(row.exitDate, row.exitReason, today) : [row.jobTitle, row.departmentName].filter(Boolean).join(" · "),
+          end: (row) => (row.status === "active" ? null : <StatusBadge kind="employee" status={row.status} />),
+        }}
         renderCell={(row, key) => {
           switch (key) {
             case "name":

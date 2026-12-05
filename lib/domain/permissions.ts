@@ -15,7 +15,20 @@ export type PermissionUser = Pick<CurrentUser, "id" | "role" | "status" | "direc
 
 const KNOWN_ACTIONS: readonly string[] = ACTIONS;
 
-export function can(user: PermissionUser, action: Action, target: Target): boolean {
+/**
+ * The public actions (006 Story 12 check 18; PRD §5 sign-in): the sign-in page and its list,
+ * signing in, signing out, Reset demo data and the status page. Anyone may do them, on no record.
+ */
+export const PUBLIC_ACTIONS: readonly Action[] = ["sign_in.view", "session.start", "session.end", "demo.reset", "status.read"];
+
+/**
+ * `user` is null for a visitor who is not signed in: they may do the public actions and nothing
+ * else.
+ */
+export function can(user: PermissionUser | null, action: Action, target: Target): boolean {
+  // 0. A visitor: only the public actions, on no record.
+  if (user === null) return PUBLIC_ACTIONS.includes(action) && target.kind === "none";
+
   // 1. An Exited person has no rights at all (FR-012).
   if (user.status === "exited") return false;
 
@@ -24,6 +37,14 @@ export function can(user: PermissionUser, action: Action, target: Target): boole
 
   // 3. The rule for that action decides. A target of the wrong kind is refused.
   switch (action) {
+    // The public actions: the same for everyone signed in as for a visitor.
+    case "sign_in.view":
+    case "session.start":
+    case "session.end":
+    case "demo.reset":
+    case "status.read":
+      return target.kind === "none";
+
     case "employee.create":
     case "leave.configure":
     case "activity_log.view":
@@ -96,6 +117,11 @@ export function can(user: PermissionUser, action: Action, target: Target): boole
 
     case "onboarding.complete_task":
       return target.kind === "onboarding_task" && canCompleteTask(user, target);
+
+    // Reopen a done task (006 Story 12 check 17; owner, 5 Dec 2026): an HR Admin any task, anyone
+    // else as for marking it. "Only the person who marked it, or HR" is decideReopenTask's rule.
+    case "onboarding.reopen_task":
+      return target.kind === "onboarding_task" && (user.role === "hr_admin" || canCompleteTask(user, target));
 
     // Onboarding and oversight (004, contracts/permissions.md "New actions").
     // Open the list of new hires. Which rows it holds is decided per row by onboarding.view.

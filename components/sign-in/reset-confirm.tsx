@@ -16,30 +16,20 @@ function errorText(state: ResetState): string {
 }
 
 /**
- * Reset demo data: a quiet button at the bottom of the page and one confirm dialog. The dialog calls
+ * Reset demo data: a quiet link that opens the confirm by a click only (no address opens it) at the bottom of the page and one confirm dialog. The dialog calls
  * the same `resetDemoData` action; the server decides again whether it may run.
  */
-export function ResetConfirm({ startOpen = false }: { startOpen?: boolean }) {
-  const [isOpen, setIsOpen] = useState(startOpen);
+export function ResetConfirm() {
+  const [isOpen, setIsOpen] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-
-  /** Closing the dialog also drops ?step=reset, so the address matches what is on screen. */
-  function setOpen(open: boolean) {
-    setIsOpen(open);
-    if (open) return;
-    const url = new URL(window.location.href);
-    if (url.searchParams.get("step") !== "reset") return;
-    url.searchParams.delete("step");
-    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-  }
 
   function reset() {
     startTransition(async () => {
       const state = await resetDemoData();
       if (state.formError) {
         setProblem(errorText(state));
-        setOpen(false);
+        setIsOpen(false);
       }
     });
   }
@@ -53,7 +43,7 @@ export function ResetConfirm({ startOpen = false }: { startOpen?: boolean }) {
       <Text type="supporting" as="p">
         {RESET_TEXT.heading}?{" "}
         <Link
-          href="/sign-in?step=reset#reset-demo"
+          href="#"
           type="supporting"
           onClick={(event) => {
             event.preventDefault();
@@ -65,7 +55,7 @@ export function ResetConfirm({ startOpen = false }: { startOpen?: boolean }) {
       </Text>
       <AlertDialog
         isOpen={isOpen}
-        onOpenChange={setOpen}
+        onOpenChange={setIsOpen}
         title={RESET_TEXT.confirm}
         description={`${RESET_TEXT.what} ${RESET_TEXT.removed}`}
         actionLabel={RESET_TEXT.submit}

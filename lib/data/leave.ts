@@ -542,6 +542,22 @@ export async function listHolidays(grant: Grant, year: number): Promise<HolidayR
   return [...rows];
 }
 
+/**
+ * The company holidays inside one month, for the calendars to name their days. A holiday is company
+ * information every signed-in person already sees (Coming holidays, the apply form), so any of the
+ * calendar pages' own read grants may use it.
+ */
+export async function listHolidaysInMonth(grant: Grant, month: { start: string; end: string }): Promise<{ date: string; name: string }[]> {
+  assertGrant(grant, "leave.view", "leave.list_pending", "leave.list_off_week");
+  const rows = await sql<{ date: string; name: string }[]>`
+    select holiday_date::text as date, name
+    from holidays
+    where holiday_date between ${month.start} and ${month.end}
+    order by holiday_date
+  `;
+  return rows.map((row) => ({ date: row.date, name: row.name }));
+}
+
 /** One holiday, or null. A holiday is a setting, not one person's data, so it takes an id. */
 export async function getHoliday(grant: Grant, holidayId: string): Promise<HolidayRow | null> {
   assertGrant(grant, "leave.configure");

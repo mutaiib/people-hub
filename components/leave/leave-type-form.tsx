@@ -25,10 +25,10 @@ type Props = {
 export function LeaveTypeForm({ mode, action, initial = {}, cancelHref }: Props) {
   const [state, formAction] = useActionState(action, { values: initial, fieldErrors: {} });
   const attempt = useAnswerCount(state);
-  const { onSubmit, status, problems, answer } = useSettingsErrors(state, { name: "type_name_required", isPaid: "paid_required" }, { name: TYPE_FORM_TEXT.name, daysPerYear: TYPE_FORM_TEXT.daysPerYearName, isPaid: TYPE_FORM_TEXT.paidLegend });
+  const { onSubmit, onChange, status, problems, answer } = useSettingsErrors(state, { name: "type_name_required", isPaid: "paid_required" }, { name: TYPE_FORM_TEXT.name, daysPerYear: TYPE_FORM_TEXT.daysPerYearName, isPaid: TYPE_FORM_TEXT.paidLegend });
 
   return (
-    <form action={formAction} onSubmit={onSubmit} noValidate>
+    <form action={formAction} onSubmit={onSubmit} onChange={onChange} noValidate>
       <VStack gap={4} maxWidth={560}>
         <Fields key={attempt} mode={mode} state={state} status={status} />
         {mode === "edit" ? <Text as="p">{TYPE_FORM_TEXT.editNote}</Text> : null}

@@ -303,9 +303,9 @@ This spec describes phase 1 as built. Later specs changed these points; their sp
 now in force.
 
 - **Sign-in list (FR-001, FR-002, FR-005)**: people HR adds also appear on the list (006, Story 8
-  check 7). The page says what each person can try, in demo order, and has a **Reset demo data**
-  button (006, Story 9 checks 1 and 2). Each person shows as a card that signs in with one click
-  (006, Story 11 checks 5 and 26).
+  check 7). The page has a **Reset demo data** button (006, Story 9 check 1). You pick a person,
+  see one line on what to try as them, and press "Continue as <first name>" (006, Story 11
+  check 39).
 - **Menu (FR-007)**: managers get **My team** (006, Story 8 check 1), and everyone gets a
   **My profile** link (006, Story 10 check 17). HR's Approvals list first shows requests from
   people with no manager and from HR's own team (006, Story 8 check 6). Who may approve is
