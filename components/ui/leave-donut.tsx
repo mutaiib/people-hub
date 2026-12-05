@@ -5,9 +5,12 @@ import { Text } from "@astryxdesign/core/Text";
 import { formatNumber } from "@/components/ui/format";
 import { METER } from "@/components/ui/leave-meter";
 
-const SIZE = 72;
+// Sizes (check 39): 72 px for HR, 84 px in a narrow column, 96 px in a wide card.
+// The ring is drawn once at 72 and scaled, so its stroke grows with it.
+const SIZES = { md: 72, lg: 84, xl: 96 } as const;
+const RING = SIZES.md;
 const STROKE = 9;
-const RADIUS = (SIZE - STROKE) / 2;
+const RADIUS = (RING - STROKE) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 /** The space between two parts of the ring, as the meter keeps between its parts. */
 const GAP = 2;
@@ -24,7 +27,8 @@ export function donutText(name: string, left: number, allocated: number, pending
  * stripes, so it never relies on colour alone) and used (slate), in the colours of `LeaveMeter`.
  * The words carry every number, so the ring is a picture with a text alternative.
  */
-export function LeaveDonut({ name, allocated, used, pending }: { name: string; allocated: number; used: number; pending: number }) {
+export function LeaveDonut({ name, allocated, used, pending, size = "md" }: { name: string; allocated: number; used: number; pending: number; size?: keyof typeof SIZES }) {
+  const SIZE = SIZES[size];
   const patternId = useId();
   const left = Math.max(0, allocated - used - pending);
   let offset = 0;
@@ -44,22 +48,22 @@ export function LeaveDonut({ name, allocated, used, pending }: { name: string; a
     });
   const id = patternId.replace(/:/g, "");
   return (
-    <div className="flex w-[72px] shrink-0 flex-col items-center gap-2" role="img" aria-label={donutText(name, left, allocated, pending)}>
+    <div className="flex shrink-0 flex-col items-center gap-2" style={{ width: SIZE }} role="img" aria-label={donutText(name, left, allocated, pending)}>
       <div className="relative" style={{ width: SIZE, height: SIZE }} aria-hidden="true">
-        <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} className="-rotate-90">
+        <svg width={SIZE} height={SIZE} viewBox={`0 0 ${RING} ${RING}`} className="-rotate-90">
           <defs>
             <pattern id={id} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <rect width="4" height="4" fill={METER.track} />
               <rect width="2" height="4" fill="var(--color-accent)" />
             </pattern>
           </defs>
-          <circle cx={SIZE / 2} cy={SIZE / 2} r={RADIUS} fill="none" stroke={METER.track} strokeWidth={STROKE} />
+          <circle cx={RING / 2} cy={RING / 2} r={RADIUS} fill="none" stroke={METER.track} strokeWidth={STROKE} />
           {parts.map((part) => (
             <circle
               key={part.kind}
               className="ph-ring-fill"
-              cx={SIZE / 2}
-              cy={SIZE / 2}
+              cx={RING / 2}
+              cy={RING / 2}
               r={RADIUS}
               fill="none"
               stroke={part.kind === "stripes" ? `url(#${id})` : part.kind === "used" ? METER.used : METER.left}
@@ -70,7 +74,7 @@ export function LeaveDonut({ name, allocated, used, pending }: { name: string; a
           ))}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-          <Text weight="semibold" hasTabularNumbers>
+          <Text weight="semibold" hasTabularNumbers size={size === "md" ? undefined : "lg"}>
             {formatNumber(left)}
           </Text>
           <Text type="supporting">left</Text>

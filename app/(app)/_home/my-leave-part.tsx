@@ -24,7 +24,10 @@ export async function MyLeavePart({
   today,
   params,
   part = "both",
+  isRoomy = false,
 }: {
+  /** Larger rings with more space between them: everyone but HR, whose column holds more cards (check 39). */
+  isRoomy?: boolean;
   /** "both": one card. "days" and "calendar": the two halves as cards of their own, for a page with room for two columns. */
   part?: "both" | "days" | "calendar";
   grant: Grant;
@@ -42,9 +45,11 @@ export async function MyLeavePart({
       <Text type="supporting">{MY_LEAVE_PART_TEXT.noLimit}</Text>
     ) : (
       <VStack gap={3}>
-        <HStack gap={6} wrap="wrap" vAlign="start">
+        {/* Roomy: in the narrow column the three rings spread across the card on one row; in a wide
+            card they are larger with 32 px between them. */}
+        <HStack gap={isRoomy ? 8 : 6} wrap="wrap" vAlign="start" hAlign={isRoomy && part === "both" ? "between" : undefined}>
           {limited.slice(0, cap).map((card) => (
-            <LeaveDonut key={card.leaveTypeId} name={card.name} allocated={card.allocated ?? 0} used={card.used} pending={card.pending} />
+            <LeaveDonut key={card.leaveTypeId} name={card.name} allocated={card.allocated ?? 0} used={card.used} pending={card.pending} size={!isRoomy ? "md" : part === "both" ? "lg" : "xl"} />
           ))}
         </HStack>
         {limited.length > cap ? <MoreRow href="/my-leave" count={limited.length - cap} /> : null}

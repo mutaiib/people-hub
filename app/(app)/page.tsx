@@ -129,7 +129,7 @@ export default async function HomePage({
   const leaveCard = (part: "both" | "days" | "calendar", order: string) =>
     leave?.ok ? (
       <Part heading={part === "days" ? headings.daysLeft : part === "calendar" ? headings.leaveMonth : headings.myLeave} isSelfFramed className={`${order} lg:order-none`}>
-        <MyLeavePart grant={leave.grant} today={today} params={searchQuery} part={part} />
+        <MyLeavePart grant={leave.grant} today={today} params={searchQuery} part={part} isRoomy={user.role !== "hr_admin"} />
       </Part>
     ) : null;
 
