@@ -10,7 +10,14 @@ import { withNonce } from "@/components/ui/one-time";
 import { authorize, leaveRequestTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { approveLeave, rejectLeave, undoApproval } from "@/lib/data/leave-changes";
-import { APPROVE_SELECTED_MAX, readApprovalView, SELECTED_REFUSALS, type SelectedRefusal } from "@/lib/domain/approval-list";
+import {
+  APPROVE_SELECTED_MAX,
+  readApprovalView,
+  SELECTED_REFUSALS,
+  UNDONE_REFUSALS,
+  type SelectedRefusal,
+  type UndoneRefusal,
+} from "@/lib/domain/approval-list";
 import { todayInZone } from "@/lib/domain/dates";
 import type { LeaveRefusal } from "@/lib/domain/leave-decisions";
 import type { LeaveMessageKey } from "@/lib/domain/leave-input";
@@ -176,6 +183,54 @@ export async function undoApprovalAction(from: string, formData: FormData): Prom
 
   revalidatePath("/", "layout");
   redirect(backTo(from, target.employeeId, "notice=approval_undone"));
+}
+
+/**
+ * Undo after Approve selected, from its notice (006 Story 12 check 8; LV-5; task T158). The notice
+ * posts each request it counted as approved as `request`; the page binds `from`, the list it came
+ * from. Each id is used only to ask leaveRequestTarget() which request it is; then the guard asks
+ * can() for leave.undo_approve on that request, and the existing undoApproval runs once with that
+ * grant: the same rule (only the one who approved it, before the leave starts), transaction and
+ * activity_log row as a single Undo. One that can't be undone stays approved and never stops the
+ * others. It lands on the list with the ids undone and the ids kept with the reason's key; the
+ * notice reads each one through the guard again.
+ */
+export async function undoSelectedAction(from: string, formData: FormData): Promise<void> {
+  const view = from === "approvals_all" ? "/approvals?show=all&" : "/approvals?";
+  const posted = readTicked(formData);
+  if (posted.length === 0 || posted.length > APPROVE_SELECTED_MAX) return redirect("/approvals?notice=undo_refused&why=not_found");
+
+  const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
+  const undone: string[] = [];
+  const kept: string[] = [];
+  const done = new Set<string>();
+  for (const id of posted) {
+    const target = await leaveRequestTarget(id);
+    if (!target || done.has(target.requestId)) continue;
+    done.add(target.requestId);
+
+    const gate = await authorize("leave.undo_approve", target);
+    if (!gate.ok) {
+      kept.push(`${target.requestId}.no_access`);
+      continue;
+    }
+    let why: UndoneRefusal | null;
+    try {
+      // No id goes in: undoApproval acts on the request in the grant, in its own transaction.
+      const result = await undoApproval(gate.grant, today);
+      why = result.ok ? null : (UNDONE_REFUSALS.find((key) => key === result.formError) ?? "not_found");
+    } catch (error) {
+      // That one rolled back on its own and stays approved; the rest go on.
+      console.error("Undo selected: one undo failed:", error instanceof Error ? error.message : error);
+      why = "failed";
+    }
+    if (why === null) undone.push(target.requestId);
+    else kept.push(`${target.requestId}.${why}`);
+  }
+
+  if (undone.length > 0) revalidatePath("/", "layout");
+  const address = new URLSearchParams({ notice: "selected_undone", undone: undone.join(","), kept: kept.join(",") });
+  redirect(`${view}${address}`);
 }
 
 /**

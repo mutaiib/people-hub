@@ -18,11 +18,12 @@ import { EmptyList } from "@/components/ui/states";
 import type { Grant } from "@/lib/auth/guard";
 import { loadPending, loadPendingCounts } from "@/app/(app)/_home/reads";
 
-/** The oldest few; the title counts them all and its arrow opens Approvals (Story 11 check 32). */
+/** The soonest few; the title counts them all and its arrow opens Approvals (Story 11 check 32). */
 const SHOWN = 3;
 
 /**
- * Home, "Waiting for your approval": the oldest requests, with "Approve" right there as each row's
+ * Home, "Waiting for your approval": the leave that starts soonest first (006 Story 12 check 12), with
+ * "Approve" right there as each row's
  * main action. The title carries the count; its arrow opens Approvals (HR with none of her own: all
  * waiting, LV-5).
  */
@@ -41,8 +42,11 @@ export async function ApprovalsPart({ grant }: { grant: Grant }) {
       ) : (
         <ul>
           {waiting.slice(0, SHOWN).map((row, index) => {
-            // Line 2: type, dates, days. A warning only when the days would run short (check 38).
-            const facts = [row.typeName, formatShortRange(row.startDate, row.endDate, row.halfDay, today), formatDays(row.workingDays)].join(" · ");
+            // Line 2: the dates first, in the main text colour, so two requests from one person are
+            // told apart at a glance (006 Story 12 check 12); then type and days. A warning only when
+            // the days would run short (check 38).
+            const dates = formatShortRange(row.startDate, row.endDate, row.halfDay, today);
+            const facts = [row.typeName, formatDays(row.workingDays)].join(" · ");
             const isShort = row.leftAfter !== null && row.leftAfter < 0;
             return (
               <li key={row.requestId} className={`ph-request-row grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3 gap-y-2 py-3 md:flex md:flex-row md:items-center md:justify-between md:gap-3 md:py-4 ${index > 0 ? "border-t border-[var(--color-border-subtle,#e4e8f1)]" : ""}`}>
@@ -61,7 +65,10 @@ export async function ApprovalsPart({ grant }: { grant: Grant }) {
                       ) : null}
                     </HStack>
                     <Text as="p" type="supporting" hasTabularNumbers>
-                      {facts}
+                      <Text as="span" color="primary" hasTabularNumbers>
+                        {dates}
+                      </Text>
+                      {` · ${facts}`}
                     </Text>
                   </VStack>
                 </div>

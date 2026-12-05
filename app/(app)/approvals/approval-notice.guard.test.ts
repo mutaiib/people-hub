@@ -38,7 +38,7 @@ vi.mock("next/navigation", () => ({
     throw new Error(`redirect(${url})`);
   }),
 }));
-vi.mock("@/app/(app)/approvals/actions", () => ({ undoApprovalAction: vi.fn() }));
+vi.mock("@/app/(app)/approvals/actions", () => ({ undoApprovalAction: vi.fn(), undoSelectedAction: vi.fn() }));
 vi.mock("@/components/ui/notice", () => ({ Notice: vi.fn() }));
 vi.mock("react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react")>()),
@@ -72,6 +72,8 @@ const TEXT: SelectedNoticeText = {
   },
   tooMany: (max) => `Choose ${max} or fewer.`,
   noneChosen: "Tick the requests to approve.",
+  undone: (count) => `${count} waiting again.`,
+  notUndone: (fullName, dates, reason) => `Still approved: ${fullName}, ${dates}. ${reason}`,
 };
 
 beforeEach(() => {
@@ -109,6 +111,18 @@ describe("the approval notices, with the real guard", () => {
   it("Approve selected, naming another team's requests: no notice, and nothing read with the ids", async () => {
     const element = await approvalNotice(
       { notice: "approved_selected", approved: OTHER_TEAM_REQUEST_ID, refused: `${OTHER_TEAM_REQUEST_2}.failed` },
+      "approvals",
+      { selected: TEXT },
+    );
+
+    expect(element).toBeNull();
+    expect(fake.queries).toEqual([]);
+  });
+
+  // 006 Story 12 check 8 (T158): the notice after the batch Undo reads its ids the same way.
+  it("the batch Undo's answer, naming another team's requests: no notice, and nothing read with the ids", async () => {
+    const element = await approvalNotice(
+      { notice: "selected_undone", undone: OTHER_TEAM_REQUEST_ID, kept: `${OTHER_TEAM_REQUEST_2}.undo_leave_started` },
       "approvals",
       { selected: TEXT },
     );

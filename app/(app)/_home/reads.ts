@@ -3,7 +3,7 @@ import { cache } from "react";
 import type { Grant } from "@/lib/auth/guard";
 import { listOffThisMonth } from "@/lib/data/home";
 import { listPendingForApprover } from "@/lib/data/leave";
-import { narrowApprovalList, pendingCounts } from "@/lib/domain/approval-list";
+import { narrowApprovalList, pendingCounts, soonestFirst } from "@/lib/domain/approval-list";
 import { getMyChecklistProgress, listNewHires } from "@/lib/data/onboarding";
 
 // Home's reads, each made once per page load: the figure cards at the top and the parts below
@@ -12,8 +12,10 @@ import { getMyChecklistProgress, listNewHires } from "@/lib/data/onboarding";
 // Approvals: the full list ("all") is read once. The "Waiting for you" card narrows it to the default
 // list, and the counts come from the same rows (006 Story 11 check 6). For a manager both are the same.
 const loadAllPending = cache((grant: Grant) => listPendingForApprover(grant, "all"));
+// Home lists the leave that starts soonest first (006 Story 12 check 12); Approvals keeps oldest sent
+// first (003 FR-016).
 export const loadPending = cache(async (grant: Grant) =>
-  narrowApprovalList(grant.user.id, await loadAllPending(grant), "mine"),
+  soonestFirst(narrowApprovalList(grant.user.id, await loadAllPending(grant), "mine")),
 );
 /** How many wait: `mine` for the asker, `all` they may decide; `all − mine` wait with managers. */
 export const loadPendingCounts = cache(async (grant: Grant) => pendingCounts(await loadAllPending(grant), grant.user));
