@@ -346,6 +346,9 @@ earlier the same day.
       itself, the progress fills to the new value, and the last task gets a small celebration.
       The new hire's own page has one heading, "My checklist". All of it stays still when motion
       is turned off.
+    - Phone first (390 px): every screen reads and works one-handed. No page scrolls sideways;
+      tables become stacked rows or scroll inside their card; tap targets are 44 px or more; the
+      main action of a page is within thumb reach; dialogs fit the screen; text never overlaps.
     - A thin navy line at the top of the page shows that a page is loading. Quick loads show
       nothing.
     - Counts change with a short fade; buttons, tabs, dialogs, notices, bars and donuts get short,
