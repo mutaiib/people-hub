@@ -513,8 +513,10 @@ earlier the same day.
     - Home, Coming holidays: the dates use even-width numbers, so they line up down the list.
 37. Biscuit's looks (owner, 5 Dec 2026: "make the pet better and cute, big eyes… different style";
     the owner picks which ones ship). Given **My profile**, This device, then Biscuit's look offers
-    Pup, Corgi, Orb, Mochi, Orange and Off; this adds three looks to the two of Story 11 check 39.
-    The owner's pick trims the list; a look kept on a device that is no longer offered shows Pup.
+    Orange, Pup, Corgi, Orb, Mochi and Off, as small tiles with each look's face; this adds three
+    looks to the two of Story 11 check 39. Orange is the default (owner, 6 Dec 2026), in place of
+    Pup: a device with no pick, with blocked storage or with a look no longer offered shows Orange,
+    and a device that already picked Pup or Orb keeps it. The owner's pick trims the list.
     - **Corgi**: a chibi corgi, a huge round head on a tiny body, big sparkly eyes, ears that perk
       and flop, a fluffy chest. **Mochi**: a soft pink rice cake with a two-leaf sprout, bean eyes
       low on its face and nub hands; it squashes, stretches and wobbles. **Orange**: a ginger tabby
@@ -528,8 +530,10 @@ earlier the same day.
       gives a small hop with three little stars when an answer arrives, naps, and has its own sad
       (out of credits) and tired (small-talk limit) pose. The chat header's face matches the look
       and blinks with it.
-    - As Orange, the screen names the pet Orange instead of Biscuit: the hello bubble ("Hi Sara!
-      I'm Orange…"), the pet's button ("Ask Orange"), the chat header, the zzz and This device.
+    - As Orange (so by default), the pet's own words name it Orange instead of Biscuit: the hello
+      bubble ("Hi Sara! I'm Orange…"), the pet's button ("Ask Orange"), the chat header, the zzz
+      and This device's buttons. The HR assistant page, the chat's messages and its box, and
+      Biscuit's fixed and AI replies keep the name Biscuit for now.
     - Nothing moves with reduced motion or "Play animations" off, and no move shifts the page.
 38. Biscuit can nap out of the way (owner, 5 Dec 2026). Given the pet, then a double click or double
     tap sends it to sleep off-screen: its eyes close and it sinks below the bottom edge. Only a small

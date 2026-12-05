@@ -9,17 +9,17 @@ import { ASSISTANT_TEXT, petHomeAlreadyReason, petHomeLabel, petHomeOffReason } 
 import { putPetHome, readPetPlace, readPlay, savePlay, subscribePetPlace, subscribeMotion } from "@/components/shell/device-settings";
 import { PetArt } from "@/components/shell/pet-art";
 import { readAway, saveAway, subscribeAway } from "@/components/shell/pet-away";
-import { PET_LOOKS, type PetLook, petNameFor, readLook, saveLook, subscribeLook } from "@/components/shell/pet-look";
+import { DEFAULT_LOOK, PET_LOOKS, type PetLook, petNameFor, readLook, saveLook, subscribeLook } from "@/components/shell/pet-look";
 import { SectionCard } from "@/components/ui/section-card";
 import { Switch } from "@/components/ui/switch";
 
-// My profile's "This device" card (006 Story 12 checks 4, 37, 38): Biscuit's look (Pup, Corgi,
-// Orb, Mochi, Orange or Off, as small face tiles: six names do not fit a switch on a phone), Play animations, letting the pet nap off-screen or waking it, and
+// My profile's "This device" card (006 Story 12 checks 4, 37, 38): Biscuit's look (Orange, the
+// default, then Pup, Corgi, Orb, Mochi or Off, as small face tiles: six names do not fit a switch on a phone), Play animations, letting the pet nap off-screen or waking it, and
 // putting it back in the corner. All kept in this browser only; the page changes at once. As
 // Orange, the words name Orange. No props.
 
 export function PetLookSetting() {
-  const look = useSyncExternalStore(subscribeLook, readLook, (): PetLook => "pup");
+  const look = useSyncExternalStore(subscribeLook, readLook, (): PetLook => DEFAULT_LOOK);
   const isPlaying = useSyncExternalStore(subscribeMotion, readPlay, () => true);
   const place = useSyncExternalStore(subscribePetPlace, readPetPlace, () => null);
   const isAway = useSyncExternalStore(subscribeAway, readAway, () => false);

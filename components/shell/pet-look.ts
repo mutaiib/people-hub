@@ -1,22 +1,25 @@
-// Biscuit's look (006 check 39, Story 12 check 37): "pup" (the default), "corgi", "orb", "mochi",
-// "orange" or "off" (no pet; the menu gets an HR assistant item). Each person picks one on My
+// Biscuit's look (006 check 39, Story 12 check 37): "orange" (the default, owner 6 Dec 2026), "pup",
+// "corgi", "orb", "mochi" or "off" (no pet; the menu gets an HR assistant item). Each person picks one on My
 // profile (pet-look-setting.tsx); it is kept on this device in localStorage ("ph-pet"). No page
 // address picks a look (a shared link cannot change a setting). A change fires the "ph-pet-look"
 // window event, so the pet on the page swaps at once. To keep fewer looks, drop them from PET_LOOKS
 // and PetLook (and their drawing in pet-art.tsx): a kept value that is no longer offered reads as
-// "pup".
+// the default. A device that already kept "pup" or "orb" keeps it; the old "dog" is "pup".
 
 import { ASSISTANT_TEXT } from "@/components/assistant/text";
 
 export type PetLook = "pup" | "corgi" | "orb" | "mochi" | "orange" | "off";
 
-/** The choices on My profile, in order, with the name each shows. */
+/** The look a device gets until someone picks one: Orange (owner, 6 Dec 2026). */
+export const DEFAULT_LOOK: PetLook = "orange";
+
+/** The choices on My profile, in order (the default first), with the name each shows. */
 export const PET_LOOKS: readonly { value: PetLook; label: string }[] = [
+  { value: "orange", label: ASSISTANT_TEXT.petLookOrange },
   { value: "pup", label: ASSISTANT_TEXT.petLookPup },
   { value: "corgi", label: ASSISTANT_TEXT.petLookCorgi },
   { value: "orb", label: ASSISTANT_TEXT.petLookOrb },
   { value: "mochi", label: ASSISTANT_TEXT.petLookMochi },
-  { value: "orange", label: ASSISTANT_TEXT.petLookOrange },
   { value: "off", label: ASSISTANT_TEXT.petLookOff },
 ];
 
@@ -34,13 +37,13 @@ export function toLook(value: string | null): PetLook | null {
   return PET_LOOKS.find((look) => look.value === value)?.value ?? null;
 }
 
-/** The kept choice, else "pup". Only My profile changes it; no page address does. */
+/** The kept choice, else the default. Only My profile changes it; no page address does. */
 export function readLook(): PetLook {
   try {
-    return toLook(window.localStorage.getItem(PET_LOOK_KEY)) ?? "pup";
+    return toLook(window.localStorage.getItem(PET_LOOK_KEY)) ?? DEFAULT_LOOK;
   } catch {
-    // Storage can be blocked; Biscuit is a pup.
-    return "pup";
+    // Storage can be blocked; the pet is the default look.
+    return DEFAULT_LOOK;
   }
 }
 

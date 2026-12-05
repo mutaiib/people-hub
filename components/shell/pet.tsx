@@ -13,13 +13,13 @@ import type { ChatResult } from "@/lib/domain/chat-result";
 import { PetArt } from "@/components/shell/pet-art";
 import { PET_AWAY_EVENT, readAway, saveAway, subscribeAway } from "@/components/shell/pet-away";
 import { isMotionOff, PET_POS_KEY, PET_HOME_EVENT, PET_POS_EVENT, subscribeMotion } from "@/components/shell/device-settings";
-import { type PetLook, petNameFor, readLook, subscribeLook } from "@/components/shell/pet-look";
+import { DEFAULT_LOOK, PET_LOOK_EVENT, type PetLook, petNameFor, readLook, subscribeLook } from "@/components/shell/pet-look";
 import { clampOffset, HOME, nudgeOffset, type PetBounds, type PetOffset, readOffset, snapOffset } from "@/components/shell/pet-place";
 import { DRAG_PER_FRAME, FOLLOW_PER_FRAME, followShare, isSettled, type PetPose, REST_POSE, springStep } from "@/components/shell/pet-motion";
 import { blinkDelay, initialPetState, isDoubleBlink, isSuccessMessage, lookToward, nextPetDeadline, PET_TIMING, petReducer } from "@/components/shell/pet-mood";
 
 // Biscuit, the pet (006 check 39), at the bottom right of every page. Each person picks a look on My
-// profile (pet-look.ts): the pup (the default), the corgi, the orb, the mochi or Orange the cat
+// profile (pet-look.ts): Orange the cat (the default), the pup, the corgi, the orb or the mochi
 // (Story 12 check 37; as Orange, the pet's name on screen is Orange). Every look but the orb is
 // variant "dog" in the markup (one box, one set of parts) and says which drawing it is in data-look.
 // Each follows the pointer, blinks, naps, perks at a message and hops at a success. A double click
@@ -127,9 +127,9 @@ export function Pet({ firstName }: { firstName: string }) {
   // On the server and under reduced motion the pet is still.
   const isStill = useSyncExternalStore(subscribeMotion, isMotionOff, () => true);
   const isHidden = useSyncExternalStore(subscribeHidden, () => document.hidden, () => false);
-  const look = useSyncExternalStore(subscribeLook, readLook, (): PetLook => "pup");
+  const look = useSyncExternalStore(subscribeLook, readLook, (): PetLook => DEFAULT_LOOK);
   const variant = look === "orb" ? "orb" : "dog";
-  const shown = look === "off" ? "pup" : look;
+  const shown = look === "off" ? "orange" : look;
   const name = petNameFor(look);
   const isAway = useSyncExternalStore(subscribeAway, readAway, () => false);
   const zzz = useRef<HTMLButtonElement>(null);
@@ -587,11 +587,22 @@ export function Pet({ firstName }: { firstName: string }) {
   );
 
   // The look changed on My profile: the new one pops in with a puff of grain.
+  // Only a pick plays it: a page that loads with a kept look other than the default just shows it.
   const shownLook = useRef(look);
+  const isLookPicked = useRef(false);
+  useEffect(() => {
+    const onPick = () => {
+      isLookPicked.current = true;
+    };
+    window.addEventListener(PET_LOOK_EVENT, onPick);
+    return () => window.removeEventListener(PET_LOOK_EVENT, onPick);
+  }, []);
   useEffect(() => {
     if (shownLook.current === look) return;
     shownLook.current = look;
-    if (!isStill) flash(orb.current, "swap", 700);
+    const isPicked = isLookPicked.current;
+    isLookPicked.current = false;
+    if (!isStill && isPicked) flash(orb.current, "swap", 700);
   }, [look, isStill]);
 
   /** An answer: a happy bob (and a dot when the bubble is put away). A problem: a shake, ears down. */
