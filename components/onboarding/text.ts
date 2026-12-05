@@ -86,13 +86,20 @@ export function lateLine(
  */
 const TASK_LINKS: Record<TemplateTaskKey, string> = {
   contact_details: "/my-profile?edit=contact",
-  leave_policy: "/assistant",
+  leave_policy: "/assistant?topic=leave_policy",
 };
 
 export function taskHref(task: { owner: OnboardingOwner; sortOrder: number }): string | undefined {
   const key = templateTaskKey(task);
   return key === null ? undefined : TASK_LINKS[key];
 }
+
+/** The leave policy shown above the HR assistant when the new hire opens their policy task. */
+export const POLICY_TASK_TEXT = {
+  heading: "Leave policy",
+  doneLead: "Read it? Ask the assistant below if anything is unclear, then",
+  doneLink: "mark the task done on your checklist",
+};
 
 /** Browser tab titles (the root layout adds " · PeopleHub"). They are also the headings. */
 export const TAB_TITLES = {

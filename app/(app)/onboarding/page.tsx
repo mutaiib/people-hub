@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { completeTaskAction } from "@/app/(app)/onboarding/actions";
+import { one, readNotice } from "@/app/(app)/onboarding/checklist-notice";
+import { templateTaskKey } from "@/lib/domain/onboarding";
 import { NoAccess } from "@/components/no-access";
 import { Checklist } from "@/components/onboarding/checklist";
 import { CompleteButton } from "@/components/onboarding/complete-button";
@@ -55,6 +57,16 @@ export default async function OnboardingPage({
     }
   }
 
+  // After the new hire marks one of their own tasks they come back here, with the notice and Undo
+  // (check 39 QA): Undo only for the task just marked, by them, never the contact task.
+  let notice: React.ReactNode = null;
+  if (own) {
+    const justMarked = own.tasks.find((task) => task.taskId === one(params.task));
+    const undoTaskId =
+      justMarked && justMarked.doneBy === user.id && templateTaskKey(justMarked) !== "contact_details" ? justMarked.taskId : null;
+    notice = readNotice(params, own.person.fullName, undoTaskId);
+  }
+
   const listGate = await authorize("onboarding.list", { kind: "none" });
   let newHires: Awaited<ReturnType<typeof listNewHires>> | undefined;
   if (listGate.ok) {
@@ -77,6 +89,7 @@ export default async function OnboardingPage({
 
   return (
     <Page
+      notice={notice}
       title={ONBOARDING_TEXT.title}
       help={
         newHires && newHires.length > 0

@@ -3,7 +3,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { HOME_TEXT } from "@/components/home/text";
 import { TextLink } from "@/components/ui/link";
-import { doneOfText } from "@/components/onboarding/text";
+import { ONBOARDING_TEXT, doneOfText } from "@/components/onboarding/text";
 import { MoreRow } from "@/app/(app)/_home/more-row";
 import { SectionCard } from "@/components/ui/section-card";
 import { PersonAvatar } from "@/components/ui/person";
@@ -40,6 +40,12 @@ export async function OnboardingPart({ grant, today }: { grant: Grant; today: st
             <span className="w-32 min-w-0 shrink-0 truncate">
               <TextLink href={`/onboarding/${row.employeeId}`}>{row.fullName}</TextLink>
             </span>
+            {row.progress.total === 0 ? (
+              // A checklist with no tasks has nothing to fill (check 39 QA): words, not an empty bar.
+              <span className="min-w-0 flex-1">
+                <Text type="supporting">{ONBOARDING_TEXT.noTasks}</Text>
+              </span>
+            ) : (
             <div className="min-w-0 flex-1" role="img" aria-label={doneOfText(row.progress.done, row.progress.total)}>
               <div aria-hidden="true" className="[&_*]:!h-1.5">
                 <ProgressBar
@@ -51,11 +57,14 @@ export async function OnboardingPart({ grant, today }: { grant: Grant; today: st
                 />
               </div>
             </div>
-            <span className="shrink-0">
-              <Text type="supporting" hasTabularNumbers>
-                {`${row.progress.done} of ${row.progress.total}`}
-              </Text>
-            </span>
+            )}
+            {row.progress.total === 0 ? null : (
+              <span className="shrink-0">
+                <Text type="supporting" hasTabularNumbers>
+                  {`${row.progress.done} of ${row.progress.total}`}
+                </Text>
+              </span>
+            )}
           </li>
         ))}
       </VStack>

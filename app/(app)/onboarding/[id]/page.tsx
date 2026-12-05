@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Notice } from "@/components/ui/notice";
+import { one, readNotice } from "@/app/(app)/onboarding/checklist-notice";
 import { PersonAvatar } from "@/components/ui/person";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
-import { completeTaskAction, undoTaskAction } from "@/app/(app)/onboarding/actions";
+import { completeTaskAction } from "@/app/(app)/onboarding/actions";
 import { NoAccess } from "@/components/no-access";
 import { Checklist } from "@/components/onboarding/checklist";
 import { CompleteButton } from "@/components/onboarding/complete-button";
-import { CHECKLIST_TEXT, NOTICE_TEXT, TAB_TITLES, joinLine, messageText, taskHref } from "@/components/onboarding/text";
+import { CHECKLIST_TEXT, TAB_TITLES, joinLine, taskHref } from "@/components/onboarding/text";
 import { COMMON_TEXT } from "@/components/people/text";
 import { Page } from "@/components/ui/page";
 import { readFrom, rootCrumb, trail } from "@/components/ui/crumbs";
@@ -17,7 +17,7 @@ import { authorize, employeeTarget, filterCompletable } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { getChecklist } from "@/lib/data/onboarding";
 import { todayInZone } from "@/lib/domain/dates";
-import { templateTaskKey, type OnboardingMessageKey } from "@/lib/domain/onboarding";
+import { templateTaskKey } from "@/lib/domain/onboarding";
 
 type Params = Promise<{ id: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -37,57 +37,6 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   if (!checklist) return { title: COMMON_TEXT.pageNotFound };
   const own = target.employeeId === viewGate.user.id;
   return { title: own ? TAB_TITLES.myChecklist : TAB_TITLES.checklist(checklist.person.fullName) };
-}
-
-/** The refusals an Undo can come back with, so `why` from the address is never shown as it is. */
-const UNDO_REFUSALS: readonly OnboardingMessageKey[] = [
-  "task_not_found",
-  "no_access",
-  "task_not_done",
-  "contact_task",
-  "not_your_mark",
-  "hire_exited",
-  "hire_not_onboarding",
-  "checklist_changed",
-];
-
-function one(value: string | string[] | undefined): string {
-  return typeof value === "string" ? value : "";
-}
-
-/**
- * The notice to show: one of the known values, or nothing. "added" comes from Add employee (006
- * Story 1). After "done" or "all_done", Undo shows when `undoTaskId` is given (006 Story 10 check 16).
- */
-function readNotice(
-  params: Record<string, string | string[] | undefined>,
-  fullName: string,
-  undoTaskId: string | null,
-): React.ReactNode {
-  const value = params.notice;
-  if (value === "done" || value === "all_done") {
-    return (
-      <Notice
-        text={NOTICE_TEXT[value](fullName)}
-        tone="success"
-        undo={
-          undoTaskId
-            ? { label: NOTICE_TEXT.undo, action: undoTaskAction, fields: { task: undoTaskId } }
-            : undefined
-        }
-      />
-    );
-  }
-  if (value === "added") return <Notice text={NOTICE_TEXT.added(fullName)} tone="success" />;
-  if (value === "undone") return <Notice text={NOTICE_TEXT.undone()} tone="neutral" />;
-  if (value === "undone_onboarding") return <Notice text={NOTICE_TEXT.undone_onboarding(fullName)} tone="neutral" />;
-  if (value === "undo_refused") {
-    const why = one(params.why) as OnboardingMessageKey;
-    return (
-      <Notice text={messageText(UNDO_REFUSALS.includes(why) ? why : "task_not_found", { fullName })} tone="neutral" />
-    );
-  }
-  return null;
 }
 
 export default async function ChecklistPage({

@@ -30,6 +30,6 @@ export function splitTasks<T extends { dueDate: string }>(tasks: T[], today: str
 }
 
 /** The view a switch opens on: the one in the address, else This week. */
-export function pickSpan(wanted: string | undefined): SpanKey {
-  return SPAN_KEYS.find((key) => key === wanted) ?? "week";
+export function pickSpan(wanted: string | undefined, fallback: SpanKey = "week"): SpanKey {
+  return SPAN_KEYS.find((key) => key === wanted) ?? fallback;
 }

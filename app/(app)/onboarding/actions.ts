@@ -36,7 +36,11 @@ export async function completeTaskAction(taskId: string, _previous: CompleteStat
   // redirect() works by throwing, so it stays outside any try block.
   revalidatePath("/", "layout");
   // The task id lets the notice offer Undo (006 Story 10 check 16). It is the id as stored.
-  redirect(`/onboarding/${target.employeeId}?notice=${result.becameActive ? "all_done" : "done"}&task=${target.taskId}`);
+  // A new hire marking their own task stays on their own page, /onboarding (check 39 QA). Once the
+  // last task makes them Active, /onboarding no longer shows them a checklist, so that one goes to
+  // the checklist page as before.
+  const page = gate.user.id === target.employeeId && !result.becameActive ? "/onboarding" : `/onboarding/${target.employeeId}`;
+  redirect(`${page}?notice=${result.becameActive ? "all_done" : "done"}&task=${target.taskId}`);
 }
 
 /**
@@ -51,8 +55,8 @@ export async function undoTaskAction(formData: FormData): Promise<void> {
   const target = await onboardingTaskTarget(taskId);
   if (!target) return redirect("/");
 
-  const checklist = `/onboarding/${target.employeeId}`;
   const gate = await authorize("onboarding.complete_task", target);
+  const checklist = gate.ok && gate.user.id === target.employeeId ? "/onboarding" : `/onboarding/${target.employeeId}`;
   if (!gate.ok) return redirect(`${checklist}?notice=undo_refused&why=no_access`);
 
   // No id goes in: undoTask acts on the task in the grant.

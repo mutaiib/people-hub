@@ -149,7 +149,7 @@ export function noticeText(notice: Notice, first: string): string {
     exited: `${first} has exited.`,
     contact_saved: "Contact details saved.",
     // The save also did the new hire's own contact-details task (006 Story 10 check 15).
-    contact_task_done: "Contact details saved. Your onboarding task for them is done.",
+    contact_task_done: "Contact details saved. That onboarding task is done too.",
     contact_all_done: "Contact details saved. All your onboarding tasks are done, so your status is now Active.",
     // A save with nothing changed still says what happened (006 Story 2 check 1; QA T081).
     contact_unchanged: "Nothing changed, so there was nothing to save.",

@@ -75,7 +75,7 @@ describe("taskHref: the new hire's own tasks link to where they are done", () =>
   });
 
   it("links the policy task to the HR assistant, which answers from the policy", () => {
-    expect(taskHref({ owner: "new_hire", sortOrder: 5 })).toBe("/assistant");
+    expect(taskHref({ owner: "new_hire", sortOrder: 5 })).toBe("/assistant?topic=leave_policy");
   });
 
   it("links no other task", () => {
