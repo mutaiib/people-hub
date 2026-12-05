@@ -447,6 +447,8 @@ earlier the same day.
     Admin, because the column can't be empty without a migration.
 21. Given any date field, then a typed date reads day first in the app's locale (en-GB):
     "07/12/2026" is 7 December, as "14/12/2026" is 14 December.
+22. Given the Activity log, then each change's time reads day first in the company's time zone,
+    like every other date in the app ("5 Dec 2026, 21:18"), never month first or in UTC.
 
 Throughout Story 12: prevent the mistake rather than refuse it. An action that commits several
 things, or is hard to undo, asks first or offers Undo, and a disabled button says why, next to it.

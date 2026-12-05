@@ -578,3 +578,4 @@ vitest, lint and the production build pass; `npm run eval:smoke` passes if any p
 - [x] T166 [US12] "Added by HR" on the sign-in page counts only adds made in the app, not seed history (check 19).
 - [x] T167 [US12] The reset's log row names no person; the actor filter leaves it out (check 20).
 - [x] T168 [US12] Every date field reads typed dates day first: DateField gives DateInput the app's locale (check 21).
+- [x] T193 [US12] The Activity log's When column: `Timestamp` as `date_time` in the company time zone, inside the app's locale (check 22).
