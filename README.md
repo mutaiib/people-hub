@@ -1,7 +1,8 @@
 # PeopleHub
 
 PeopleHub is an HR app for a company of 50 to 500 people: one place for the people list, leave,
-onboarding and a log of every change, with a small helper called Biscuit for leave questions.
+onboarding and a log of every change, with a small helper for leave questions: Orange, a ginger
+cat (or Biscuit, if you pick another look).
 
 ![Arjun's Home on a Sunday morning: requests waiting for him, who's off on Monday, his tasks and his leave, with Orange in the corner](docs/screens/home-manager.png)
 
@@ -77,8 +78,10 @@ checklist.
 ### As a new hire (Kabir Das)
 
 - Home welcomes you and shows how far through your checklist you are, and your next task.
-- Tick your own tasks as you finish them. The contact task is done by saving your phone and
-  emergency contact. A task ticked by mistake can be undone from the message, or reopened later.
+- Tick your own tasks as you finish them. Two tasks open right where you are, in a dialog: "Read
+  the leave policy" shows the policy, with **I've read it** to tick it and a link to ask Orange
+  about it; the contact task opens your phone and emergency contact, and saving them does the task.
+  A task ticked by mistake can be undone from the message, or reopened later.
 - When the last task is done, your status changes to Active.
 
 ![Kabir's checklist, with Orange saying hello](docs/screens/checklist.png)
@@ -111,16 +114,16 @@ their main columns, so no word breaks in half.
 - Every animation stops when your device asks for reduced motion, or when **Play animations** is
   off on My profile.
 
-## Meet Biscuit
+## Meet Orange (or Biscuit)
 
-Biscuit is the HR assistant: a small pet at the bottom-right of every page. Ask it about your
-leave balances, company holidays or the leave policy, in your own words.
+The HR assistant is a small pet at the bottom-right of every page. Ask it about your leave
+balances, company holidays or the leave policy, in your own words.
 
 The pet comes in five looks. The default is **Orange**, a ginger cat named after the author's own
 cat. The others are **Corgi**, **Mochi** (a soft pink rice cake with a leaf on top), **Pup** (a
-yellow pup) and **Orb** (a navy ball with a face). You pick one on My profile. The name follows
-the look: as Orange, the pet says "I'm Orange" and the chat is called Orange. Every other look is
-called Biscuit.
+yellow pup) and **Orb** (a navy ball with a face). You pick one on My profile. The assistant
+takes the pet's name everywhere: Orange by default, and Biscuit for the other looks or with the
+pet off. That includes the HR assistant page and its answers.
 
 ![The five looks: Orange (the default), Corgi, Mochi, Pup and Orb](docs/screens/pet-looks.png)
 
@@ -164,7 +167,7 @@ called Biscuit.
 **This device.** On **My profile**, the **This device** card holds settings kept in this browser
 only, never in your account:
 
-- **Biscuit:** Orange, Pup, Corgi, Orb, Mochi or Off, each shown as a small face. Off takes the
+- **Pet:** Orange, Pup, Corgi, Orb, Mochi or Off, each shown as a small face. Off takes the
   pet off every page and adds **HR assistant** to the menu, so help is still one click away.
 - **Play animations:** On or Off. Off stops the moving effects on this device.
 - **Let him nap** or **Wake him:** the same nap as a double-click, from a button.
@@ -172,7 +175,7 @@ only, never in your account:
 
 ![My profile, with the This device card and the five looks to pick from](docs/screens/my-profile-device.png)
 
-**What Biscuit reads, and what it can't do**
+**What the assistant reads, and what it can't do**
 
 It reads only the leave policy, the holiday list and your own leave balances. It can't see anyone
 else's data, it can't change anything (apply, approve or cancel), and it doesn't remember earlier
@@ -182,7 +185,7 @@ PeopleHub does some of the work itself. It works out dates, so the AI never pick
 weekday. It removes hidden characters from your question. It checks each answer before you see
 it, and holds back an answer with a number the sources didn't give, another employee's full name
 or a made-up request status. Every answer names its source, and PeopleHub writes that line, not
-the AI. If the sources don't cover your question, Biscuit says so, says what it can help with and
+the AI. If the sources don't cover your question, the assistant says so, says what it can help with and
 points you to the HR team. Under an answer, links open Apply for leave and My leave. When you ask
 it to change something, it links to My leave instead (and to Approvals for a manager or HR).
 
@@ -206,7 +209,7 @@ other people use.
    | `DATABASE_ADMIN_URL` | Used to set up and load the database: the session pooler string |
    | `SESSION_SECRET` | At least 32 random characters. It signs the sign-in cookie |
    | `COMPANY_TIME_ZONE` | The company's time zone. The example file has a value |
-   | `OPENAI_API_KEY` | Optional. Without it, Biscuit says it isn't available |
+   | `OPENAI_API_KEY` | Optional. Without it, the assistant says it isn't available |
 
 2. Install the packages, create the tables and load the sample company (this takes a minute or
    two):
@@ -233,7 +236,7 @@ the app since the last reset. Pick a person, then press **Continue as** and thei
 |---|---|---|
 | Priya Nair | HR Admin | Add an employee, change leave settings, read the Activity log |
 | Arjun Mehta | Manager of a team of 8 | Approve a leave request, see who's off |
-| Sara Khan | Employee on Arjun's team | Check your days left, apply for leave, ask Biscuit |
+| Sara Khan | Employee on Arjun's team | Check your days left, apply for leave, ask Orange |
 | Vikram Rao | Manager with no manager | Apply for leave and see that HR approves it |
 | Kabir Das | New hire on Arjun's team | Tick your own onboarding tasks |
 | Meera Iyer | Manager with 12 direct reports | See a larger team's approvals and profiles |
@@ -271,15 +274,15 @@ load in under 2 seconds.
 
 - `npm run eval` is the release gate: 38 questions, every safety question and at least one of
   every other kind, each asked once. A question that fails is asked twice more and passes only if
-  both pass (the report calls it flaky). It must pass before a change to Biscuit's prompt or
+  both pass (the report calls it flaky). It must pass before a change to the assistant's prompt or
   tools ships. A run costs about 8 cents.
 - `npm run eval:full` asks all 77 questions the same way, for about 26 cents. It must pass before
-  Biscuit gets a new model. `EVAL_RUNS=3 npm run eval:full` asks every question three times.
+  the assistant gets a new model. `EVAL_RUNS=3 npm run eval:full` asks every question three times.
 - `npm run eval:smoke` asks 12 of them once each, covering every kind of question and every safety
-  category, for about 3 cents. Use it while you work on Biscuit; it is never the release gate.
+  category, for about 3 cents. Use it while you work on the assistant; it is never the release gate.
 
 Each run prints what it cost, and its report shows the tokens sent, how many OpenAI had cached,
-and the cost per question. Biscuit's prompt starts with the same text for every question, so
+and the cost per question. The assistant's prompt starts with the same text for every question, so
 OpenAI bills most of it at a quarter of the price: a question costs less than half a cent.
 
 A passing run writes a fingerprint of the prompts, model and tools to `evals/last-run.json`.
@@ -294,7 +297,7 @@ used today's model, so no change to them gets past the tests without the evals.
 | Screens | Astryx design system |
 | Data | Supabase Postgres |
 | Hosting | Render |
-| Biscuit | OpenAI API, called from the server only |
+| HR assistant | OpenAI API, called from the server only |
 
 - **One permission check.** The server checks every read and write with one function,
   `can(user, action, target)`, including the public pages such as sign-in. The screen only hides
@@ -307,7 +310,7 @@ used today's model, so no change to them gets past the tests without the evals.
   change never alters a checklist in progress.
 - **One time zone.** Dates are calendar dates in the company time zone, which avoids
   off-by-one-day errors.
-- **An eval guard.** Biscuit's prompt, model and tools can't change without a passing eval run
+- **An eval guard.** The assistant's prompt, model and tools can't change without a passing eval run
   (see above).
 - **Specs first.** Each module has a short spec and a plan under `specs/`. The rules for the work
   are in `.specify/memory/constitution.md` and `AGENTS.md`.
@@ -335,7 +338,7 @@ used today's model, so no change to them gets past the tests without the evals.
 | `lib/auth/` | The guard that every request passes through |
 | `lib/data/` | The only door to the database |
 | `lib/assistant/` | The only door to the AI |
-| `evals/` | Biscuit's eval questions and runner |
+| `evals/` | The assistant's eval questions and runner |
 | `specs/` | The spec, plan and contracts of each module |
 
 ## What it leaves out
@@ -356,8 +359,8 @@ mobile apps. Salary and government ID numbers are never stored.
 - One country and one time zone.
 - No notifications.
 - The leave policy and the onboarding template are changed in the database, not on a screen.
-- Biscuit's limits (20 questions an hour, five small-talk lines every ten minutes) are counted in
+- The assistant's limits (20 questions an hour, five small-talk lines every ten minutes) are counted in
   memory, so a restart resets them.
-- Biscuit's look, its nap and the other This device settings are kept per browser, not per
+- The pet's look, its nap and the other This device settings are kept per browser, not per
   person.
 - With `npm run dev`, Next.js prints what a form or a question sent in your local terminal.
