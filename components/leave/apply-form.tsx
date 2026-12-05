@@ -2,7 +2,6 @@
 
 import { useActionState, useMemo, useState } from "react";
 import type { ApplyFormState } from "@/app/(app)/my-leave/actions";
-import { InlineBanner } from "@/components/ui/banner";
 import { FormActions, useAnswerCount, type Problem } from "@/components/ui/form";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
@@ -102,19 +101,25 @@ type FieldsProps = Pick<Props, "leaveTypes" | "available" | "taken" | "holidays"
 
 function Fields({ state, leaveTypes, available, taken, holidays, thisYear, record, cancelHref }: FieldsProps) {
   const [values, setValues] = useState(state.values);
+  // A field the person has changed since Send no longer shows its error (the server checks again on the next Send).
+  const [changed, setChanged] = useState<ReadonlySet<string>>(new Set());
+  const touch = (...fields: LeaveField[]) => setChanged((current) => new Set([...current, ...fields]));
 
   const value = (field: LeaveField) => values[field] ?? "";
-  const set = (field: LeaveField) => (next: string) =>
+  const set = (field: LeaveField) => (next: string) => {
+    touch(field);
     setValues((current) => ({ ...current, [field]: next }));
+  };
   const status = (field: LeaveField) => {
-    const key = state.fieldErrors[field];
+    const key = changed.has(field) ? undefined : state.fieldErrors[field];
     return key
       ? { type: "error" as const, message: messageText(key, state.details) }
       : undefined;
   };
   // Start and end move together: an end before the start (or in another year) is set to the start,
   // and a half day stays only while both are the same day. The server refuses the same cases.
-  const setDates = (next: { startDate: string; endDate: string }) =>
+  const setDates = (next: { startDate: string; endDate: string }) => {
+    touch("startDate", "endDate", "halfDay");
     setValues((current) => ({
       ...current,
       ...next,
@@ -123,6 +128,7 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
           ? (current.halfDay ?? "")
           : "",
     }));
+  };
   const changeStart = (start: string) => {
     const end = value("endDate");
     // The end may be in the next year (006 Story 10 check 18): it is sent as one request per year.
@@ -182,7 +188,12 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
     : undefined;
   const short = shortPart !== undefined;
   // Send is off for the same two cases the server refuses (006 Story 11 checks 9 and 17).
-  const blockedReason = overlap ? APPLY_TEXT.blockedOverlap : short ? APPLY_TEXT.blockedShort : null;
+  // The reason beside Send says it once, with the numbers; there is no second warning above (check 15).
+  const blockedReason = overlap
+    ? APPLY_TEXT.blockedOverlap(overlap.startDate, overlap.endDate, record?.first)
+    : shortPart && chosen
+      ? APPLY_TEXT.blockedShort(chosen.name, leftIn(shortPart.year) ?? 0, shortPart.year, shortPart.count, record?.first)
+      : null;
   // The calendar marks weekends, holidays and days the person already has leave on.
   const marks = useMemo<DateMarks>(
     () => ({
@@ -194,6 +205,20 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
   );
   const skipped =
     count === null ? [] : holidays.filter(({ date }) => date >= start && date <= value("endDate") && isWeekday(date));
+
+  const previewLine =
+    count === null ? "" : APPLY_TEXT.previewLine(count, crosses ? parts : null, skipped);
+  const previewFull =
+    count === null
+      ? ""
+      : [
+          workingDaysLine(count),
+          crosses ? APPLY_TEXT.splitNote(parts) : null,
+          chosen && left !== null && count > 0 && !short && !crosses && !overlap ? APPLY_TEXT.leftAfter(chosen.name, left - count, year, record?.first) : null,
+          skipped.length > 0 ? APPLY_TEXT.skippedHolidays(skipped) : null,
+        ]
+          .filter(Boolean)
+          .join(" ");
 
   return (
     <VStack gap={4}>
@@ -255,39 +280,17 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
           status={status("reason")}
         />
       </FormLayout>
-      {/* The preview and the warnings sit just above the buttons, in one region that keeps its height, so
-          picking dates moves nothing (006 Story 11 check 15). It is always on the page, so a screen reader hears them. */}
-      <div aria-live="polite" className="flex min-h-[3rem] flex-col gap-3">
-      <div className="contents">
+      {/* The preview is one line of a fixed height, so picking dates moves nothing (006 Story 11 check 15). The
+          full text is in the tooltip and is what a screen reader hears. */}
+      <div aria-live="polite" className="h-6">
         {count === null ? null : (
-          <VStack gap={1}>
-            <Text as="p">{workingDaysLine(count)}</Text>
-            {crosses ? <Text as="p">{APPLY_TEXT.splitNote(parts)}</Text> : null}
-            {chosen && left !== null && count > 0 && !short && !crosses && !overlap ? (
-              <Text as="p">{APPLY_TEXT.leftAfter(chosen.name, left - count, year, record?.first)}</Text>
-            ) : null}
-            {skipped.length > 0 ? (
-              <Text as="p" type="supporting">
-                {APPLY_TEXT.skippedHolidays(skipped)}
-              </Text>
-            ) : null}
-          </VStack>
+          <div className="truncate" title={previewFull}>
+            <Text as="span">
+              <span aria-hidden="true">{previewLine}</span>
+              <span className="sr-only">{previewFull}</span>
+            </Text>
+          </div>
         )}
-      </div>
-      {/* Warnings before Send. */}
-      <div className="contents">
-        {short || overlap ? (
-          <VStack gap={2}>
-            {shortPart && chosen ? (
-              <InlineBanner
-                status="warning"
-                title={APPLY_TEXT.shortWarning(chosen.name, leftIn(shortPart.year) ?? 0, shortPart.year, shortPart.count, record?.first)}
-              />
-            ) : null}
-            {overlap ? <InlineBanner status="warning" title={APPLY_TEXT.overlapWarning(overlap.startDate, overlap.endDate, record?.first)} /> : null}
-          </VStack>
-        ) : null}
-      </div>
       </div>
       <FormActions
         submitLabel={record?.submit ?? APPLY_TEXT.submit}
@@ -296,7 +299,7 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
         cancelHref={cancelHref}
         isDisabled={!!blockedReason}
         reason={blockedReason ?? undefined}
-        problems={leaveProblems(state, {
+        problems={leaveProblems({ ...state, fieldErrors: Object.fromEntries(Object.entries(state.fieldErrors).filter(([field]) => !changed.has(field))) }, {
           leaveTypeId: APPLY_TEXT.leaveType,
           startDate: APPLY_TEXT.startDate,
           endDate: APPLY_TEXT.endDate,

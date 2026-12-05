@@ -69,3 +69,25 @@ button[data-date][data-ph-mark~="booked"]::after { border-radius: 1px; }
   /* On a desktop the dialog's top edge is fixed at 12vh (action-dialog.tsx); the phone sheet starts at the top. */
   dialog:has(.ph-action-dialog) { --x-top: 0px !important; --x-insetInlineStart: 0px !important; }
 }
+
+/* Every field in a form keeps one line under it for its error, so an error replaces empty space
+   and nothing below moves (006 critique, check 15). The error box sits in that line. */
+form .astryx-field { position: relative; padding-bottom: 1.5rem; }
+form .astryx-field > .astryx-field-status,
+form .astryx-field [data-variant="attached"][data-type],
+form .astryx-field [data-variant="detached"][data-type] {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% - 1.5rem);
+  z-index: 0;
+  margin: 0;
+  padding-block: 1px;
+  min-height: 1.5rem;
+  border-radius: 0.25rem;
+}
+
+/* Tap targets of 24 px or more for the small controls (check 13). */
+.astryx-date-input button[aria-label="Open calendar"] { min-width: 1.5rem; min-height: 1.5rem; display: inline-flex; align-items: center; justify-content: center; }
+.ph-tap-24 { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5rem; min-height: 1.5rem; }
+.ph-tap-24 button { min-width: 1.5rem; min-height: 1.5rem; }
+.ph-tap-btn button { min-height: 1.5rem; min-width: 1.5rem; }

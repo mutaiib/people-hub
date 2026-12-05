@@ -165,15 +165,21 @@ export const APPLY_TEXT = {
    */
   leftAfter: (typeName: string, left: number, year: number, first?: string) =>
     `${first ? `${first} will` : "You'll"} have ${formatDays(left)} of ${typeName} left in ${year}.`,
-  /** Warnings before Send. The server still makes the final check. */
-  shortWarning: (typeName: string, available: number, year: number, needed: number, first?: string) =>
-    `${first ? `${first} has` : "You have"} ${formatDays(available)} left of ${typeName} leave in ${year}. This asks for ${formatDays(needed)}.`,
-  overlapWarning: (start: string, end: string, first?: string) =>
-    `${first ? `${first} already has` : "You already have"} leave on ${formatRequestDates(start, end, false)}. Choose other dates.`,
   submit: "Send request",
   /** Beside Send while it is off (006 Story 11 checks 9 and 17). */
-  blockedOverlap: "Send is off: these dates overlap leave you already have.",
-  blockedShort: "Send is off: you don't have enough days left.",
+  blockedOverlap: (start: string, end: string, first?: string) =>
+    `Send is off. ${first ? `${first} already has` : "You already have"} leave on ${formatRequestDates(start, end, false)}. Choose other dates.`,
+  blockedShort: (typeName: string, available: number, year: number, needed: number, first?: string) =>
+    `Send is off. ${first ? `${first} has` : "You have"} ${formatDays(available)} left of ${typeName} leave in ${year}. This asks for ${formatDays(needed)}.`,
+  /** The one-line preview under the dates. The full words are in its tooltip. */
+  previewLine: (days: number, parts: { year: number; count: number }[] | null, skipped: { date: string; name: string }[]) =>
+    [
+      days === 0 ? "No working days" : days === 1 ? "1 working day" : `${formatNumber(days)} working days`,
+      parts ? "sent as 2 requests" : null,
+      skipped.length > 0 ? `skips: ${skipped.map(({ name }) => name).join(", ")}` : null,
+    ]
+      .filter(Boolean)
+      .join(" · "),
   /** A day on the calendar that already holds the person's leave. */
   bookedMark: "your leave",
   cancel: COMMON_TEXT.cancel,
