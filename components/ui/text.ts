@@ -24,4 +24,6 @@ export const VOCAB = {
   today: { working: "Working", onLeave: "On leave" },
   /** "Onboarding", "Active" and "Exited" are only a person's status. */
   status: { onboarding: "Onboarding", active: "Active", exited: "Exited" },
+  /** A request waiting on a manager reads "Waiting for approval", or "Waiting" where space is tight. Never "Pending". */
+  waiting: { full: "Waiting for approval", short: "Waiting" },
 } as const;
