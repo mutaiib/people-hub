@@ -19,7 +19,15 @@ of the contract differ, the amendment holds:
   phone. A section "Meet Biscuit" shows both looks and says how Biscuit behaves, what it reads
   and what it can't do, and the This device settings on My profile. It replaces section 9.
 - Sections 7, 8 and 10 become "Tests and evals" and a short "How it is built" that holds the
-  PRD §5 table and the folders. The length may run to about 350 lines.
+  PRD §5 table and the folders. Section 12 becomes one line there ("Specs first"). The length may
+  run to about 350 lines.
+- (Amended 5 Dec 2026, cost.) Section 7: `npm run eval` is the release gate (38 questions, about
+  9 US cents) for a change to the prompt or tools; `npm run eval:full` asks all 77 (about 26
+  cents) and must pass before a new model; `npm run eval:smoke` costs about 3 cents. The guard on
+  `evals/last-run.json` is described. Section 9: small talk is the one thing sent with the
+  asker's first name, and it carries no data.
+- The check "The live URL and the sign-in table match what the live site shows" no longer
+  applies: the README has no live address.
 
 ## Rules
 

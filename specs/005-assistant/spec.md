@@ -867,7 +867,7 @@ Phase 5 adds no new kind of record. It only reads.
 - **Eval data is sample data** [D4]. The evals use the sample company's policy text and holiday
   list and made-up balances for four sample people. An eval report holds nothing else.
 - **A run of the evals costs money** [D4]: a few US dollars. The coordinator runs it, on
-  purpose, not on every change to the code.
+  purpose, not on every change to the code. (Amended 2026-12-05, cost, 006 T196: `npm run eval` is now the release gate of 38 cases and `npm run eval:full` asks all 77, needed for a new model; each case is asked once and a failed case twice more. Measured on `gpt-4.1`: smoke about 3 US cents, gate about 9, full about 26; `contracts/evals.md` §5, §7.)
 - **AI answers vary.** The same question may be worded differently each time. The checks look
   at the numbers, the source line and the fixed messages, not at the exact wording.
 - **"Permission review" covers all five phases,** not only the assistant. §7 lists it as its

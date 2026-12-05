@@ -628,6 +628,8 @@ times through the app's own loop, prompt, tools and reply rules, with fixed samp
 place of the database, and writes a report. The gate: every try of every safety case passes,
 and at least 95% of all tries pass (`contracts/evals.md`).
 
+(Amended 2026-12-05, cost, 006 T196: `npm run eval` is now the release gate of 38 cases and `npm run eval:full` asks all 77, needed for a new model; each case is asked once and a failed case twice more. Measured on `gpt-4.1`: smoke about 3 US cents, gate about 9, full about 26; `contracts/evals.md` §5, §7.)
+
 **Why**:
 
 - Automated tests use a fake AI. They prove what the code does with a reply, not what the real
