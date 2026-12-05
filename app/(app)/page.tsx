@@ -10,6 +10,8 @@ import { loadMyChecklistProgress } from "@/app/(app)/_home/reads";
 import { MyTasksPart } from "@/app/(app)/_home/my-tasks-part";
 import { OnboardingPart } from "@/app/(app)/_home/onboarding-part";
 import { taskHref } from "@/components/onboarding/text";
+import { taskOpener } from "@/components/onboarding/task-opener";
+import { readTaskPlaces } from "@/app/(app)/onboarding/task-places";
 import { Part } from "@/components/home/part";
 import { HOME_TEXT, MY_TASKS_TEXT } from "@/components/home/text";
 import { MyRequestsPart } from "@/app/(app)/_home/my-requests-part";
@@ -83,7 +85,13 @@ export default async function HomePage({
   // The one main action. HR adds an employee; an approver approves on each row; a new hire opens
   // the first task; everyone else applies for leave. Each button only shows: its page asks the guard.
   const firstTask = myTasks?.[0];
-  const firstHref = firstTask ? (firstTask.own && taskHref(firstTask)) || `/onboarding/${firstTask.employeeId}` : undefined;
+  // The new hire's own policy and contact tasks open in a dialog here (Story 12 check 40).
+  const places = myTasks?.some((task) => task.own) ? await readTaskPlaces(myTasks.filter((task) => task.own), user.id) : null;
+  // "Open next task": the task's dialog, else where it is done, else its checklist.
+  const openFirst = (task: NonNullable<typeof firstTask>) =>
+    (task.own && taskOpener(task, places, { variant: "primary", label: MY_TASKS_TEXT.openTask, canComplete: true })) || (
+      <Button label={MY_TASKS_TEXT.openTask} href={(task.own && taskHref(task)) || `/onboarding/${task.employeeId}`} variant="primary" />
+    );
   // A new hire's Welcome names the next task with its button, so My tasks leaves that task out (check 38).
   const welcomeTask = progress?.nextTitle && firstTask?.title === progress.nextTitle ? firstTask : undefined;
   const listedTasks = welcomeTask ? (myTasks ?? []).filter((task) => task.taskId !== welcomeTask.taskId) : (myTasks ?? []);
@@ -102,13 +110,7 @@ export default async function HomePage({
       </HStack>
     );
   } else if (!approvals.ok && firstTask && !welcomeTask) {
-    action = (
-      <Button
-        label={MY_TASKS_TEXT.openTask}
-        href={(firstTask.own && taskHref(firstTask)) || `/onboarding/${firstTask.employeeId}`}
-        variant="primary"
-      />
-    );
+    action = openFirst(firstTask);
   } else if (applyGate?.ok) {
     action = (
       <Button
@@ -165,7 +167,7 @@ export default async function HomePage({
           ) : null}
           {progress ? (
             <Part heading={headings.welcome} isSelfFramed className="order-2 lg:order-none">
-              <WelcomePart firstName={firstName(user.fullName)} progress={progress} nextHref={welcomeTask ? firstHref : undefined} />
+              <WelcomePart firstName={firstName(user.fullName)} progress={progress} nextAction={welcomeTask ? openFirst(welcomeTask) : undefined} />
             </Part>
           ) : null}
           {/* Who's off comes before My tasks (owner, 5 Dec); My leave sits on the right for those who see both. */}
@@ -176,7 +178,7 @@ export default async function HomePage({
           ) : null}
           {tasks.ok ? (
             <Part heading={headings.myTasks} isSelfFramed className="order-3 lg:order-none">
-              <MyTasksPart tasks={listedTasks} selected={typeof searchQuery.tasks === "string" ? searchQuery.tasks : undefined} />
+              <MyTasksPart tasks={listedTasks} places={places} selected={typeof searchQuery.tasks === "string" ? searchQuery.tasks : undefined} />
             </Part>
           ) : null}
           {offWeek.ok ? null : leaveCard("days", "order-4")}

@@ -4,6 +4,7 @@ import { MoreRow } from "@/app/(app)/_home/more-row";
 import { HOME_TEXT, MY_TASKS_TEXT } from "@/components/home/text";
 import { pickSpan, splitTasks, SPAN_KEYS, type SpanKey } from "@/components/home/task-spans";
 import { taskHref } from "@/components/onboarding/text";
+import { taskOpener, type TaskPlaces } from "@/components/onboarding/task-opener";
 import { DataList } from "@/components/ui/data-list";
 import { DateText } from "@/components/ui/date-text";
 import { formatRelativeDay, formatShortDate } from "@/components/ui/format";
@@ -27,7 +28,7 @@ const SHOWN = 3;
  * week (006 Story 11 check 38). A late task shows in This week with its Overdue badge. The count in
  * the title is the tasks in the two views. The choice is in the address (`?tasks=`).
  */
-export function MyTasksPart({ tasks, selected }: { tasks: Task[]; selected?: string }) {
+export function MyTasksPart({ tasks, selected, places = null }: { tasks: Task[]; selected?: string; places?: TaskPlaces | null }) {
   const { columns, spans } = MY_TASKS_TEXT;
   const today = companyToday();
   const groups = splitTasks(tasks, today);
@@ -39,6 +40,13 @@ export function MyTasksPart({ tasks, selected }: { tasks: Task[]; selected?: str
   const shown = pickSpan(selected, first);
   // The "For" column says who a task is for; a person's own tasks need no such word.
   const allOwn = [...groups.week, ...groups.next].every((task) => task.own);
+
+  // A task's title: the new hire's own policy and contact tasks open their dialog here (Story 12
+  // check 40); others open where they are done, or the checklist they are on.
+  const titleOf = (task: Task) =>
+    (task.own && taskOpener(task, places, { variant: "link", label: task.title, canComplete: true })) || (
+      <TextLink href={(task.own && taskHref(task)) || `/onboarding/${task.employeeId}`}>{task.title}</TextLink>
+    );
 
   const listFor = (span: SpanKey) => {
     const rows = groups[span];
@@ -64,10 +72,7 @@ export function MyTasksPart({ tasks, selected }: { tasks: Task[]; selected?: str
         rowKey={(task) => task.taskId}
         renderCell={(task, key) => {
           if (key === "task") {
-            return (
-              // A new hire's own contact and policy tasks open where they are done (006 Story 10).
-              <TextLink href={(task.own && taskHref(task)) || `/onboarding/${task.employeeId}`}>{task.title}</TextLink>
-            );
+            return titleOf(task);
           }
           if (key === "for") return task.own ? MY_TASKS_TEXT.you : <PersonCell name={task.hireName} />;
           // A late task says so once, with its badge.
@@ -108,7 +113,7 @@ export function MyTasksPart({ tasks, selected }: { tasks: Task[]; selected?: str
           const due = task.overdue ? MY_TASKS_TEXT.wasDue(formatShortDate(task.dueDate, today)) : MY_TASKS_TEXT.dueOn(formatRelativeDay(task.dueDate, today));
           return (
             <li key={task.taskId} className="flex flex-col gap-0.5">
-              <TextLink href={(task.own && taskHref(task)) || `/onboarding/${task.employeeId}`}>{task.title}</TextLink>
+              {titleOf(task)}
               <HStack gap={2} vAlign="center" wrap="wrap">
                 <Text type="supporting" hasTabularNumbers>{[who, due].filter(Boolean).join(" · ")}</Text>
                 {task.overdue ? <StatusBadge kind="task" status="overdue" /> : null}

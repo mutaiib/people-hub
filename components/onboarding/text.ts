@@ -86,14 +86,13 @@ export function lateLine(
 }
 
 /**
- * Where a new hire does one of their own tasks (006 Story 10 checks 10 and 17; ER-3): the contact
- * task on My profile, where the contact form is, the policy task in the HR assistant, which answers
- * from the policy. Found by the template key (owner and place), never by title; any other task has
- * no link.
+ * Where a new hire does one of their own tasks when it can't open in place (006 Story 10 checks 10
+ * and 17; ER-3): the contact task on My profile, where the contact form is. The contact and policy
+ * tasks open in a dialog where they show (task-opener.tsx, Story 12 check 40); this link is only the
+ * contact task's fallback. Found by the template key (owner and place), never by title.
  */
-const TASK_LINKS: Record<TemplateTaskKey, string> = {
+const TASK_LINKS: Partial<Record<TemplateTaskKey, string>> = {
   contact_details: "/my-profile?edit=contact",
-  leave_policy: "/assistant?topic=leave_policy",
 };
 
 export function taskHref(task: { owner: OnboardingOwner; sortOrder: number }): string | undefined {
@@ -101,12 +100,17 @@ export function taskHref(task: { owner: OnboardingOwner; sortOrder: number }): s
   return key === null ? undefined : TASK_LINKS[key];
 }
 
-/** The leave policy shown above the HR assistant when the new hire opens their policy task. */
+/** The leave policy dialog (006 Story 12 check 40): the new hire's task, and My leave's button. */
 export const POLICY_TASK_TEXT = {
+  /** The dialog's title when HR has saved more than one policy; with one, its own title. */
   heading: "Leave policy",
-  /** In the look's name, as the chat below it (006 Story 12 check 37). */
-  doneLead: (name: string) => `Read it? Ask ${name} below if anything is unclear, then`,
-  doneLink: "mark the task done on your checklist",
+  /** My leave's button that opens the same dialog, without "I've read it". */
+  open: "Leave policy",
+  readIt: "I've read it",
+  readItLabel: (title: string) => `I've read it: mark '${title}' as done`,
+  /** In the look's name (check 37): "Questions? Ask Orange". */
+  ask: (name: string) => `Questions? Ask ${name}`,
+  empty: "HR hasn't added a leave policy yet.",
 };
 
 /** Browser tab titles (the root layout adds " · PeopleHub"). They are also the headings. */

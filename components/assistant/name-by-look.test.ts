@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { NAMES_BY_LOOK, NameByLook } from "@/components/assistant/name-by-look";
 import { assistantIntro } from "@/components/assistant/text";
-import { POLICY_TASK_TEXT } from "@/components/onboarding/text";
 import { PET_LOOKS, petNameFor } from "@/components/shell/pet-look";
 
 // 006 Story 12 check 37: the words the server draws on /assistant name the look's pet, and CSS
@@ -25,7 +24,6 @@ describe("NameByLook", () => {
       '<span class="ph-name-orange">Orange answers from your leave, holidays and the leave policy. It sees only your own data.</span>' +
         '<span class="ph-name-biscuit">Biscuit answers from your leave, holidays and the leave policy. It sees only your own data.</span>',
     );
-    expect(POLICY_TASK_TEXT.doneLead("Orange")).toBe("Read it? Ask Orange below if anything is unclear, then");
   });
 
   it("shows Biscuit's words for exactly the looks called Biscuit, and Orange's by default", () => {

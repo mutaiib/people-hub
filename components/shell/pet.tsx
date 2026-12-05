@@ -13,7 +13,7 @@ import type { ChatResult } from "@/lib/domain/chat-result";
 import { PetArt } from "@/components/shell/pet-art";
 import { PET_AWAY_EVENT, readAway, saveAway, subscribeAway } from "@/components/shell/pet-away";
 import { isMotionOff, PET_POS_KEY, PET_HOME_EVENT, PET_POS_EVENT, subscribeMotion } from "@/components/shell/device-settings";
-import { DEFAULT_LOOK, PET_LOOK_EVENT, type PetLook, petNameFor, readLook, subscribeLook } from "@/components/shell/pet-look";
+import { DEFAULT_LOOK, PET_LOOK_EVENT, PET_OPEN_EVENT, type PetLook, petNameFor, readLook, subscribeLook } from "@/components/shell/pet-look";
 import { clampOffset, HOME, nudgeOffset, type PetBounds, type PetOffset, readOffset, snapOffset } from "@/components/shell/pet-place";
 import { DRAG_PER_FRAME, FOLLOW_PER_FRAME, followShare, isSettled, type PetPose, REST_POSE, springStep } from "@/components/shell/pet-motion";
 import { blinkDelay, initialPetState, isDoubleBlink, isSuccessMessage, lookToward, nextPetDeadline, PET_TIMING, petReducer } from "@/components/shell/pet-mood";
@@ -931,6 +931,18 @@ export function Pet({ firstName }: { firstName: string }) {
     flash(spot.current, isAway ? "awayMove" : "wakeMove", 900);
     if (!isAway) window.setTimeout(() => flash(orb.current, "stretch", 700), 380);
   }, [isAway]);
+
+  // "Questions? Ask Orange" in the leave policy dialog (006 Story 12 check 40) opens the chat. A
+  // napping pet wakes first and the chat opens once it is back, so the bubble sits beside it.
+  useEffect(() => {
+    const onOpen = () => {
+      if (!readAway()) return open();
+      wake();
+      window.setTimeout(open, stillRef.current ? 0 : 700);
+    };
+    window.addEventListener(PET_OPEN_EVENT, onOpen);
+    return () => window.removeEventListener(PET_OPEN_EVENT, onOpen);
+  });
 
   // Napping off-screen: the zzz sits on the bottom edge under where the pet was. Focus follows the
   // move, so a keyboard user lands on the zzz, and back on the pet when it wakes.

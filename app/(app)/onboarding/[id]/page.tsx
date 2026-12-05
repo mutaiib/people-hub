@@ -6,6 +6,8 @@ import { Text } from "@astryxdesign/core/Text";
 import { completeTaskAction, reopenTaskAction } from "@/app/(app)/onboarding/actions";
 import { NoAccess } from "@/components/no-access";
 import { Checklist } from "@/components/onboarding/checklist";
+import { taskOpener } from "@/components/onboarding/task-opener";
+import { readTaskPlaces } from "@/app/(app)/onboarding/task-places";
 import { CompleteButton } from "@/components/onboarding/complete-button";
 import { ReopenButton } from "@/components/onboarding/reopen-button";
 import { CHECKLIST_TEXT, TAB_TITLES, joinLine, taskHref } from "@/components/onboarding/text";
@@ -59,6 +61,8 @@ export default async function ChecklistPage({
 
   const { person, tasks, progress } = checklist;
   const own = target.employeeId === viewGate.user.id;
+  // Their own policy and contact tasks open in place (Story 12 check 40); no one else's do.
+  const places = own ? await readTaskPlaces(tasks, viewGate.user.id) : null;
   const title = own ? TAB_TITLES.myChecklist : TAB_TITLES.checklist(person.fullName);
   const sectionGate = await authorize("section.view", { kind: "section", section: "onboarding" });
   // Undo shows only for the task just marked, done by the person looking. The action asks the
@@ -122,6 +126,15 @@ export default async function ChecklistPage({
         people={{ newHire: person.fullName, manager: person.managerName, isOwn: own }}
         // The new hire's own contact and policy tasks link to where they are done (006 Story 10).
         taskHref={own ? (task) => taskHref(task) : undefined}
+        renderOpener={(task, variant) =>
+          own && task.doneBy === null
+            ? taskOpener(task, places, {
+                variant,
+                label: variant === "primary" ? CHECKLIST_TEXT.goToTask : task.title,
+                canComplete: completable?.has(task.taskId) ?? false,
+              })
+            : null
+        }
         renderDoneAction={(task) =>
           reopenable.has(task.taskId) ? <ReopenButton action={reopenTaskAction} taskId={task.taskId} title={task.title} /> : null
         }

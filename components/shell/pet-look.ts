@@ -55,6 +55,12 @@ export function petVoiceFor(look: PetLook): PetVoice {
 
 export const PET_LOOK_KEY = "ph-pet";
 export const PET_LOOK_EVENT = "ph-pet-look";
+/** Opens the pet's chat from elsewhere on the page (pet.tsx listens; 006 Story 12 check 40). */
+export const PET_OPEN_EVENT = "ph-pet-open";
+
+export function openPetChat() {
+  window.dispatchEvent(new Event(PET_OPEN_EVENT));
+}
 
 /** "dog" is the old name of "pup". */
 export function toLook(value: string | null): PetLook | null {
