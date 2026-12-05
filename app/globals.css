@@ -1584,6 +1584,10 @@ form .astryx-field-status span:has(> .astryx-field-status-icon) { height: 1rem !
   #astryx-app-shell-main { padding-bottom: 7rem; }
 }
 
+/* Biscuit's hello waits while any dialog is open: it would sit over the dimmed page (v1.2.1).
+   His own chat bubble is a dialog too, and the hello already goes when it opens. */
+:root:has(dialog[open]:not(.ph-pet-bubble)) .ph-pet-hello { display: none; }
+
 /* "Play animations" off on this device (My profile, This device): every animation and transition
    stops, the same as reduced motion. The page then shows each thing in its finished state. */
 html[data-motion="off"] *,
