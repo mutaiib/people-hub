@@ -5,6 +5,8 @@ import "server-only";
 
 export function createLimiter({ max, windowMs }: { max: number; windowMs: number }) {
   const takes = new Map<string, number[]>();
+  /** This user's takes still in the window at `nowMs`, oldest first. Reads only. */
+  const inWindow = (userId: string, nowMs: number) => (takes.get(userId) ?? []).filter((time) => time > nowMs - windowMs);
 
   return {
     /** Records the take and returns true, or returns false if `max` takes are still in the window. */
@@ -16,6 +18,15 @@ export function createLimiter({ max, windowMs }: { max: number; windowMs: number
       if (recent.length >= max) return false;
       takes.set(userId, [...recent, nowMs]);
       return true;
+    },
+    /** How many takes this user has left at `nowMs` (006 Story 12 check 3). Takes none. */
+    remaining(userId: string, nowMs: number): number {
+      return Math.max(0, max - inWindow(userId, nowMs).length);
+    },
+    /** When this user's oldest take in the window leaves it, so one more is free; null with none. */
+    freesAt(userId: string, nowMs: number): number | null {
+      const recent = inWindow(userId, nowMs);
+      return recent.length === 0 ? null : Math.min(...recent) + windowMs;
     },
   };
 }

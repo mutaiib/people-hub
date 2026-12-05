@@ -382,6 +382,7 @@ earlier the same day.
    help with, so the person knows what to ask next. (AI-3)
 3. Given the chat is open, then it shows how many questions are left this hour, under the box. At
    zero the send button is disabled and the line says when asking opens again. (AI-1)
+   The help reply of check 1 (no AI at all) and small talk don't count toward the 20 questions.
 4. Given **My profile**, then a "This device" card holds settings kept only in this browser:
    Biscuit's look (Pup, Orb or Off), "Play animations" (on or off), and "Put Biscuit back in the
    corner". Off removes the pet from every page and adds **HR assistant** to the menu, which opens

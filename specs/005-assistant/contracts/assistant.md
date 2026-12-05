@@ -25,6 +25,11 @@ added:
 - the tools' logic moves to `lib/assistant/tool-core.ts`, so the evals run the same code on
   fixed data (§3; `contracts/evals.md`).
 
+**Amended 2026-12-05, 006 Story 12 checks 1 to 3 (owner).** A help question gets PeopleHub's own
+reply with questions to tap (§9b); "can't answer" also offers them; the limiter tells how many
+questions are left, and the chat shows it (§2, §9c); the balances tool says that `available`
+already has pending days taken off (§3). The prompt is unchanged.
+
 D3 first put a sentence about year ranges in the prompt. D4 replaced it with the date tool
 before it was built. `buildReply`, the limiter, the fixed replies and the screen are unchanged.
 
@@ -205,9 +210,17 @@ Then the person sees a fixed reply, which is safe. The evals count how often.
 ## 2. The limiter: `lib/assistant/limit.ts`
 
 ```ts
-createLimiter(options: { max: number; windowMs: number }): { tryTake(userId: string, nowMs: number): boolean }
+createLimiter(options: { max: number; windowMs: number }): {
+  tryTake(userId: string, nowMs: number): boolean;
+  remaining(userId: string, nowMs: number): number;        // 006 Story 12
+  freesAt(userId: string, nowMs: number): number | null;   // 006 Story 12
+}
 export const questionLimiter = createLimiter({ max: 20, windowMs: 3_600_000 });
 ```
+
+- (006) `remaining` is `max` minus that user's times after `nowMs - windowMs`, never below 0.
+  `freesAt` is the oldest of those times plus `windowMs`, or null when there are none. Both only
+  read: neither records a take.
 
 - `tryTake` drops that user's times at or before `nowMs - windowMs`, returns false if `max`
   remain, and otherwise records `nowMs` and returns true. A user with no times left is removed
@@ -263,7 +276,7 @@ strict: true } }`, and each `parameters` schema has `additionalProperties: false
 |---|---|---|
 | `get_leave_policy` | "Returns the company's leave policy documents: each one's title and full text. Use it for any question about leave rules, such as how many days people get, carry-over, half days or who approves leave." | `{ type: "object", properties: {}, required: [], additionalProperties: false }` |
 | `get_holidays` | "Looks things up in the company holiday list and works out dates. Give month and day to check one date: it returns the date, its weekday, whether it is a weekend and whether it is a company holiday, with the holiday's name. Give only a month to list that month's holidays. Give only a year to list that year's holidays. Give no year, month or day to list the holidays from today to the end of next year. Leave year null unless the question names a year: the server then chooses the next time that date or month comes. Never work out the year yourself." | `{ type: "object", properties: { year: { type: ["integer", "null"], description: "The year, only if the question names one: a number, or the year meant by 'this year' or 'next year'. Otherwise null, and the server chooses." }, month: { type: ["integer", "null"], description: "The month as a number from 1 to 12, or null." }, day: { type: ["integer", "null"], description: "The day of the month from 1 to 31, or null. Give it only together with a month." } }, required: ["year", "month", "day"], additionalProperties: false }` |
-| `get_my_leave_balances` | "Returns the leave balances of the person who is asking, and of nobody else: for each leave type, the days allocated, used, pending and available in that year. null for allocated or available means the leave type has no yearly limit. Report these numbers as they are; never add or subtract them." | `{ type: "object", properties: { year: { type: "string", enum: ["this_year", "next_year"] } }, required: ["year"], additionalProperties: false }` |
+| `get_my_leave_balances` | "Returns the leave balances of the person who is asking, and of nobody else: for each leave type, the days allocated, used, pending and available in that year. available is the days left after the pending days are taken off, as on the person's leave cards. null for allocated or available means the leave type has no yearly limit. Report these numbers as they are; never add or subtract them." | `{ type: "object", properties: { year: { type: "string", enum: ["this_year", "next_year"] } }, required: ["year"], additionalProperties: false }` |
 
 **`makeToolRunner`, when it is called** (before any AI call). It throws an `Error` unless all of
 these hold:
@@ -1010,7 +1023,7 @@ types from `lib/domain/assistant.ts` and `lib/types.ts` only.
 askAction(question: string): Promise<AskResult>     // AskResult is in lib/domain/assistant.ts (§1)
 ```
 
-The file starts with `"use server"` and exports this one function and nothing else.
+The file starts with `"use server"` and exports this one function and nothing else (006: and `questionsLeftAction`, §9c).
 
 **Steps, in this order**
 
@@ -1131,6 +1144,36 @@ greeting, a thank-you, or chat such as "how are you") does not go to the assista
   After that the reply is `TIRED_REPLY`.
 - No key, a failed call or a held-back line gives the fixed `smallTalkReply` instead.
 - Small talk does not count against the 20 questions an hour.
+
+### 9b. The help reply (006 Story 12 checks 1 and 2, added 5 Dec 2026)
+
+`smallTalk` also returns `"help"` for a message that only asks what Biscuit can do ("what else can
+you do?", "help", "what can I ask?", "menu"), after filler words at either end ("biscuit",
+"please", "hi", "ok", "so") are trimmed. The match is the whole message, so "can you help me apply
+for leave" still goes to the AI.
+
+- A help message gets `{ status: "fixed", text: HELP_REPLY, examples: HELP_EXAMPLES }` at once:
+  no AI call, no key needed. It uses neither one of the 20 questions an hour nor a small-talk
+  line, because it costs nothing.
+- A `not_in_sources` reply also carries `examples: HELP_EXAMPLES`, so the person knows what to ask
+  next. The words are in `contracts/routes.md`.
+- Each example is a question the tools answer; tapping one sends it as a question.
+
+### 9c. Questions left (006 Story 12 check 3, added 5 Dec 2026)
+
+```ts
+type QuestionsLeft = { left: number; againAt: string | null; waitMs: number | null };  // lib/domain/assistant.ts
+questionsLeftAction(): Promise<QuestionsLeft | null>   // the file's second export
+```
+
+- After step 4, every `answer`, `fixed` and `limited` result of a question that reached the limiter
+  carries `questionsLeft`: `questionLimiter.remaining(gate.user.id, now)`. At 0, `againAt` is
+  `freesAt` as the company's clock shows it (`formatTimeOfDay`, 24-hour, `COMPANY_TIME_ZONE`) and
+  `waitMs` the time until then; otherwise both are null. Help and small talk carry none.
+- `questionsLeftAction()` asks the guard for `assistant.ask` (refused → null), returns null with
+  no AI key, and otherwise the same `QuestionsLeft`. It takes nothing from the limiter. The chat
+  calls it each time it opens, and again `waitMs` after reaching 0.
+- The count is in the server's memory, like the limiter: a restart gives everyone 20 again.
 
 ## 10. The date rules: `lib/domain/assistant-dates.ts` (D4)
 

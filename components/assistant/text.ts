@@ -1,7 +1,7 @@
 // Screen text for the HR assistant, word for word from specs/005-assistant/contracts/routes.md.
 
 import { COMMON_TEXT } from "@/components/people/text";
-import type { FixedKind, NextStep, SourceKey } from "@/lib/domain/assistant";
+import type { FixedKind, NextStep, QuestionsLeft, SourceKey } from "@/lib/domain/assistant";
 import type { Role } from "@/lib/types";
 
 export const ASSISTANT_TEXT = {
@@ -60,6 +60,26 @@ export const EXAMPLES: readonly string[] = [
 
 export const tryAgain = COMMON_TEXT.tryAgain;
 
+/** Biscuit's own answer to "what can you do?" (006 Story 12 check 1), never from the AI. */
+export const HELP_REPLY =
+  "I can answer questions about your own leave balances, company holidays and the leave policy. I can't change anything or see other people's leave.";
+
+/** The questions to tap under the help reply and the "can't answer" reply. Each is one the tools answer. */
+export const HELP_EXAMPLES: readonly string[] = [
+  "How many annual leave days do I have left?",
+  "When is the next company holiday?",
+  "Can I carry leave over to next year?",
+];
+
+/** Names the group of questions to tap for a screen reader. */
+export const EXAMPLES_LABEL = "Questions to try";
+
+/** The quiet line under the box (006 Story 12 check 3). */
+export function questionsLeftText({ left, againAt }: QuestionsLeft): string {
+  if (left > 0) return left === 1 ? "1 question left this hour" : `${left} questions left this hour`;
+  return againAt ? `No questions left. You can ask again at ${againAt}.` : "No questions left this hour.";
+}
+
 const SOURCE_NAMES: Record<SourceKey, string> = {
   policy: "Leave policy",
   holidays: "Holiday list",
@@ -78,7 +98,7 @@ export function sourceLine(sources: readonly SourceKey[]): string {
 
 const FIXED_REPLIES: Record<FixedKind, { text: string; forApprovers?: string }> = {
   not_in_sources: {
-    text: "I can't answer that from the leave policy, the holiday list or your leave balances. Please ask the HR team.",
+    text: "I can't answer that. I can help with your own leave balances, company holidays and the leave policy. For anything else, please ask the HR team.",
   },
   other_people: {
     text: "I can only see your own leave balances. I can't look up other people's records.",

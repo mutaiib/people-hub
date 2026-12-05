@@ -6,7 +6,7 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { Minus, X } from "lucide-react";
-import { askAction } from "@/app/(app)/assistant/actions";
+import { askAction, questionsLeftAction } from "@/app/(app)/assistant/actions";
 import { AskPanel } from "@/components/assistant/ask-panel";
 import { ASSISTANT_TEXT, petChatHello, petGreeting, petHello } from "@/components/assistant/text";
 import type { AskResult } from "@/lib/domain/assistant";
@@ -874,6 +874,8 @@ export function Pet({ firstName }: { firstName: string }) {
         </header>
         <AskPanel
           ask={askAction}
+          loadQuestionsLeft={questionsLeftAction}
+          isShown={isOpen}
           onBusyChange={onBusyChange}
           onResult={onResult}
           greeting={petChatHello(firstName)}
