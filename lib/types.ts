@@ -65,6 +65,13 @@ export const ACTIONS = [
   "assistant.read_holidays",
   "activity_log.view",
   "section.view",
+  // The public actions (006 Story 12 check 14): open to anyone, signed in or not, and still asked of
+  // can() like every other action.
+  "sign_in.view",
+  "session.start",
+  "session.end",
+  "demo.reset",
+  "status.read",
 ] as const;
 
 export type Action = (typeof ACTIONS)[number];

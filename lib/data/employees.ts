@@ -1,4 +1,5 @@
 import "server-only";
+import { assertPublicGrant, type PublicGrant } from "@/lib/auth/guard";
 import { sql } from "./db";
 import { arrangeSignInList } from "@/lib/domain/sign-in";
 import type { CurrentUser, EmployeeStatus, Role } from "@/lib/types";
@@ -36,7 +37,9 @@ type SignInRow = Omit<DemoUser, "addedInApp"> & { demoLoginOrder: number | null;
  * their add wrote an `employee.create` row to the activity log; the seed writes no log rows.
  * Exited people never appear.
  */
-export async function listDemoUsers(): Promise<DemoUser[]> {
+export async function listDemoUsers(grant: PublicGrant): Promise<DemoUser[]> {
+  // The sign-in page and Sign in read it; both asked can() first (006 Story 12 check 14).
+  assertPublicGrant(grant, "sign_in.view", "session.start");
   const rows = await sql<SignInRow[]>`
     with added as (
       select

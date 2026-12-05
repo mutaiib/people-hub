@@ -11,6 +11,7 @@ import { Notice } from "@/components/ui/notice";
 import { SignInLayout } from "@/components/sign-in/sign-in-layout";
 import { EmptyList } from "@/components/ui/states";
 import { listDemoUsers } from "@/lib/data/employees";
+import { authorizePublic } from "@/lib/auth/guard";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -21,7 +22,9 @@ export default async function SignInPage({
 }) {
   // Waited for first, so the page is built for each request and never reads the database at build time.
   const { error, notice, who } = await searchParams;
-  const people = await listDemoUsers();
+  // A public page, still asked of can() first (006 Story 12 check 14).
+  const gate = await authorizePublic("sign_in.view");
+  const people = gate.ok ? await listDemoUsers(gate.grant) : [];
   const signedOut = notice === "signed_out" && typeof who === "string" ? signedOutName(who, people) : null;
 
   return (

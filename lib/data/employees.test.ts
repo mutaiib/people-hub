@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { signIn } from "@/app/sign-in/actions";
 import { listDemoUsers } from "@/lib/data/employees";
+import { authorizePublic } from "@/lib/auth/guard";
 
-// listDemoUsers(): the sign-in list (006 Story 8 check 7; PRD §5 sign-in, line added 5 Dec 2026;
+// listDemoUsers(GRANT): the sign-in list (006 Story 8 check 7; PRD §5 sign-in, line added 5 Dec 2026;
 // task T053). The seeded people in their set order, then the people added in the app, known by the
 // employee.create row their add wrote to the activity log. Exited people never appear. Signing in as
 // an added person sets a session for exactly that person, through the same sign-in action.
@@ -38,6 +39,11 @@ vi.mock("@/lib/auth/session", () => ({
   clearSession: mocks.clearSession,
   readSessionEmployeeId: vi.fn(),
 }));
+
+// The grant the sign-in page gets from can() (006 Story 12 check 14).
+const gate = await authorizePublic("sign_in.view");
+if (!gate.ok) throw new Error("sign_in.view should be open to anyone");
+const GRANT = gate.grant;
 
 const PRIYA_ID = "6f1c2a4e-3b7d-4c9a-8e21-5d0f9b3a7c11";
 const ARJUN_ID = "a2d4f6b8-1c3e-4a5b-9c7d-2e4f6a8b0c22";
@@ -98,7 +104,7 @@ beforeEach(() => {
 
 describe("listDemoUsers", () => {
   it("reads who was added in the app from the employee.create rows of the activity log", async () => {
-    await listDemoUsers();
+    await listDemoUsers(GRANT);
     const [query] = fake.queries;
     expect(fake.queries).toHaveLength(1);
     expect(query.text).toContain("activity_log");
@@ -108,7 +114,7 @@ describe("listDemoUsers", () => {
 
   it("lists the seeded people in their order, then the people added in the app, newest first", async () => {
     fake.queueRows("employee.create", ROWS);
-    const people = await listDemoUsers();
+    const people = await listDemoUsers(GRANT);
     expect(people.map((person) => [person.fullName, person.addedInApp])).toEqual([
       ["Priya Nair", false],
       ["Arjun Mehta", false],
@@ -120,7 +126,7 @@ describe("listDemoUsers", () => {
 
   it("keeps each person's note and status for the page and for checkSignIn", async () => {
     fake.queueRows("employee.create", ROWS);
-    const [first, , , hire] = await listDemoUsers();
+    const [first, , , hire] = await listDemoUsers(GRANT);
     expect(first).toMatchObject({ id: PRIYA_ID, role: "employee", status: "active", demoLoginNote: "HR Admin" });
     expect(hire).toMatchObject({ id: HIRE_ID, status: "onboarding", demoLoginNote: null });
   });

@@ -1,14 +1,16 @@
 import "server-only";
+import { assertPublicGrant, type PublicGrant } from "@/lib/auth/guard";
 import { sql } from "./db";
 
 const LIMIT_MS = 3000;
 
 /**
  * Can the app reach its data? One `select 1` with a 3-second limit (contracts/status.md).
- * It takes no grant (research.md section 3) and reads no table. The reason for a failure goes to
- * the server log only.
+ * It takes the public grant for `status.read` (006 Story 12 check 14) and reads no table. The
+ * reason for a failure goes to the server log only.
  */
-export async function pingDatabase(): Promise<boolean> {
+export async function pingDatabase(grant: PublicGrant): Promise<boolean> {
+  assertPublicGrant(grant, "status.read");
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const query = sql`select 1`;

@@ -1,20 +1,16 @@
 <!--
 Sync Impact Report
-- Version change: 2.0.0 → 2.1.0
-- Why MINOR: Principles I and X change materially. Delivery logs and evidence stay on disk and
-  are no longer committed, and decisions that shape the app go in the spec or plan.
+- Version change: 2.1.0 → 2.2.0
+- Why MINOR: Principle II is expanded. The public actions (the sign-in page, signing in and out,
+  Reset demo data, the status page) now go through `can()` as well, asked as a visitor.
 - Modified principles:
-  - I. Spec-Driven Development: a decision that changes how the app works goes in the module's
-    spec or plan; the delivery log is local.
-  - III. Test-First Business Rules: browser-check screenshots are kept locally.
-  - X. Delivery: the delivery log, screenshots, videos, QA notes and reviews are local only
-    (`specs/*/delivery/` and `.delivery/` are ignored by git). The secrets rule is now complete
-    here; `AGENTS.md` points to it.
-- Modified sections: Governance (the local role files are no longer named as guidance in git).
+  - II. Server-Enforced Permissions: one bullet added for the public actions. Nothing is loosened.
+- Modified sections: none.
 - Added or removed sections: none.
-- Templates and guidance: ✅ AGENTS.md (points to this file instead of repeating it), ✅ README.md.
+- Templates and guidance: ✅ no template names the public actions; `specs/006-ui-polish/spec.md`
+  Story 12 records the change.
 - Deferred TODOs: none.
-- Approval: owner decision, 2026-12-05.
+- Approval: requested for the owner by the delivery coordinator, 2026-12-05 (006 Story 12).
 - Reports for earlier versions are in this file's git history.
 -->
 
@@ -52,6 +48,8 @@ and takes minutes to read.
 ### II. Server-Enforced Permissions (NON-NEGOTIABLE)
 
 - The server MUST check every read and every write with one function: `can(user, action, target)`.
+- The public actions (the sign-in page, signing in and out, Reset demo data, the status page) MUST
+  go through `can()` too, asked as a visitor (`user` null); `can()` allows a visitor only those.
 - `can()` MUST match the role table in PRD §5 exactly.
 - The UI MAY hide a button only when the server would refuse that action anyway. Hiding is never the
   check.
@@ -264,4 +262,4 @@ work and short loops save time; the checks stay where a mistake costs most.
 - `AGENTS.md` holds runtime guidance for agents, and `CLAUDE.md` imports it. Neither may
   contradict this file, and neither repeats it. Local notes in `.delivery/` follow it too.
 
-**Version**: 2.1.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-05
+**Version**: 2.2.0 | **Ratified**: 2026-12-03 | **Last Amended**: 2026-12-05
