@@ -310,7 +310,8 @@ export const MY_TEAM_TEXT = {
   columns: { name: "Name", jobTitle: "Job title", today: "Status", nextLeave: "Next leave" },
   offNow: "Off now",
   /** Marks a next leave that still waits for a decision (Story 11 check 4). */
-  waiting: "(waiting)",
+  waiting: "waiting",
+  halfDay: "half day",
   sectionTitle: "Team",
   /** No approved leave ahead (006 Story 10 check 1). */
   noNextLeave: "None planned",

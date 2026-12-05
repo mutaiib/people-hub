@@ -69,3 +69,13 @@ button[data-date][data-ph-mark~="booked"]::after { border-radius: 1px; }
   /* On a desktop the dialog's top edge is fixed at 12vh (action-dialog.tsx); the phone sheet starts at the top. */
   dialog:has(.ph-action-dialog) { --x-top: 0px !important; --x-insetInlineStart: 0px !important; }
 }
+
+/* Home's My leave card shows the shared leave calendar small (006 Story 11 check 38): cells as short
+   as the phone's, and a day's leave as a bar; the day's tip says the words. */
+.home-compact-calendar .grid [class*="md:h-[72px]"] { height: 2.25rem !important; }
+.home-compact-calendar .grid span.truncate { height: 0.5rem !important; }
+.home-compact-calendar .grid span.truncate > span { display: none !important; }
+
+/* The menu's own card is a link to My profile: the whole card is one wide target with a clear hover. */
+.ph-profile-card > a, .ph-profile-card > button { width: 100%; justify-content: flex-start; }
+.ph-profile-card > a:hover { background: color-mix(in srgb, var(--color-accent) 10%, transparent); }

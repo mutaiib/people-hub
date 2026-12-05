@@ -1,4 +1,3 @@
-import { HStack } from "@astryxdesign/core/HStack";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -6,18 +5,17 @@ import { HOME_TEXT } from "@/components/home/text";
 import { TextLink } from "@/components/ui/link";
 import { doneOfText } from "@/components/onboarding/text";
 import { SectionCard } from "@/components/ui/section-card";
-import { ListRows } from "@/components/ui/list-row";
 import { PersonAvatar } from "@/components/ui/person";
-import { StatusBadge } from "@/components/ui/status-badge";
 import type { Grant } from "@/lib/auth/guard";
 import { loadNewHires } from "@/app/(app)/_home/reads";
 
-/** How many new hires Home shows; the title counts them all and its arrow opens the rest (Story 11 check 32). */
-const SHOWN = 4;
+/** How many new hires Home shows; the title counts them all and its arrow opens the rest. */
+const SHOWN = 3;
 
 /**
- * Home, "Onboarding": a gist. Overdue checklists first, then the least done, top four; each row is
- * the person, an Overdue badge when late, a wide bar and "5/8", and links to the checklist.
+ * Home, "Onboarding" (Story 11 check 38): one line per new hire, at most three, overdue checklists
+ * first, then the least done. Each line is an avatar, the name (a link to the checklist), a thin
+ * bar and "3 of 8". Nothing else.
  */
 export async function OnboardingPart({ grant, today }: { grant: Grant; today: string }) {
   const rows = await loadNewHires(grant, today);
@@ -33,36 +31,32 @@ export async function OnboardingPart({ grant, today }: { grant: Grant; today: st
   const shown = sorted.slice(0, SHOWN);
 
   return (
-    <SectionCard title={HOME_TEXT.headings.onboarding} count={rows.length} href="/onboarding" linkLabel={HOME_TEXT.openOnboarding}>
-      <VStack gap={2}>
-        <ListRows
-        rows={shown.map((row) => ({
-          key: row.employeeId,
-          start: <PersonAvatar name={row.fullName} />,
-          middle: (
-            <VStack gap={1}>
-              <HStack gap={2} vAlign="center" wrap="wrap">
-                <TextLink href={`/onboarding/${row.employeeId}`}>{row.fullName}</TextLink>
-                {row.progress.overdue > 0 ? <StatusBadge kind="task" status="overdue" /> : null}
-              </HStack>
-              <HStack gap={3} vAlign="center">
-                <div aria-hidden="true" className="min-w-0 flex-1 overflow-hidden">
-                  <ProgressBar
-                    label={doneOfText(row.progress.done, row.progress.total)}
-                    isLabelHidden
-                    value={row.progress.done}
-                    max={Math.max(row.progress.total, 1)}
-                    variant="accent"
-                  />
-                </div>
-                <Text type="supporting" hasTabularNumbers>
-                  {doneOfText(row.progress.done, row.progress.total)}
-                </Text>
-              </HStack>
-            </VStack>
-          ),
-        }))}
-      />
+    <SectionCard title={HOME_TEXT.headings.onboarding} href="/onboarding" linkLabel={HOME_TEXT.openOnboarding}>
+      <VStack as="ul" gap={3}>
+        {shown.map((row) => (
+          <li key={row.employeeId} className="flex items-center gap-3">
+            <PersonAvatar name={row.fullName} size="stack" />
+            <span className="w-32 min-w-0 shrink-0 truncate">
+              <TextLink href={`/onboarding/${row.employeeId}`}>{row.fullName}</TextLink>
+            </span>
+            <div className="min-w-0 flex-1" role="img" aria-label={doneOfText(row.progress.done, row.progress.total)}>
+              <div aria-hidden="true" className="[&_*]:!h-1.5">
+                <ProgressBar
+                  label={doneOfText(row.progress.done, row.progress.total)}
+                  isLabelHidden
+                  value={row.progress.done}
+                  max={Math.max(row.progress.total, 1)}
+                  variant="accent"
+                />
+              </div>
+            </div>
+            <span className="shrink-0">
+              <Text type="supporting" hasTabularNumbers>
+                {`${row.progress.done} of ${row.progress.total}`}
+              </Text>
+            </span>
+          </li>
+        ))}
       </VStack>
     </SectionCard>
   );
