@@ -14,6 +14,8 @@ import { Page } from "@/components/ui/page";
 import { PEOPLE_CRUMB, readFrom, rootCrumb, trail, withFrom } from "@/components/ui/crumbs";
 import { Notice } from "@/components/ui/notice";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
+import { getConfig } from "@/lib/config";
+import { todayInZone } from "@/lib/domain/dates";
 import { getProfile, listManagerChoices } from "@/lib/data/people";
 import { checkExit } from "@/lib/domain/reporting";
 
@@ -129,6 +131,9 @@ export default async function ExitEmployeePage({
           action={exitEmployeeAction.bind(null, target.employeeId)}
           first={first}
           cancelHref={profileHref}
+          // The calendar offers only days the server accepts (006 Story 11 check 36).
+          today={todayInZone(getConfig().COMPANY_TIME_ZONE, new Date())}
+          joinDate={person.joinDate}
         />
       )}
     </Page>

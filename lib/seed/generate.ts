@@ -3,6 +3,7 @@
 // Everyone here is made up.
 
 import { createHash } from "node:crypto";
+import type { ExitReason } from "@/lib/domain/exit-input";
 import { weekOf } from "@/lib/domain/home";
 import { daysGiven } from "@/lib/domain/leave-balance";
 import { countWorkingDays } from "@/lib/domain/leave-days";
@@ -22,6 +23,8 @@ export type EmployeeRow = {
   status: EmployeeStatus;
   join_date: string;
   exit_date: string | null;
+  exit_reason: ExitReason | null;
+  exit_note: string | null;
   phone: string | null;
   emergency_contact: string | null;
   demo_login_order: number | null;
@@ -223,6 +226,15 @@ const ONBOARDING_PLANS: { joinOffset: number; done: (index: number, due: string,
 /** Days from today to the join date of the new hire who has just finished their checklist. */
 const FINISHED_JOIN_OFFSET = -24;
 const EXIT_OFFSETS = [-150, -90, -30];
+/**
+ * Why each of the three leavers left, and HR's note on some (006 Story 11 check 36): a mix, so no
+ * exit reads empty. "Other" always has a note.
+ */
+const EXITS: { reason: ExitReason; note: string | null }[] = [
+  { reason: "resigned", note: "Took a bigger role at another company. Handover done." },
+  { reason: "contract_ended", note: null },
+  { reason: "other", note: "Moved abroad with family." },
+];
 
 export const POLICY_BODY = [
   "Leave is granted on 1 January each year. Days you do not use do not carry over.",
@@ -275,6 +287,8 @@ export function generateCompany({ size, today }: { size: number; today: string }
       status: "active",
       join_date: addDays(today, -between(150, 2000)),
       exit_date: null,
+      exit_reason: null,
+      exit_note: null,
       phone: null,
       emergency_contact: null,
       demo_login_order: person.demo?.order ?? null,
@@ -358,6 +372,8 @@ export function generateCompany({ size, today }: { size: number; today: string }
   teamMembers.slice(-7, -4).forEach((leaver, i) => {
     leaver.status = "exited";
     leaver.exit_date = addDays(today, EXIT_OFFSETS[i]);
+    leaver.exit_reason = EXITS[i].reason;
+    leaver.exit_note = EXITS[i].note;
     leaver.join_date = addDays(leaver.exit_date, -between(200, 1500));
   });
 
@@ -817,8 +833,9 @@ function logHistory({
       action: "employee.exit",
       entity_type: "employee",
       entity_id: leaver.id,
-      before: { status: "active", exit_date: null },
-      after: { status: "exited", exit_date: leaver.exit_date },
+      // Why they left, never the note: only HR sees that, and the log is shown more widely.
+      before: { status: "active", exit_date: null, exit_reason: null },
+      after: { status: "exited", exit_date: leaver.exit_date, exit_reason: leaver.exit_reason },
       created_at: momentOn(notAfterYesterday(leaver.exit_date!), 17),
     });
   }

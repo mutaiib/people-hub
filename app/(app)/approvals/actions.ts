@@ -44,7 +44,6 @@ function refused(values: DecisionState["values"], result: LeaveRefusal): Decisio
  * A manager or HR approves one request in one click. The form's only field is an optional `from`
  * (approvals or approvals_all), so Approve lands back on the list it was pressed on.
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the previous state, see above
 export async function approveLeaveAction(requestId: string, _previous: DecisionState, formData: FormData): Promise<DecisionState> {
   const target = await leaveRequestTarget(typeof requestId === "string" ? requestId : "");
   if (!target) return { values: {}, fieldErrors: {}, formError: "not_found" };

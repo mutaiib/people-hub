@@ -315,6 +315,8 @@ const RAVI_ROW: EmployeeRow = {
   status: "active",
   join_date: "2025-04-01",
   exit_date: null,
+  exit_reason: null,
+  exit_note: null,
   phone: "+91 98765 43210",
   emergency_contact: null,
   demo_login_order: null,
@@ -333,6 +335,8 @@ const MEERA_ROW: EmployeeRow = {
   status: "active",
   join_date: "2024-01-15",
   exit_date: null,
+  exit_reason: null,
+  exit_note: null,
   phone: null,
   emergency_contact: null,
   demo_login_order: 2,
@@ -830,6 +834,9 @@ describe("moveReports", () => {
 /** The company's date, passed in by the caller. Not today, so the test shows the clock is not read. */
 const EXIT_DAY = "2027-03-15";
 
+/** The exit form as HR sent it (006 Story 11 check 36): why, a note, and the last working day. */
+const EXIT_FORM = { exitReason: "resigned", exitNote: "Leaving for a startup", lastDay: "2027-03-12" };
+
 /** The query that loads everyone whose manager is the person being exited, Exited people included. */
 const REPORTS = "where manager_id =";
 
@@ -851,7 +858,7 @@ describe("exitEmployee", () => {
   it("a grant for another action throws before any query", async () => {
     const grant = await priyasGrantFor(MEERA_ROW, "employee.edit");
 
-    await expect(exitEmployee(grant, EXIT_DAY)).rejects.toThrow(
+    await expect(exitEmployee(grant, EXIT_DAY, EXIT_FORM)).rejects.toThrow(
       'A grant for "employee.edit" was used where only [employee.exit] is allowed.',
     );
 
@@ -869,7 +876,7 @@ describe("exitEmployee", () => {
     if (!result.ok) throw new Error("authorize() should have made the grant");
     expect(() => assertGrant(result.grant, "employee.exit")).not.toThrow();
 
-    await expect(exitEmployee(result.grant, EXIT_DAY)).rejects.toThrow(
+    await expect(exitEmployee(result.grant, EXIT_DAY, EXIT_FORM)).rejects.toThrow(
       'A grant for a "none" target was used where an employee is needed.',
     );
 
@@ -885,7 +892,7 @@ describe("exitEmployee", () => {
     const grant = await priyasGrantFor(MEERA_ROW, "employee.exit");
     queueExit(current, reports);
 
-    await exitEmployee(grant, EXIT_DAY);
+    await exitEmployee(grant, EXIT_DAY, EXIT_FORM);
 
     expect(fake.transactions).toHaveLength(1);
     const [first] = fake.queries;
@@ -901,7 +908,7 @@ describe("exitEmployee", () => {
     const grant = await priyasGrantFor(row, "employee.exit");
     queueExit(row);
 
-    const result = await exitEmployee(grant, EXIT_DAY);
+    const result = await exitEmployee(grant, EXIT_DAY, EXIT_FORM);
 
     expect(result).toEqual({ ok: true, employeeId: row.id, changed: true });
     const handle = fake.transactions[0].handle;
@@ -915,6 +922,8 @@ describe("exitEmployee", () => {
     expect(fake.queries.indexOf(loads[0])).toBe(1);
     expect(loads[0].text).toContain("join_date::text as join_date");
     expect(loads[0].text).toContain("exit_date::text as exit_date");
+    expect(loads[0].text).toContain("exit_reason");
+    expect(loads[0].text).toContain("exit_note");
 
     // Their reports: after the lock, through the transaction, by the same id.
     const reports = fake.queriesWith(REPORTS);
@@ -934,7 +943,7 @@ describe("exitEmployee", () => {
     const grant = await priyasGrantFor(MEERA_ROW, "employee.exit");
     queueExit(MEERA_ROW);
 
-    await exitEmployee(grant, EXIT_DAY);
+    await exitEmployee(grant, EXIT_DAY, EXIT_FORM);
 
     const [reports] = fake.queriesWith(REPORTS);
     expect(reports.text).toContain("from employees where manager_id = $1");
@@ -970,7 +979,7 @@ describe("exitEmployee", () => {
       const grant = await priyasGrantFor(MEERA_ROW, "employee.exit");
       queueExit(current, reports);
 
-      const result = await exitEmployee(grant, EXIT_DAY);
+      const result = await exitEmployee(grant, EXIT_DAY, EXIT_FORM);
 
       expect(result).toEqual(expected);
       expect(writes()).toEqual([]);
@@ -979,11 +988,28 @@ describe("exitEmployee", () => {
     },
   );
 
+  it.each([
+    ["no reason", { lastDay: "2027-03-12" }, { exitReason: "exit_reason_required" }],
+    ["a day after today", { exitReason: "retired", lastDay: "2027-03-16" }, { lastDay: "last_day_future" }],
+    // Meera joined on 2024-01-15.
+    ["a day before the join date", { exitReason: "retired", lastDay: "2024-01-14" }, { lastDay: "last_day_before_join" }],
+  ])("a form refusal (%s) runs no update and no log insert, rolls back, and returns the field error", async (_name, input, fieldErrors) => {
+    const grant = await priyasGrantFor(MEERA_ROW, "employee.exit");
+    queueExit(MEERA_ROW);
+
+    const result = await exitEmployee(grant, EXIT_DAY, input);
+
+    expect(result).toEqual({ ok: false, fieldErrors });
+    expect(writes()).toEqual([]);
+    expect(fake.queriesWith(LOG_INSERT)).toHaveLength(0);
+    expect(fake.transactions[0].state).toBe("rolled_back");
+  });
+
   it("the only report row loaded is Exited: the exit is saved (B3)", async () => {
     const grant = await priyasGrantFor(MEERA_ROW, "employee.exit");
     queueExit(MEERA_ROW, [EXITED_REPORT]);
 
-    const result = await exitEmployee(grant, EXIT_DAY);
+    const result = await exitEmployee(grant, EXIT_DAY, EXIT_FORM);
 
     expect(result).toEqual({ ok: true, employeeId: MEERA_ID, changed: true });
     expect(fake.queriesWith(EMPLOYEE_UPDATE)).toHaveLength(1);
@@ -991,15 +1017,16 @@ describe("exitEmployee", () => {
     expect(fake.transactions[0].state).toBe("committed");
   });
 
-  it("a good exit: one update employees that sets the four exit columns and updated_at, then one log insert, and no other table", async () => {
+  it("a good exit: one update employees that sets the six exit columns and updated_at, then one log insert, and no other table", async () => {
     const grant = await priyasGrantFor(MEERA_ROW, "employee.exit");
     queueExit(MEERA_ROW);
 
-    const result = await exitEmployee(grant, EXIT_DAY);
+    const result = await exitEmployee(grant, EXIT_DAY, EXIT_FORM);
 
     expect(result).toEqual({ ok: true, employeeId: MEERA_ID, changed: true });
 
-    // One update: the helper gets the four exit columns, and the statement adds updated_at.
+    // One update: the helper gets the six exit columns, and the statement adds updated_at. The
+    // exit date is the last working day HR chose, not the day of the save.
     const updates = fake.queriesWith(EMPLOYEE_UPDATE);
     expect(updates).toHaveLength(1);
     const [update] = updates;
@@ -1007,24 +1034,38 @@ describe("exitEmployee", () => {
     const helper = update.values[0] as FakeHelper;
     expect(helper.helper.first).toEqual({
       status: "exited",
-      exit_date: EXIT_DAY,
+      exit_date: "2027-03-12",
+      exit_reason: "resigned",
+      exit_note: "Leaving for a startup",
       demo_login_order: null,
       demo_login_note: null,
     });
-    expect(helper.helper.rest.flat()).toEqual(["status", "exit_date", "demo_login_order", "demo_login_note"]);
+    expect(helper.helper.rest.flat()).toEqual([
+      "status",
+      "exit_date",
+      "exit_reason",
+      "exit_note",
+      "demo_login_order",
+      "demo_login_note",
+    ]);
     expect(update.values[1]).toBe(MEERA_ID);
 
-    // Exactly one log row. Meera is on the sign-in list, so the cleared fields are in it.
+    // Exactly one log row, in the same transaction. Meera is on the sign-in list, so the cleared
+    // fields are in it. It carries the reason, never the note.
     const logInserts = fake.queriesWith(LOG_INSERT);
     expect(logInserts).toHaveLength(1);
+    expect(logInserts[0].handle).toBe(fake.transactions[0].handle);
+    expect(update.handle).toBe(fake.transactions[0].handle);
+    expect(fake.transactions[0].state).toBe("committed");
     expect(logInserts[0].values).toEqual([
       PRIYA_ID,
       "employee.exit",
       "employee",
       MEERA_ID,
-      { json: { status: "active", exit_date: null, demo_login_order: 2, demo_login_note: "Manager" } },
-      { json: { status: "exited", exit_date: EXIT_DAY, demo_login_order: null, demo_login_note: null } },
+      { json: { status: "active", exit_date: null, exit_reason: null, demo_login_order: 2, demo_login_note: "Manager" } },
+      { json: { status: "exited", exit_date: "2027-03-12", exit_reason: "resigned", demo_login_order: null, demo_login_note: null } },
     ]);
+    expect(JSON.stringify(logInserts[0].values)).not.toContain("Leaving for a startup");
 
     // The only writes are the update and the log row. No other table is read or written: leave
     // requests, allocations and checklist tasks stay as they are (FR-022).
@@ -1095,6 +1136,8 @@ const PRIYA_ROW: EmployeeRow = {
   status: "active",
   join_date: "2023-06-01",
   exit_date: null,
+  exit_reason: null,
+  exit_note: null,
   phone: "+91 98000 00001",
   emergency_contact: "Raj Nair, +91 98000 00002",
   demo_login_order: 1,

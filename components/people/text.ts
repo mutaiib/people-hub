@@ -1,7 +1,9 @@
 // Screen text for the People screens, word for word from specs/002-people/contracts/routes.md.
 
+import { formatShortDate } from "@/components/ui/format";
 import { VOCAB } from "@/components/ui/text";
 import type { MessageKey } from "@/lib/domain/employee-input";
+import type { ExitReason } from "@/lib/domain/exit-input";
 import type { MessageNames } from "@/lib/domain/people-decisions";
 import type { EmployeeStatus, Role } from "@/lib/types";
 
@@ -16,6 +18,26 @@ export const STATUS_LABELS: Record<EmployeeStatus, string> = {
   active: "Active",
   exited: "Exited",
 };
+
+/** Why someone left, in the HR team's words, in the order the exit form shows them (006 Story 11 check 36). */
+export const EXIT_REASON_LABELS: Record<ExitReason, string> = {
+  resigned: "Resigned",
+  let_go: "Let go",
+  retired: "Retired",
+  contract_ended: "Contract ended",
+  other: "Other",
+};
+
+/** "Fri 4 Dec · Let go": the last working day and why. An exit saved before the reason was asked has the day only. */
+export function exitWhen(exitDate: string, reason: ExitReason | null, today: string): string {
+  const day = formatShortDate(exitDate, today);
+  return reason === null ? day : `${day} \u00b7 ${EXIT_REASON_LABELS[reason] ?? reason}`;
+}
+
+/** "Left on Fri 4 Dec · Let go", for an Exited person on People (006 Story 11 check 36). */
+export function exitLine(exitDate: string, reason: ExitReason | null, today: string): string {
+  return `Left on ${exitWhen(exitDate, reason, today)}`;
+}
 
 /** The first word of the full name. */
 export function firstName(fullName: string): string {
@@ -82,6 +104,9 @@ export const DIRECTORY_TEXT = {
     manager: "Manager",
     joined: "Joined",
     status: "Status",
+    // In the CSV only, for Exited people (006 Story 11 check 36); the screen shows one "Left on" line.
+    leftOn: "Left on",
+    why: "Why",
   },
   /** The message when a search finds nobody: it repeats what was typed. */
   noMatch: (searched: string) => `No one matches \u201c${searched}\u201d`,
@@ -100,12 +125,14 @@ export const PROFILE_TEXT = {
   jobDetails: "Details",
   workEmail: "Work email",
   role: "Role",
-  exitDate: "Exit date",
+  // An Exited person (006 Story 11 check 36): "Left on" Fri 4 Dec · Resigned, and HR's note.
+  leftOn: "Left on",
+  exitNote: "Exit note (only HR sees it)",
   manager: "Manager",
   phone: "Phone",
   emergencyContact: "Emergency contact",
   directReports: "Direct reports",
-  noReports: "No direct reports",
+  noReports: "None",
 };
 
 export const NOTICES = ["added", "saved", "exited", "contact_saved", "contact_task_done", "contact_all_done", "contact_unchanged"] as const;
@@ -186,13 +213,19 @@ export const EXIT_TEXT = {
   // out Exited people), leave-decisions.ts (requester_exited) and onboarding.ts (hire_exited).
   happensHeading: () => `What happens`,
   happens: (first: string) => [
-    `${first} becomes Exited, with today as the exit date.`,
+    `${first} becomes Exited, with the last working day you choose as the exit date.`,
     `${first} can no longer sign in.`,
     `Waiting leave requests leave the approval lists.`,
     `Approved leave stays on the record.`,
     `The exit goes in the Activity log.`,
   ],
   submit: "Exit employee",
+  // Why and when (006 Story 11 check 36; ER-1 red line of 5 Dec 2026).
+  reasonLabel: "Why are they leaving?",
+  lastDayLabel: "Last working day",
+  lastDayHelp: "Today or an earlier day",
+  noteLabel: "Note (optional; only HR sees it)",
+  noteName: "Note",
   // Direct reports move first (006 Story 10 check 7; ER-4 red line of 5 Dec 2026).
   reportsIntro: (first: string, count: number) =>
     `${count === 1 ? "1 person reports" : `${count} people report`} to ${first}. Move them first.`,
@@ -256,6 +289,13 @@ const MESSAGES: Record<MessageKey, (names: MessageNames) => string> = {
     `${first} reports to ${firstName(last)} now. Choose someone outside ${firstName(last)}'s team, or give ${firstName(first)} a new manager first.`,
   move_no_reports: ({ first = "" }) => `Nobody reports to ${firstName(first)} now.`,
   start_as_required: () => "Choose new hire or already working here",
+  // The exit form (006 Story 11 check 36).
+  exit_reason_required: () => "Choose why they are leaving",
+  exit_note_required: () => "Add a note to say why",
+  exit_note_too_long: () => "Note must be 500 characters or fewer",
+  last_day_invalid: () => "Enter a real date",
+  last_day_future: () => "Choose today or an earlier day",
+  last_day_before_join: () => "Choose a day on or after their join date",
 };
 
 export const MESSAGE_KEYS = Object.keys(MESSAGES) as MessageKey[];

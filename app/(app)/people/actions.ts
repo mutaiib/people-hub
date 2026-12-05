@@ -136,27 +136,34 @@ export async function editEmployeeAction(
   redirect(result.changed ? `${profile}?notice=saved` : profile);
 }
 
+/** The fields on the exit form (006 Story 11 check 36): why, the optional note, the last working day. */
+const EXIT_FIELDS = ["exitReason", "exitNote", "lastDay"] as const satisfies readonly FieldName[];
+
 /**
- * HR exits one employee (contracts/routes.md "Confirm exit" and "Actions"). On success, goes to
- * their profile with the "exited" notice; if HR exited herself, the guard then sends her to
- * /sign-in. The exit page binds `employeeId`, but anyone can post here with any value in its
- * place, so it is used only to ask employeeTarget() who the person is. The form has no fields, so
- * neither it nor the previous state is read; both stay in the signature that useActionState calls.
+ * HR exits one employee (contracts/routes.md "Confirm exit" and "Actions"; 006 Story 11 check 36).
+ * On success, goes to their profile with the "exited" notice; if HR exited herself, the guard then
+ * sends her to /sign-in. The exit page binds `employeeId`, but anyone can post here with any value
+ * in its place, so it is used only to ask employeeTarget() who the person is. Only the three exit
+ * fields are read from the post; the rules check them against the company's today.
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the two form arguments, see above
-export async function exitEmployeeAction(employeeId: string, _previous: FormState, _formData: FormData): Promise<FormState> {
+export async function exitEmployeeAction(
+  employeeId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
   // Not signed in: the guard sends the visitor to /sign-in. A posted id that is not text matches
   // nobody, so it gets the same answer as an unknown id.
   const target = await employeeTarget(typeof employeeId === "string" ? employeeId : "");
-  if (!target) return { values: {}, fieldErrors: {}, formError: "not_found" };
+  const values = readFields(formData, EXIT_FIELDS);
+  if (!target) return { values, fieldErrors: {}, formError: "not_found" };
   const gate = await authorize("employee.exit", target);
-  if (!gate.ok) return { values: {}, fieldErrors: {}, formError: "no_access" };
+  if (!gate.ok) return { values, fieldErrors: {}, formError: "no_access" };
 
-  // The exit date is the company's today, never a value from the post.
+  // Today is the company's, never a value from the post: the last working day can't be after it.
   const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
   // No id goes in: exitEmployee acts on the person in the grant.
-  const result = await exitEmployee(gate.grant, today);
-  if (!result.ok) return refused({}, result);
+  const result = await exitEmployee(gate.grant, today, values);
+  if (!result.ok) return refused(values, result);
 
   // The address uses the id as stored, from the guard, not the text that was posted.
   // redirect() works by throwing, so it stays outside any try block.

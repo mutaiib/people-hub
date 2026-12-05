@@ -33,7 +33,7 @@ export function LeaveMeter({
   size?: "default" | "small";
 }) {
   const left = Math.max(0, allocated - used - pending);
-  const summary = `${name}: ${formatNumber(left)} left, ${formatNumber(pending)} pending, ${formatNumber(used)} used, of ${formatNumber(allocated)}`;
+  const summary = `${name}: ${formatNumber(left)} left, ${formatNumber(pending)} waiting, ${formatNumber(used)} used, of ${formatNumber(allocated)}`;
   const meter = (
     <Tooltip content={summary}>
       <div

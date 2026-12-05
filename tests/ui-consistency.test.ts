@@ -167,7 +167,8 @@ describe("screens use the shared parts", () => {
     const screens = checked.filter(isScreen);
 
     const offenders = screens.filter(
-      (file) => !file.imports.includes(needs[basename(file.name)]),
+      // A person's pages use PersonPage, which wraps Page (006 Story 11 check 37).
+      (file) => !file.imports.includes(needs[basename(file.name)]) && !(basename(file.name) === "page.tsx" && file.imports.includes("@/components/people/person-page")),
     );
 
     expect(offenders.map((file) => file.name)).toEqual([]);

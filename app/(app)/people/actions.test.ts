@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addEmployeeAction, editOwnContactAction, moveReportsAction, type FormState } from "@/app/(app)/people/actions";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { addEmployeeAction, editOwnContactAction, exitEmployeeAction, moveReportsAction, type FormState } from "@/app/(app)/people/actions";
 import type { Grant } from "@/lib/auth/guard";
 
 // Add employee's server action (006 spec R-1 and Story 1 check 1; plan task T018).
@@ -212,6 +212,82 @@ describe("moveReportsAction", () => {
     const outcome = await move(form({ managerId: "m2" }));
 
     expect(outcome).toEqual({ returned: { values: { managerId: "m2" }, fieldErrors: { managerId: "move_to_report" } } });
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+});
+
+// Exit with why and the last working day (006 Story 11 check 36; ER-1 red line of 5 Dec 2026).
+describe("exitEmployeeAction", () => {
+  const LEAVER_ID = "b2c3d4e5-2222-4222-8222-222222222222";
+  const TARGET = { kind: "employee", employeeId: LEAVER_ID, managerId: HR_ID };
+  const EXIT_GRANT = { standIn: "employee.exit" } as unknown as Grant;
+  const TYPED_EXIT = { exitReason: "let_go", exitNote: "Role closed", lastDay: "2026-12-04" };
+
+  async function exit(formData: FormData, id: unknown = LEAVER_ID): Promise<{ returned: FormState } | { rejected: unknown }> {
+    try {
+      return { returned: await exitEmployeeAction(id as string, EMPTY, formData) };
+    } catch (error) {
+      return { rejected: error };
+    }
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date("2026-12-05T06:00:00Z"), toFake: ["Date"] });
+    mocks.getConfig.mockReturnValue({ COMPANY_TIME_ZONE: "Asia/Kolkata" });
+    mocks.employeeTarget.mockResolvedValue(TARGET);
+    mocks.authorize.mockResolvedValue({ ok: true, user: HR_USER, grant: EXIT_GRANT });
+    mocks.exitEmployee.mockResolvedValue({ ok: true, employeeId: LEAVER_ID, changed: true });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("asks the guard for employee.exit on the stored target first, then exits with that grant, the company's today and the three fields only", async () => {
+    await exit(form({ ...TYPED_EXIT, status: "active", exit_date: "2020-01-01", employeeId: "someone-else" }));
+
+    expect(mocks.employeeTarget).toHaveBeenCalledWith(LEAVER_ID);
+    expect(mocks.authorize).toHaveBeenCalledWith("employee.exit", TARGET);
+    expect(mocks.authorize.mock.invocationCallOrder[0]).toBeLessThan(mocks.exitEmployee.mock.invocationCallOrder[0]);
+    expect(mocks.exitEmployee).toHaveBeenCalledWith(EXIT_GRANT, "2026-12-05", TYPED_EXIT);
+  });
+
+  it("on success goes to the profile with the exited notice", async () => {
+    const outcome = await exit(form(TYPED_EXIT));
+
+    expect(mocks.redirect).toHaveBeenCalledWith(`/people/${LEAVER_ID}?notice=exited`);
+    expect(outcome).toEqual({ rejected: redirectError(`/people/${LEAVER_ID}?notice=exited`) });
+  });
+
+  it("refused by the guard → no_access with the typed values, and nothing is exited", async () => {
+    mocks.authorize.mockResolvedValue({ ok: false, user: HR_USER });
+
+    const outcome = await exit(form(TYPED_EXIT));
+
+    expect(outcome).toEqual({ returned: { values: TYPED_EXIT, fieldErrors: {}, formError: "no_access" } });
+    expect(mocks.exitEmployee).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it("an unknown person → not_found, before the guard is asked, and nothing is exited", async () => {
+    mocks.employeeTarget.mockResolvedValue(null);
+
+    const outcome = await exit(form(TYPED_EXIT), 42);
+
+    expect(mocks.employeeTarget).toHaveBeenCalledWith("");
+    expect(outcome).toEqual({ returned: { values: TYPED_EXIT, fieldErrors: {}, formError: "not_found" } });
+    expect(mocks.authorize).not.toHaveBeenCalled();
+    expect(mocks.exitEmployee).not.toHaveBeenCalled();
+  });
+
+  it("a field refusal keeps HR on the page with the typed values and the messages", async () => {
+    mocks.exitEmployee.mockResolvedValue({ ok: false, fieldErrors: { lastDay: "last_day_future" } });
+
+    const outcome = await exit(form({ ...TYPED_EXIT, lastDay: "2026-12-09" }));
+
+    expect(outcome).toEqual({
+      returned: { values: { ...TYPED_EXIT, lastDay: "2026-12-09" }, fieldErrors: { lastDay: "last_day_future" } },
+    });
     expect(mocks.redirect).not.toHaveBeenCalled();
   });
 });

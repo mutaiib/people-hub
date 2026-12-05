@@ -27,6 +27,7 @@ import {
   type Person,
 } from "@/lib/domain/reporting";
 import { isCalendarDate } from "@/lib/domain/dates";
+import { checkExitInput, type ExitReason } from "@/lib/domain/exit-input";
 import type { EmployeeStatus, Role } from "@/lib/types";
 
 /** What the change function loads, under the people lock, for the rules to look at. */
@@ -71,6 +72,10 @@ export type EmployeeRow = {
   status: EmployeeStatus;
   join_date: string;
   exit_date: string | null;
+  /** Why they left (006 Story 11 check 36). Null until an exit, and for exits saved before it. */
+  exit_reason: ExitReason | null;
+  /** HR's note on the exit. Only HR sees it, and the activity log never holds it. */
+  exit_note: string | null;
   phone: string | null;
   emergency_contact: string | null;
   demo_login_order: number | null;
@@ -129,14 +134,17 @@ export type EditDecision =
   | { ok: true; changed: true; set: EditSet; log: LogEntry; promotion?: Promotion };
 
 /**
- * What an exit sets (data-model.md "employees: what each change sets"; research.md 8): always
- * these four columns, together, because the database checks them together
+ * What an exit sets (data-model.md "employees: what each change sets"; research.md 8; 006 Story 11
+ * check 36): always these six columns, together, because the database checks them together
  * (`employees_exit_date_matches_status`, `employees_exited_not_on_sign_in_list`). A narrower
  * `Partial<EmployeeRow>`; `updated_at` is set by the change function.
  */
 export type ExitSet = {
   status: "exited";
+  /** The last working day HR chose: today or earlier, not before the join date. */
   exit_date: string;
+  exit_reason: ExitReason;
+  exit_note: string | null;
   demo_login_order: null;
   demo_login_note: null;
 };
@@ -384,19 +392,27 @@ export function decideEdit(current: EmployeeRow | null, raw: RawInput, snapshot:
 
 /**
  * Exit one person (contracts/changes.md §2 "exitEmployee" and §3; research.md 8; FR-019 to
- * FR-022; ER-1, ER-4, DA-2). `current` is the stored row, loaded under the people lock; null when
- * there is no such person. `directReportCount` is what countDirectReports gave (Exited reports are
- * not counted, B3). `today` is the company's date, passed in: this never reads the clock.
+ * FR-022; ER-1, ER-4, DA-2; 006 Story 11 check 36). `current` is the stored row, loaded under the
+ * people lock; null when there is no such person. `directReportCount` is what countDirectReports
+ * gave (Exited reports are not counted, B3). `today` is the company's date, passed in: this never
+ * reads the clock. `raw` is the exit form; only `exitReason`, `exitNote` and `lastDay` are read.
  *
  * Refuses: no row → `not_found`; then checkExit, in its order: already Exited → `already_exited`;
  * anyone reporting to them → `exit_has_reports` with the count. `names` holds the full name as
- * stored (B6).
+ * stored (B6). Then checkExitInput, against `today` and the stored join date, with every field
+ * error it found.
  *
- * Otherwise `set` is the four columns an exit sets: `status`, `exit_date` = `today`, and the two
- * `demo_login` columns cleared. The `employee.exit` log holds only the ones that changed, so the
- * `demo_login` fields appear only when they were set.
+ * Otherwise `set` is the six columns an exit sets: `status`, `exit_date` = the last working day,
+ * `exit_reason`, `exit_note`, and the two `demo_login` columns cleared. The `employee.exit` log
+ * holds only the ones that changed, so the `demo_login` fields appear only when they were set. The
+ * note is never in the log: only HR may read it, and the log is shown more widely.
  */
-export function decideExit(current: EmployeeRow | null, directReportCount: number, today: string): ExitDecision {
+export function decideExit(
+  current: EmployeeRow | null,
+  directReportCount: number,
+  today: string,
+  raw: RawInput,
+): ExitDecision {
   if (current === null) {
     return { ok: false, fieldErrors: {}, formError: "not_found" };
   }
@@ -419,9 +435,28 @@ export function decideExit(current: EmployeeRow | null, directReportCount: numbe
     };
   }
 
-  const set: ExitSet = { status: "exited", exit_date: today, demo_login_order: null, demo_login_note: null };
+  const input = checkExitInput(raw, { today, joinDate: current.join_date });
+  if (!input.ok) return { ok: false, fieldErrors: { ...input.fieldErrors } };
+
+  const { reason, note, lastDay } = input.value;
+  const set: ExitSet = {
+    status: "exited",
+    exit_date: lastDay,
+    exit_reason: reason,
+    exit_note: note,
+    demo_login_order: null,
+    demo_login_note: null,
+  };
+  // The note is left out of what is compared, so it never reaches the log.
+  const logged: Omit<ExitSet, "exit_note"> = {
+    status: set.status,
+    exit_date: set.exit_date,
+    exit_reason: set.exit_reason,
+    demo_login_order: set.demo_login_order,
+    demo_login_note: set.demo_login_note,
+  };
   // Never null: the status was not Exited (checkExit), and `set` makes it Exited.
-  const diff = diffFields(current, set) ?? { before: {}, after: {} };
+  const diff = diffFields(current, logged) ?? { before: {}, after: {} };
 
   return {
     ok: true,

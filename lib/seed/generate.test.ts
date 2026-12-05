@@ -108,6 +108,35 @@ describe("generateCompany, size 150", () => {
     }
   });
 
+  // 006 Story 11 check 36: every exit says why, with a mix of reasons and a note on some.
+  it("gives each Exited person a reason, with a mix of reasons and a short note on some", () => {
+    const company = company150();
+    const exited = company.employees.filter((e) => e.status === "exited");
+    const reasons = ["resigned", "let_go", "retired", "contract_ended", "other"];
+    for (const leaver of exited) {
+      expect(reasons).toContain(leaver.exit_reason);
+      if (leaver.exit_note !== null) expect([...leaver.exit_note].length).toBeLessThanOrEqual(500);
+      if (leaver.exit_reason === "other") expect(leaver.exit_note).toBeTruthy();
+    }
+    expect(new Set(exited.map((e) => e.exit_reason)).size).toBe(exited.length);
+    expect(exited.some((e) => e.exit_note !== null)).toBe(true);
+    expect(exited.some((e) => e.exit_note === null)).toBe(true);
+    for (const e of company.employees.filter((e) => e.status !== "exited")) {
+      expect(e.exit_reason).toBeNull();
+      expect(e.exit_note).toBeNull();
+    }
+  });
+
+  it("logs each exit with its reason and last day, never the note", () => {
+    const company = company150();
+    for (const leaver of company.employees.filter((e) => e.status === "exited")) {
+      const [row] = company.activity_log.filter((r) => r.action === "employee.exit" && r.entity_id === leaver.id);
+      expect(row.after).toEqual({ status: "exited", exit_date: leaver.exit_date, exit_reason: leaver.exit_reason });
+      expect(row.before).toEqual({ status: "active", exit_date: null, exit_reason: null });
+      expect(JSON.stringify(row)).not.toContain("exit_note");
+    }
+  });
+
   it("gives everyone a unique email ending in @peoplehub.example", () => {
     const emails = company150().employees.map((e) => e.work_email.toLowerCase());
     expect(new Set(emails).size).toBe(150);

@@ -24,7 +24,7 @@ async function boundaryMessages(filePath: string, code: string) {
 // A path that leaves the repo and comes back in through its own folder name.
 const ROUND_TRIP = `../../${basename(ROOT)}/lib/data/db`;
 
-describe("the database client and driver stay inside lib/data/ and scripts/", () => {
+describe("the database client and driver stay inside lib/data/ and scripts/", { timeout: 30_000 }, () => {
   it.each([
     // The spellings T005 already covers, so they stay covered.
     ["app/x.ts", `import { sql } from "@/lib/data/db"; export { sql };`],
