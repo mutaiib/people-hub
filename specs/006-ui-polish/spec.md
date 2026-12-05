@@ -212,10 +212,11 @@ earlier the same day.
     These are fixed views of this week and one's own leave, not a team calendar (PRD "After the MVP").
 17. Given the leave form, when the days asked for are more than the days left, then Send is off and
     the message says how many days are left (the server already refuses it). (LV-2; owner, 5 Dec 2026)
-18. Given a small action (reject, approve with note, cancel a request, end leave early, remove a
-    holiday, edit my contact details), when someone starts it, then it opens in a dialog over the
-    page they are on, and closing it leaves them where they were. Its page address still works.
-    Exit and Add employee stay full pages. (Story 2 check 4; owner, 5 Dec 2026)
+18. Given a small action (reject, approve with note, cancel a request, end leave early, add, edit
+    or remove a holiday), when someone starts it, then it opens in a dialog over the page they are
+    on, and closing it leaves them where they were. The old pages for these actions are removed, and
+    so is the old contact page that My profile replaced. Exit, Add employee and Apply stay full
+    pages. (Story 2 check 4; owner, 5 Dec 2026: "remove unused things, so remove those pages")
 19. Given HR's Home, then it no longer shows headcount by department; People keeps the department
     counts as its filter. (DA-1; owner, 5 Dec 2026)
 20. Given the sample data, when anyone tries the demo, then no Home card, list or strip is empty for
@@ -234,6 +235,14 @@ earlier the same day.
 25. Given any screen text, then it passes a `better-writing` review. (§6)
 26. Given the sign-in page, then its picture band is short with soft grain, and one click on a person's
     card signs in as them. (§5 sign-in; owner, 5 Dec 2026)
+27. Given any action that ends with a message, then the message shows as a toast that moves nothing on
+    the page. A message with Undo stays until it is closed or the page changes; others close after a
+    few seconds and pause while pointed at or focused. Screen readers hear each one. (Story 2; check 15)
+28. Given a person's name in a list, card or row, then a small initials avatar sits beside it; the name
+    stays as text. (§6)
+29. Given a phone, when People or the Activity log opens, then its filters sit behind one **Filters**
+    button that shows how many are on. (§6, Story 4)
+30. Given the finished module, then no page, part or screen text is left that nothing uses. (§6)
 
 ## Rules
 
