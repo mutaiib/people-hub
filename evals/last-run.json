@@ -1,0 +1,16 @@
+{
+  "smoke": {
+    "fingerprint": "1934bb2c1fc0",
+    "when": "2026-12-05 20:50:15 (Asia/Kolkata)",
+    "cases": 12,
+    "runs": 12,
+    "passed": 12
+  },
+  "full": {
+    "fingerprint": "1934bb2c1fc0",
+    "when": "2026-12-05 20:51:45 (Asia/Kolkata)",
+    "cases": 77,
+    "runs": 231,
+    "passed": 228
+  }
+}

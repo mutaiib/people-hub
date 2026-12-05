@@ -1,0 +1,45 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { assistantFingerprint, LAST_RUN_FILE, readLastRun, STALE_MESSAGE, withRun, type LastRun } from "./last-run";
+
+// The guard (006 T162): the assistant's prompts, model and tools are tested against the fixed
+// eval set before each change. A passing smoke or full run records the fingerprint in
+// evals/last-run.json (committed). Change the prompt, the small-talk prompt, a tool or the model,
+// and this test fails until the evals pass again on the new text.
+
+describe("the eval guard", () => {
+  it("the last passing eval run tried today's prompts, model and tools", () => {
+    const last = readLastRun(readFileSync(LAST_RUN_FILE, "utf8"));
+    const tried = [last.smoke?.fingerprint, last.full?.fingerprint];
+
+    expect(tried.includes(assistantFingerprint()), STALE_MESSAGE).toBe(true);
+  });
+});
+
+describe("assistantFingerprint", () => {
+  it("is 12 hex characters and the same on every call", () => {
+    expect(assistantFingerprint()).toMatch(/^[0-9a-f]{12}$/);
+    expect(assistantFingerprint()).toBe(assistantFingerprint());
+  });
+});
+
+describe("withRun", () => {
+  const entry = { fingerprint: "aaaaaaaaaaaa", when: "2026-12-05 20:40:23 (Asia/Kolkata)", cases: 12, runs: 12, passed: 12 };
+
+  it("records a smoke pass and keeps the full one", () => {
+    const before: LastRun = { full: { ...entry, fingerprint: "bbbbbbbbbbbb", cases: 77, runs: 231, passed: 229 } };
+
+    expect(withRun(before, "smoke", entry)).toEqual({ smoke: entry, full: before.full });
+  });
+
+  it("records a full pass and keeps the smoke one", () => {
+    const before: LastRun = { smoke: entry };
+    const full = { ...entry, cases: 77, runs: 231, passed: 230 };
+
+    expect(withRun(before, "full", full)).toEqual({ smoke: entry, full });
+  });
+
+  it("reads an empty file as no runs", () => {
+    expect(readLastRun("{}")).toEqual({});
+  });
+});

@@ -49,6 +49,11 @@ export function formatDateTime(iso: string, timeZone: string): string {
   return `${formatDate(todayInZone(timeZone, moment))}, ${time}`;
 }
 
+/** "15:40": a moment as the clock in `timeZone` shows it, on a 24-hour clock, like formatDateTime. */
+export function formatTimeOfDay(epochMs: number, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(new Date(epochMs));
+}
+
 // The design's short dates (006 look): "Wed 23 – Thu 24 Dec", with the year only when it is not this year.
 
 // One formatter for each part of a calendar date, made once: building one costs far more than using it.

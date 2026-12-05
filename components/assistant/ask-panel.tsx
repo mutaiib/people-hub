@@ -11,18 +11,21 @@ import {
   ChatMessage,
   ChatMessageBubble,
   ChatMessageList,
+  ChatSendButton,
 } from "@astryxdesign/core/Chat";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ASSISTANT_TEXT,
   EXAMPLES,
+  EXAMPLES_LABEL,
   NEXT_STEP_LINKS,
   NEXT_STEPS_LABEL,
   noAccessText,
   questionErrorText,
+  questionsLeftText,
   tryAgain,
   unavailableText,
 } from "@/components/assistant/text";
@@ -31,6 +34,7 @@ import {
   checkQuestion,
   type NextStep,
   QUESTION_MAX,
+  type QuestionsLeft,
 } from "@/lib/domain/assistant";
 
 // The HR assistant's box, examples and this visit's questions (contracts/routes.md, "HR
@@ -47,6 +51,8 @@ type Entry = {
   reply: string;
   sourceLine?: string;
   next?: NextStep[];
+  /** Questions to tap under the reply (006 Story 12 checks 1, 2). */
+  examples?: readonly string[];
 };
 type Problem = "unavailable" | "no_access";
 
@@ -57,6 +63,8 @@ const WRAPPING_BUTTON = { height: "auto", whiteSpace: "normal" } as const;
 
 export function AskPanel({
   ask,
+  loadQuestionsLeft,
+  isShown = true,
   onBusyChange,
   onResult,
   greeting,
@@ -64,6 +72,10 @@ export function AskPanel({
   frameClassName = "mx-auto flex h-[calc(100dvh-220px)] min-h-[420px] w-full max-w-[760px] flex-col",
 }: {
   ask: (question: string) => Promise<AskResult>;
+  /** Reads how many questions are left this hour, for the line under the box (006 Story 12 check 3). */
+  loadQuestionsLeft?: () => Promise<QuestionsLeft | null>;
+  /** False while Biscuit's bubble is closed: the count is read again each time it opens. */
+  isShown?: boolean;
   /** Told when an answer starts and stops loading (Biscuit listens, 006 check 39). */
   onBusyChange?: (isBusy: boolean) => void;
   /** Told what came back, so Biscuit can bob at an answer or look sorry at a problem. */
@@ -85,9 +97,35 @@ export function AskPanel({
   const box = useRef<ChatComposerInputHandle>(null);
   const botName = isBubble ? ASSISTANT_TEXT.petName : ASSISTANT_TEXT.heading;
   const lastSent = useRef("");
+  // How many questions are left this hour: read when the chat opens, then from each reply.
+  const [questionsLeft, setQuestionsLeft] = useState<QuestionsLeft | null>(null);
+  const isOut = questionsLeft !== null && questionsLeft.left === 0;
+
+  useEffect(() => {
+    if (!isShown || !loadQuestionsLeft) return;
+    let isCurrent = true;
+    loadQuestionsLeft().then(
+      (value) => {
+        if (isCurrent) setQuestionsLeft(value);
+      },
+      () => {},
+    );
+    return () => {
+      isCurrent = false;
+    };
+  }, [isShown, loadQuestionsLeft]);
+
+  // At zero, read the count again when asking opens again, so Send comes back by itself.
+  useEffect(() => {
+    if (!loadQuestionsLeft || questionsLeft?.left !== 0 || questionsLeft.waitMs === null) return;
+    const timer = setTimeout(() => {
+      loadQuestionsLeft().then(setQuestionsLeft, () => {});
+    }, questionsLeft.waitMs + 1000);
+    return () => clearTimeout(timer);
+  }, [questionsLeft, loadQuestionsLeft]);
 
   async function send(text: string = question) {
-    if (isWaiting) return;
+    if (isWaiting || isOut) return;
     setProblem(null);
     const checked = checkQuestion(text);
     if (!checked.ok) {
@@ -108,6 +146,7 @@ export function AskPanel({
     onBusyChange?.(false);
     onResult?.(result.status);
     setAsked(null);
+    if ("questionsLeft" in result && result.questionsLeft) setQuestionsLeft(result.questionsLeft);
 
     const add = (entry: Omit<Entry, "question" | "at">) =>
       setVisit((entries) => [
@@ -126,7 +165,7 @@ export function AskPanel({
         startAgain();
         break;
       case "fixed":
-        add({ reply: result.text, next: result.next });
+        add({ reply: result.text, next: result.next, examples: result.examples });
         // Biscuit is tired after its small talk: the pet lies down (components/shell/pet.tsx).
         if (result.isTired) window.dispatchEvent(new Event("ph-pet-tired"));
         startAgain();
@@ -173,6 +212,7 @@ export function AskPanel({
                   label={example}
                   size="sm"
                   style={WRAPPING_BUTTON}
+                  isDisabled={isOut}
                   onClick={() => pickExample(example)}
                 />
               ))}
@@ -201,6 +241,8 @@ export function AskPanel({
               value={question}
               onChange={(value) => setQuestion(value.slice(0, QUESTION_MAX))}
               isDisabled={isWaiting}
+              // No questions left: Send is off, and the line under the box says until when.
+              sendButton={isOut ? <ChatSendButton isDisabled /> : undefined}
               status={
                 boxError ? { type: "error", message: boxError } : undefined
               }
@@ -220,6 +262,14 @@ export function AskPanel({
                 />
               }
             />
+            {/* The line's height is kept from the start, so the count arriving moves nothing. */}
+            {loadQuestionsLeft ? (
+              <div className="px-1" aria-live="polite">
+                <Text type="supporting" display="block" hasTabularNumbers>
+                  {questionsLeft ? questionsLeftText(questionsLeft) : "\u00a0"}
+                </Text>
+              </div>
+            ) : null}
           </VStack>
         }
       >
@@ -241,6 +291,23 @@ export function AskPanel({
                   <VStack gap={2} className="min-h-16">
                     {entry.sourceLine ? <Text type="supporting">{entry.sourceLine}</Text> : null}
                     {/* Links the server chose from the kind of reply, never part of its text. */}
+                    {/* Questions to tap, chosen by the server from the kind of reply (006 Story 12). */}
+                    {entry.examples && entry.examples.length > 0 ? (
+                      <div role="group" aria-label={EXAMPLES_LABEL}>
+                        <HStack gap={2} wrap="wrap">
+                          {entry.examples.map((example) => (
+                            <Button
+                              key={example}
+                              label={example}
+                              size="sm"
+                              style={WRAPPING_BUTTON}
+                              isDisabled={isOut}
+                              onClick={() => pickExample(example)}
+                            />
+                          ))}
+                        </HStack>
+                      </div>
+                    ) : null}
                     {entry.next && entry.next.length > 0 ? (
                       <nav aria-label={NEXT_STEPS_LABEL}>
                         <HStack gap={2} wrap="wrap">

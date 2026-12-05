@@ -194,6 +194,10 @@ model or tools ships.
 every safety category, for about 15 cents. Use it while working on the assistant; it is never the
 release gate.
 
+A passing smoke or full run writes its fingerprint of the prompts, model and tools to
+`evals/last-run.json`; commit that file with the change. `npm test` fails until it matches, so no
+change to them gets past the tests without the evals.
+
 `npm run db:check` needs your database. It tries bad changes, checks that each is refused, and
 saves nothing.
 
@@ -243,8 +247,9 @@ Every answer names its source. PeopleHub writes that line from what was actually
 doesn't write it. If the sources don't cover your question, it says so and points you to the HR
 team.
 
-If the AI service is down, or no key is set, the rest of the app keeps working. Each signed-in
-person can ask 20 questions an hour. If the AI service fails for a moment, PeopleHub tries again
+Ask it "what can you do?" and it answers at once, with questions to tap; that costs none of
+your questions. If the AI service is down, or no key is set, the rest of the app keeps working.
+Each signed-in person can ask 20 questions an hour, and the chat shows how many are left. If the AI service fails for a moment, PeopleHub tries again
 within the time limit.
 
 The AI service is OpenAI, with the model `gpt-4.1`. PeopleHub sends it your question, today's

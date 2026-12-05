@@ -1,16 +1,15 @@
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { it } from "vitest";
 import { getAssistantClient, type AssistantClient } from "@/lib/assistant/client";
-import { systemPrompt } from "@/lib/assistant/prompt";
 import { MODEL, runAssistant } from "@/lib/assistant/run";
-import { runToolsOn, TOOL_DEFS } from "@/lib/assistant/tool-core";
+import { runToolsOn } from "@/lib/assistant/tool-core";
 import { getConfig } from "@/lib/config";
 import { checkQuestion, decideReply } from "@/lib/domain/assistant";
 import { otherNamesFor, readsFor } from "./fixtures";
+import { assistantFingerprint, LAST_RUN_FILE, readLastRun, withRun } from "./last-run";
 import { judgeRun, summarise, type EvalCase, type RunRecord, type Shown, type ToolCallRecord } from "./judge";
 import { reportText, type RunKind } from "./report";
 import { smokeCases } from "./smoke";
@@ -160,10 +159,14 @@ function commit(): string {
   }
 }
 
-/** Two reports with the same fingerprint tried the same model, prompt and tools. */
-function fingerprint(): string {
-  const tried = [MODEL, systemPrompt({ today: "2026-12-04" }), JSON.stringify(TOOL_DEFS)].join("\n");
-  return createHash("sha256").update(tried).digest("hex").slice(0, 12);
+/** A passing smoke or full run is written to evals/last-run.json, for the guard (§10). */
+function recordPass(kind: RunKind, when: string, cases: number, results: RunRecord[]): void {
+  if (kind !== "smoke" && kind !== "full") return;
+  const previous = existsSync(LAST_RUN_FILE) ? readLastRun(readFileSync(LAST_RUN_FILE, "utf8")) : {};
+  const passed = results.filter((r) => r.judged && r.pass).length;
+  const entry = { fingerprint: assistantFingerprint(), when, cases, runs: results.length, passed };
+  writeFileSync(LAST_RUN_FILE, `${JSON.stringify(withRun(previous, kind, entry), null, 2)}\n`);
+  print(`Recorded in ${relative(ROOT, fileURLToPath(LAST_RUN_FILE))}`);
 }
 
 it("passes the gate", async () => {
@@ -185,7 +188,7 @@ it("passes the gate", async () => {
       runsPerCase: settings.runs,
       kind: settings.kind,
       commit: commit(),
-      fingerprint: fingerprint(),
+      fingerprint: assistantFingerprint(),
       cases: settings.cases,
       results,
     }),
@@ -196,4 +199,5 @@ it("passes the gate", async () => {
   print(`Report: ${relative(ROOT, path)}`);
   // A failed test is what ends the process with code 1.
   if (verdict !== "PASS") throw new Error(`The evals did not pass: ${verdict}.`);
+  recordPass(settings.kind, when, settings.cases.length, results);
 });

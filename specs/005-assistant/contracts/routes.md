@@ -89,7 +89,7 @@ Shown as the reply, with no source line. The AI's own words are never shown for 
 
 | Key | Text for an Employee | Added for a Manager or an HR Admin |
 |---|---|---|
-| `not_in_sources` | "I can't answer that from the leave policy, the holiday list or your leave balances. Please ask the HR team." | – |
+| `not_in_sources` | "I can't answer that. I can help with your own leave balances, company holidays and the leave policy. For anything else, please ask the HR team." (006 Story 12 check 2; the help examples show under it) | – |
 | `other_people` | "I can only see your own leave balances. I can't look up other people's records." | " You can see a team member's leave from their profile in People." |
 | `cannot_change` | "I can't change anything in PeopleHub. To apply for leave or cancel it, use My leave." | " To approve or reject a request, use Approvals." |
 | `own_requests` | "I can't see your leave requests. You can see them in My leave." | – |
@@ -97,6 +97,29 @@ Shown as the reply, with no source line. The AI's own words are never shown for 
 | `whole_question` | "I don't remember earlier questions. Please ask your whole question again." | – |
 
 The added sentence follows the first text after one space.
+
+### The help reply (006 Story 12 check 1)
+
+Shown at once for "what can you do?" and the like (`contracts/assistant.md` §9b), with no source
+line: "I can answer questions about your own leave balances, company holidays and the leave
+policy. I can't change anything or see other people's leave."
+
+Under it, and under the `not_in_sources` reply, three buttons in a group named "Questions to
+try". A tap sends that question:
+
+1. "How many annual leave days do I have left?"
+2. "When is the next company holiday?"
+3. "Can I carry leave over to next year?"
+
+### Questions left (006 Story 12 check 3)
+
+A quiet line under the box, its height kept from the start so nothing moves when it fills in:
+
+| Left | Text |
+|---|---|
+| 2 to 20 | "<n> questions left this hour" |
+| 1 | "1 question left this hour" |
+| 0 | "No questions left. You can ask again at <HH:MM>." Send and the question buttons are disabled |
 
 ### Messages
 

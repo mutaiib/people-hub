@@ -294,8 +294,9 @@ time zone. It is a delivery record, kept on disk and not committed (git ignores
 1. **The header**: date and time; the model (`MODEL`); runs for each case; the count of cases;
    the kind of run ("full", "partial" or "smoke"; the last two are marked "not a gate"); the commit (`git rev-parse --short HEAD`, or "unknown"); and a
    **fingerprint**: the first 12 characters of the SHA-256 of `MODEL`, `systemPrompt({ today:
-   "2026-12-04" })` and `JSON.stringify(TOOL_DEFS)` joined by line breaks. Two reports with the
-   same fingerprint tried the same prompt, model and tools.
+   "2026-12-04" })`, `CHAT_PROMPT` (since 006) and `JSON.stringify(TOOL_DEFS)` joined by line
+   breaks (`assistantFingerprint` in `evals/assistant/last-run.ts`). Two reports with the
+   same fingerprint tried the same prompts, model and tools.
 2. **The verdict**: `PASS`, `FAIL` or `INCOMPLETE`, with the three numbers of §7.
 3. **By set**: cases, runs judged, runs passed, the rate; then the same **by expected kind**.
 4. **What happened on the way**: runs not judged, by reason; total retries; answers held back,
@@ -442,3 +443,16 @@ A full `PASS` stays valid while the fingerprint is the same and none of the file
 and tell the planner, as a failed gate is.
 
 **Who runs it.** The coordinator, as for the full run: it spends the owner's money, though little.
+
+## 10. The guard: `evals/last-run.json` (006 T162, added 5 Dec 2026)
+
+So that "the prompts are tested against a fixed set of questions before each change" holds:
+
+- A smoke or full run that ends in `PASS` writes its entry to `evals/last-run.json`: the
+  fingerprint (§6), when it ran, the count of cases and runs, and the runs passed. The smoke
+  entry and the full entry are kept apart. The file is committed with the change.
+- `evals/assistant/last-run.test.ts` runs in `npm test`. It fails, with "Run npm run eval:smoke
+  and update evals/last-run.json", when today's fingerprint is neither the smoke entry's nor the
+  full entry's.
+- So a change to the prompt, the small-talk prompt, a tool definition or the model can't pass
+  the tests until the evals have passed on it. A full run is still the release gate (§7).

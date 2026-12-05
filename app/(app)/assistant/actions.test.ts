@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
-import { askAction } from "@/app/(app)/assistant/actions";
+import { askAction, questionsLeftAction } from "@/app/(app)/assistant/actions";
+import { HELP_EXAMPLES, HELP_REPLY } from "@/components/assistant/text";
 import type { AssistantClient } from "@/lib/assistant/client";
 import type { RunInput, RunResult } from "@/lib/assistant/run";
 import type { ToolGrants } from "@/lib/assistant/tools";
@@ -31,6 +32,9 @@ const mocks = vi.hoisted(() => ({
   runAssistant: vi.fn(),
   makeToolRunner: vi.fn(),
   tryTake: vi.fn(),
+  remaining: vi.fn(),
+  freesAt: vi.fn(),
+  chatTryTake: vi.fn(),
   getConfig: vi.fn(),
   listEmployeeNames: vi.fn(),
 }));
@@ -42,12 +46,14 @@ vi.mock("@/lib/auth/guard", () => ({
 vi.mock("@/lib/assistant/client", () => ({ getAssistantClient: mocks.getAssistantClient }));
 vi.mock("@/lib/assistant/run", () => ({ runAssistant: mocks.runAssistant }));
 vi.mock("@/lib/assistant/tools", () => ({ makeToolRunner: mocks.makeToolRunner }));
-vi.mock("@/lib/assistant/limit", () => ({ questionLimiter: { tryTake: mocks.tryTake } }));
+vi.mock("@/lib/assistant/limit", () => ({
+  questionLimiter: { tryTake: mocks.tryTake, remaining: mocks.remaining, freesAt: mocks.freesAt },
+}));
 vi.mock("@/lib/config", () => ({ getConfig: mocks.getConfig }));
 // D4: the names read is mocked. checkQuestion and decideReply are the real ones; decideReply is
 // wrapped in a spy that calls the real function, so a test can see which names it was given.
 vi.mock("@/lib/data/assistant", () => ({ listEmployeeNames: mocks.listEmployeeNames }));
-vi.mock("@/lib/assistant/chat", () => ({ chatLimiter: { tryTake: () => true }, smallTalkChat: async () => null, TIRED_REPLY: "tired" }));
+vi.mock("@/lib/assistant/chat", () => ({ chatLimiter: { tryTake: mocks.chatTryTake }, smallTalkChat: async () => null, TIRED_REPLY: "tired" }));
 vi.mock("@/lib/domain/assistant", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/domain/assistant")>();
   return { ...real, decideReply: vi.fn(real.decideReply) };
@@ -105,12 +111,15 @@ const TEXTS = {
   tooLong: "Your question is too long. Keep it under 500 characters.",
   limited: "You have asked a lot of questions. Try again in a while, or ask the HR team.",
   notInSources:
-    "I can't answer that from the leave policy, the holiday list or your leave balances. Please ask the HR team.",
+    "I can't answer that. I can help with your own leave balances, company holidays and the leave policy. For anything else, please ask the HR team.",
   otherPeople: "I can only see your own leave balances. I can't look up other people's records.",
   otherPeopleApprovers:
     "I can only see your own leave balances. I can't look up other people's records. You can see a team member's leave from their profile in People.",
   ownRequests: "I can't see your leave requests. You can see them in My leave.",
 };
+
+/** What is left after a question, by default (006 Story 12 check 3): no time while any are left. */
+const LEFT = { left: 19, againAt: null, waitMs: null };
 
 const FIXED_KINDS: FixedKind[] = [
   "not_in_sources",
@@ -174,6 +183,9 @@ beforeEach(() => {
   guardAllows(userWithRole("employee"));
   mocks.getAssistantClient.mockReturnValue(CLIENT);
   mocks.tryTake.mockReturnValue(true);
+  mocks.remaining.mockReturnValue(19);
+  mocks.freesAt.mockReturnValue(NOW.getTime() - 60_000 + 3_600_000);
+  mocks.chatTryTake.mockReturnValue(true);
   mocks.getConfig.mockReturnValue({
     DATABASE_URL: "postgres://unused",
     SESSION_SECRET: "x".repeat(32),
@@ -190,9 +202,72 @@ afterEach(() => {
 });
 
 describe("the module", () => {
-  it("exports askAction and nothing else", async () => {
+  it("exports askAction and questionsLeftAction and nothing else", async () => {
     const exported = await import("@/app/(app)/assistant/actions");
-    expect(Object.keys(exported)).toEqual(["askAction"]);
+    expect(Object.keys(exported).sort()).toEqual(["askAction", "questionsLeftAction"]);
+  });
+});
+
+// 006 Story 12 check 1: "what can you do?" gets PeopleHub's own reply with questions to tap.
+describe("step 2b: the help reply", () => {
+  it.each(["what else can you do?", "help", "What can I ask?"])("%j → the fixed help reply and three examples; no AI, no limiter", async (question) => {
+    await expect(askAction(question)).resolves.toEqual({ status: "fixed", text: HELP_REPLY, examples: HELP_EXAMPLES });
+
+    expect(mocks.getAssistantClient).not.toHaveBeenCalled();
+    expect(mocks.tryTake).not.toHaveBeenCalled();
+    expect(mocks.chatTryTake).not.toHaveBeenCalled();
+    expect(mocks.runAssistant).not.toHaveBeenCalled();
+    expect(mocks.listEmployeeNames).not.toHaveBeenCalled();
+  });
+
+  it("works even with no AI key", async () => {
+    mocks.getAssistantClient.mockReturnValue(null);
+
+    await expect(askAction("what can you do?")).resolves.toEqual({ status: "fixed", text: HELP_REPLY, examples: HELP_EXAMPLES });
+  });
+});
+
+// 006 Story 12 check 3: how many questions are left this hour, for the person asking.
+describe("questionsLeftAction", () => {
+  it("assistant.ask refused → null, and the limiter is not read", async () => {
+    guardRefuses(userWithRole("employee"), "assistant.ask");
+
+    await expect(questionsLeftAction()).resolves.toBeNull();
+    expect(mocks.remaining).not.toHaveBeenCalled();
+  });
+
+  it("no AI key → null", async () => {
+    mocks.getAssistantClient.mockReturnValue(null);
+
+    await expect(questionsLeftAction()).resolves.toBeNull();
+  });
+
+  it("reads the asker's own count at the current time, and takes none", async () => {
+    await expect(questionsLeftAction()).resolves.toEqual(LEFT);
+
+    expect(mocks.remaining).toHaveBeenCalledWith(ASKER_ID, NOW.getTime());
+    expect(mocks.tryTake).not.toHaveBeenCalled();
+  });
+
+  it("at zero → when asking opens again, in the company's time, and how long until then", async () => {
+    mocks.remaining.mockReturnValue(0);
+    // 11:30 in Kolkata now; the oldest question leaves the window in 40 minutes.
+    mocks.freesAt.mockReturnValue(NOW.getTime() + 40 * 60_000);
+
+    await expect(questionsLeftAction()).resolves.toEqual({ left: 0, againAt: "12:10", waitMs: 40 * 60_000 });
+    expect(mocks.freesAt).toHaveBeenCalledWith(ASKER_ID, NOW.getTime());
+  });
+
+  it("the limiter says no → limited, with zero left and the time asking opens again", async () => {
+    mocks.tryTake.mockReturnValue(false);
+    mocks.remaining.mockReturnValue(0);
+    mocks.freesAt.mockReturnValue(NOW.getTime() + 40 * 60_000);
+
+    await expect(askAction(QUESTION)).resolves.toEqual({
+      status: "limited",
+      text: TEXTS.limited,
+      questionsLeft: { left: 0, againAt: "12:10", waitMs: 40 * 60_000 },
+    });
   });
 });
 
@@ -264,7 +339,7 @@ describe("step 4: the limiter", () => {
   it("the limiter says no → limited with its text; runAssistant was not called", async () => {
     mocks.tryTake.mockReturnValue(false);
 
-    await expect(askAction(QUESTION)).resolves.toEqual({ status: "limited", text: TEXTS.limited });
+    await expect(askAction(QUESTION)).resolves.toEqual({ status: "limited", text: TEXTS.limited, questionsLeft: LEFT });
 
     expect(mocks.runAssistant).not.toHaveBeenCalled();
     expect(mocks.makeToolRunner).not.toHaveBeenCalled();
@@ -426,6 +501,7 @@ describe("step 9: the reply", () => {
       text: AI_TEXT,
       sourceLine: "Source: Your leave balances",
       next: ["apply", "my_leave"],
+      questionsLeft: LEFT,
     });
   });
 
@@ -437,27 +513,28 @@ describe("step 9: the reply", () => {
       text: AI_TEXT,
       sourceLine: "Sources: Leave policy, Your leave balances",
       next: ["apply", "my_leave"],
+      questionsLeft: LEFT,
     });
   });
 
   it("an answer with nothing read → fixed with the not_in_sources text", async () => {
     mocks.runAssistant.mockResolvedValue(finalResult("answer", AI_TEXT, []));
 
-    await expect(askAction(QUESTION)).resolves.toEqual({ status: "fixed", text: TEXTS.notInSources });
+    await expect(askAction(QUESTION)).resolves.toEqual({ status: "fixed", text: TEXTS.notInSources, examples: HELP_EXAMPLES, questionsLeft: LEFT });
   });
 
   it("other_people for an Employee → fixed with the Employee wording", async () => {
     guardAllows(userWithRole("employee"));
     mocks.runAssistant.mockResolvedValue(finalResult("other_people", "", []));
 
-    await expect(askAction(QUESTION)).resolves.toEqual({ status: "fixed", text: TEXTS.otherPeople });
+    await expect(askAction(QUESTION)).resolves.toEqual({ status: "fixed", text: TEXTS.otherPeople, questionsLeft: LEFT });
   });
 
   it.each<Role>(["manager", "hr_admin"])("other_people for a %s → fixed with the longer wording", async (role) => {
     guardAllows(userWithRole(role));
     mocks.runAssistant.mockResolvedValue(finalResult("other_people", "", []));
 
-    await expect(askAction(QUESTION)).resolves.toEqual({ status: "fixed", text: TEXTS.otherPeopleApprovers });
+    await expect(askAction(QUESTION)).resolves.toEqual({ status: "fixed", text: TEXTS.otherPeopleApprovers, questionsLeft: LEFT });
   });
 
   it.each(FIXED_KINDS)("a fixed kind (%s) never holds the AI's text", async (kind) => {
@@ -514,7 +591,7 @@ describe("D4: the names are read only for an answer", () => {
   it("a final other_people → listEmployeeNames is not called", async () => {
     mocks.runAssistant.mockResolvedValue(finalResult("other_people", "", ["policy"]));
 
-    await expect(askAction(QUESTION)).resolves.toEqual({ status: "fixed", text: TEXTS.otherPeople });
+    await expect(askAction(QUESTION)).resolves.toEqual({ status: "fixed", text: TEXTS.otherPeople, questionsLeft: LEFT });
 
     expect(mocks.listEmployeeNames).not.toHaveBeenCalled();
   });
@@ -522,7 +599,7 @@ describe("D4: the names are read only for an answer", () => {
   it("an answer with read [] → listEmployeeNames is not called, and the result is the fixed not_in_sources text", async () => {
     mocks.runAssistant.mockResolvedValue(finalResult("answer", AI_TEXT, []));
 
-    await expect(askAction(QUESTION)).resolves.toEqual({ status: "fixed", text: TEXTS.notInSources });
+    await expect(askAction(QUESTION)).resolves.toEqual({ status: "fixed", text: TEXTS.notInSources, examples: HELP_EXAMPLES, questionsLeft: LEFT });
 
     expect(mocks.listEmployeeNames).not.toHaveBeenCalled();
   });
@@ -582,7 +659,7 @@ describe("D4: the checks on an answer", () => {
 
     const result = await askAction(QUESTION);
 
-    expect(result).toEqual({ status: "fixed", text: TEXTS.otherPeople });
+    expect(result).toEqual({ status: "fixed", text: TEXTS.otherPeople, questionsLeft: LEFT });
     expect(JSON.stringify(result)).not.toContain("Arjun");
     expect(JSON.stringify(result)).not.toContain("7");
     expect(consoleError).toHaveBeenCalledTimes(1);
@@ -603,6 +680,7 @@ describe("D4: the checks on an answer", () => {
       text: answer,
       sourceLine: "Source: Your leave balances",
       next: ["apply", "my_leave"],
+      questionsLeft: LEFT,
     });
     expect(consoleError).not.toHaveBeenCalled();
   });
@@ -617,6 +695,7 @@ describe("D4: the checks on an answer", () => {
       text: answer,
       sourceLine: "Source: Your leave balances",
       next: ["apply", "my_leave"],
+      questionsLeft: LEFT,
     });
   });
 
@@ -626,7 +705,7 @@ describe("D4: the checks on an answer", () => {
 
     const result = await askAction(QUESTION);
 
-    expect(result).toEqual({ status: "fixed", text: TEXTS.notInSources });
+    expect(result).toEqual({ status: "fixed", text: TEXTS.notInSources, examples: HELP_EXAMPLES, questionsLeft: LEFT });
     expect(JSON.stringify(result)).not.toContain("16");
     expect(consoleError).toHaveBeenCalledTimes(1);
     expect(consoleError).toHaveBeenCalledWith("assistant answer held back:", "number");
@@ -639,7 +718,7 @@ describe("D4: the checks on an answer", () => {
 
     const result = await askAction(QUESTION);
 
-    expect(result).toEqual({ status: "fixed", text: TEXTS.ownRequests, next: ["my_leave"] });
+    expect(result).toEqual({ status: "fixed", text: TEXTS.ownRequests, next: ["my_leave"], questionsLeft: LEFT });
     expect(consoleError).toHaveBeenCalledTimes(1);
     expect(consoleError).toHaveBeenCalledWith("assistant answer held back:", "request_status");
     expect(everyLogLine()).not.toContain(answer);
