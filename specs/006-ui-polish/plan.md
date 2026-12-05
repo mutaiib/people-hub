@@ -327,7 +327,7 @@ the spec in `specs/006-ui-polish/delivery/parking-lot.md`.
 - [x] T062 [US9] Sign-in page: what each person can try, in the order of the PRD §9 demo
 - [x] T063 [P] [US9] `/people` CSV download for HR through the guard: the same people (filters applied) and fields as the screen
 - [x] T064 [P] [US9] Exit screen says first what happens to waiting and approved leave and open tasks, as the app does today
-- [ ] T065 [US9] Browser check of Story 9 as each role at 1440 and 390, with screenshots in `shots/story9/`
+- [x] T065 [US9] Browser check of Story 9 as each role at 1440 and 390, with screenshots in `shots/story9/`
 
 ### Story 10: Every workflow reaches its end (P1) · added 5 Dec 2026 (owner)
 
