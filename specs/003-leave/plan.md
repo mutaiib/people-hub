@@ -49,8 +49,8 @@ serves the laptop and the live site
 **Scale/Scope**: 10 new addresses and 4 changed, 10 server actions, 1 new permission action (18
 in all), 6 new rule files, 0 table changes, 1 migration that only removes rights, 1 new npm script (`test:race`)
 
-**Depends on**: `specs/001-foundation` and `specs/002-people` being built in full. Both are on
-this branch (develop merged in, 24bac67). Phase 3 uses:
+**Depends on**: `specs/001-foundation` and `specs/002-people` being built in full. Phase 3
+uses:
 
 - from 001: `authorize`, `requireUser`, `assertGrant` and `getCurrentUser` in `lib/auth/guard.ts`;
   `can()` in `lib/domain/permissions.ts`; `ACTIONS` and `Target` in `lib/types.ts`; the shell;
@@ -65,23 +65,20 @@ this branch (develop merged in, 24bac67). Phase 3 uses:
   `components/people/text.ts`; `tests/helpers/fake-tx.ts`; `tests/target-source.test.ts` and
   `tests/write-coverage.test.ts`.
 
-Phase 3 tasks start only after 002's tasks T001 to T063 and T066 to T070 are ticked (T064 and
-T065 are the release).
-
 ### What phases 1 and 2 already do, and phase 3 must keep
 
-Found by the sync check against the code as built (`delivery/sync-check-planner.md`).
+Checked against the code as built.
 
 - **A grant is real only if `authorize()` made it.** `assertGrant` looks the grant up in a
   `WeakSet`, so a cast object or a copy (`{ ...grant }`) is refused, in tests too. A grant, its
   user and its target are frozen. Tests get their grants from `authorize()`
   (`contracts/changes.md` §2, "Grants in tests").
-- **`saveChange` checks the grant itself** (002 amendment B4): it calls
+- **`saveChange` checks the grant itself** (002): it calls
   `assertGrant(grant, grant.action)` before it opens the transaction. Each change function still
   checks the grant for its own action first.
-- **A target holds the ids as stored** (002 amendment B1). `employeeTarget()` returns the id the
+- **A target holds the ids as stored** (002). `employeeTarget()` returns the id the
   database holds, not the text that was typed. `leaveRequestTarget()` does the same.
-- **An Exited person is no longer anyone's direct report** (002 spec, Assumptions; amendment B3).
+- **An Exited person is no longer anyone's direct report** (002 spec, Assumptions).
   Phase 3 carries this into the guard: see `contracts/permissions.md`, "Exited people".
 - **The app's database client gives up on any query after 10 seconds** (`query_timeout: 10` in
   `lib/data/db.ts`; 002 T069). The page then shows its error screen. A leave change that waits
@@ -90,7 +87,7 @@ Found by the sync check against the code as built (`delivery/sync-check-planner.
   **The package does not apply this inside a transaction.** So inside `saveChange`'s `work`,
   every query on `tx` is awaited before the next one starts: no `Promise.all`, no array of
   queries, no query left un-awaited. Two queries started together on `tx` can hang on Supabase's
-  pooler (002 parking lot, last line; 002 research 10). This binds every leave change, and above
+  pooler (002 research 10). This binds every leave change, and above
   all `approveLeave`, where the balance check and the approval share one transaction. Reads
   outside a transaction (the shared `sql` client) may start together; the client queues them.
 - **A page that is not a section's main page has its own `error.tsx`** (002 T068), which shows
@@ -107,8 +104,8 @@ Found by the sync check against the code as built (`delivery/sync-check-planner.
   keeps its `authorize('section.view', …)` line.
 - **`tests/target-source.test.ts`** checks exported functions only, counts destructured names and
   property names, and fails (it does not skip) when a listed file is missing.
-- **The laptop's link to the database is slow** (about 240 to 400 ms a query; 002 log). The
-  2-second speed limit is judged on the live URL, as 002 did (002 amendment B9).
+- **The laptop's link to the database is slow** (about 240 to 400 ms a query). The
+  2-second speed limit is judged on the live URL, as 002 did.
 
 No item is marked NEEDS CLARIFICATION. The spec's Clarifications session settled all five
 questions.
@@ -131,8 +128,7 @@ questions.
 
 **Technology constraints**: no new table, package or variable. Nine tables. Render deploys `main`.
 No table, column or index changes. The one migration only removes rights from roles the app never
-uses, so the code already live keeps working on the shared database (001 log, A5 and Y1;
-research 11; `contracts/database.md`).
+uses, so the code already live keeps working on the shared database (research 11; `contracts/database.md`).
 
 **Result**: all gates pass, before and after design. Five points are recorded in Complexity
 Tracking.
@@ -220,7 +216,7 @@ specs/003-leave/
 │   ├── routes.md        # Addresses, guard calls, screen text
 │   └── database.md      # The function lockdown migration and the new db:check lines
 ├── checklists/requirements.md
-├── delivery/            # Reports
+├── delivery/            # Reports (local only, not in git)
 └── tasks.md             # Made by /speckit-tasks
 ```
 
@@ -272,8 +268,8 @@ components/leave/
 ├── balance-cards.tsx                 + The cards
 ├── year-switch.tsx                   + The two year links
 ├── request-table.tsx                 + The request list (with or without the cancel column)
-├── apply-form.tsx                    + Apply form with the live count (client component). (C2) Also exports `LeaveErrorSummary` and `useAttempt`, which the other leave forms use
-├── confirm-form.tsx                  + One button and a form error: cancel, remove holiday (client component). (C2) The page's text is passed in as its children
+├── apply-form.tsx                    + Apply form with the live count (client component). Also exports `LeaveErrorSummary` and `useAttempt`, which the other leave forms use
+├── confirm-form.tsx                  + One button and a form error: cancel, remove holiday (client component). The page's text is passed in as its children
 ├── approvals-table.tsx               + The Approvals table
 ├── approve-button.tsx                + "Approve" and its refusal message (client component)
 ├── reject-form.tsx                   + Comment form (client component)
@@ -297,10 +293,10 @@ lib/
 │   ├── leave-decisions.ts            + decideApply, decideApprove, decideReject, decideCancel (+ test)
 │   └── leave-settings.ts             + Settings input checks, makeCode, the six decide functions (+ test)
 ├── auth/
-│   └── guard.ts                      ~ leaveRequestTarget, grantedLeaveRequestId, filterDecidable; employeeTarget and (C3) leaveRequestTarget give an Exited person no manager (+ its test file)
+│   └── guard.ts                      ~ leaveRequestTarget, grantedLeaveRequestId, filterDecidable; employeeTarget and leaveRequestTarget give an Exited person no manager (+ its test file)
 └── data/
     ├── employees.ts                  ~ getEmployeeFacts() also returns the status; its comment counts five grant-free reads
-    ├── leave-facts.ts                + getLeaveRequestFacts() (grant-free, guard only; C3: also returns the requester's status)
+    ├── leave-facts.ts                + getLeaveRequestFacts() (grant-free, guard only; also returns the requester's status)
     ├── leave.ts                      + The read functions
     ├── leave-changes.ts              + applyForLeave, approveLeave, rejectLeave, cancelLeave (+ test)
     ├── leave-settings-changes.ts     + The six settings changes (+ test)
@@ -328,45 +324,36 @@ No constitution violation. Five points are recorded so nobody is surprised:
 
 | Point | Why it is needed | Simpler choice turned down |
 |---|---|---|
-| A fifth grant-free read, `getLeaveRequestFacts()` | `can()` needs who asked and who their manager is before any grant exists. It returns three ids and the requester's status (C3), and only the guard calls it. Same reason as 002's fourth | Passing the requester's id from the page: the page would be trusted with the facts `can()` depends on |
+| A fifth grant-free read, `getLeaveRequestFacts()` | `can()` needs who asked and who their manager is before any grant exists. It returns three ids and the requester's status, and only the guard calls it. Same reason as 002's fourth | Passing the requester's id from the page: the page would be trusted with the facts `can()` depends on |
 | Phase 1 code changes: `requestId` on the `leave_request` target, one action name | A grant must name the one request it was given for (002 research 2a). `can()` ignores the new field; no answer changes | A request id argument on approve, reject and cancel: one wrong argument would decide someone else's request |
 | A test that writes to the shared database (`npm run test:race`) | SC-007 and PRD §6 are about two approvals at the same moment. Only a real database can show that. It runs on request, deletes nothing (it never deletes an activity log row), ends by reloading the sample data, and `npm test` skips it. It lives in `lib/data/` because lint lets only that folder import the database client | Unit tests only: they prove the rule, not the lock |
-| A migration in a phase that changes no table (`<timestamp>_function_lockdown.sql`) | 001's code review found that a function added later could be run through the Data API, because every role gets that right through PUBLIC (CR9), and that `service_role` keeps rights on later objects (CR9b). Routed to this phase by the coordinator. It only removes rights | Leaving it for the first phase that adds a function: the gap would open the moment that function is created, and `db:check` passes today only because there is nothing to check |
+| A migration in a phase that changes no table (`<timestamp>_function_lockdown.sql`) | 001's code review found that a function added later could be run through the Data API, because every role gets that right through PUBLIC (CR9), and that `service_role` keeps rights on later objects (CR9b). It only removes rights | Leaving it for the first phase that adds a function: the gap would open the moment that function is created, and `db:check` passes today only because there is nothing to check |
 | The weekend is fixed in code as Saturday and Sunday | LV-3 says "weekends"; LV-7 and PRD §8 don't list the weekend as a setting. It lives in one pure function | A weekend setting: a new field and screen the PRD doesn't ask for |
 
-## Open Points for the Owner
+## Decisions
 
-1. **002 is built and on this branch** (done: develop merged in, 24bac67). T001 still checks it.
-2. **`CLAUDE.md` points at `specs/003-leave/plan.md`** (done: beba481).
-3. **The race test writes to the one shared database**, which the live site also reads. It runs
-   only on request. It deletes nothing and never deletes an activity log row. The command ends
-   with `npm run db:seed`, which reloads the sample data (coordinator decision, 2026-12-04).
-4. **"Set days for everyone" does not change the leave type's days per year.** A person added
-   later gets the type's number. The screen says so. HR changes both when they should match.
-5. **A below-zero balance has no fix-it screen.** HR puts it right with "Set days for everyone"
-   or by asking the person to cancel a request (Clarifications, Q4).
-6. **An HR Admin with no manager and no HR colleague** can't get their own leave decided. The
-   sample company has two HR Admins, so the demo is not affected (spec, Edge Cases).
-7. **Phase 4 note.** The home page will need "pending approvals" and "who is off this week".
-   `listPendingForApprover` and the pure rules are written so phase 4 can reuse them. Nothing for
-   the home page is built here.
-8. **Phase 5 note.** The assistant's balance tool should call `buildCards` through a read that
-   takes a `leave.view` grant for the asker. Nothing for the assistant is built here.
-9. **After the lockdown migration is applied (T002b)**, `npm run db:seed` and
-   `npm run db:migrate` stop on every branch and worktree that lacks the new file. The
-   coordinator should get the migration file onto `develop` and the other worktrees soon after,
-   or time T002b for when nobody else needs to reload the sample data.
-10. **`service_role` gets no rights in `public`, now or later** (`contracts/database.md`,
-    decision 3). This is my reading of 001 research section 0. Say if the owner wants it kept.
-11. **A manager no longer sees the leave of an Exited former report** (sync check). 002 decided,
-    after this plan was written, that an Exited person is no one's direct report. Phase 3 puts
-    that into `employeeTarget()`, which is phase 2 code (`contracts/permissions.md`, "Exited
-    people"; T005, T006). HR still sees it. If the coordinator would rather leave it, strike that
-    section and the matching lines in T005, T006 and quickstart section 4.
-12. **Browser tab titles** got a requirement of their own, FR-059, as 002's FR-041 did (002 log,
-    2026-12-04 04:29). It is the one spec line the sync check added.
-13. **The race test takes about 10 to 15 minutes from the laptop** (100 rounds, about 20 queries
-    a round at 240 to 400 ms each). SC-007 asks for 100 of 100, so the number stays.
-14. **Nothing but reading stops two `tx` queries being started together.** T061 checks it by
-    reading. A check inside `tests/helpers/fake-tx.ts` could enforce it; it is in the parking lot,
-    not built.
+Decisions that still shape how the app works. Each was made while phase 3 was built.
+
+- 2026-12-04: the race test (`npm run test:race`) writes to the one shared database, which the
+  live site also reads. It runs only on request, deletes nothing, never deletes an activity log
+  row, and ends with `npm run db:seed` to reload the sample data. 100 rounds took about 6 minutes
+  (352 s) on 4 Dec 2026. SC-007 asks for 100 of 100, so the number stays.
+- 2026-12-04: "Set days for everyone" does not change the leave type's days per year. A person
+  added later gets the type's number. The screen says so. HR changes both when they should match.
+- 2026-12-04: a below-zero balance has no fix-it screen. HR puts it right with "Set days for
+  everyone", or the person cancels a request (Clarifications, Q4).
+- 2026-12-04: an HR Admin with no manager and no HR colleague can't get their own leave decided.
+  The sample company has two HR Admins (spec, Edge Cases).
+- 2026-12-04: `service_role` gets no rights in `public`, now or later (`contracts/database.md`,
+  decision 3), from 001 research section 0.
+- 2026-12-04: a manager no longer sees the leave of an Exited former report. HR still does.
+  `employeeTarget()` and `leaveRequestTarget()` give an Exited person no manager
+  (`contracts/permissions.md`, "Exited people").
+- 2026-12-04: approve loads the holidays of the request's own year, and a request whose requester
+  is missing is refused as `not_found` (`contracts/changes.md`).
+- 2026-12-04: browser tab titles are a requirement of their own, FR-059, as in 002.
+- 2026-12-04: only reading stops two `tx` queries from starting together inside `saveChange`
+  (task T061). No test enforces it.
+- 2026-12-04: approve and reject do not check again, under the leave lock, that the decider is
+  still an HR Admin or the requester's manager. The guard checks just before the save, so the gap
+  is an instant, and the decision is logged with the decider's name.
