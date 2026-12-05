@@ -41,7 +41,8 @@ them, and does not repeat them. What we build comes from `../PeopleHub-PRD.md`.
   `specs/005-assistant/contracts/assistant.md` says. Use no skill and no AI package for it. The
   `claude-api` skill is for other work.
 - Run `npm run eval:smoke` (the small set) before any change to a prompt, a model or a tool. Run
-  `npm run eval` (the full set) before a release whose model, prompt or tools changed.
+  `npm run eval` (the release gate, 38 cases) before a release whose prompt or tools changed, and
+  `npm run eval:full` (all 77 cases) before a release with a new model.
 
 ## Models
 - Principle III lists the rule code. Tag a task `[Rule]` if it writes or changes rule code or its

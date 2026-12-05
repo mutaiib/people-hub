@@ -153,3 +153,22 @@ describe("reportText", () => {
     expect(report).not.toContain("Flaky cases");
   });
 });
+
+describe("the cost lines (amended 5 Dec 2026, cost)", () => {
+  it("give the run's cost, the cost of a question and the cached share", async () => {
+    const { costLines } = await import("./report");
+    const usage = { calls: 4, input: 8000, cached: 6000, output: 400 };
+    // 2000 fresh at $2, 6000 cached at $0.50, 400 out at $8 per million: $0.0102.
+    expect(costLines(usage, "gpt-4.1", 2)).toEqual([
+      "- Cost at list prices: $0.01 for 2 questions, about 0.51 cents a question",
+      "- Tokens sent: 8000, of which cached: 6000 (75%)",
+      "- Tokens back: 400",
+      "- AI calls: 4",
+    ]);
+  });
+
+  it("say unknown for a model with no price", async () => {
+    const { costLines } = await import("./report");
+    expect(costLines({ calls: 1, input: 1, cached: 0, output: 1 }, "other", 1)[0]).toBe("- Cost at list prices: unknown for 1 questions, about unknown a question");
+  });
+});
