@@ -16,10 +16,9 @@ Words in `<angle brackets>` are filled in.
 - (Amended 5 Dec 2026, 006.) The menu lists "HR assistant" only when Biscuit is set to Off on this
   device (My profile, This device). Otherwise Biscuit, the pet on every page, opens the same chat
   in a bubble.
-- The page reads no data, with one exception from 006: the new hire's "Read the leave policy" task
-  opens `/assistant?topic=leave_policy`, which shows the policy above the chat, read with the
-  `assistant.read_policy` grant. Otherwise it renders `<AskPanel />` and nothing else under the
-  heading.
+- The page reads no data. It renders the chat and nothing else under the heading, and ignores any
+  query (an old `?topic=leave_policy` link opens the plain chat). The new hire's "Read the leave
+  policy" task opens the policy in a dialog instead (006 Story 12 check 40).
 
 ## Browser tab title
 

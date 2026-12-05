@@ -136,7 +136,8 @@ As any user, every control behaves the way the question it asks does.
 9. Given the manager field, then it searches all active people; picking an Employee says they will
    become a manager.
 10. Given the new hire's tasks, then the contact task links to their contact form, the policy task
-    to the policy, and everyone has a **My profile** link; a stalled checklist says who must act.
+    opens the policy (in a dialog since 6 Dec 2026, Story 12 check 40), and everyone has a **My
+    profile** link; a stalled checklist says who must act.
 11. Given the Activity log, then Priya can filter by who a change is about, and each profile links to
     its history.
 12. Given an assistant answer about balances or leave, then useful links show under it (apply, my
@@ -566,7 +567,7 @@ earlier the same day.
       bubble ("Hi Sara! I'm Orange…"), the pet's button ("Ask Orange"), the chat header, the name
       on its messages, its box ("Ask Orange about your leave…"), the zzz, This device's buttons,
       the HR assistant page's line under the heading ("Orange answers from your leave…"), the name
-      on that page's answers, and the leave policy task's last line ("Ask Orange below…"). Words
+      on that page's answers, and the leave policy dialog's link ("Questions? Ask Orange"). Words
       that can't know the look name no one: This device's picker is headed "Pet", the page's error
       is "We can't load the HR assistant.", and the server's replies are "The HR assistant isn't
       available right now…" and "I've run out of credits for now ☹️…". The HR assistant page shows
@@ -600,6 +601,25 @@ earlier the same day.
     softly as they scroll under it, so none looks cut off. On a phone the header's line under the
     name fits on one line ("Your leave, holidays and policy"). A message's time sits at the end of
     its last line: on hover with a mouse, always on a touch screen.
+40. The leave policy opens in a dialog (owner, 6 Dec 2026: "when clicking on task new hire it opens
+    hr assistant… very bad ux ui"). Given the new hire's "Read the leave policy" task, when they
+    click it on Home (Open next task, or its title under My tasks) or on My checklist (Go to task,
+    or its title), then the leave policy opens in a dialog over the page they are on, a bottom sheet
+    on a phone, like the other small actions. It never opens the HR assistant page.
+    - The dialog has one title, the policy's own ("Leave policy"), and the policy text as HR saved
+      it, in full-strength body text at a comfortable line length. A blank line starts a new
+      paragraph and lines that start with "- " show as a list. No rule or number is typed into the
+      app. The yearly days stay in the policy text: the days set on each leave type are HR's
+      settings, which only HR may read, so the dialog shows no separate figures.
+    - The main button, "I've read it", marks the task done exactly as its tick does: the same check
+      (only the new hire who owns the open task), the same log entry, and then My checklist with the
+      same notice and Undo.
+    - A quiet link, "Questions? Ask Orange" (the pet's name for the look, check 37), closes the
+      dialog and opens the pet's chat. With the pet off, it opens the HR assistant page.
+    - Anyone can read the same dialog from **My leave** ("Leave policy"), without the button.
+    - Only a click opens the dialog: no address opens it or marks the task. The HR assistant page is
+      the chat only; an old link to it with `?topic=leave_policy` opens the plain chat.
+    - Opening and closing the dialog moves nothing behind it.
 
 Throughout Story 12: prevent the mistake rather than refuse it. An action that commits several
 things, or is hard to undo, asks first or offers Undo, and a disabled button says why, next to it.
