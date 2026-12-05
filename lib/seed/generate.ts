@@ -199,13 +199,16 @@ const LEAVE_TYPES = [
   { code: "unpaid", name: "Unpaid", days_per_year: null, is_paid: false },
 ];
 
+/** The new hire's own task to add their contact details. */
+const CONTACT_TASK_TITLE = "Add your phone number and emergency contact";
+
 const TEMPLATE_TASKS: { title: string; owner: OnboardingOwner; due_offset_days: number }[] = [
   { title: "Collect signed offer letter and joining forms", owner: "hr", due_offset_days: 0 },
   { title: "Create work email and accounts", owner: "it", due_offset_days: 0 },
   { title: "Hand over laptop and access card", owner: "it", due_offset_days: 1 },
   { title: "Welcome meeting and team introductions", owner: "manager", due_offset_days: 1 },
   { title: "Read the leave policy", owner: "new_hire", due_offset_days: 3 },
-  { title: "Add your phone number and emergency contact", owner: "new_hire", due_offset_days: 3 },
+  { title: CONTACT_TASK_TITLE, owner: "new_hire", due_offset_days: 3 },
   { title: "Agree goals for the first 90 days", owner: "manager", due_offset_days: 14 },
   { title: "First month check-in with HR", owner: "hr", due_offset_days: 30 },
 ];
@@ -215,6 +218,15 @@ const TEMPLATE_TASKS: { title: string; owner: OnboardingOwner; due_offset_days: 
  * are done (006 Story 11 check 20). Kabir is part done with one task late; then nearly done (all but
  * the last, nothing late); halfway; just joined; and one who joins next week, with nothing done.
  */
+/** Who the sample emergency contacts are. */
+const RELATIONS = ["spouse", "parent", "sibling"] as const;
+
+/** A made-up Indian mobile number for row `i` (`which` 0: the person's own, 1: their emergency contact's). */
+function samplePhone(i: number, which: 0 | 1): string {
+  const digits = String((73_000_000 + i * 104_729 + which * 31_337_011) % 100_000_000).padStart(8, "0");
+  return `+91 9${8 - which}${digits.slice(0, 3)} ${digits.slice(3)}`;
+}
+
 const ONBOARDING_PLANS: { joinOffset: number; done: (index: number, due: string, today: string) => boolean }[] = [
   { joinOffset: -10, done: (i, due, today) => due < today && i !== 5 },
   { joinOffset: -6, done: (i) => i !== 7 },
@@ -455,6 +467,19 @@ export function generateCompany({ size, today }: { size: number; today: string }
     ...onboarding.flatMap((hire, n) => checklistFor(hire, (i, due) => ONBOARDING_PLANS[n].done(i, due, today))),
     ...checklistFor(finished, () => true),
   ];
+
+  // Phone and emergency contact on every record, so no profile reads "Not added" (006 Story 12
+  // check 22). A new hire whose own task to add them is still open (Kabir) has none yet. Made from
+  // the row's place, not the random stream, so the rest of the sample data stays as it was.
+  const contactOpen = new Set(
+    checklistRows.filter((task) => task.owner === "new_hire" && task.title === CONTACT_TASK_TITLE && task.done_by === null).map((task) => task.employee_id),
+  );
+  employees.forEach((employee, i) => {
+    if (contactOpen.has(employee.id)) return;
+    employee.phone = samplePhone(i, 0);
+    const surname = employee.full_name.split(" ").at(-1);
+    employee.emergency_contact = `${FIRST_NAMES[(i * 7 + 3) % FIRST_NAMES.length]} ${surname} (${RELATIONS[i % RELATIONS.length]}), ${samplePhone(i, 1)}`;
+  });
 
   const activityLog = logHistory({
     today,

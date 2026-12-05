@@ -98,6 +98,20 @@ describe("generateCompany, size 150", () => {
     expect(person(company150(), "Kabir Das").status).toBe("onboarding");
   });
 
+  it("gives every sample person a phone and an emergency contact, except a new hire whose task to add them is open (Story 12 check 22)", () => {
+    const company = company150();
+    const kabir = person(company, "Kabir Das");
+    expect(kabir.phone).toBeNull();
+    expect(kabir.emergency_contact).toBeNull();
+    for (const name of ["Priya Nair", "Arjun Mehta", "Sara Khan", "Vikram Rao", "Meera Iyer"]) {
+      expect(person(company, name).phone).toMatch(/^\+91 9\d{4} \d{5}$/);
+      expect(person(company, name).emergency_contact).toMatch(/\((spouse|parent|sibling)\), \+91 9\d{4} \d{5}$/);
+    }
+    const open = company.onboarding_tasks.filter((t) => t.title.startsWith("Add your phone") && t.employee_id && t.done_by === null);
+    for (const task of open) expect(company.employees.find((e) => e.id === task.employee_id)?.phone).toBeNull();
+    expect(company.employees.filter((e) => e.phone === null)).toHaveLength(open.length);
+  });
+
   it("gives no Exited person any reports or a place on the sign-in list", () => {
     const company = company150();
     const exited = company.employees.filter((e) => e.status === "exited");
