@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
+import { AnimatedCount } from "@/components/ui/animated-count";
 import { ACTIVITY_TEXT } from "@/components/activity/text";
 
 type Props = { page: number; hasOlder: boolean; newerHref: string; olderHref: string };
@@ -22,7 +23,9 @@ export function LogPager({ page, hasOlder, newerHref, olderHref }: Props) {
   return (
     <HStack gap={3} vAlign="center">
       <Button label={ACTIVITY_TEXT.newer} variant="secondary" href={newerHref} isDisabled={page <= 1} onClick={go(newerHref)} />
-      <Text hasTabularNumbers>{ACTIVITY_TEXT.page(page)}</Text>
+      <Text hasTabularNumbers>
+        Page <AnimatedCount value={page} />
+      </Text>
       <Button label={ACTIVITY_TEXT.older} variant="secondary" href={olderHref} isDisabled={!hasOlder} onClick={go(olderHref)} />
     </HStack>
   );

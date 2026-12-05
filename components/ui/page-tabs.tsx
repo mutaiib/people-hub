@@ -1,6 +1,7 @@
 "use client";
 
 import { Tab, TabList } from "@astryxdesign/core/TabList";
+import { AnimatedCount } from "@/components/ui/animated-count";
 
 export type PageTab = { value: string; label: string; href: string };
 
@@ -12,9 +13,15 @@ export function PageTabs({ label, value, tabs }: { label: string; value: string;
   return (
     <nav aria-label={label}>
       <TabList value={value} onChange={() => {}} hasDivider role="navigation">
-        {tabs.map((tab) => (
-          <Tab key={tab.value} value={tab.value} label={tab.label} href={tab.href} />
-        ))}
+        {tabs.map((tab) => {
+          // "Coming · 2": the number is drawn apart, so it can ease in when it changes.
+          const counted = /^(.*?) · (\d+)$/.exec(tab.label);
+          return counted ? (
+            <Tab key={tab.value} value={tab.value} label={counted[1]} href={tab.href} endContent={<span>· <AnimatedCount value={Number(counted[2])} minWidth="1ch" /></span>} />
+          ) : (
+            <Tab key={tab.value} value={tab.value} label={tab.label} href={tab.href} />
+          );
+        })}
       </TabList>
     </nav>
   );

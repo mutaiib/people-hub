@@ -1,47 +1,124 @@
 "use client";
 
-import { useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
-import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { monthHref, shiftMonthKey } from "@/components/ui/calendar-nav";
 import { CALENDAR_TEXT } from "@/components/ui/text";
 import type { CalendarNav } from "@/components/ui/leave-calendar";
 
+/** Quick clicks add up: the address changes once, this long after the last click. */
+const SETTLE_MS = 200;
+
 /**
- * The calendar's title line and its Previous, This month and Next. A month change replaces the
- * address in place: the page keeps its scroll place, nothing else redraws, and only the grid dims
- * until the new month arrives (Story 11 check 15).
+ * The calendar's month line: ‹ Month year ›, the month's count, and Today. A click moves the month
+ * name at once; quick clicks add up and one address change follows (replace in place: the page keeps
+ * its scroll place, nothing else redraws, and only the grid dims until the month arrives, then slides
+ * in from the side the click came from). The title has a fixed width, so the arrows never move.
+ * Story 11 checks 15 and 39.
  */
-export function CalendarShell({ title, aside, nav, children }: { title: string; aside?: string; nav: CalendarNav; children: React.ReactNode }) {
+export function CalendarShell({ aside, nav, month, children }: { title?: string; aside?: string; nav: CalendarNav; month: string; children: React.ReactNode }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const go = (href: string | undefined) => () => {
-    if (!href) return;
-    startTransition(() => router.replace(href, { scroll: false }));
-  };
-  const button = (label: string, href: string | undefined) => (
-    <Button label={label} onClick={go(href)} isDisabled={!href} variant="secondary" size="sm" />
+  const [target, setTarget] = useState(month);
+  const [slide, setSlide] = useState<{ month: string; dir: 1 | -1 } | null>(null);
+  const wanted = useRef<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const base = nav.base;
+  const todayKey = base?.today.slice(0, 7);
+
+  // The month arrived (or Back changed it): show it. A month still being asked for is left alone.
+  useEffect(() => {
+    if (wanted.current === null || wanted.current === month) {
+      wanted.current = null;
+      setTarget(month);
+    }
+  }, [month]);
+
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+
+  // The months either side of the one shown are fetched ahead.
+  useEffect(() => {
+    if (!base) return;
+    for (const n of [-1, 1]) {
+      const href = monthHref(base, shiftMonthKey(target, n));
+      if (href) router.prefetch(href);
+    }
+  }, [base, target, router]);
+
+  const goTo = useCallback(
+    (key: string) => {
+      if (!base || key === target) return;
+      wanted.current = key;
+      setSlide({ month: key, dir: key > target ? 1 : -1 });
+      setTarget(key);
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => {
+        timer.current = null;
+        const href = monthHref(base, key);
+        if (!href) return;
+        if (key === month) {
+          wanted.current = null;
+          return;
+        }
+        startTransition(() => router.replace(href, { scroll: false }));
+      }, SETTLE_MS);
+    },
+    [base, target, month, router],
   );
+
+  const canPrevious = base ? monthHref(base, shiftMonthKey(target, -1)) !== undefined : false;
+  const canNext = base ? monthHref(base, shiftMonthKey(target, 1)) !== undefined : false;
+  const animate = slide && slide.month === month;
 
   return (
     <VStack gap={3}>
-      <HStack hAlign="between" vAlign="center" gap={2} wrap="wrap">
-        <Text as="p" weight="semibold">
-          {title}
-          <Text as="span" type="supporting">
-            {aside ? ` · ${aside}` : ""}
-          </Text>
-        </Text>
-        <HStack gap={2} vAlign="center">
-          {button(CALENDAR_TEXT.previous, nav.previous)}
-          {button(CALENDAR_TEXT.thisMonth, nav.current)}
-          {button(CALENDAR_TEXT.next, nav.next)}
-        </HStack>
-      </HStack>
+      {/* One line always, so a longer count never pushes Today onto another line; the count shortens first. */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1">
+          <IconButton
+            label={CALENDAR_TEXT.previousMonth}
+            tooltip={CALENDAR_TEXT.previousMonth}
+            variant="ghost"
+            size="sm"
+            icon={<Icon icon="chevronLeft" />}
+            isDisabled={!canPrevious}
+            onClick={() => goTo(shiftMonthKey(target, -1))}
+          />
+          <p className="w-[8.5rem] shrink-0 text-center" aria-live="polite">
+            <Text as="span" weight="semibold">
+              {CALENDAR_TEXT.title(target)}
+            </Text>
+          </p>
+          <IconButton
+            label={CALENDAR_TEXT.nextMonth}
+            tooltip={CALENDAR_TEXT.nextMonth}
+            variant="ghost"
+            size="sm"
+            icon={<Icon icon="chevronRight" />}
+            isDisabled={!canNext}
+            onClick={() => goTo(shiftMonthKey(target, 1))}
+          />
+          {aside && target === month ? (
+            <span className="min-w-0 truncate">
+              <Text type="supporting">{aside}</Text>
+            </span>
+          ) : null}
+        </div>
+        <div className="shrink-0">
+          <Button label={CALENDAR_TEXT.today} onClick={() => todayKey && goTo(todayKey)} isDisabled={!base || target === todayKey} variant="secondary" size="sm" />
+        </div>
+      </div>
       <div aria-busy={isPending || undefined} className={`transition-opacity ${isPending ? "opacity-50" : ""}`}>
-        {children}
+        <div key={month} className={animate ? (slide.dir === 1 ? "ph-month-in [--ph-dir:1]" : "ph-month-in [--ph-dir:-1]") : undefined}>
+          {children}
+        </div>
       </div>
     </VStack>
   );

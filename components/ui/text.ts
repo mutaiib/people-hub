@@ -34,6 +34,13 @@ export const CALENDAR_TEXT = {
   previous: "Previous",
   next: "Next",
   thisMonth: "This month",
+  today: "Today",
+  previousMonth: "Previous month",
+  nextMonth: "Next month",
+  /** The month's count beside its name: "3 days off" on one person's calendar. */
+  daysOff: (n: number) => `${n} ${n === 1 ? "day" : "days"} off`,
+  /** "4 people off" on a calendar of people. */
+  peopleOff: (n: number) => `${n} ${n === 1 ? "person" : "people"} off`,
   /** "December 2026" for a month key written YYYY-MM. */
   title: (key: string) => `${MONTH_NAMES[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`,
   more: (n: number) => `+${n} more`,

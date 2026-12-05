@@ -122,7 +122,7 @@ export function SignInForm({ people }: { people: SignInPerson[] }) {
         </div>
 
         <div className="flex h-[96px] flex-col gap-1 overflow-hidden rounded-lg border border-solid px-4 py-3" style={{ borderColor: "var(--color-border)", background: "var(--color-background-card)" }}>
-          <div key={chosen.id} className="ph-fade-in flex flex-col gap-1" aria-live="polite">
+          <div key={chosen.id} className="ph-persona-in flex flex-col gap-1" aria-live="polite">
             <Text weight="semibold">
               {chosen.fullName} · {ROLE_LABELS[chosen.role]}
             </Text>
