@@ -407,6 +407,10 @@ earlier the same day.
     bubble fits on screen, and the chat fills the screen with the box above the keyboard.
 11. Given a phone, then each card shows one main fact and one main action at a glance. Extra
     detail moves behind "+ N more" or a link, and legends that only the desktop needs are dropped.
+12. Nothing that changes data or settings can be triggered from a link: Biscuit's look is set only on
+    My profile (no `?pet=`), and Reset demo data opens its confirm only by a click. The demo is not
+    indexed by search engines (`/robots.txt` disallows all), and the Biscuit lab answers "not found"
+    in a production build.
 
 Throughout Story 12: prevent the mistake rather than refuse it. An action that commits several
 things, or is hard to undo, asks first or offers Undo, and a disabled button says why, next to it.
