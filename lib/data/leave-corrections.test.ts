@@ -269,7 +269,7 @@ describe("undoSelectedAction: one undone, one that has started", () => {
       data.append("request", STARTED_ID);
 
       await expect(undoSelectedAction("approvals", data)).rejects.toThrow(
-        `redirect(/approvals?notice=selected_undone&undone=${REQUEST_ID}&kept=${STARTED_ID}.undo_leave_started)`,
+        `redirect(/approvals?notice=selected_undone&undone=${REQUEST_ID}&kept=${STARTED_ID}.undo_leave_started&n=`,
       );
 
       expect(fake.transactions.map((t) => t.state)).toEqual(["committed", "rolled_back"]);
@@ -298,7 +298,7 @@ describe("undoSelectedAction: one undone, one that has started", () => {
     data.append("request", REQUEST_ID);
 
     await expect(undoSelectedAction("approvals", data)).rejects.toThrow(
-      `redirect(/approvals?notice=selected_undone&undone=&kept=${REQUEST_ID}.no_access)`,
+      `redirect(/approvals?notice=selected_undone&undone=&kept=${REQUEST_ID}.no_access&n=`,
     );
     expect(fake.transactions).toHaveLength(0);
     expect(fake.queries).toHaveLength(0);

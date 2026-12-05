@@ -70,12 +70,15 @@ export function NotEnoughDays({ leftAfter }: { leftAfter: number | null | undefi
 
 /**
  * The person's balance for the request's type (006 Story 12 check 28): "Isha has 4 Casual days
- * left; 3 after this." Reject leaves out what is left after. Nothing for a type with no limit; when
- * approving would run short, NotEnoughDays says so instead.
+ * left; 3 after this." Reject leaves out what is left after, and shows the balance even when the
+ * request is more than it. Nothing for a type with no limit.
  */
 function BalanceLine({ request, afterThis }: { request: RequestFacts; afterThis: boolean }) {
   const { leftAfter } = request;
-  if (leftAfter === null || leftAfter === undefined || leftAfter < 0) return null;
+  if (leftAfter === null || leftAfter === undefined) return null;
+  // Approve: when it would run short, NotEnoughDays says so instead. Reject never shows that, so it
+  // still says what the person has now (code review, 5 Dec 2026).
+  if (afterThis ? leftAfter < 0 : leftAfter + request.workingDays < 0) return null;
   return (
     <Text as="p" hasTabularNumbers>
       {APPROVALS_TEXT.balance(firstName(request.fullName), request.typeName, leftAfter + request.workingDays, afterThis ? leftAfter : null)}

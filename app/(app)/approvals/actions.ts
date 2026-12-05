@@ -133,7 +133,7 @@ export async function approveSelectedAction(formData: FormData): Promise<void> {
 
   if (approved.length > 0) revalidatePath("/", "layout");
   const address = new URLSearchParams({ notice: "approved_selected", approved: approved.join(","), refused: refused.join(",") });
-  redirect(`${view}${address}`);
+  redirect(withNonce(`${view}${address}`));
 }
 
 /**
@@ -206,7 +206,7 @@ export async function undoApprovalAction(from: string, formData: FormData): Prom
 export async function undoSelectedAction(from: string, formData: FormData): Promise<void> {
   const view = from === "approvals_all" ? "/approvals?show=all&" : "/approvals?";
   const posted = readTicked(formData);
-  if (posted.length === 0 || posted.length > APPROVE_SELECTED_MAX) return redirect("/approvals?notice=undo_refused&why=not_found");
+  if (posted.length === 0 || posted.length > APPROVE_SELECTED_MAX) return redirect(`${view}notice=undo_refused&why=not_found`);
 
   const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
   const undone: string[] = [];
@@ -238,7 +238,7 @@ export async function undoSelectedAction(from: string, formData: FormData): Prom
 
   if (undone.length > 0) revalidatePath("/", "layout");
   const address = new URLSearchParams({ notice: "selected_undone", undone: undone.join(","), kept: kept.join(",") });
-  redirect(`${view}${address}`);
+  redirect(withNonce(`${view}${address}`));
 }
 
 /**

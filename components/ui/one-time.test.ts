@@ -22,8 +22,13 @@ describe("withoutOneTime", () => {
     expect(withoutOneTime(query).toString()).toBe("tab=holidays&year=2027&show=all");
   });
 
+  it("keeps a list's own filters: the Activity log's from and to survive paging (code review, 5 Dec)", () => {
+    const query = new URLSearchParams("from=2026-11-01&to=2026-11-30&page=1&notice=moved&moved_to=m2&moved=r1");
+    expect(withoutOneTime(query).toString()).toBe("from=2026-11-01&to=2026-11-30&page=1");
+  });
+
   it("names every one-time parameter", () => {
-    expect([...ONE_TIME_PARAMS]).toEqual(["notice", "request", "approved", "refused", "undone", "kept", "why", "date", "task", "moved", "to", "n"]);
+    expect([...ONE_TIME_PARAMS]).toEqual(["notice", "request", "approved", "refused", "undone", "kept", "why", "date", "task", "moved", "moved_to", "n"]);
   });
 });
 

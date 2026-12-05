@@ -75,6 +75,11 @@ describe("reopenTaskAction", () => {
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 
+  it("the new hire refused by the guard still lands on their own /onboarding (code review, 5 Dec)", async () => {
+    mocks.authorize.mockResolvedValue({ ok: false, user: { id: HIRE_ID } });
+    expect(await landing(reopenTaskAction(form()))).toBe("redirect(/onboarding?notice=reopen_refused&why=no_access)");
+  });
+
   it("refused by the rule: the reason goes in the notice, nothing revalidated", async () => {
     mocks.reopenTask.mockResolvedValue({ ok: false, formError: "reopen_not_allowed" });
     expect(await landing(reopenTaskAction(form()))).toBe(`redirect(/onboarding/${HIRE_ID}?notice=reopen_refused&why=reopen_not_allowed)`);

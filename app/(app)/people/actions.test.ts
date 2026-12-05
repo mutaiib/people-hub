@@ -196,7 +196,7 @@ describe("moveReportsAction", () => {
   it("on success goes back to the exit page with the moved notice, naming who moved and to whom (for Undo)", async () => {
     await move(form({ managerId: "m2" }));
 
-    expect(mocks.redirect).toHaveBeenCalledWith(nonced(`/people/${ARJUN_ID}/exit?notice=moved&to=m2&moved=r1%2Cr2`));
+    expect(mocks.redirect).toHaveBeenCalledWith(nonced(`/people/${ARJUN_ID}/exit?notice=moved&moved_to=m2&moved=r1%2Cr2`));
   });
 
   it("refused by the guard → no_access, and nothing moves", async () => {

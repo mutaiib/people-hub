@@ -193,7 +193,7 @@ async function moveNotice(
   }
   if (query.notice !== "moved" || !canExit) return null;
   const moved = one(query.moved).split(",").filter(Boolean);
-  const toTarget = await employeeTarget(one(query.to));
+  const toTarget = await employeeTarget(one(query.moved_to));
   const toGate = toTarget ? await authorize("employee.view", toTarget) : null;
   const manager = toGate?.ok ? await getProfile(toGate.grant) : null;
   if (!manager || moved.length === 0) return { text: EXIT_TEXT.moved(first) };

@@ -115,14 +115,15 @@ function changeLines(row: LogRow, names: LogNames, timeZone: string): Described[
 }
 
 /** The leave a log row is about: whose it is, and "half day on Mon 7 Dec" or "leave on Tue 8 – Wed 9 Dec". */
-function leaveOf(row: LogRow, names: LogNames, timeZone: string): { owner: string; what: string } | null {
+function leaveOf(row: LogRow, names: LogNames, timeZone: string): { owner: string; ownerId: string; what: string } | null {
   const request = find(names.requests, row.entityId);
   const owner = request && find(names.employees, request.employeeId);
   if (!request || !owner) return null;
   // Today in the zone shown, not UTC, so the year shows only when it is not this year there.
   const today = todayInZone(timeZone, new Date());
-  if (request.halfDay) return { owner, what: `half day on ${formatShortDate(request.startDate, today)}` };
-  return { owner, what: `leave on ${formatShortRange(request.startDate, request.endDate, false, today)}` };
+  const ownerId = request.employeeId;
+  if (request.halfDay) return { owner, ownerId, what: `half day on ${formatShortDate(request.startDate, today)}` };
+  return { owner, ownerId, what: `leave on ${formatShortRange(request.startDate, request.endDate, false, today)}` };
 }
 
 /** One sentence for the whole change. An action or record it can't name reads "Who: What". */
@@ -148,14 +149,14 @@ function sentenceText(row: LogRow, names: LogNames, timeZone: string, who: strin
       return `${who} changed their contact details`;
     case "leave.apply":
       // Their own leave reads "Aditi Kumar applied for leave on Mon 21 \u2013 Wed 23 Dec", not "\u2026for Aditi Kumar's leave".
-      return leave && leave.owner === who ? `${who} applied for ${leave.what}` : `${who} applied for ${ownerLeave}`;
+      return leave && leave.ownerId === row.actorId ? `${who} applied for ${leave.what}` : `${who} applied for ${ownerLeave}`;
     case "leave.approve":
       return `${who} approved ${ownerLeave}`;
     case "leave.reject":
       return `${who} rejected ${ownerLeave}`;
     case "leave.cancel":
       // Their own reads "Rohan Shah cancelled their leave on …" (006 Story 12 check 32).
-      return leave && leave.owner === who ? `${who} cancelled their ${leave.what}` : `${who} cancelled ${ownerLeave}`;
+      return leave && leave.ownerId === row.actorId ? `${who} cancelled their ${leave.what}` : `${who} cancelled ${ownerLeave}`;
     case "leave.undo_approve":
       return `${who} reopened ${ownerLeave} for a decision`;
     case "leave.end_early": {
@@ -183,11 +184,13 @@ function sentenceText(row: LogRow, names: LogNames, timeZone: string, who: strin
       const task = find(names.tasks, row.entityId);
       const owner = task && find(names.employees, task.employeeId);
       if (!task || !owner) return `${who}: ${what}`;
+      // Their own task, by id: two people may share a name (code review, 5 Dec 2026).
+      const isOwn = task.employeeId === row.actorId;
       const quoted = `\u201c${task.title}\u201d`;
-      if (row.action === "onboarding.undo_reopen") return `${who} marked ${quoted} done again${owner === who ? "" : ` for ${owner}`}`;
+      if (row.action === "onboarding.undo_reopen") return `${who} marked ${quoted} done again${isOwn ? "" : ` for ${owner}`}`;
       const verb = row.action === "onboarding.undo_task" ? "undid" : row.action === "onboarding.reopen_task" ? "reopened" : "completed";
       // A new hire's own task reads without "for" their own name (006 Story 12 check 32).
-      if (owner === who) return `${who} ${verb} ${quoted}`;
+      if (isOwn) return `${who} ${verb} ${quoted}`;
       return `${who} ${verb} ${quoted} for ${owner}`;
     }
     // Anyone on the sign-in page may reset, so the row names no one (006 Story 12 check 20).

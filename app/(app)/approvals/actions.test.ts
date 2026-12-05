@@ -389,6 +389,12 @@ describe("approveSelectedAction", () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
   });
 
+  it("ends its landing with a nonce, so a second batch of the same size still shows its message (code review, 5 Dec)", async () => {
+    await approveSelectedAction(ticked(IDS[0], IDS[1]));
+
+    expect(String(mocks.redirect.mock.calls.at(-1)?.[0])).toMatch(/[?&]n=[0-9a-z]+$/);
+  });
+
   it("drops repeats: an id ticked twice, or in another letter case, is approved once", async () => {
     mocks.leaveRequestTarget.mockImplementation(async (id: string) =>
       IDS.includes(id.toLowerCase()) ? targetFor(id.toLowerCase()) : null,

@@ -63,6 +63,17 @@ describe("describeEntry", () => {
     expect(cancelled.sentence).toBe("Priya Nair cancelled their leave on Mon 21 \u2013 Wed 23 Dec");
   });
 
+  it("tells two people with the same name apart: someone else's leave is never 'their' (code review, 5 Dec)", () => {
+    const TWIN = "00000000-0000-4000-8000-0000000000ff";
+    const names: LogNames = {
+      ...NAMES,
+      employees: { ...NAMES.employees, [TWIN]: "Priya Nair" },
+      requests: { [REQUEST]: { employeeId: TWIN, startDate: "2026-12-21", endDate: "2026-12-23", halfDay: false } },
+    };
+    const cancelled = describeEntry(entry({ action: "leave.cancel", entityType: "leave_request", entityId: REQUEST }), names, "UTC");
+    expect(cancelled.sentence).toBe("Priya Nair cancelled Priya Nair\u2019s leave on Mon 21 \u2013 Wed 23 Dec");
+  });
+
   it("says half day for a half day", () => {
     const names: LogNames = { ...NAMES, requests: { [REQUEST]: { employeeId: SARA, startDate: "2026-12-07", endDate: "2026-12-07", halfDay: true } } };
     const result = describeEntry(entry({ action: "leave.approve", entityType: "leave_request", entityId: REQUEST }), names, "UTC");

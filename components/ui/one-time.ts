@@ -5,7 +5,7 @@
 // has no "use client" and no server-only import.
 
 /** One-time parameters: the notice, what it names, why it was refused, and the nonce `n`. */
-export const ONE_TIME_PARAMS = ["notice", "request", "approved", "refused", "undone", "kept", "why", "date", "task", "moved", "to", "n"] as const;
+export const ONE_TIME_PARAMS = ["notice", "request", "approved", "refused", "undone", "kept", "why", "date", "task", "moved", "moved_to", "n"] as const;
 
 /**
  * The address with a one-time nonce (`n`) on the end, for the redirect after a save from a dialog.

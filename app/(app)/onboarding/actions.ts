@@ -56,7 +56,8 @@ export async function undoTaskAction(formData: FormData): Promise<void> {
   if (!target) return redirect("/");
 
   const gate = await authorize("onboarding.complete_task", target);
-  const checklist = gate.ok && gate.user.id === target.employeeId ? "/onboarding" : `/onboarding/${target.employeeId}`;
+  // Their own list lives at /onboarding, refused or not (code review, 5 Dec 2026).
+  const checklist = gate.user.id === target.employeeId ? "/onboarding" : `/onboarding/${target.employeeId}`;
   if (!gate.ok) return redirect(`${checklist}?notice=undo_refused&why=no_access`);
 
   // No id goes in: undoTask acts on the task in the grant.
@@ -84,7 +85,8 @@ export async function reopenTaskAction(formData: FormData): Promise<void> {
   if (!target) return redirect("/");
 
   const gate = await authorize("onboarding.reopen_task", target);
-  const checklist = gate.ok && gate.user.id === target.employeeId ? "/onboarding" : `/onboarding/${target.employeeId}`;
+  // Their own list lives at /onboarding, refused or not (code review, 5 Dec 2026).
+  const checklist = gate.user.id === target.employeeId ? "/onboarding" : `/onboarding/${target.employeeId}`;
   if (!gate.ok) return redirect(`${checklist}?notice=reopen_refused&why=no_access`);
 
   // No id goes in: reopenTask acts on the task in the grant.
@@ -101,7 +103,8 @@ export async function undoReopenAction(formData: FormData): Promise<void> {
   if (!target) return redirect("/");
 
   const gate = await authorize("onboarding.reopen_task", target);
-  const checklist = gate.ok && gate.user.id === target.employeeId ? "/onboarding" : `/onboarding/${target.employeeId}`;
+  // Their own list lives at /onboarding, refused or not (code review, 5 Dec 2026).
+  const checklist = gate.user.id === target.employeeId ? "/onboarding" : `/onboarding/${target.employeeId}`;
   if (!gate.ok) return redirect(`${checklist}?notice=undo_refused&why=no_access`);
 
   const result = await undoReopen(gate.grant);

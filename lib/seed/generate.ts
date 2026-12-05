@@ -213,11 +213,6 @@ const TEMPLATE_TASKS: { title: string; owner: OnboardingOwner; due_offset_days: 
   { title: "First month check-in with HR", owner: "hr", due_offset_days: 30 },
 ];
 
-/**
- * The onboarding people, Kabir first: days from today to their join date, and which checklist tasks
- * are done (006 Story 11 check 20). Kabir is part done with one task late; then nearly done (all but
- * the last, nothing late); halfway; just joined; and one who joins next week, with nothing done.
- */
 /** Who the sample emergency contacts are. */
 const RELATIONS = ["spouse", "parent", "sibling"] as const;
 
@@ -227,6 +222,11 @@ function samplePhone(i: number, which: 0 | 1): string {
   return `+91 9${8 - which}${digits.slice(0, 3)} ${digits.slice(3)}`;
 }
 
+/**
+ * The onboarding people, Kabir first: days from today to their join date, and which checklist tasks
+ * are done (006 Story 11 check 20). Kabir is part done with one task late; then nearly done (all but
+ * the last, nothing late); halfway; just joined; and one who joins next week, with nothing done.
+ */
 const ONBOARDING_PLANS: { joinOffset: number; done: (index: number, due: string, today: string) => boolean }[] = [
   { joinOffset: -10, done: (i, due, today) => due < today && i !== 5 },
   { joinOffset: -6, done: (i) => i !== 7 },

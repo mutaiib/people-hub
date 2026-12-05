@@ -203,7 +203,7 @@ export async function moveReportsAction(
   // check 23). The move ran from a dialog: the nonce makes each landing new, so it closes.
   // redirect() works by throwing, so it stays outside any try block.
   revalidatePath("/people", "layout");
-  const moved = new URLSearchParams({ notice: "moved", to: (values.managerId ?? "").trim(), moved: (result.moved ?? []).join(",") });
+  const moved = new URLSearchParams({ notice: "moved", moved_to: (values.managerId ?? "").trim(), moved: (result.moved ?? []).join(",") });
   redirect(withNonce(`/people/${target.employeeId}/exit?${moved}`));
 }
 
