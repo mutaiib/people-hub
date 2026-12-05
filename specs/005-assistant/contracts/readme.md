@@ -16,8 +16,9 @@ of the contract differ, the amendment holds:
 - It has no live address. A reader runs it on their own computer; section 4 ("Try it") becomes
   the sign-in part of "Run it on your computer", with the six sample people.
 - "What it does" becomes "What you can do", by role: HR, manager, employee, new hire, then a
-  phone. A section "Meet Biscuit" shows both looks and says how Biscuit behaves, what it reads
-  and what it can't do, and the This device settings on My profile. It replaces section 9.
+  phone. A section "Meet Biscuit" shows the looks (five since 6 Dec, below) and says how
+  Biscuit behaves, what it reads and what it can't do, and the This device settings on My
+  profile. It replaces section 9.
 - Sections 7, 8 and 10 become "Tests and evals" and a short "How it is built" that holds the
   PRD §5 table and the folders. Section 12 becomes one line there ("Specs first"). The length may
   run to about 350 lines.
@@ -28,6 +29,14 @@ of the contract differ, the amendment holds:
   asker's first name, and it carries no data.
 - The check "The live URL and the sign-in table match what the live site shows" no longer
   applies: the README has no live address.
+
+**Amended 6 Dec 2026 (006, v1.2.1, owner: "retake the pictures… keep which are nicer and happier
+and welcoming").** "Meet Biscuit" shows the five looks in one picture (Orange, the default, then
+Corgi, Mochi, Pup and Orb) and Orange answering a real question in its chat. It says that the name
+follows the look ("I'm Orange"), that small talk speaks in the look's voice, that the pet can nap
+off-screen, and what the This device card holds. The pictures are retaken when a release changes
+the screens, on freshly loaded sample data, with no empty state, error or loading placeholder in
+view. Section 7: a gate run costs about 8 US cents.
 
 ## Rules
 

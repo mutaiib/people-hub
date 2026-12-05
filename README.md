@@ -3,7 +3,7 @@
 PeopleHub is an HR app for a company of 50 to 500 people: one place for the people list, leave,
 onboarding and a log of every change, with a small helper called Biscuit for leave questions.
 
-![Arjun's Home: requests waiting for him, who's off, his tasks and his leave](docs/screens/home-manager.png)
+![Arjun's Home on a Sunday morning: requests waiting for him, who's off on Monday, his tasks and his leave, with Orange in the corner](docs/screens/home-manager.png)
 
 It is a minimum viable product, built in a 48-hour window. All the people and data in it are made
 up. It has three roles: HR admin, manager and employee. A new hire is an employee with a
@@ -20,7 +20,8 @@ checklist.
 - **Exit someone safely.** You pick why they are leaving and their last working day. The exit
   screen first says what happens to their leave and open tasks. PeopleHub won't exit someone who
   still has direct reports, and you can move all of them to one new manager in one step. Both
-  the move and the exit ask first, and the move offers Undo.
+  the move and the exit ask first, and the move offers Undo. The Activity log then says who was
+  moved to whose team.
 - **Set up leave.** Leave types, yearly allocations and company holidays are all changed on
   screen.
 - **Step in on leave.** Approve for people with no manager and for HR's own team, open any waiting
@@ -39,20 +40,22 @@ checklist.
 ### As a manager (Arjun Mehta)
 
 - **Approve from Home.** Requests waiting for you are on Home, soonest leave first. Approve opens a
-  short confirm with the person's days left and an optional note. A rejection needs a reason.
-  Nobody approves their own leave.
+  short confirm with an optional note. It shows the days the person will have left, the same
+  number they see on their own screens. **Reject** asks for a reason and says the person keeps the
+  days. Nobody approves their own leave.
 - **Approve several at once.** On Approvals, tick requests and press **Approve selected**. A dialog
   lists each one first. Each is checked as if approved alone, and the message names any that stay
   waiting and why. An approval can be undone from the message that confirms it.
 - **See who's off.** Home shows who is off today, or the next day in the coming two weeks when
   someone is. On Approvals, the **Calendar** view shows the whole team's month, with company
-  holidays named.
+  holidays named and a count such as "3 people off · 2 waiting". On a phone, the month's holidays
+  are listed by name under the calendar.
 - **Know your team.** **My team** shows each direct report, whether they are working or on leave
   today, and their next leave.
 
 | | |
 |---|---|
-| ![Approvals, with requests to tick and approve together](docs/screens/approvals.png) | ![My team](docs/screens/my-team.png) |
+| ![Approvals, with two requests ticked to approve together](docs/screens/approvals.png) | ![My team: who is working today and each person's next leave](docs/screens/my-team.png) |
 
 ### As an employee (Sara Khan)
 
@@ -69,7 +72,7 @@ checklist.
 
 | | |
 |---|---|
-| ![My leave: days left per type, then your requests](docs/screens/my-leave.png) | ![Apply for leave, with the working days counted](docs/screens/apply-leave.png) |
+| ![My leave: days left per type, then your requests](docs/screens/my-leave.png) | ![Apply for leave: 3 working days, with Christmas Day not counted](docs/screens/apply-leave.png) |
 
 ### As a new hire (Kabir Das)
 
@@ -78,7 +81,7 @@ checklist.
   emergency contact. A task ticked by mistake can be undone from the message, or reopened later.
 - When the last task is done, your status changes to Active.
 
-![Kabir's checklist](docs/screens/checklist.png)
+![Kabir's checklist, with Orange saying hello](docs/screens/checklist.png)
 
 ### On a phone
 
@@ -90,7 +93,7 @@ their main columns, so no word breaks in half.
 
 | | | |
 |---|---|---|
-| ![Home on a phone](docs/screens/phone-home.png) | ![Approvals on a phone](docs/screens/phone-approvals.png) | ![Biscuit's chat on a phone](docs/screens/phone-biscuit.png) |
+| ![Home on a phone](docs/screens/phone-home.png) | ![Approvals on a phone](docs/screens/phone-approvals.png) | ![Orange's chat on a phone, with two answers](docs/screens/phone-biscuit.png) |
 
 ### Small touches
 
@@ -100,52 +103,74 @@ their main columns, so no word breaks in half.
   filter lower down a page keeps your place; a new page opens at its top.
 - On Home, a handwritten note beside your name gives your job title and team. It writes itself in
   like ink.
-- A thin navy line at the top shows that a page is loading. The browser tab shows today's date.
-- Every animation stops when your device asks for reduced motion.
+- A thin navy line at the top shows that a page is loading. Each page loads with a placeholder
+  shaped like that page, and its cards rise in once when it opens.
+- A tab, a switch or a filter shows your pick at once. If the part it changes takes a moment, that
+  part dims with a faint shimmer until it is ready.
+- The browser tab shows today's date.
+- Every animation stops when your device asks for reduced motion, or when **Play animations** is
+  off on My profile.
 
 ## Meet Biscuit
 
 Biscuit is the HR assistant: a small pet at the bottom-right of every page. Ask it about your
 leave balances, company holidays or the leave policy, in your own words.
 
-| The pup | The orb |
-|---|---|
-| ![Biscuit as a yellow pup, with its chat open](docs/screens/biscuit-pup.png) | ![Biscuit as a navy orb, answering "What can you do?"](docs/screens/biscuit-orb.png) |
+The pet comes in five looks. The default is **Orange**, a ginger cat named after the author's own
+cat. The others are **Corgi**, **Mochi** (a soft pink rice cake with a leaf on top), **Pup** (a
+yellow pup) and **Orb** (a navy ball with a face). You pick one on My profile. The name follows
+the look: as Orange, the pet says "I'm Orange" and the chat is called Orange. Every other look is
+called Biscuit.
 
-**How Biscuit behaves**
+![The five looks: Orange (the default), Corgi, Mochi, Pup and Orb](docs/screens/pet-looks.png)
 
-- **Hello.** It says hi by your first name once a visit, then the bubble fades.
-- **It watches you.** Its head and eyes follow the pointer, and it blinks. Point at it and it says
-  "Woof!" or "Hi Sara!" and wags. Stay a moment and the pup waves.
+![Orange's chat, answering "How many annual leave days do I have left?"](docs/screens/pet-orange.png)
+
+**How the pet behaves**
+
+- **Hello.** Once a visit it says hi by your first name and tells you its own ("Hi Sara! I'm
+  Orange. Ask me about your leave."). Then the bubble fades.
+- **It feels alive.** It breathes, blinks at uneven times and glances about. Its head and eyes
+  follow the pointer. Point at it and it says "Hi Sara!" with a few hearts. Pup and Corgi take
+  turns with "Woof!". Stay a moment and it waves (the orb wobbles).
 - **Tap to chat.** A click or tap opens the chat in a bubble beside it (it fills the screen on a
-  phone). Close or minimise it and the conversation is still there while you stay on the page. An
-  answer that comes while it is minimised shows a small dot on Biscuit.
-- **It reacts.** It tilts its head while it looks up an answer and wags when the answer comes. It
-  perks up at any message on the page and hops when something is saved.
-- **Drag it anywhere.** Drag Biscuit along the edges of the screen. When you let go, it snaps to
+  phone). The header says what it knows: "Your leave, holidays and policy". Questions to tap sit
+  in one even column. Close or minimise the chat and the conversation is still there while you
+  stay on the page. An answer that comes while it is minimised shows a small dot on the pet.
+- **It reacts.** While it finds an answer, its eyes turn up and aside as it thinks. When the
+  answer comes, it cheers with a small hop and three little stars. It perks up at any message on
+  the page and hops when something is saved.
+- **Drag it anywhere.** Drag the pet along the edges of the screen. When you let go, it snaps to
   the nearest edge, or into a corner near the top or bottom, and it stays there on later visits.
   With the keyboard, the arrow keys move it and Home sends it back to the corner. On a phone, hold
   it for about a third of a second to lift it; a quick swipe still scrolls the page, and while the
-  page scrolls Biscuit tucks half off the edge.
-- **It gets tired, then naps.** After 30 seconds with nothing going on, it naps with a "z" and
+  page scrolls the pet tucks half off the edge.
+- **It never covers your work.** Every page keeps room at the bottom, so you can scroll the last
+  row out from under the pet.
+- **Send it for a nap.** Double-click or double-tap the pet and it naps off-screen. A small "zzz"
+  stays at the bottom edge; click or tap it to wake the pet. The nap is kept on this device, so
+  the pet stays away on every page until you wake it.
+- **It gets tired, then naps.** After 30 seconds with nothing going on, it dozes with a "z" and
   wakes with a stretch. Now and then it yawns or sneezes. Small talk ("hi", "how are you",
-  "thanks") gets one friendly line back, five times every ten minutes. After that Biscuit says it
-  is exhausted: the pup lies down and the orb's eyes droop half shut, until your next real question.
+  "thanks") gets one friendly line back in the look's own voice: Orange says "Mew", Pup and Corgi
+  say "Woof". Each person gets five of these every ten minutes. After that the pet says it is
+  exhausted and looks tired until your next real question. Every look has its own tired pose.
 - **Questions left.** The chat shows how many questions you have left this hour, under the box.
   Each person gets 20 an hour. At zero, Send is off and the line says when you can ask again.
   Asking "what can you do?" and small talk don't count.
-- **Sad when out of credits.** If the AI account runs out of credits, Biscuit says so and looks
+- **Sad when out of credits.** If the AI account runs out of credits, the pet says so and looks
   sad for a minute, or until your next question. The rest of the app keeps working.
 
 **This device.** On **My profile**, the **This device** card holds settings kept in this browser
 only, never in your account:
 
-- **Biscuit:** Pup, Orb or Off. Off takes Biscuit off every page and adds **HR assistant** to the
-  menu, so help is still one click away.
+- **Biscuit:** Orange, Pup, Corgi, Orb, Mochi or Off, each shown as a small face. Off takes the
+  pet off every page and adds **HR assistant** to the menu, so help is still one click away.
 - **Play animations:** On or Off. Off stops the moving effects on this device.
-- **Put Biscuit back in the corner.**
+- **Let him nap** or **Wake him:** the same nap as a double-click, from a button.
+- **Put Orange back in the corner** (the button uses the pet's name).
 
-![My profile, with the This device card](docs/screens/my-profile-device.png)
+![My profile, with the This device card and the five looks to pick from](docs/screens/my-profile-device.png)
 
 **What Biscuit reads, and what it can't do**
 
@@ -215,8 +240,8 @@ the app since the last reset. Pick a person, then press **Continue as** and thei
 
 ### Five-minute walkthrough
 
-1. Sign in as **Sara**. Click Biscuit, the pup at the bottom-right, and ask how many annual days
-   you have. Then apply for 2 days of annual leave in the coming week.
+1. Sign in as **Sara**. Click Orange, the ginger cat at the bottom-right, and ask how many annual
+   days you have. Then apply for 2 days of annual leave in the coming week.
 2. Switch user to **Arjun**. Sara's request is on Home. Approve it. On a day of her leave, Sara
    shows under **Who's off** and on her profile.
 3. Switch user to **Priya**. Add a new engineer and open the new checklist. Then open the
@@ -247,7 +272,7 @@ load in under 2 seconds.
 - `npm run eval` is the release gate: 38 questions, every safety question and at least one of
   every other kind, each asked once. A question that fails is asked twice more and passes only if
   both pass (the report calls it flaky). It must pass before a change to Biscuit's prompt or
-  tools ships. A run costs about 9 cents.
+  tools ships. A run costs about 8 cents.
 - `npm run eval:full` asks all 77 questions the same way, for about 26 cents. It must pass before
   Biscuit gets a new model. `EVAL_RUNS=3 npm run eval:full` asks every question three times.
 - `npm run eval:smoke` asks 12 of them once each, covering every kind of question and every safety
@@ -255,7 +280,7 @@ load in under 2 seconds.
 
 Each run prints what it cost, and its report shows the tokens sent, how many OpenAI had cached,
 and the cost per question. Biscuit's prompt starts with the same text for every question, so
-OpenAI bills most of it at a quarter of the price: a question costs about a third of a cent.
+OpenAI bills most of it at a quarter of the price: a question costs less than half a cent.
 
 A passing run writes a fingerprint of the prompts, model and tools to `evals/last-run.json`.
 Commit that file with the change. `npm test` fails until it matches, and until the last full run
@@ -333,5 +358,6 @@ mobile apps. Salary and government ID numbers are never stored.
 - The leave policy and the onboarding template are changed in the database, not on a screen.
 - Biscuit's limits (20 questions an hour, five small-talk lines every ten minutes) are counted in
   memory, so a restart resets them.
-- Biscuit's look and the This device settings are kept per browser, not per person.
+- Biscuit's look, its nap and the other This device settings are kept per browser, not per
+  person.
 - With `npm run dev`, Next.js prints what a form or a question sent in your local terminal.
