@@ -192,6 +192,10 @@ earlier the same day.
     are at least 44 px tall. (§6, WCAG 2.5.8)
 14. Given a page someone may not open, then it says who the page is for. Given a person who doesn't
     exist, then it says so and links back to People.
+15. Given any click on a switch, tab, filter or button, then nothing already on screen moves:
+    controls keep their place, and counts, help lines and messages appear in space kept for them.
+    For example, on Approvals the counts sit in the switch ("For you · 0", "All waiting · 4"), and
+    the line under the title shows whether or not the list is empty. (§6; owner, 5 Dec 2026)
 
 ## Rules
 
