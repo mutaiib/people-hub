@@ -6,6 +6,7 @@ import { TAB_TITLES } from "@/components/leave/text";
 import { TYPE_FORM_TEXT } from "@/components/leave/settings-text";
 import { formatNumber } from "@/components/ui/format";
 import { Page } from "@/components/ui/page";
+import { trail } from "@/components/ui/crumbs";
 import { NoAccess } from "@/components/no-access";
 import { COMMON_TEXT } from "@/components/people/text";
 import { authorize } from "@/lib/auth/guard";
@@ -31,7 +32,7 @@ export default async function EditLeaveTypePage({ params }: { params: Params }) 
   if (!type) notFound();
 
   return (
-    <Page title={TYPE_FORM_TEXT.editTitle(type.name)} back={{ label: TYPE_FORM_TEXT.back, href: "/leave-settings" }} width="form">
+    <Page title={TYPE_FORM_TEXT.editTitle(type.name)} breadcrumbs={trail({ label: "Leave settings", href: "/leave-settings" }, { label: type.name })} width="form">
       <LeaveTypeForm
         mode="edit"
         action={editLeaveTypeAction.bind(null, type.id)}

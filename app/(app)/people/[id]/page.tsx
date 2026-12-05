@@ -10,6 +10,7 @@ import { NoAccess } from "@/components/no-access";
 import { ONBOARDING_LINK_TEXT } from "@/components/onboarding/text";
 import { Profile } from "@/components/people/profile";
 import { Page } from "@/components/ui/page";
+import { PEOPLE_CRUMB, readFrom, rootCrumb, trail, withFrom } from "@/components/ui/crumbs";
 import { PersonAvatar } from "@/components/ui/person";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { COMMON_TEXT, NOTICES, PROFILE_TEXT, firstName, noticeText, type Notice } from "@/components/people/text";
@@ -73,7 +74,9 @@ export default async function ProfilePage({
     }
   }
 
-  const notice = readNotice((await searchParams).notice);
+  const query = await searchParams;
+  const notice = readNotice(query.notice);
+  const from = readFrom(query.from);
 
   // These only decide whether each button shows: each page and its action ask the guard again.
   const isExited = person.status === "exited";
@@ -85,20 +88,23 @@ export default async function ProfilePage({
   const historyGate = await authorize("activity_log.view", { kind: "none" });
   const profileHref = `/people/${target.employeeId}`;
   const leaveHref = leaveGate.user.id === target.employeeId ? "/my-leave" : `${profileHref}/leave`;
+  // The page's one main action comes first and is the only primary button: Edit for HR, My profile
+  // for the person themselves, else Leave. The rest are normal secondary buttons.
   const buttons: { label: string; href: string }[] = [
-    historyGate.ok ? { label: PROFILE_TEXT.historyButton, href: `/activity-log?about=${target.employeeId}` } : null,
-    leaveGate.ok ? { label: PROFILE_LINK_TEXT.viewLeave, href: leaveHref } : null,
-    onboardingGate.ok && person.status === "onboarding"
-      ? { label: ONBOARDING_LINK_TEXT.viewChecklist, href: `/onboarding/${target.employeeId}` }
-      : null,
+    editGate.ok && !isExited ? { label: PROFILE_TEXT.editButton, href: withFrom(`${profileHref}/edit`, from) } : null,
     ownContactGate.ok ? { label: PROFILE_TEXT.editContactButton, href: "/my-profile" } : null,
-    editGate.ok && !isExited ? { label: PROFILE_TEXT.editButton, href: `${profileHref}/edit` } : null,
+    // Leave is a tab for anyone else; the person themselves has no tab, so the button stays.
+    leaveGate.ok && leaveGate.user.id === target.employeeId ? { label: PROFILE_LINK_TEXT.viewLeave, href: leaveGate.user.id === target.employeeId ? leaveHref : withFrom(leaveHref, from) } : null,
+    onboardingGate.ok && person.status === "onboarding"
+      ? { label: ONBOARDING_LINK_TEXT.viewChecklist, href: withFrom(`/onboarding/${target.employeeId}`, from) }
+      : null,
+    historyGate.ok ? { label: PROFILE_TEXT.historyButton, href: `/activity-log?about=${target.employeeId}` } : null,
   ].filter((button) => button !== null);
   const actions =
     buttons.length > 0 ? (
       <HStack gap={2} wrap="wrap" vAlign="center">
-        {buttons.map((button) => (
-          <Button key={button.href} label={button.label} href={button.href} variant="secondary" />
+        {buttons.map((button, i) => (
+          <Button key={button.href} label={button.label} href={button.href} variant={i === 0 ? "primary" : "secondary"} />
         ))}
       </HStack>
     ) : undefined;
@@ -109,16 +115,30 @@ export default async function ProfilePage({
       <VStack gap={3}>
         <Divider />
         <HStack>
-          <Button label={PROFILE_TEXT.exitButton} href={`${profileHref}/exit`} variant="ghost" />
+          <Button label={PROFILE_TEXT.exitButton} href={withFrom(`${profileHref}/exit`, from)} variant="secondary" />
         </HStack>
       </VStack>
     ) : null;
 
+  const ownProfile = leaveGate.user.id === target.employeeId;
+  const tabs =
+    leaveGate.ok && !ownProfile
+      ? {
+          label: "This person",
+          value: "profile",
+          items: [
+            { value: "profile", label: "Profile", href: withFrom(profileHref, from) },
+            { value: "leave", label: "Leave", href: withFrom(`${profileHref}/leave`, from) },
+          ],
+        }
+      : undefined;
+
   return (
     <Page
+      tabs={tabs}
       title={person.fullName}
       help={`${person.jobTitle} · ${person.departmentName} · ${VOCAB.joined(person.joinDate, companyToday())} ${formatDate(person.joinDate)}`}
-      back={{ label: COMMON_TEXT.backToPeople, href: "/people" }}
+      breadcrumbs={trail(rootCrumb(from, PEOPLE_CRUMB), { label: person.fullName })}
       notice={<NoticeToast tone="success" text={notice ? noticeText(notice, firstName(person.fullName)) : undefined} />}
       media={<PersonAvatar name={person.fullName} size="lg" />}
       titleAside={<StatusBadge kind="employee" status={person.status} />}

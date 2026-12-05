@@ -4,6 +4,7 @@ import { AllocationForm } from "@/components/leave/allocation-form";
 import { TAB_TITLES } from "@/components/leave/text";
 import { ALLOCATION_TEXT } from "@/components/leave/settings-text";
 import { Page } from "@/components/ui/page";
+import { trail } from "@/components/ui/crumbs";
 import { NoAccess } from "@/components/no-access";
 import { authorize } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
@@ -23,7 +24,7 @@ export default async function AllocationsPage() {
   const { thisYear, nextYear } = parseYear(undefined, todayInZone(getConfig().COMPANY_TIME_ZONE, new Date()));
 
   return (
-    <Page title={ALLOCATION_TEXT.title} back={{ label: ALLOCATION_TEXT.back, href: "/leave-settings" }} help="Replaces what everyone has now. No request changes." width="form">
+    <Page title={ALLOCATION_TEXT.title} breadcrumbs={trail({ label: "Leave settings", href: "/leave-settings" }, { label: ALLOCATION_TEXT.title })} help="Replaces what everyone has now. No request changes." width="form">
       <AllocationForm
         action={setAllocationAction}
         leaveTypes={types.map(({ id, name }) => ({ id, name }))}

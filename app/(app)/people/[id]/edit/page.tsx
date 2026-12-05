@@ -3,9 +3,10 @@ import { notFound } from "next/navigation";
 import { Text } from "@astryxdesign/core/Text";
 import { editEmployeeAction } from "@/app/(app)/people/actions";
 import { Page } from "@/components/ui/page";
+import { PEOPLE_CRUMB, readFrom, rootCrumb, trail, withFrom } from "@/components/ui/crumbs";
 import { NoAccess } from "@/components/no-access";
 import { EmployeeForm } from "@/components/people/employee-form";
-import { COMMON_TEXT, EDIT_TEXT, firstName, messageText } from "@/components/people/text";
+import { COMMON_TEXT, EDIT_TEXT, messageText } from "@/components/people/text";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getEmployeeForEdit, getProfile, listDepartments, listManagerChoices } from "@/lib/data/people";
 import { NO_MANAGER } from "@/lib/domain/employee-input";
@@ -28,8 +29,9 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return { title: EDIT_TEXT.title(person.fullName) };
 }
 
-export default async function EditEmployeePage({ params }: { params: Params }) {
+export default async function EditEmployeePage({ params, searchParams }: { params: Params; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id } = await params;
+  const from = readFrom((await searchParams).from);
   const target = await employeeTarget(id);
   if (!target) notFound();
 
@@ -41,7 +43,7 @@ export default async function EditEmployeePage({ params }: { params: Params }) {
   const profileHref = `/people/${target.employeeId}`;
   const page = {
     title: EDIT_TEXT.title(person.fullName),
-    back: { label: COMMON_TEXT.backToProfile(firstName(person.fullName)), href: profileHref },
+    breadcrumbs: trail(rootCrumb(from, PEOPLE_CRUMB), { label: person.fullName, href: withFrom(profileHref, from) }, { label: "Edit" }),
     width: "form" as const,
   };
 

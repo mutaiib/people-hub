@@ -4,11 +4,18 @@ import { TextLink } from "@/components/ui/link";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { HStack } from "@astryxdesign/core/HStack";
+import { Breadcrumbs, BreadcrumbItem } from "@astryxdesign/core/Breadcrumbs";
 import { AppIcon } from "@/components/ui/app-icon";
+import { PageTabs, type PageTab } from "@/components/ui/page-tabs";
+import type { Crumb } from "@/components/ui/crumbs";
 
 type Props = {
   title: string;
   back?: { label: string; href: string };
+  /** Where the page sits, above the title: `People › Sara Khan › Leave`. The last crumb has no link. A phone shows only the step back. */
+  breadcrumbs?: Crumb[];
+  /** The main sections of the thing this page is about, as tabs under the title (for example Profile | Leave). */
+  tabs?: { label: string; value: string; items: PageTab[] };
   /** A small line above the title, such as today's date on Home. */
   eyebrow?: string;
   /** One line under the title that says what the page is for. Pass "" to keep its space when there is nothing to say. */
@@ -32,6 +39,8 @@ const WIDTHS = { form: "max-w-[560px]", wide: "max-w-[1200px]" } as const;
 export function Page({
   title,
   back,
+  breadcrumbs,
+  tabs,
   eyebrow,
   help,
   notice,
@@ -44,6 +53,7 @@ export function Page({
   return (
     <div className={`ph-fade-in w-full p-4 md:p-8 ${WIDTHS[width]}`}>
       <VStack gap={6}>
+        {breadcrumbs ? <Crumbs crumbs={breadcrumbs} /> : null}
         {back ? <BackLink label={back.label} href={back.href} /> : null}
         {notice}
         <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
@@ -65,6 +75,7 @@ export function Page({
           </HStack>
           {action}
         </HStack>
+        {tabs ? <PageTabs label={tabs.label} value={tabs.value} tabs={tabs.items} /> : null}
         {width === "form" ? <Card padding={5}>{children}</Card> : children}
       </VStack>
     </div>
@@ -120,5 +131,31 @@ export function BackLink({ label, href }: { label: string; href: string }) {
         {label}
       </HStack>
     </TextLink>
+  );
+}
+
+/**
+ * The trail above a page title. Always drawn on a page below a menu page, so the title sits at the
+ * same height on all of them. A phone shows only "‹ parent" (the last crumb with a link).
+ */
+function Crumbs({ crumbs }: { crumbs: Crumb[] }) {
+  const parent = [...crumbs].reverse().find((crumb) => crumb.href);
+  return (
+    <div className="min-h-6">
+      <div className="hidden md:block">
+        <Breadcrumbs separator="›" label="You are here">
+          {crumbs.map((crumb, i) => (
+            <BreadcrumbItem key={`${i}-${crumb.label}`} href={crumb.href} isCurrent={!crumb.href}>
+              {crumb.label}
+            </BreadcrumbItem>
+          ))}
+        </Breadcrumbs>
+      </div>
+      {parent?.href ? (
+        <div className="md:hidden">
+          <BackLink label={parent.label} href={parent.href} />
+        </div>
+      ) : null}
+    </div>
   );
 }

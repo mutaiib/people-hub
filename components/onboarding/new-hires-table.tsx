@@ -5,6 +5,7 @@ import { EmptyList } from "@/components/ui/states";
 import { formatShortDate } from "@/components/ui/format";
 import { TextLink } from "@/components/ui/link";
 import { companyToday } from "@/components/ui/today";
+import { withFrom } from "@/components/ui/crumbs";
 import { PersonAvatar } from "@/components/ui/person";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
@@ -56,8 +57,8 @@ export function NewHiresTable({ rows, showManager, emptyText }: Props) {
           case "name":
             return (
               <HStack gap={2} vAlign="center">
-                <PersonAvatar name={row.fullName} size="sm" />
-                <TextLink href={`/onboarding/${row.employeeId}`}>{row.fullName}</TextLink>
+                <PersonAvatar name={row.fullName} size="md" />
+                <TextLink href={withFrom(`/onboarding/${row.employeeId}`, "onboarding")}>{row.fullName}</TextLink>
               </HStack>
             );
           case "join":
