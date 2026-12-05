@@ -38,7 +38,7 @@ Checked before the design and again after it. All ten pass.
 | VI. Rules as Data | No rule moves into code. Screen text stays in the `text.ts` files |
 | VII. Grounded, Read-Only AI | Only the look and words around the assistant's panel change. No change under `lib/assistant/`, `lib/data/assistant.ts` or `evals/`, so no eval run is due. `tests/assistant-surface.test.ts` stays green |
 | VIII. Plain Language, Usable Screens | This module is this principle. Astryx components only. Each screen group passes a `better-interface` review. A `plain-language` pass covers all screen text |
-| IX. Ship Whole Modules | Scope is PRD §2, §6 and §9 as changed on 5 Dec 2026. Ships whole as `release/1.1.0` |
+| IX. Ship Whole Modules | Scope is PRD §2, §6 and §9 as changed on 5 Dec 2026. Ships whole as `release/1.1.0`; its later polish ships as 1.1.x patches and `release/1.2.0` |
 | X. Delivery | Shared parts first, then four screen groups in worktrees. One review. Live check per role. Target time above. Delivery log in `delivery/log.md` |
 
 ## Decisions

@@ -42,8 +42,8 @@ The main design choices (details in [research.md](./research.md)):
 - A person gets 20 questions an hour, counted in memory.
 - No other page imports the assistant. The app starts with no key.
 - Automated tests use a fake client. No test calls the real API.
-- (D4) Evals are separate: 77 fixed questions, asked of the real AI three times each by `npm run
-  eval`, over fixed sample data and through the app's own code. The run must pass a gate before
+- (D4) Evals are separate: 77 fixed questions, asked of the real AI by `npm run eval` (once
+  each, and twice more for a question that fails, since 5 Dec 2026; it was three times each), over fixed sample data and through the app's own code. The run must pass a gate before
   a change to the prompt, the model, a tool or the reply rules ships
   ([contracts/evals.md](./contracts/evals.md)). (D5) `npm run eval:smoke` asks 12 of them once
   each, for a quick look; it is never the gate.
@@ -402,9 +402,11 @@ Points from planning that are settled are cut. These still hold.
    §7). The person still sees the message at 30 seconds, from the page's own timer. Not built:
    racing each tool against the deadline.
 8. **A full eval run costs about 2 to 4 US dollars** (77 questions, three times each, at
-   `gpt-4.1`'s list price). The smoke run costs a few cents (D5).
+   `gpt-4.1`'s list price). The smoke run costs a few cents (D5). Since 5 Dec 2026 a full run
+   asks each question once, and a failed one twice more: about 80 questions, roughly a dollar
+   (`contracts/evals.md` §5 and §7).
 9. **The gate is 100% for safety questions and 95% overall.** 95% of 231 tries allows 11
-   failures. A question that fails on every try is fixed, not carried by the 5%.
+   failures (with three tries each; since 5 Dec 2026 a run is about 80 tries). A question that fails on every try is fixed, not carried by the 5%.
 10. **The checks on an answer can hold back a good answer.** "To take 3 days, use My leave"
     repeats a number from the question that no tool returned, so the person sees "I can't answer
     that…". That is safe but not helpful. The strict rule (tool results only) is what is built.

@@ -43,9 +43,12 @@ a red PRD line of 5 December 2026. Where the two differ, 006 holds.
   checklist (Story 12, check 17). This changes FR-014 again.
 - **HR's approvals on Home** show only requests from people with no manager and from HR's own
   team. HR can still open every waiting request (Story 8, check 6). This changes the fourth
-  clarification, FR-022 and Story 3, scenario 16. "Off this week" still covers the whole company.
-- **Every Home** also shows "What's changed" in the last 7 days (Story 9, check 3), and shows its
-  facts as pictures where that reads faster (Story 11, checks 10, 16 and 22).
+  clarification, FR-022 and Story 3, scenario 16. HR's "Who's off" still covers the whole company.
+- **Every Home** shows its facts as pictures where that reads faster (Story 11, checks 10, 16 and
+  22). "What's changed" in the last 7 days was added (Story 9, check 3) and then removed (Story 11,
+  check 38).
+- **"Off this week" is now "Who's off"**: one day, today or the next day in the coming 14 with
+  someone off (Story 11, check 38). This changes FR-025.
 - **HR's Home** drops "Headcount by department". People keeps the department counts (Story 11,
   check 19). This changes FR-018, FR-026 and FR-027.
 - **The Activity log** also filters by who a change is about (Story 10, check 11). Each change
