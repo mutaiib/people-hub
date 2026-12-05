@@ -557,7 +557,7 @@ vitest, lint and the production build pass; `npm run eval:smoke` passes if any p
 
 - [ ] T151 [Rule] [US12] Biscuit's help reply: a fixed "help" small-talk kind matched before the AI, with example questions to tap; the "not in sources" reply adds what Biscuit can help with (checks 1, 2). Tests first.
 - [ ] T152 [Rule] [US12] Questions left: the limiter reports what is left for the person; the chat shows it under the box and disables send at zero (check 3). Tests first.
-- [ ] T153 [US12] "This device" card on My profile: Biscuit's look Pup, Orb or Hidden (a small "Ask Biscuit" button when hidden), "Play animations", "Put Biscuit back in the corner"; all in localStorage (check 4).
+- [ ] T153 [US12] "This device" card on My profile: Biscuit's look Pup, Orb or Off (Off adds "HR assistant" to the menu, opening the assistant page), "Play animations", "Put Biscuit back in the corner"; all in localStorage (check 4).
 - [ ] T154 [US12] The role note writes in on each Home visit; every animation honours "Play animations" and reduced motion (checks 5, 6).
 - [ ] T155 [US12] Phone pass at 390 px for every role and main screen: remove long empty stretches, keep fixed bars off content, fix awkward interactions (check 7).
 - [ ] T156 [US12] Design and flow review of every main screen as each role at 1440 px; fix what it finds within the rules.

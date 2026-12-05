@@ -383,9 +383,9 @@ earlier the same day.
 3. Given the chat is open, then it shows how many questions are left this hour, under the box. At
    zero the send button is disabled and the line says when asking opens again. (AI-1)
 4. Given **My profile**, then a "This device" card holds settings kept only in this browser:
-   Biscuit's look (Pup, Orb or Hidden), "Play animations" (on or off), and "Put Biscuit back in the
-   corner". Hidden leaves a small round "Ask Biscuit" button in the corner, so help is still one
-   click away. Nothing here is saved to the account.
+   Biscuit's look (Pup, Orb or Off), "Play animations" (on or off), and "Put Biscuit back in the
+   corner". Off removes the pet from every page and adds **HR assistant** to the menu, which opens
+   the assistant page, so help is still one click away. Nothing here is saved to the account.
 5. Given someone opens Home, then the handwritten role note beside the greeting writes itself in
    each time, unless animations are off on this device or the system asks for reduced motion.
 6. Given a short, quiet motion fits (a number changing, a step ticked, a row arriving), then it plays
