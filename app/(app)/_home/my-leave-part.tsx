@@ -42,7 +42,7 @@ export async function MyLeavePart({
       <Text type="supporting">{MY_LEAVE_PART_TEXT.noLimit}</Text>
     ) : (
       <VStack gap={2}>
-        <HStack gap={4} wrap="wrap" vAlign="start">
+        <HStack gap={6} wrap="wrap" vAlign="start">
           {limited.slice(0, cap).map((card) => (
             <LeaveDonut key={card.leaveTypeId} name={card.name} allocated={card.allocated ?? 0} used={card.used} pending={card.pending} />
           ))}
@@ -78,7 +78,7 @@ export async function MyLeavePart({
   }
   return (
     <SectionCard title={HOME_TEXT.headings.myLeave} href="/my-leave" linkLabel={HOME_TEXT.openMyLeave}>
-      <VStack gap={4}>
+      <VStack gap={6}>
         {donuts}
         {calendar}
       </VStack>

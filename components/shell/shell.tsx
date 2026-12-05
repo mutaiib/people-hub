@@ -50,7 +50,11 @@ export function Shell({
     <AppShell
       sideNav={
         <SideNav
-          header={<SideNavHeading heading="PeopleHub" />}
+          header={
+            <div className="ph-brand-band">
+              <SideNavHeading heading="PeopleHub" />
+            </div>
+          }
           footer={
             <VStack gap={2}>
               <Divider />

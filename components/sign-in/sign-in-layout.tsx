@@ -15,7 +15,7 @@ export function SignInLayout({ name, tagline, children }: { name: string; taglin
           backgroundImage: "linear-gradient(rgba(8,18,56,0.62), rgba(8,18,56,0.62)), url('/sign-in-grain.svg')",
           backgroundSize: "cover, cover",
           backgroundPosition: "center",
-          backgroundColor: "#18307A",
+          backgroundColor: "var(--ph-navy)",
         }}
       >
         <div

@@ -11,6 +11,11 @@ body {
   background: var(--color-background-body);
 }
 
+:root {
+  --ph-navy: #18307A;
+  --ph-navy-tint: color-mix(in srgb, var(--ph-navy) 12%, white);
+}
+
 /* A page arrives whole with a short fade instead of snapping in (006 N1). */
 @keyframes ph-fade-in {
   from { opacity: 0; transform: translateY(4px); }
@@ -148,4 +153,36 @@ form .astryx-field [data-variant="detached"][data-type] {
   /* Link rows and cards warm on hover. */
   .astryx-table-row, .ph-profile-card > a { transition: background-color 120ms ease-out; }
   .astryx-progress-bar-fill { animation: ph-bar-fill 400ms ease-out both; }
+}
+
+/* Sign-in look in the app (check 39): a soft colour per person, a navy name band, a light navy
+   selection. Colour and one-pixel transforms only, so nothing on screen changes size or moves. */
+.ph-avatar .astryx-avatar-fallback {
+  background: var(--ph-tint);
+  color: var(--color-text-primary);
+}
+.ph-brand-band {
+  height: 2rem;
+  border-radius: 0.375rem;
+  background-image: linear-gradient(rgba(8, 18, 56, 0.62), rgba(8, 18, 56, 0.62)), url('/sign-in-grain.svg'), url('/grain-tile.svg');
+  background-size: cover, cover, 180px 180px;
+  background-position: center;
+  background-color: var(--ph-navy);
+}
+.ph-brand-band, .ph-brand-band * { color: #fff; }
+.astryx-side-nav-item[aria-current="page"],
+.ph-switch [role="radio"][aria-checked="true"] {
+  background-color: var(--ph-navy-tint);
+  color: var(--ph-navy);
+}
+.astryx-side-nav-item[aria-current="page"] *,
+.ph-switch [role="radio"][aria-checked="true"] * { color: var(--ph-navy); }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The menu selection and the Switch segment fade to the new choice. Astryx paints the selected
+     segment on each button, so a glide would need a measured overlay; this is a colour fade. */
+  .astryx-side-nav-item,
+  .ph-switch [role="radio"] { transition: background-color 150ms ease-out, color 150ms ease-out; }
+  .ph-avatar { transition: transform 150ms ease-out; }
+  .astryx-table-row:hover .ph-avatar { transform: translateY(-1px); }
 }

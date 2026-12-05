@@ -44,7 +44,7 @@ export function LeaveDonut({ name, allocated, used, pending }: { name: string; a
     });
   const id = patternId.replace(/:/g, "");
   return (
-    <div className="flex w-[72px] shrink-0 flex-col items-center gap-1" role="img" aria-label={donutText(name, left, allocated, pending)}>
+    <div className="flex w-[72px] shrink-0 flex-col items-center gap-2" role="img" aria-label={donutText(name, left, allocated, pending)}>
       <div className="relative" style={{ width: SIZE, height: SIZE }} aria-hidden="true">
         <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} className="-rotate-90">
           <defs>
