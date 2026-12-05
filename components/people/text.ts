@@ -243,7 +243,7 @@ export const MY_PROFILE_TEXT = {
   title: "My profile",
   notFound: "We can't find that person.",
   name: "Name",
-  contactHeading: "Contact details",
+  editContact: "Edit contact details",
   save: "Save",
 };
 

@@ -85,7 +85,7 @@ export function lateLine(
  * no link.
  */
 const TASK_LINKS: Record<TemplateTaskKey, string> = {
-  contact_details: "/my-profile",
+  contact_details: "/my-profile?edit=contact",
   leave_policy: "/assistant",
 };
 

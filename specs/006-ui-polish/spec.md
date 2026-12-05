@@ -321,6 +321,8 @@ earlier the same day.
       most five faces, then "+ N".
     - Calendars: arrow buttons and Today; quick clicks add up and load once; the month title
       changes at once and the title counts that month's days or people off.
+    - My profile: one Details card with name, manager, join date, phone and emergency contact;
+      "Edit contact details" opens a dialog (the new hire's contact task opens it at once).
     - Counts change with a short fade; buttons, tabs, dialogs, notices, bars and donuts get short,
       quiet motion.
 
