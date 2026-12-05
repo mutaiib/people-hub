@@ -1,6 +1,8 @@
 import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
 import { DataList } from "@/components/ui/data-list";
+import { formatDate } from "@/components/ui/format";
+import { VOCAB } from "@/components/ui/text";
 import { PersonCell } from "@/components/ui/person";
 import { TextLink } from "@/components/ui/link";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -13,6 +15,7 @@ type Row = {
   fullName: string;
   jobTitle: string;
   status: EmployeeStatus;
+  joinDate: string;
   departmentName: string;
   managerId: string | null;
   managerName: string | null;
@@ -24,9 +27,11 @@ type Props = {
   searched: string | null;
   /** A department filter is on: its name is the same on every row, so the column is left out. */
   hasDepartmentFilter: boolean;
+  /** Today in the company's zone, so a coming date reads "Joins" and a past one "Joined". */
+  today: string;
 };
 
-export function DirectoryTable({ rows, searched, hasDepartmentFilter }: Props) {
+export function DirectoryTable({ rows, searched, hasDepartmentFilter, today }: Props) {
   if (rows.length === 0) {
     return (
       <NoResults
@@ -47,6 +52,7 @@ export function DirectoryTable({ rows, searched, hasDepartmentFilter }: Props) {
           { key: "jobTitle", label: columns.jobTitle },
           ...(hasDepartmentFilter ? [] : [{ key: "department", label: columns.department }]),
           { key: "manager", label: columns.manager },
+          { key: "joined", label: columns.joined },
           { key: "status", label: columns.status },
         ]}
         rows={rows}
@@ -65,6 +71,8 @@ export function DirectoryTable({ rows, searched, hasDepartmentFilter }: Props) {
               ) : (
                 <Text type="supporting">{COMMON_TEXT.noManager}</Text>
               );
+            case "joined":
+              return `${row.joinDate > today ? `${VOCAB.joined(row.joinDate, today)} ` : ""}${formatDate(row.joinDate)}`;
             default:
               return <StatusBadge kind="employee" status={row.status} />;
           }

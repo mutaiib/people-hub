@@ -10,6 +10,7 @@ import { DirectoryFilters } from "@/components/people/directory-filters";
 import { DirectoryPager } from "@/components/people/directory-pager";
 import { DirectoryTable } from "@/components/people/directory-table";
 import { DIRECTORY_TEXT, PAGE_SIZES, directoryHelp } from "@/components/people/text";
+import { companyToday } from "@/components/ui/today";
 import { authorize } from "@/lib/auth/guard";
 import { listDepartmentCounts, listDirectory } from "@/lib/data/people";
 import { directoryLastPage, parseDirectoryPage, parseDirectoryQuery } from "@/lib/domain/directory-query";
@@ -78,7 +79,7 @@ export default async function PeoplePage({
             status={query.status}
             isFiltered={query.isFiltered}
           />
-          <DirectoryTable rows={rows} searched={query.q} hasDepartmentFilter={query.departmentId !== null} />
+          <DirectoryTable rows={rows} searched={query.q} hasDepartmentFilter={query.departmentId !== null} today={companyToday()} />
           {total > 0 ? <DirectoryPager page={window.page} pageSize={window.pageSize} totalItems={total} /> : null}
         </VStack>
       ) : (
