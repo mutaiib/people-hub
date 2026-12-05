@@ -1,0 +1,286 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-05T05:55:00Z"
+  },
+  "title": "PeopleHub UI polish",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1300,
+      "title": "Home \u00b7 HR Admin (Priya)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Home-Manager.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 1000,
+      "title": "Home \u00b7 Manager (Arjun)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Home-Employee.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 1000,
+      "title": "Home \u00b7 New hire (Kabir)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Dashboard.dc.html": {
+      "x": 4560,
+      "y": 0,
+      "w": 1440,
+      "h": 1250,
+      "title": "Dashboard \u00b7 HR Admin",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "MyLeave.dc.html": {
+      "x": 0,
+      "y": 1700,
+      "w": 1440,
+      "h": 900,
+      "title": "My leave (Sara)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "MyLeave-Apply.dc.html": {
+      "x": 1520,
+      "y": 1700,
+      "w": 1440,
+      "h": 900,
+      "title": "Apply for leave \u00b7 drawer",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "MyLeave-Cancel.dc.html": {
+      "x": 3040,
+      "y": 1700,
+      "w": 1440,
+      "h": 900,
+      "title": "Cancel request \u00b7 dialog",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Approvals.dc.html": {
+      "x": 4560,
+      "y": 1700,
+      "w": 1440,
+      "h": 900,
+      "title": "Approvals \u00b7 HR Admin",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Approvals-Reject.dc.html": {
+      "x": 6080,
+      "y": 1700,
+      "w": 1440,
+      "h": 900,
+      "title": "Reject request \u00b7 drawer",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "People.dc.html": {
+      "x": 0,
+      "y": 3000,
+      "w": 1440,
+      "h": 1000,
+      "title": "People directory \u00b7 HR Admin",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "People-Add.dc.html": {
+      "x": 1520,
+      "y": 3000,
+      "w": 1440,
+      "h": 1000,
+      "title": "Add employee \u00b7 drawer",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Profile.dc.html": {
+      "x": 3040,
+      "y": 3000,
+      "w": 1440,
+      "h": 1000,
+      "title": "Profile \u00b7 Sara, seen by HR",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Profile-Exit.dc.html": {
+      "x": 4560,
+      "y": 3000,
+      "w": 1440,
+      "h": 1000,
+      "title": "Exit employee \u00b7 dialog",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Onboarding.dc.html": {
+      "x": 0,
+      "y": 4400,
+      "w": 1440,
+      "h": 1000,
+      "title": "Onboarding \u00b7 new hires (HR)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Onboarding-Kabir.dc.html": {
+      "x": 1520,
+      "y": 4400,
+      "w": 1440,
+      "h": 1000,
+      "title": "Checklist \u00b7 Kabir",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Assistant.dc.html": {
+      "x": 3040,
+      "y": 4400,
+      "w": 1440,
+      "h": 1000,
+      "title": "HR assistant (Kabir)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "LeaveSettings.dc.html": {
+      "x": 0,
+      "y": 5800,
+      "w": 1440,
+      "h": 900,
+      "title": "Leave settings \u00b7 HR Admin",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "ActivityLog.dc.html": {
+      "x": 1520,
+      "y": 5800,
+      "w": 1440,
+      "h": 900,
+      "title": "Activity log \u00b7 HR Admin",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "SignIn.dc.html": {
+      "x": 3040,
+      "y": 5800,
+      "w": 1440,
+      "h": 900,
+      "title": "Sign in",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Sidebar.dc.html": {
+      "x": 0,
+      "y": 7100,
+      "w": 240,
+      "h": 700,
+      "title": "Sidebar (shared component)"
+    },
+    "UIKit.dc.html": {
+      "x": 320,
+      "y": 7100,
+      "w": 1440,
+      "h": 1400,
+      "title": "UI kit"
+    },
+    "MyTeam.dc.html": {
+      "x": 6080,
+      "y": 0,
+      "w": 1440,
+      "h": 1100,
+      "title": "My team \u00b7 Manager (Arjun)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Phone-Approvals.dc.html": {
+      "x": 1840,
+      "y": 7100,
+      "w": 390,
+      "h": 844,
+      "title": "Phone \u00b7 Approvals (Arjun)",
+      "is_interactive": true
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Home-Manager.dc.html",
+    "Home-Employee.dc.html",
+    "Dashboard.dc.html",
+    "MyTeam.dc.html",
+    "MyLeave.dc.html",
+    "MyLeave-Apply.dc.html",
+    "MyLeave-Cancel.dc.html",
+    "Approvals.dc.html",
+    "Approvals-Reject.dc.html",
+    "People.dc.html",
+    "People-Add.dc.html",
+    "Profile.dc.html",
+    "Profile-Exit.dc.html",
+    "Onboarding.dc.html",
+    "Onboarding-Kabir.dc.html",
+    "Assistant.dc.html",
+    "LeaveSettings.dc.html",
+    "ActivityLog.dc.html",
+    "SignIn.dc.html",
+    "Sidebar.dc.html",
+    "UIKit.dc.html",
+    "Phone-Approvals.dc.html"
+  ],
+  "notes": {
+    "rowHome": {
+      "x": 0,
+      "y": -260,
+      "text": "Home per role, HR dashboard & My team",
+      "kind": "title1",
+      "maxW": 7520
+    },
+    "rowLeave": {
+      "x": 0,
+      "y": 1440,
+      "text": "Leave & approvals",
+      "kind": "title1",
+      "maxW": 7520
+    },
+    "rowPeople": {
+      "x": 0,
+      "y": 2740,
+      "text": "People",
+      "kind": "title1",
+      "maxW": 6000
+    },
+    "rowOnb": {
+      "x": 0,
+      "y": 4140,
+      "text": "Onboarding & HR assistant",
+      "kind": "title1",
+      "maxW": 4480
+    },
+    "rowAdmin": {
+      "x": 0,
+      "y": 5540,
+      "text": "Admin & sign in",
+      "kind": "title1",
+      "maxW": 4480
+    },
+    "rowComp": {
+      "x": 0,
+      "y": 6840,
+      "text": "UI kit, phone pattern & shared components",
+      "kind": "title1",
+      "maxW": 2230
+    }
+  },
+  "designSystems": []
+}

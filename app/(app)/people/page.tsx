@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { Button } from "@astryxdesign/core/Button";
-import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
-import { VStack } from "@astryxdesign/core/VStack";
+import { Page } from "@/components/ui/page";
 import { NoAccess } from "@/components/no-access";
 import { DepartmentList } from "@/components/people/department-list";
 import { DirectoryFilters } from "@/components/people/directory-filters";
@@ -48,9 +47,9 @@ export default async function PeoplePage({
   const exportHref = `/people/export${exportParams.size > 0 ? `?${exportParams}` : ""}`;
 
   return (
-    <VStack gap={4} padding={6}>
-      <HStack gap={3} hAlign="between" vAlign="center" wrap="wrap">
-        <Heading level={1}>{DIRECTORY_TEXT.title}</Heading>
+    <Page
+      title={DIRECTORY_TEXT.title}
+      action={
         <HStack gap={4} vAlign="center" wrap="wrap">
           {addGate.ok ? (
             <Link href={exportHref} download isStandalone hasUnderline>
@@ -59,7 +58,8 @@ export default async function PeoplePage({
           ) : null}
           {addGate.ok ? <Button label={DIRECTORY_TEXT.addButton} href="/people/new" variant="primary" /> : null}
         </HStack>
-      </HStack>
+      }
+    >
       <DirectoryFilters
         key={JSON.stringify(query)}
         departments={departments.map(({ id, name }) => ({ id, name }))}
@@ -69,6 +69,6 @@ export default async function PeoplePage({
         isFiltered={query.isFiltered}
       />
       {results}
-    </VStack>
+    </Page>
   );
 }

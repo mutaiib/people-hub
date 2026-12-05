@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 import { setAllocationAction } from "@/app/(app)/leave-settings/actions";
 import { AllocationForm } from "@/components/leave/allocation-form";
 import { ALLOCATION_TEXT, TAB_TITLES } from "@/components/leave/text";
+import { Page } from "@/components/ui/page";
 import { NoAccess } from "@/components/no-access";
 import { authorize } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
@@ -25,13 +23,7 @@ export default async function AllocationsPage() {
   const { thisYear, nextYear } = parseYear(undefined, todayInZone(getConfig().COMPANY_TIME_ZONE, new Date()));
 
   return (
-    <VStack gap={4} padding={6}>
-      <VStack gap={3}>
-        <Link href="/leave-settings" isStandalone hasUnderline>
-          {ALLOCATION_TEXT.back}
-        </Link>
-        <Heading level={1}>{ALLOCATION_TEXT.title}</Heading>
-      </VStack>
+    <Page title={ALLOCATION_TEXT.title} back={{ label: ALLOCATION_TEXT.back, href: "/leave-settings" }} width="form">
       <Text as="p">{ALLOCATION_TEXT.intro}</Text>
       <AllocationForm
         action={setAllocationAction}
@@ -40,6 +32,6 @@ export default async function AllocationsPage() {
         nextYear={nextYear}
         cancelHref="/leave-settings"
       />
-    </VStack>
+    </Page>
   );
 }

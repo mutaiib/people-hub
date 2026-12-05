@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Heading } from "@astryxdesign/core/Heading";
-import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { exitEmployeeAction, moveReportsAction } from "@/app/(app)/people/actions";
@@ -10,6 +9,8 @@ import { ExitConfirm } from "@/components/people/exit-confirm";
 import { MoveReportsForm } from "@/components/people/move-reports-form";
 import { COMMON_TEXT, EXIT_TEXT, firstName, messageText } from "@/components/people/text";
 import { DataList } from "@/components/ui/data-list";
+import { PersonCell } from "@/components/ui/person";
+import { Page } from "@/components/ui/page";
 import { Notice } from "@/components/ui/notice";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getProfile, listManagerChoices } from "@/lib/data/people";
@@ -72,14 +73,11 @@ export default async function ExitEmployeePage({
   const moved = (await searchParams).notice === "moved" && exit.ok;
 
   return (
-    <VStack gap={4} padding={6}>
-      <VStack gap={3}>
-        <Link href={profileHref} isStandalone hasUnderline>
-          {COMMON_TEXT.backToProfile(first)}
-        </Link>
-        <Notice text={moved ? EXIT_TEXT.moved(first) : undefined} tone="success" />
-        <Heading level={1}>{EXIT_TEXT.title(person.fullName)}</Heading>
-      </VStack>
+    <Page
+      title={EXIT_TEXT.title(person.fullName)}
+      back={{ label: COMMON_TEXT.backToProfile(first), href: profileHref }}
+      notice={<Notice text={moved ? EXIT_TEXT.moved(first) : undefined} tone="success" />}
+    >
       {refusal ? (
         <Text as="p">{refusal}</Text>
       ) : reports ? (
@@ -96,9 +94,7 @@ export default async function ExitEmployeePage({
             rowKey={(report) => report.id}
             renderCell={(report, key) =>
               key === "name" ? (
-                <Link href={`/people/${report.id}`} hasUnderline>
-                  {report.fullName}
-                </Link>
+                <PersonCell name={report.fullName} href={`/people/${report.id}`} />
               ) : (
                 report.jobTitle
               )
@@ -132,6 +128,6 @@ export default async function ExitEmployeePage({
           cancelHref={profileHref}
         />
       )}
-    </VStack>
+    </Page>
   );
 }

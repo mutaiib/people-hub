@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 import { askAction } from "@/app/(app)/assistant/actions";
 import { AskPanel } from "@/components/assistant/ask-panel";
 import { ASSISTANT_TEXT } from "@/components/assistant/text";
+import { Page } from "@/components/ui/page";
 import { NoAccess } from "@/components/no-access";
 import { authorize } from "@/lib/auth/guard";
 import { SECTIONS } from "@/lib/domain/sections";
@@ -20,15 +19,11 @@ export default async function AssistantPage() {
   if (!gate.ok) return <NoAccess />;
 
   return (
-    <VStack gap={6} padding={6} maxWidth={560}>
-      <VStack gap={2}>
-        <Heading level={1}>{ASSISTANT_TEXT.heading}</Heading>
-        <Text as="p">{ASSISTANT_TEXT.intro}</Text>
-        <Text as="p" type="supporting">
-          {ASSISTANT_TEXT.secondLine}
-        </Text>
-      </VStack>
+    <Page title={ASSISTANT_TEXT.heading} help={ASSISTANT_TEXT.intro} width="form">
+      <Text as="p" type="supporting">
+        {ASSISTANT_TEXT.secondLine}
+      </Text>
       <AskPanel ask={askAction} />
-    </VStack>
+    </Page>
   );
 }

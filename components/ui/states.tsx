@@ -30,11 +30,11 @@ export function PageLoading({ shape }: { shape: Shape }) {
 }
 
 /** What a page shows when it fails to load. `retry` is the function the error page is given. */
-export function PageError({ retry }: { retry: () => void }) {
+export function PageError({ retry, title = UI_TEXT.somethingWentWrong }: { retry: () => void; title?: string }) {
   return (
     <div className="w-full p-4 md:p-6">
       <EmptyState
-        title={UI_TEXT.somethingWentWrong}
+        title={title}
         headingLevel={1}
         actions={<Button label={UI_TEXT.tryAgain} variant="primary" onClick={() => retry()} />}
       />

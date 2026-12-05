@@ -1,15 +1,23 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { SideNavItem } from "@astryxdesign/core/SideNav";
+import { SideNavItem, SideNavSection } from "@astryxdesign/core/SideNav";
+import { navIcon } from "@/components/ui/nav-icons";
+import type { SectionId } from "@/lib/types";
 
-type Item = { id: string; label: string; href: string };
+type Item = { id: SectionId; label: string; href: string };
+export type MenuGroup = { title: string; items: Item[] };
 
-/** The menu links. It marks the page the person is on. */
-export function Menu({ items }: { items: Item[] }) {
+/** The menu links in the design's groups. It marks the page the person is on. */
+export function Menu({ groups }: { groups: MenuGroup[] }) {
   const pathname = usePathname();
+  const isOn = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
-  return items.map((item) => (
-    <SideNavItem key={item.id} label={item.label} href={item.href} isSelected={pathname === item.href} />
+  return groups.map((group) => (
+    <SideNavSection key={group.title} title={group.title} isHeaderHidden={group.title === ""}>
+      {group.items.map((item) => (
+        <SideNavItem key={item.id} label={item.label} href={item.href} icon={navIcon(item.id)} isSelected={isOn(item.href)} />
+      ))}
+    </SideNavSection>
   ));
 }

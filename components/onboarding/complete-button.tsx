@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import type { CompleteState } from "@/app/(app)/onboarding/actions";
-import { Banner } from "@astryxdesign/core/Banner";
+import { InlineBanner } from "@/components/ui/banner";
 import { Button } from "@astryxdesign/core/Button";
 import { VStack } from "@astryxdesign/core/VStack";
 import { CHECKLIST_TEXT, messageText } from "@/components/onboarding/text";
@@ -24,7 +24,7 @@ export function CompleteButton({ action, title }: Props) {
           {CHECKLIST_TEXT.markDone}
         </Button>
         {state.formError ? (
-          <Banner status="error" role="alert" title={messageText(state.formError, state.details)} />
+          <InlineBanner status="error" role="alert" title={messageText(state.formError, state.details)} />
         ) : null}
       </VStack>
     </form>

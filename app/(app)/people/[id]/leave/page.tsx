@@ -156,6 +156,7 @@ export default async function PersonLeavePage({
         <VStack gap={3}>
           <Heading level={2}>{PERSON_LEAVE_TEXT.requestsHeading}</Heading>
           <RequestTable
+            inCard
             requests={requests}
             caption={PERSON_LEAVE_TEXT.caption}
             emptyText={PERSON_LEAVE_TEXT.noRequests(first)}

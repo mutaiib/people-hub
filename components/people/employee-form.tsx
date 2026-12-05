@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import type { FormState } from "@/app/(app)/people/actions";
-import { Banner } from "@astryxdesign/core/Banner";
+import { InlineBanner } from "@/components/ui/banner";
 import { Button } from "@astryxdesign/core/Button";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -111,10 +111,10 @@ export function ErrorSummary({ state }: { state: FormState }) {
     <div ref={summary} tabIndex={-1}>
       <VStack gap={2}>
         {hasFieldErrors ? (
-          <Banner status="error" role="alert" title={FORM_TEXT.checkFields} />
+          <InlineBanner status="error" role="alert" title={FORM_TEXT.checkFields} />
         ) : null}
         {state.formError ? (
-          <Banner
+          <InlineBanner
             status="error"
             role="alert"
             title={messageText(state.formError, state.names?.[state.formError])}

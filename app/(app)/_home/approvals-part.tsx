@@ -1,11 +1,12 @@
 import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
+import { RequestDates } from "@/components/leave/request-dates";
+import { PersonCell } from "@/components/ui/person";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { approveFromHomeAction } from "@/app/(app)/actions";
-import { HOME_APPROVALS_TEXT, seeAllApprovals } from "@/components/home/text";
-import { ApproveButton } from "@/components/leave/approve-button";
-import { RequestDates } from "@/components/leave/request-dates";
+import { seeAllApprovals } from "@/components/home/text";
+import { ApproveButton, RejectButton } from "@/components/leave/approve-button";
 import { APPROVALS_TEXT, HR_APPROVALS_TEXT, LABELS, waitingCount } from "@/components/leave/text";
 import { DataList } from "@/components/ui/data-list";
 import { formatDays } from "@/components/ui/format";
@@ -38,7 +39,6 @@ export async function ApprovalsPart({ grant, emphasis }: { grant: Grant; emphasi
               { key: "employee", label: columns.employee, isMain: true },
               { key: "leaveType", label: columns.leaveType },
               { key: "dates", label: columns.dates },
-              { key: "days", label: columns.days },
               { key: "available", label: columns.available },
             ]}
             rows={waiting.slice(0, SHOWN)}
@@ -47,17 +47,11 @@ export async function ApprovalsPart({ grant, emphasis }: { grant: Grant; emphasi
             renderCell={(row, key) => {
               switch (key) {
                 case "employee":
-                  return (
-                    <Link href={`/people/${row.employeeId}`} hasUnderline>
-                      {row.fullName}
-                    </Link>
-                  );
+                  return <PersonCell name={row.fullName} href={`/people/${row.employeeId}`} />;
                 case "leaveType":
                   return row.typeName;
                 case "dates":
-                  return <RequestDates {...row} />;
-                case "days":
-                  return formatDays(row.workingDays);
+                  return <RequestDates {...row} note={formatDays(row.workingDays)} />;
                 default:
                   return row.available === null ? LABELS.noLimit : formatDays(row.available);
               }
@@ -68,23 +62,18 @@ export async function ApprovalsPart({ grant, emphasis }: { grant: Grant; emphasi
                 fullName={row.fullName}
                 emphasis={emphasis}
               >
-                <Link
-                  href={`/approvals/${row.requestId}/reject`}
-                  label={APPROVALS_TEXT.rejectLabel(row.fullName)}
-                  isStandalone
-                  hasUnderline
-                >
-                  {APPROVALS_TEXT.reject}
-                </Link>
+                <RejectButton requestId={row.requestId} fullName={row.fullName} />
               </ApproveButton>
             )}
           />
         </VStack>
       )}
       <HStack gap={4} wrap="wrap">
-        <Link href="/approvals" isStandalone hasUnderline>
-          {waiting.length > SHOWN ? seeAllApprovals(waiting.length) : HOME_APPROVALS_TEXT.openApprovals}
-        </Link>
+        {waiting.length > SHOWN ? (
+          <Link href="/approvals" isStandalone hasUnderline>
+            {seeAllApprovals(waiting.length)}
+          </Link>
+        ) : null}
         {isHr ? (
           <Link href="/approvals?show=all" isStandalone hasUnderline>
             {HR_APPROVALS_TEXT.seeAll}

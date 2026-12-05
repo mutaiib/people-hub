@@ -1,9 +1,15 @@
 import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
+import { Card } from "@astryxdesign/core/Card";
 import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
-import { formatDate } from "@/components/ui/format";
+import { DateText } from "@/components/ui/date-text";
+import { companyToday } from "@/components/ui/today";
+import { ListRows } from "@/components/ui/list-row";
+import { PersonAvatar } from "@/components/ui/person";
+import { ProgressLine } from "@/components/ui/progress-line";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { ProgressMeter } from "@/components/onboarding/progress-meter";
 import { VStack } from "@astryxdesign/core/VStack";
 import {
@@ -32,16 +38,42 @@ type Props = {
   showManager: boolean;
   /** Shown instead of the table when there are no rows. */
   emptyText: string;
+  /** A short list for Home: avatar, name, an Overdue badge and the progress line. */
+  compact?: boolean;
 };
 
 /** The new hires and how far each one is. It decides nothing about access: it shows what it is handed. */
-export function NewHiresTable({ rows, showManager, emptyText }: Props) {
+export function NewHiresTable({ rows, showManager, emptyText, compact = false }: Props) {
   if (rows.length === 0) return <Text as="p">{emptyText}</Text>;
 
+  if (compact) {
+    return (
+      <ListRows
+        rows={rows.map((row) => ({
+          key: row.employeeId,
+          start: <PersonAvatar name={row.fullName} />,
+          middle: (
+            <VStack gap={1}>
+              <HStack gap={2} vAlign="center" wrap="wrap">
+                <Link href={`/onboarding/${row.employeeId}`} isStandalone>
+                  <Text weight="medium">{row.fullName}</Text>
+                </Link>
+                {row.progress.overdue > 0 ? <StatusBadge kind="task" status="overdue" /> : null}
+              </HStack>
+              {row.progress.percent === null ? null : <ProgressLine done={row.progress.done} total={row.progress.total} />}
+            </VStack>
+          ),
+        }))}
+      />
+    );
+  }
+
   const { columns } = ONBOARDING_TEXT;
+  const today = companyToday();
 
   return (
-    <Table hasHover>
+    <Card padding={2}>
+<Table hasHover>
       <VisuallyHidden as="caption">{ONBOARDING_TEXT.caption}</VisuallyHidden>
       <TableHeader>
         <TableRow>
@@ -62,7 +94,9 @@ export function NewHiresTable({ rows, showManager, emptyText }: Props) {
               </Link>
             </TableCell>
             {showManager ? <TableCell>{row.managerName ?? ONBOARDING_TEXT.noManager}</TableCell> : null}
-            <TableCell>{formatDate(row.joinDate)}</TableCell>
+            <TableCell>
+              <DateText start={row.joinDate} today={today} relative="none" />
+            </TableCell>
             <TableCell>
               {row.progress.percent === null ? (
                 ONBOARDING_TEXT.noTasks
@@ -82,6 +116,7 @@ export function NewHiresTable({ rows, showManager, emptyText }: Props) {
         ))}
       </TableBody>
     </Table>
+</Card>
   );
 }
 

@@ -2,6 +2,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
+import { Card } from "@astryxdesign/core/Card";
 import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
@@ -25,7 +26,8 @@ export function LeaveTypesTable({ types }: { types: Row[] }) {
       {types.length === 0 ? (
         <Text as="p">{SETTINGS_TEXT.noTypes}</Text>
       ) : (
-        <Table hasHover>
+        <Card padding={2}>
+<Table hasHover>
           <VisuallyHidden as="caption">{SETTINGS_TEXT.typesCaption}</VisuallyHidden>
           <TableHeader>
             <TableRow>
@@ -58,6 +60,7 @@ export function LeaveTypesTable({ types }: { types: Row[] }) {
             ))}
           </TableBody>
         </Table>
+</Card>
       )}
       <Text as="p" type="supporting">
         {SETTINGS_TEXT.typesNote}

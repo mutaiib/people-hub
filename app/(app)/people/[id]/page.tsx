@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
+import { Notice as NoticeToast } from "@/components/ui/notice";
 import { HStack } from "@astryxdesign/core/HStack";
 import { PROFILE_LINK_TEXT } from "@/components/leave/text";
 import { NoAccess } from "@/components/no-access";
 import { ONBOARDING_LINK_TEXT } from "@/components/onboarding/text";
 import { Profile } from "@/components/people/profile";
-import { COMMON_TEXT, NOTICES, PROFILE_TEXT, type Notice } from "@/components/people/text";
+import { Page } from "@/components/ui/page";
+import { COMMON_TEXT, NOTICES, PROFILE_TEXT, firstName, noticeText, type Notice } from "@/components/people/text";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { getContact, getProfile, listReportsOnLeave } from "@/lib/data/people";
@@ -96,6 +98,13 @@ export default async function ProfilePage({
     ) : undefined;
 
   return (
-    <Profile person={person} notice={notice} actions={actions} contact={contact} onLeaveIds={onLeaveIds} />
+    <Page
+      title={person.fullName}
+      back={{ label: COMMON_TEXT.backToPeople, href: "/people" }}
+      notice={<NoticeToast tone="success" text={notice ? noticeText(notice, firstName(person.fullName)) : undefined} />}
+      action={actions}
+    >
+      <Profile person={person} contact={contact} onLeaveIds={onLeaveIds} />
+    </Page>
   );
 }

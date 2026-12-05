@@ -1,5 +1,6 @@
 import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
+import { Card } from "@astryxdesign/core/Card";
 import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
@@ -29,7 +30,8 @@ export function LogTable({ entries, page, hasOlder, filters }: Props) {
           ) : null}
         </VStack>
       ) : (
-        <Table hasHover verticalAlign="top">
+        <Card padding={2}>
+<Table hasHover verticalAlign="top">
           <VisuallyHidden as="caption">{ACTIVITY_TEXT.caption}</VisuallyHidden>
           <TableHeader>
             <TableRow>
@@ -60,6 +62,7 @@ export function LogTable({ entries, page, hasOlder, filters }: Props) {
             ))}
           </TableBody>
         </Table>
+</Card>
       )}
       {page > 1 || hasOlder ? (
         <HStack gap={4} vAlign="center">

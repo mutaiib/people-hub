@@ -11,74 +11,12 @@ import { describe, expect, it } from "vitest";
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 /**
- * Files not moved onto the shared parts yet. They skip the Badge, Banner and page checks. Each
- * screen group removes its own files here as it moves them. It ends empty.
+ * Files that skip the Badge, Banner and page checks, each with its reason. Every screen has moved
+ * onto the shared parts, so only a file that draws no screen is left.
  */
 const NOT_YET: string[] = [
-  "app/(app)/activity-log/error.tsx",
-  "app/(app)/activity-log/loading.tsx",
-  "app/(app)/activity-log/page.tsx",
-  "app/(app)/approvals/[id]/reject/error.tsx",
-  "app/(app)/approvals/[id]/reject/page.tsx",
-  "app/(app)/assistant/error.tsx",
-  "app/(app)/assistant/loading.tsx",
-  "app/(app)/assistant/page.tsx",
-  "app/(app)/error.tsx",
-  "app/(app)/leave-settings/allocations/error.tsx",
-  "app/(app)/leave-settings/allocations/page.tsx",
-  "app/(app)/leave-settings/error.tsx",
-  "app/(app)/leave-settings/holidays/[id]/edit/error.tsx",
-  "app/(app)/leave-settings/holidays/[id]/edit/page.tsx",
-  "app/(app)/leave-settings/holidays/[id]/remove/error.tsx",
-  "app/(app)/leave-settings/holidays/[id]/remove/page.tsx",
-  "app/(app)/leave-settings/holidays/new/error.tsx",
-  "app/(app)/leave-settings/holidays/new/page.tsx",
-  "app/(app)/leave-settings/loading.tsx",
-  "app/(app)/leave-settings/page.tsx",
-  "app/(app)/leave-settings/types/[id]/edit/error.tsx",
-  "app/(app)/leave-settings/types/[id]/edit/page.tsx",
-  "app/(app)/leave-settings/types/new/error.tsx",
-  "app/(app)/leave-settings/types/new/page.tsx",
-  "app/(app)/loading.tsx",
-  "app/(app)/my-leave/apply/error.tsx",
-  "app/(app)/my-leave/apply/page.tsx",
-  "app/(app)/my-leave/error.tsx",
-  "app/(app)/my-leave/loading.tsx",
-  "app/(app)/my-leave/page.tsx",
-  "app/(app)/my-leave/requests/[id]/cancel/error.tsx",
-  "app/(app)/my-leave/requests/[id]/cancel/page.tsx",
-  "app/(app)/onboarding/error.tsx",
-  "app/(app)/onboarding/[id]/error.tsx",
-  "app/(app)/onboarding/[id]/loading.tsx",
-  "app/(app)/onboarding/[id]/page.tsx",
-  "app/(app)/onboarding/loading.tsx",
-  "app/(app)/onboarding/page.tsx",
-  "app/(app)/people/error.tsx",
-  "app/(app)/people/[id]/contact/error.tsx",
-  "app/(app)/people/[id]/contact/page.tsx",
-  "app/(app)/people/[id]/edit/error.tsx",
-  "app/(app)/people/[id]/edit/page.tsx",
-  "app/(app)/people/[id]/error.tsx",
-  "app/(app)/people/[id]/exit/error.tsx",
-  "app/(app)/people/[id]/exit/page.tsx",
-  "app/(app)/people/[id]/leave/error.tsx",
-  "app/(app)/people/[id]/leave/loading.tsx",
-  "app/(app)/people/[id]/loading.tsx",
-  "app/(app)/people/[id]/page.tsx",
-  "app/(app)/people/loading.tsx",
-  "app/(app)/people/new/error.tsx",
-  "app/(app)/people/new/page.tsx",
-  "app/(app)/people/page.tsx",
+  // Shows no screen: it only calls notFound() (MAP.md, "Native elements").
   "app/(app)/[...rest]/page.tsx",
-  "app/sign-in/error.tsx",
-  "app/sign-in/loading.tsx",
-  "components/assistant/ask-panel.tsx",
-  "components/leave/apply-form.tsx",
-  "components/leave/request-table.tsx",
-  "components/onboarding/checklist.tsx",
-  "components/onboarding/complete-button.tsx",
-  "components/people/employee-form.tsx",
-  "components/people/profile.tsx",
 ];
 
 const formatFile = "components/ui/format.ts";
@@ -111,7 +49,43 @@ const files = ["app", "components"]
 
 const checked = files.filter((file) => !NOT_YET.includes(file.name));
 
+/**
+ * Native elements that Astryx has a component for: Button, Link, TextInput, Selector, TextArea,
+ * Table and Field labels. `<form>` stays plain (Astryx says its FormLayout is only a layout), and a
+ * hidden `<input>` carries a value the form posts; both are allowed (MAP.md, "Native elements").
+ */
+const NATIVE = new Set(["button", "input", "select", "textarea", "table", "a", "label", "thead", "tbody", "tr", "td", "th"]);
+
+function nativeTags(name: string, text: string): string[] {
+  const source = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const found: string[] = [];
+  const visit = (node: ts.Node) => {
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const tag = node.tagName.getText(source);
+      const isHidden =
+        tag === "input" &&
+        node.attributes.properties.some(
+          (attribute) =>
+            ts.isJsxAttribute(attribute) &&
+            attribute.name.getText(source) === "type" &&
+            attribute.initializer !== undefined &&
+            attribute.initializer.getText(source).replace(/["'{}]/g, "") === "hidden",
+        );
+      if (NATIVE.has(tag) && !isHidden) found.push(tag);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
 describe("screens use the shared parts", () => {
+  it("no screen or part writes a native button, link, field or table", () => {
+    const offenders = files.flatMap((file) => nativeTags(file.name, file.text).map((tag) => `${file.name}: <${tag}>`));
+
+    expect(offenders).toEqual([]);
+  });
+
   it("only components/ui/format.ts writes dates and numbers", () => {
     expect(files.map((file) => file.name)).toContain(formatFile);
 

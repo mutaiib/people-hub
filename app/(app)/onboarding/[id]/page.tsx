@@ -1,17 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Link } from "@astryxdesign/core/Link";
+import { Notice } from "@/components/ui/notice";
 import { Text } from "@astryxdesign/core/Text";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
-import { VStack } from "@astryxdesign/core/VStack";
 import { completeTaskAction } from "@/app/(app)/onboarding/actions";
 import { NoAccess } from "@/components/no-access";
 import { Checklist } from "@/components/onboarding/checklist";
 import { CompleteButton } from "@/components/onboarding/complete-button";
 import { CHECKLIST_TEXT, NOTICE_TEXT, TAB_TITLES, joinLine, taskHref } from "@/components/onboarding/text";
 import { COMMON_TEXT } from "@/components/people/text";
+import { Page } from "@/components/ui/page";
 import { authorize, employeeTarget, filterCompletable } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { getChecklist } from "@/lib/data/onboarding";
@@ -77,20 +75,24 @@ export default async function ChecklistPage({
       : undefined;
 
   return (
-    <VStack gap={4} padding={6}>
-      {/* Always on the page, so a screen reader hears a notice that arrives without a new page. */}
-      <VisuallyHidden as="div" role="status">
-        {notice}
-      </VisuallyHidden>
-      <VStack gap={3}>
-        <Link href={sectionGate.ok ? "/onboarding" : "/"} isStandalone hasUnderline>
-          {sectionGate.ok ? CHECKLIST_TEXT.backToOnboarding : CHECKLIST_TEXT.backToHome}
-        </Link>
-        <Heading level={1}>{title}</Heading>
-        {notice ? <Banner status="success" title={notice} /> : null}
-        <Text as="p">{joinLine(person.joinDate, today)}</Text>
-        {statusLine ? <Text as="p">{statusLine}</Text> : null}
-      </VStack>
+    <Page
+      title={title}
+      back={{
+        label: sectionGate.ok ? CHECKLIST_TEXT.backToOnboarding : CHECKLIST_TEXT.backToHome,
+        href: sectionGate.ok ? "/onboarding" : "/",
+      }}
+      notice={
+        <>
+          {/* Always on the page, so a screen reader hears a notice that arrives without a new page. */}
+          <VisuallyHidden as="div" role="status">
+            {notice}
+          </VisuallyHidden>
+          <Notice tone="success" text={notice ?? undefined} />
+        </>
+      }
+      help={joinLine(person.joinDate, today)}
+    >
+      {statusLine ? <Text as="p">{statusLine}</Text> : null}
       <Checklist
         tasks={tasks}
         progress={progress}
@@ -110,6 +112,6 @@ export default async function ChecklistPage({
             : undefined
         }
       />
-    </VStack>
+    </Page>
   );
 }

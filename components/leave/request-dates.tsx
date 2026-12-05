@@ -1,7 +1,8 @@
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { alsoOffText } from "@/components/leave/text";
-import { formatRequestDates } from "@/components/ui/format";
+import { DateText } from "@/components/ui/date-text";
+import { companyToday } from "@/components/ui/today";
 import type { TeamLeave } from "@/lib/domain/approval-list";
 
 /**
@@ -13,17 +14,20 @@ export function RequestDates({
   endDate,
   halfDay,
   alsoOff,
+  note,
 }: {
   startDate: string;
   endDate: string;
   halfDay: boolean;
   alsoOff: TeamLeave[];
+  /** Text under the dates, such as "2 days". */
+  note?: string;
 }) {
-  const dates = formatRequestDates(startDate, endDate, halfDay);
+  const dates = <DateText start={startDate} end={endDate} halfDay={halfDay} today={companyToday()} note={note} />;
   if (alsoOff.length === 0) return dates;
   return (
     <VStack gap={1}>
-      <Text as="span">{dates}</Text>
+      {dates}
       <Text as="span" type="supporting">
         {alsoOffText(alsoOff)}
       </Text>

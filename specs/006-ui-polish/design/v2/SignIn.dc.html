@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in to PeopleHub</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="font-family: Figtree, system-ui, sans-serif; color: #111111; background: #F4F4F4; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 40px 20px; box-sizing: border-box">
+  <main style="width: min(480px, 100%); background: #FFFFFF; border: 1px solid #D6D6D6; border-radius: 12px; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <span style="font-size: 15px; font-weight: 700">PeopleHub</span>
+      <h1 style="margin: 0; font-size: 22px; font-weight: 700">Sign in</h1>
+    </div>
+    <p style="margin: 0; padding: 10px 12px; border-radius: 8px; background: #F4F4F4; font-size: 14px; color: #444444">This is a demo. Everyone here is made up, and all data is sample data.</p>
+    <div style="display: flex; flex-direction: column">
+      <sc-for list="{{people}}" as="p" hint-placeholder-count="6">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #E2E2E2">
+          <span style="display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 15px; font-weight: 600">{{p.name}}, {{p.role}}</span>
+            <span style="font-size: 14px; color: #3D3D3D">{{p.note}}</span>
+          </span>
+          <a href="{{p.href}}" aria-label="Sign in as {{p.name}}, {{p.role}}" style="display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 8px; background: #E4E4E4; color: #111111; font-size: 14px; font-weight: 500; text-decoration: none">Sign in</a>
+        </div>
+      </sc-for>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      people: [
+        { name: 'Priya', role: 'HR Admin', note: 'HR Admin', href: 'Main.dc.html' },
+        { name: 'Arjun', role: 'Manager', note: 'Manager of a team of 8', href: 'Home-Manager.dc.html' },
+        { name: 'Sara', role: 'Employee', note: 'Employee on Arjun’s team', href: 'MyLeave.dc.html' },
+        { name: 'Vikram', role: 'Manager', note: 'Manager with no manager', href: 'Home-Manager.dc.html' },
+        { name: 'Kabir', role: 'Employee', note: 'New hire, still onboarding', href: 'Home-Employee.dc.html' },
+        { name: 'Meera', role: 'Manager', note: 'Manager with 12 direct reports', href: 'Home-Manager.dc.html' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

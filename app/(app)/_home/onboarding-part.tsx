@@ -1,4 +1,3 @@
-import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { HOME_ONBOARDING_TEXT, onboardingCount } from "@/components/home/text";
@@ -15,10 +14,7 @@ export async function OnboardingPart({ grant }: { grant: Grant }) {
   return (
     <VStack gap={3}>
       {rows.length > 0 ? <Text as="p">{onboardingCount(rows.length)}</Text> : null}
-      <NewHiresTable rows={rows} showManager emptyText={HOME_ONBOARDING_TEXT.empty} />
-      <Link href="/onboarding" isStandalone hasUnderline>
-        {HOME_ONBOARDING_TEXT.open}
-      </Link>
+      <NewHiresTable rows={rows} showManager emptyText={HOME_ONBOARDING_TEXT.empty} compact />
     </VStack>
   );
 }

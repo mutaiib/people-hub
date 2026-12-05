@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Onboarding</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="font-family: Figtree, system-ui, sans-serif; color: #111111; background: #F4F4F4; min-height: 100vh; font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap">
+  <div style="flex: 1 1 240px; background: #EAEAEA; border-right: 1px solid #D6D6D6">
+    <dc-import name="Sidebar" role="hr" active="onboarding" approvals="{{ 6 }}" hint-size="240px,640px"></dc-import>
+  </div>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px 40px 56px; box-sizing: border-box">
+    <div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px">
+
+      <header style="display: flex; flex-direction: column; gap: 4px">
+        <h1 style="margin: 0; font-size: 28px; font-weight: 700">Onboarding</h1>
+        <p style="margin: 0; font-size: 15px; color: #3D3D3D">5 new hires · 3 have an overdue task</p>
+      </header>
+
+      <section aria-label="New hires" style="background: #FFFFFF; border: 1px solid #D6D6D6; border-radius: 12px; padding: 4px 24px; overflow-x: auto">
+        <div style="min-width: 0">
+          <div style="display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.1fr) minmax(0, 2fr); gap: 12px; padding: 12px 0; font-size: 14px; color: #3D3D3D; border-bottom: 1px solid #E2E2E2">
+            <span>New hire</span><span>Manager</span><span>Join date</span><span>Progress</span><span>Next task</span>
+          </div>
+          <sc-for list="{{hires}}" as="h" hint-placeholder-count="5">
+            <div style="display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.1fr) minmax(0, 2fr); gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid #E2E2E2; font-size: 15px">
+              <a href="Onboarding-Kabir.dc.html" style="display: flex; align-items: center; gap: 10px; min-width: 0; color: #111111; font-weight: 500; text-decoration: none"><span style="width: 28px; height: 28px; flex: none; border-radius: 50%; background: {{h.avBg}}; color: {{h.avFg}}; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600">{{h.ini}}</span>{{h.name}}</a>
+              <span style="color: #3D3D3D; text-decoration: none">{{h.mgr}}</span>
+              <span>{{h.join}}</span>
+              <span style="display: flex; align-items: center; gap: 10px">
+                <span style="flex: 1; height: 4px; border-radius: 2px; background: #EAEAEA"><span style="display: block; height: 100%; width: {{h.pct}}; background: #111111; border-radius: 2px"></span></span>
+                <span style="font-size: 14px; color: #3D3D3D; white-space: nowrap">{{h.done}}</span>
+              </span>
+              <span style="display: flex; flex-direction: column; gap: 2px">
+                <span>{{h.next}}</span>
+                <span style="font-size: 14px; color: {{h.metaCol}}">{{h.nextMeta}}</span>
+              </span>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var TINTS = [['#E4E4E4', '#222222'], ['#E4E4E4', '#222222'], ['#E4E4E4', '#222222'], ['#E4E4E4', '#222222'], ['#E4E4E4', '#222222'], ['#E4E4E4', '#222222']];
+    var DOT = { Annual: '#0E9F8E', Sick: '#E8590C', Casual: '#8B5CF6', Unpaid: '#707070' };
+    function av(name) {
+      var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 997;
+      var t = TINTS[h % 6], parts = name.split(' ');
+      return { ini: parts[0][0] + parts[parts.length - 1][0], avBg: t[0], avFg: t[1] };
+    }
+    function h(name, mgr, join, pct, done, overdue, next, nextMeta) {
+      return Object.assign(av(name), { name: name, mgr: mgr, join: join, pct: pct, done: done, overdue: overdue, ok: !overdue, next: next, nextMeta: nextMeta, metaCol: overdue ? '#A12A1F' : '#3D3D3D' });
+    }
+    return {
+      hires: [
+        h('Kabir Das', 'Arjun Mehta', 'Wed 25 Nov', '63%', '5 of 8', true, 'Add your phone number and emergency contact', 'New hire · 7 days overdue'),
+        h('Bhavna Gupta', 'Pooja Kulkarni', 'Sat 28 Nov', '63%', '5 of 8', true, 'Add your phone number and emergency contact', 'New hire · 4 days overdue'),
+        h('Manish Jain', 'Deepa Mukherjee', 'Tue 1 Dec', '63%', '5 of 8', true, 'Add your phone number and emergency contact', 'New hire · 1 day overdue'),
+        h('Manish Agarwal', 'Yash Malhotra', 'Thu 3 Dec', '50%', '4 of 8', false, 'Read the leave policy', 'New hire · due tomorrow'),
+        h('Shreya Pandey', 'Shreya Yadav', 'Thu 10 Dec', '0%', '0 of 8', false, 'Collect signed offer letter and joining forms', 'HR · in 5 days')
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

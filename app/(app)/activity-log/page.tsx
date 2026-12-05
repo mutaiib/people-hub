@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 import { describeEntry } from "@/components/activity/describe";
 import { LogFilters } from "@/components/activity/log-filters";
 import { LogTable } from "@/components/activity/log-table";
 import { ACTIVITY_TEXT } from "@/components/activity/text";
+import { Page } from "@/components/ui/page";
 import { NoAccess } from "@/components/no-access";
 import { authorize } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
@@ -39,11 +37,7 @@ export default async function ActivityLogPage({
   const entries = log.rows.map((row) => describeEntry(row, log.names, timeZone));
 
   return (
-    <VStack gap={4} padding={6}>
-      <VStack gap={2}>
-        <Heading level={1}>{ACTIVITY_TEXT.title}</Heading>
-        <Text as="p">{ACTIVITY_TEXT.intro}</Text>
-      </VStack>
+    <Page title={ACTIVITY_TEXT.title} help={ACTIVITY_TEXT.intro}>
       <LogFilters
         key={[filters.actorId, filters.aboutId, filters.kind, filters.from, filters.to].join(" ")}
         actors={actors}
@@ -51,6 +45,6 @@ export default async function ActivityLogPage({
         filters={filters}
       />
       <LogTable entries={entries} page={filters.page} hasOlder={log.hasOlder} filters={filters} />
-    </VStack>
+    </Page>
   );
 }

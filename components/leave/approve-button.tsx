@@ -26,10 +26,10 @@ export function ApproveButton({ action, fullName, children, emphasis = "primary"
     <form action={formAction}>
       <VStack gap={2}>
         <HStack gap={3} vAlign="center" wrap="wrap">
+          {children}
           <Button label={APPROVALS_TEXT.approveLabel(fullName)} type="submit" variant={emphasis} isLoading={isPending}>
             {APPROVALS_TEXT.approve}
           </Button>
-          {children}
         </HStack>
         <ErrorSummary
           messages={state.formError ? [messageText(state.formError, state.details)] : []}
@@ -37,5 +37,17 @@ export function ApproveButton({ action, fullName, children, emphasis = "primary"
         />
       </VStack>
     </form>
+  );
+}
+
+/** "Reject" beside "Approve": a quiet button that opens the reject page for one request. */
+export function RejectButton({ requestId, fullName }: { requestId: string; fullName: string }) {
+  return (
+    <Button
+      label={APPROVALS_TEXT.reject}
+      aria-label={APPROVALS_TEXT.rejectLabel(fullName)}
+      href={`/approvals/${requestId}/reject`}
+      variant="secondary"
+    />
   );
 }

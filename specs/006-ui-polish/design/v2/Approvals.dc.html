@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Approvals</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="font-family: Figtree, system-ui, sans-serif; color: #111111; background: #F4F4F4; min-height: 100vh; font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; position: relative">
+  <div style="flex: 1 1 240px; background: #EAEAEA; border-right: 1px solid #D6D6D6">
+    <dc-import name="Sidebar" role="hr" active="approvals" approvals="{{ count }}" hint-size="240px,640px"></dc-import>
+  </div>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px 40px 96px; box-sizing: border-box">
+    <div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px">
+
+      <header style="display: flex; flex-direction: column; gap: 4px">
+        <h1 style="margin: 0; font-size: 28px; font-weight: 700">Approvals</h1>
+        <p style="margin: 0; font-size: 15px; color: #3D3D3D">{{count}} requests waiting for you, oldest first.</p>
+      </header>
+
+      <div role="group" aria-label="Filter by leave type" style="display: flex; flex-wrap: wrap; gap: 24px; border-bottom: 1px solid #D6D6D6">
+        <button type="button" aria-pressed="true" style="height: 40px; padding: 0 2px; border: 0; background: none; box-shadow: inset 0 -2px 0 #111111; color: #111111; font: 600 15px Figtree, system-ui, sans-serif">All {{count}}</button>
+        <sc-for list="{{chips}}" as="c" hint-placeholder-count="4">
+          <button type="button" aria-pressed="false" style="height: 40px; padding: 0 2px; border: 0; background: none; color: #3D3D3D; font: 400 15px Figtree, system-ui, sans-serif">{{c}}</button>
+        </sc-for>
+      </div>
+
+      <section aria-label="Pending requests" style="background: #FFFFFF; border: 1px solid #D6D6D6; border-radius: 12px; padding: 4px 24px; overflow-x: auto">
+        <div style="min-width: 0">
+          <div style="display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.7fr) minmax(190px, 1.7fr) minmax(0, 0.5fr) minmax(0, 0.8fr) minmax(0, 1.2fr) 150px; gap: 12px; padding: 12px 0; font-size: 14px; color: #3D3D3D; border-bottom: 1px solid #E2E2E2">
+            <span>Employee</span><span>Manager</span><span>Type</span><span>Dates</span><span style="text-align: right">Days</span><span style="text-align: right">Available</span><span>Reason</span><span></span>
+          </div>
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+            <div style="display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.7fr) minmax(190px, 1.7fr) minmax(0, 0.5fr) minmax(0, 0.8fr) minmax(0, 1.2fr) 150px; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid #E2E2E2; font-size: 15px">
+              <a href="Profile.dc.html" style="display: flex; align-items: center; gap: 10px; min-width: 0; color: #111111; font-weight: 500; text-decoration: none"><span style="width: 28px; height: 28px; flex: none; border-radius: 50%; background: {{r.avBg}}; color: {{r.avFg}}; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600">{{r.ini}}</span>{{r.name}}</a>
+              <span style="color: #3D3D3D; text-decoration: none">{{r.mgr}}</span>
+              <span style="display: inline-flex; align-items: center; gap: 8px">{{r.type}}</span>
+              <span style="display: flex; flex-direction: column; gap: 2px"><span style="white-space: nowrap">{{r.dates}}</span><span style="font-size: 14px; color: #3D3D3D">{{r.rel}}</span></span>
+              <span style="text-align: right">{{r.days}}</span>
+              <span style="text-align: right">{{r.left}}</span>
+              <span style="color: #3D3D3D; text-decoration: none">{{r.reason}}</span>
+              <span style="display: flex; gap: 6px; justify-content: flex-end">
+                <a href="Approvals-Reject.dc.html" style="display: inline-flex; align-items: center; height: 32px; padding: 0 8px; color: #111111; font-size: 14px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px">Reject</a>
+                <button type="button" style="height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid #8F8F8F; background: #FFFFFF; color: #111111; font: 500 14px Figtree, system-ui, sans-serif">Approve</button>
+              </span>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <sc-if value="{{showToast}}" hint-placeholder-val="{{ true }}">
+    <div role="status" style="position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; padding: 10px 10px 10px 16px; border-radius: 10px; background: #111111; color: #FFFFFF; font-size: 15px; max-width: calc(100% - 48px); box-sizing: border-box">
+      <span>Approved Manish Sharma’s sick leave</span>
+      <button type="button" style="height: 30px; padding: 0 12px; border-radius: 6px; border: 0; background: #333333; color: #FFFFFF; font: 500 14px Figtree, system-ui, sans-serif">Undo</button>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"showToast":{"editor":"boolean","default":true},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var showToast = this.props.showToast;
+    if (showToast === undefined || showToast === null) showToast = true;
+    var TINTS = [['#E4E4E4', '#222222'], ['#E4E4E4', '#222222'], ['#E4E4E4', '#222222'], ['#E4E4E4', '#222222'], ['#E4E4E4', '#222222'], ['#E4E4E4', '#222222']];
+    var DOT = { Annual: '#0E9F8E', Sick: '#E8590C', Casual: '#8B5CF6', Unpaid: '#707070' };
+    function av(name) {
+      var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 997;
+      var t = TINTS[h % 6], parts = name.split(' ');
+      return { ini: parts[0][0] + parts[parts.length - 1][0], avBg: t[0], avFg: t[1] };
+    }
+    function r(name, mgr, type, dates, rel, days, left, reason) {
+      return Object.assign(av(name), { name: name, mgr: mgr, type: type, dot: DOT[type], dates: dates, rel: rel, days: days, left: left, reason: reason });
+    }
+    var all = [
+      r('Manish Sharma', 'Meera Iyer', 'Sick', 'Mon 7 Dec · half day', 'in 2 days', '0.5', '9.5', 'Medical appointment'),
+      r('Isha Pillai', 'Arjun Mehta', 'Casual', 'Mon 14 Dec', 'in 9 days', '1', '5', 'Personal work'),
+      r('Sara Khan', 'Arjun Mehta', 'Annual', 'Wed 23 – Thu 24 Dec', 'in 18 days', '2', '16', 'Family visit'),
+      r('Jatin Dutta', 'Meera Iyer', 'Annual', 'Mon 4 – Tue 5 Jan 2027', 'in 30 days', '2', '16', 'Wedding in the family'),
+      r('Deepa Kumar', 'Gaurav Rai', 'Unpaid', 'Thu 14 – Fri 15 Jan 2027', 'in 40 days', '2', '—', 'Extended travel'),
+      r('Bhavna Sen', 'Yash Malhotra', 'Annual', 'Tue 19 – Wed 20 Jan 2027', 'in 45 days', '2', '16', 'Rest')
+    ];
+    var rows = showToast ? all.slice(1) : all;
+    var counts = {};
+    rows.forEach(function (x) { counts[x.type] = (counts[x.type] || 0) + 1; });
+    var chips = ['Annual', 'Sick', 'Casual', 'Unpaid'].filter(function (t) { return counts[t]; }).map(function (t) { return t + ' ' + counts[t]; });
+    return { rows: rows, chips: chips, count: rows.length, showToast: showToast };
+  }
+}
+</script>
+</body>
+</html>

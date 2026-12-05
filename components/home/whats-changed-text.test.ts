@@ -1,4 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// The short date hides the year of today, so the clock is fixed.
+vi.useFakeTimers({ toFake: ["Date"] });
+vi.setSystemTime(new Date("2026-12-05T10:00:00Z"));
+
 import { HOME_TEXT, WHATS_CHANGED_TEXT, changeSentence, changesShown } from "./text";
 
 // The words of "What's changed" on Home (006 Story 9 check 3, task T060).
@@ -13,9 +18,9 @@ describe("What's changed: text", () => {
   });
 
   it.each([
-    ["approved", "Your leave for 14 December 2026 to 15 December 2026 was approved."],
-    ["rejected", "Your leave for 14 December 2026 to 15 December 2026 was rejected."],
-    ["cancelled", "Your leave for 14 December 2026 to 15 December 2026 was cancelled."],
+    ["approved", "Your leave for Mon 14 – Tue 15 Dec was approved."],
+    ["rejected", "Your leave for Mon 14 – Tue 15 Dec was rejected."],
+    ["cancelled", "Your leave for Mon 14 – Tue 15 Dec was cancelled."],
   ] as const)("says your leave was %s", (decision, sentence) => {
     expect(changeSentence({ ...base, kind: "leave_decided", decision, ...dates })).toBe(sentence);
   });
@@ -23,7 +28,7 @@ describe("What's changed: text", () => {
   it("writes a half day as one date", () => {
     expect(
       changeSentence({ ...base, kind: "leave_decided", decision: "approved", startDate: "2026-12-14", endDate: "2026-12-14", halfDay: true }),
-    ).toBe("Your leave for 14 December 2026 (half day) was approved.");
+    ).toBe("Your leave for Mon 14 Dec (half day) was approved.");
   });
 
   it("counts a new hire's own tasks", () => {
@@ -59,7 +64,7 @@ describe("What's changed: text", () => {
 
   it("says a request with no manager waits for HR", () => {
     expect(changeSentence({ ...base, kind: "request_no_manager", name: "Lena Fox", ...dates })).toBe(
-      "Lena Fox asked for leave for 14 December 2026 to 15 December 2026. They have no manager, so you decide.",
+      "Lena Fox asked for leave for Mon 14 – Tue 15 Dec. They have no manager, so you decide.",
     );
   });
 

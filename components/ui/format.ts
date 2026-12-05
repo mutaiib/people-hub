@@ -9,26 +9,20 @@ import { isCalendarDate, todayInZone } from "@/lib/domain/dates";
  */
 export function formatDate(isoDate: string): string {
   if (!isCalendarDate(isoDate)) return isoDate;
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(`${isoDate}T00:00:00Z`));
+  const today = new Date().toISOString().slice(0, 10);
+  // "Thu 3 Dec", with the year only when it is not this year: the one short date of the app.
+  return formatShortDate(isoDate, today);
 }
 
-/** The date with its weekday: "Tuesday, 26 January 2027". `isoDate` is a real YYYY-MM-DD date. */
+/** The date with its weekday: the short date already carries it ("Tue 26 Jan 2027"). */
 export function formatDateWithWeekday(isoDate: string): string {
-  const weekday = new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: "UTC" }).format(
-    new Date(`${isoDate}T00:00:00Z`),
-  );
-  return `${weekday}, ${formatDate(isoDate)}`;
+  return formatDate(isoDate);
 }
 
 export function formatRequestDates(start: string, end: string, halfDay: boolean): string {
-  if (halfDay) return `${formatDate(start)} (half day)`;
-  if (start === end) return formatDate(start);
-  return `${formatDate(start)} to ${formatDate(end)}`;
+  const today = new Date().toISOString().slice(0, 10);
+  if (halfDay) return `${formatShortDate(start, today)} (half day)`;
+  return formatShortRange(start, end, false, today);
 }
 
 /** A number of days without the word: "18", "0.5". */
@@ -51,4 +45,61 @@ export function formatDateTime(iso: string, timeZone: string): string {
   }).format(moment);
   // The date and the time are joined here: Intl puts "at" or "," between them by version.
   return `${formatDate(todayInZone(timeZone, moment))}, ${time}`;
+}
+
+// The design's short dates (006 look): "Wed 23 – Thu 24 Dec", with the year only when it is not this year.
+
+function shortParts(isoDate: string): { weekday: string; day: string; month: string; year: string } {
+  const moment = new Date(`${isoDate}T00:00:00Z`);
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" }).format(moment);
+  return { weekday: part({ weekday: "short" }), day: part({ day: "numeric" }), month: part({ month: "short" }), year: part({ year: "numeric" }) };
+}
+
+/** "Wed 23 Dec", or "Mon 4 Jan 2027" when the year is not `today`'s. Text that is not a date comes back as it is. */
+export function formatShortDate(isoDate: string, today: string): string {
+  if (!isCalendarDate(isoDate)) return isoDate;
+  const { weekday, day, month, year } = shortParts(isoDate);
+  return `${weekday} ${day} ${month}${year === today.slice(0, 4) ? "" : ` ${year}`}`;
+}
+
+/**
+ * "Wed 23 – Thu 24 Dec"; the month shows once when both days share it, the year once at the end
+ * when it is not this year; "Mon 7 Dec · half day" for a half day; one day alone for one day.
+ */
+export function formatShortRange(start: string, end: string, halfDay: boolean, today: string): string {
+  if (!isCalendarDate(start) || !isCalendarDate(end)) return `${start} – ${end}`;
+  if (halfDay) return `${formatShortDate(start, today)} · half day`;
+  if (start === end) return formatShortDate(start, today);
+  const a = shortParts(start);
+  const b = shortParts(end);
+  const year = b.year === today.slice(0, 4) ? "" : ` ${b.year}`;
+  const first = a.month === b.month && a.year === b.year ? `${a.weekday} ${a.day}` : `${a.weekday} ${a.day} ${a.month}${a.year === b.year ? "" : ` ${a.year}`}`;
+  return `${first} – ${b.weekday} ${b.day} ${b.month}${year}`;
+}
+
+/** "today", "tomorrow", "in 18 days", "yesterday", "7 days ago" for a day against `today`. */
+export function formatRelativeDay(isoDate: string, today: string): string {
+  if (!isCalendarDate(isoDate)) return "";
+  const gap = Math.round((Date.parse(`${isoDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+  if (gap === 0) return "today";
+  if (gap === 1) return "tomorrow";
+  if (gap === -1) return "yesterday";
+  return gap > 0 ? `in ${gap} days` : `${-gap} days ago`;
+}
+
+/** "7 days overdue" for a due day that has passed, else the relative day. */
+export function formatDue(isoDate: string, today: string): string {
+  if (!isCalendarDate(isoDate)) return "";
+  const late = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${isoDate}T00:00:00Z`)) / 86_400_000);
+  if (late > 0) return late === 1 ? "1 day overdue" : `${late} days overdue`;
+  return formatRelativeDay(isoDate, today);
+}
+
+/** "Saturday, 5 December": the line above a page title. */
+export function formatDateLine(isoDate: string): string {
+  if (!isCalendarDate(isoDate)) return isoDate;
+  const moment = new Date(`${isoDate}T00:00:00Z`);
+  const part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" }).format(moment);
+  return `${part({ weekday: "long" })}, ${part({ day: "numeric" })} ${part({ month: "long" })}`;
 }

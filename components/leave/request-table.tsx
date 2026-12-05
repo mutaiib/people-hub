@@ -1,10 +1,11 @@
-import { Badge } from "@astryxdesign/core/Badge";
-import { Link } from "@astryxdesign/core/Link";
-import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
+import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
-import { LABELS, REQUEST_STATUS_LABELS, REQUEST_TABLE_TEXT } from "@/components/leave/text";
-import { formatDays, formatRequestDates } from "@/components/ui/format";
+import { LABELS, REQUEST_TABLE_TEXT } from "@/components/leave/text";
+import { DataList } from "@/components/ui/data-list";
+import { DateText } from "@/components/ui/date-text";
+import { formatDays } from "@/components/ui/format";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { companyToday } from "@/components/ui/today";
 import type { LeaveRequestStatus } from "@/lib/types";
 
 export type RequestRow = Row;
@@ -36,65 +37,70 @@ type Props = {
    * person's leave page (006 Story 10 checks 5 and 6). The page asks the guard for each.
    */
   rowAction?: (request: Row) => React.ReactNode;
+  /** Draw the table in its own white card; off when it sits in a card already (Home). */
+  inCard?: boolean;
 } & ({ showCancel: true; today: string } | { showCancel: false });
 
-const STATUS_VARIANTS = { pending: "warning", approved: "success", rejected: "error", cancelled: "neutral" } as const;
-
-/** A person's leave requests. It decides nothing about access: it shows what it is handed. */
+/** A person's leave requests, as a table, or as stacked blocks on a phone. It decides nothing about access: it shows what it is handed. */
 export function RequestTable(props: Props) {
-  const { requests, caption, emptyText, waitingFor, rowAction } = props;
+  const { requests, caption, emptyText, waitingFor, rowAction, inCard } = props;
   const hasActions = props.showCancel || rowAction !== undefined;
   if (requests.length === 0) return <Text as="p">{emptyText}</Text>;
 
   const { columns } = REQUEST_TABLE_TEXT;
+  const today = companyToday();
 
   return (
-    <Table hasHover>
-      <VisuallyHidden as="caption">{caption}</VisuallyHidden>
-      <TableHeader>
-        <TableRow>
-          <TableHeaderCell>{columns.leaveType}</TableHeaderCell>
-          <TableHeaderCell>{columns.dates}</TableHeaderCell>
-          <TableHeaderCell>{columns.days}</TableHeaderCell>
-          <TableHeaderCell>{columns.reason}</TableHeaderCell>
-          <TableHeaderCell>{columns.status}</TableHeaderCell>
-          <TableHeaderCell>{columns.decision}</TableHeaderCell>
-          {hasActions ? (
-            <TableHeaderCell>
-              <VisuallyHidden>{LABELS.actions}</VisuallyHidden>
-            </TableHeaderCell>
-          ) : null}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {requests.map((request) => (
-          <TableRow key={request.id}>
-            <TableCell>{request.typeName}</TableCell>
-            <TableCell>{formatRequestDates(request.startDate, request.endDate, request.halfDay)}</TableCell>
-            <TableCell>{formatDays(request.workingDays)}</TableCell>
-            <TableCell>{request.reason ?? LABELS.noReason}</TableCell>
-            <TableCell>
-              <Badge variant={STATUS_VARIANTS[request.status]} label={REQUEST_STATUS_LABELS[request.status]} />
-            </TableCell>
-            <TableCell>
-              {request.status === "pending" && waitingFor
-                ? REQUEST_TABLE_TEXT.waitingFor(waitingFor.approverName)
-                : decisionText(request)}
-            </TableCell>
-            {hasActions ? (
-              <TableCell>
+    <DataList
+      inCard={inCard}
+      caption={caption}
+      columns={[
+        { key: "leaveType", label: columns.leaveType, isMain: true },
+        { key: "dates", label: columns.dates },
+        { key: "days", label: columns.days },
+        { key: "reason", label: columns.reason },
+        { key: "status", label: columns.status },
+        { key: "decision", label: columns.decision },
+      ]}
+      rows={requests}
+      rowKey={(request) => request.id}
+      actionLabel={LABELS.actions}
+      renderCell={(request, key) => {
+        switch (key) {
+          case "leaveType":
+            return request.typeName;
+          case "dates":
+            return <DateText start={request.startDate} end={request.endDate} halfDay={request.halfDay} today={today} />;
+          case "days":
+            return formatDays(request.workingDays);
+          case "reason":
+            return request.reason ?? LABELS.noReason;
+          case "status":
+            return <StatusBadge kind="request" status={request.status} />;
+          default:
+            return request.status === "pending" && waitingFor
+              ? REQUEST_TABLE_TEXT.waitingFor(waitingFor.approverName)
+              : decisionText(request);
+        }
+      }}
+      rowAction={
+        hasActions
+          ? (request) => (
+              <>
                 {props.showCancel && canStillCancel(request, props.today) ? (
-                  <Link href={`/my-leave/requests/${request.id}/cancel`} hasUnderline>
-                    {REQUEST_TABLE_TEXT.cancelLink}
-                  </Link>
+                  <Button
+                    label={REQUEST_TABLE_TEXT.cancelLink}
+                    href={`/my-leave/requests/${request.id}/cancel`}
+                    variant="secondary"
+                    size="sm"
+                  />
                 ) : null}
                 {rowAction?.(request)}
-              </TableCell>
-            ) : null}
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+              </>
+            )
+          : undefined
+      }
+    />
   );
 }
 

@@ -1,10 +1,11 @@
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { SideNav, SideNavHeading } from "@astryxdesign/core/SideNav";
 import { VStack } from "@astryxdesign/core/VStack";
-import { Menu } from "@/components/shell/menu";
+import { Menu, type MenuGroup } from "@/components/shell/menu";
 import { PersonBadge } from "@/components/shell/person-badge";
 import { SwitchUserButton } from "@/components/shell/switch-user-button";
 import type { Section } from "@/lib/domain/sections";
+import type { SectionId } from "@/lib/types";
 import type { Role } from "@/lib/types";
 
 type Props = {
@@ -15,6 +16,24 @@ type Props = {
   sections: Section[];
   children: React.ReactNode;
 };
+
+const TOP: SectionId[] = ["home"];
+const YOU: SectionId[] = ["my_leave", "assistant"];
+const TEAM: SectionId[] = ["approvals", "my_team", "people", "onboarding"];
+const ADMIN: SectionId[] = ["leave_settings", "activity_log"];
+
+/** The design's groups: Home, You, Team (Company for an employee), Admin. A group with no section is left out. */
+function groupSections(sections: Section[], role: Role): MenuGroup[] {
+  const pick = (ids: SectionId[]) =>
+    ids.flatMap((id) => sections.filter((section) => section.id === id)).map(({ id, label, href }) => ({ id, label, href }));
+  const groups: MenuGroup[] = [
+    { title: "", items: pick(TOP) },
+    { title: "You", items: pick(YOU) },
+    { title: role === "employee" ? "Company" : "Team", items: pick(TEAM) },
+    { title: "Admin", items: pick(ADMIN) },
+  ];
+  return groups.filter((group) => group.items.length > 0);
+}
 
 /** The frame around every signed-in page: app name, menu, person and "Switch user". */
 export function Shell({ fullName, role, profileHref, sections, children }: Props) {
@@ -30,7 +49,7 @@ export function Shell({ fullName, role, profileHref, sections, children }: Props
             </VStack>
           }
         >
-          <Menu items={sections.map(({ id, label, href }) => ({ id, label, href }))} />
+          <Menu groups={groupSections(sections, role)} />
         </SideNav>
       }
     >

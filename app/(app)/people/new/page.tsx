@@ -1,9 +1,6 @@
 import type { Metadata } from "next";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Link } from "@astryxdesign/core/Link";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 import { addEmployeeAction } from "@/app/(app)/people/actions";
+import { Page } from "@/components/ui/page";
 import { NoAccess } from "@/components/no-access";
 import { EmployeeForm } from "@/components/people/employee-form";
 import { ADD_TEXT, COMMON_TEXT } from "@/components/people/text";
@@ -24,14 +21,7 @@ export default async function AddEmployeePage() {
   ]);
 
   return (
-    <VStack gap={4} padding={6}>
-      <Link href="/people" isStandalone hasUnderline>
-        {COMMON_TEXT.backToPeople}
-      </Link>
-      <VStack gap={1}>
-        <Heading level={1}>{ADD_TEXT.title}</Heading>
-        <Text as="p">{ADD_TEXT.intro}</Text>
-      </VStack>
+    <Page title={ADD_TEXT.title} help={ADD_TEXT.intro} back={{ label: COMMON_TEXT.backToPeople, href: "/people" }} width="form">
       <EmployeeForm
         mode="add"
         action={addEmployeeAction}
@@ -40,6 +30,6 @@ export default async function AddEmployeePage() {
         cancelHref="/people"
         today={todayInZone(getConfig().COMPANY_TIME_ZONE, new Date())}
       />
-    </VStack>
+    </Page>
   );
 }

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Apply for leave</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="font-family: Figtree, system-ui, sans-serif; color: #111111; position: relative; min-height: 100vh; overflow: hidden">
+  <div aria-hidden="true">
+    <dc-import name="MyLeave" hint-size="100%,800px"></dc-import>
+  </div>
+  <div style="position: absolute; inset: 0; background: rgba(0,0,0,0.3)"></div>
+
+  <aside role="dialog" aria-modal="true" aria-labelledby="apply-title" style="position: absolute; top: 0; right: 0; bottom: 0; width: min(440px, 100%); background: #FFFFFF; display: flex; flex-direction: column">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 24px; border-bottom: 1px solid #E2E2E2">
+      <h2 id="apply-title" style="margin: 0; font-size: 18px; font-weight: 600">Apply for leave</h2>
+      <a href="MyLeave.dc.html" aria-label="Close" style="width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #111111">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+      </a>
+    </div>
+
+    <form style="flex: 1; overflow-y: auto; padding: 20px 24px; display: flex; flex-direction: column; gap: 18px">
+      <label style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 15px; font-weight: 500">Leave type</span>
+        <select style="height: 40px; padding: 0 10px; border-radius: 8px; border: 1px solid #8F8F8F; background: #FFFFFF; font: 400 15px Figtree, system-ui, sans-serif; color: #111111">
+          <option>Annual · 16 days available</option>
+          <option>Sick · 10 days available</option>
+          <option>Casual · 6 days available</option>
+          <option>Unpaid · not capped</option>
+        </select>
+      </label>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+        <label style="display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 15px; font-weight: 500">Start date</span>
+          <input type="text" value="28 Dec 2026" style="height: 40px; padding: 0 10px; border-radius: 8px; border: 1px solid #8F8F8F; font: 400 15px Figtree, system-ui, sans-serif">
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 15px; font-weight: 500">End date</span>
+          <input type="text" value="29 Dec 2026" style="height: 40px; padding: 0 10px; border-radius: 8px; border: 1px solid #8F8F8F; font: 400 15px Figtree, system-ui, sans-serif">
+        </label>
+      </div>
+      <label style="display: flex; align-items: flex-start; gap: 10px">
+        <input type="checkbox" style="width: 18px; height: 18px; margin: 1px 0 0; accent-color: #111111">
+        <span style="display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 15px; font-weight: 500">Half day</span>
+          <span style="font-size: 14px; color: #3D3D3D">Start and end date must be the same.</span>
+        </span>
+      </label>
+      <label style="display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 15px; font-weight: 500">Reason <span style="font-weight: 400; color: #3D3D3D">(optional)</span></span>
+        <textarea rows="3" style="resize: vertical; padding: 10px; border-radius: 8px; border: 1px solid #8F8F8F; font: 400 15px/1.5 Figtree, system-ui, sans-serif"></textarea>
+      </label>
+      <div aria-live="polite" style="padding: 12px 14px; border-radius: 8px; background: #F7F7F7; font-size: 15px">
+        This request uses <strong>2 working days</strong>. 14 Annual days left after.
+      </div>
+    </form>
+
+    <div style="display: flex; justify-content: flex-end; gap: 8px; padding: 16px 24px; border-top: 1px solid #E2E2E2">
+      <a href="MyLeave.dc.html" style="display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border-radius: 8px; background: #E4E4E4; color: #111111; font-size: 15px; font-weight: 500; text-decoration: none">Cancel</a>
+      <a href="MyLeave.dc.html" style="display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border-radius: 8px; background: #111111; color: #FFFFFF; font-size: 15px; font-weight: 500; text-decoration: none">Send request</a>
+    </div>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

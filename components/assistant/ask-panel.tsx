@@ -1,6 +1,6 @@
 "use client";
 
-import { Banner } from "@astryxdesign/core/Banner";
+import { InlineBanner } from "@/components/ui/banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -182,7 +182,7 @@ export function AskPanel({ ask }: { ask: (question: string) => Promise<AskResult
 
       {problem ? (
         <VStack paddingBlockStart={3}>
-          <Banner
+          <InlineBanner
             status="error"
             role="alert"
             title={problem === "unavailable" ? unavailableText : noAccessText}

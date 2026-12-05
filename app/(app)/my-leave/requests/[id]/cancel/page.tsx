@@ -1,13 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 import { cancelLeaveAction } from "@/app/(app)/my-leave/actions";
 import { ConfirmForm } from "@/components/leave/confirm-form";
 import { CANCEL_TEXT, TAB_TITLES, firstName, messageText } from "@/components/leave/text";
 import { formatRequestDates } from "@/components/ui/format";
+import { Page } from "@/components/ui/page";
 import { NoAccess } from "@/components/no-access";
 import { COMMON_TEXT } from "@/components/people/text";
 import { authorize, leaveRequestTarget } from "@/lib/auth/guard";
@@ -50,13 +48,7 @@ export default async function CancelRequestPage({ params }: { params: Params }) 
   const backHref = forSomeone ? `/people/${request.employeeId}/leave` : "/my-leave";
 
   return (
-    <VStack gap={4} padding={6}>
-      <VStack gap={3}>
-        <Link href={backHref} isStandalone hasUnderline>
-          {forSomeone ? CANCEL_TEXT.backToPerson(first) : CANCEL_TEXT.back}
-        </Link>
-        <Heading level={1}>{CANCEL_TEXT.title}</Heading>
-      </VStack>
+    <Page title={CANCEL_TEXT.title} back={{ label: forSomeone ? CANCEL_TEXT.backToPerson(first) : CANCEL_TEXT.back, href: backHref }} width="form">
       <Text as="p">
         {CANCEL_TEXT.summary(
           request.typeName,
@@ -76,6 +68,6 @@ export default async function CancelRequestPage({ params }: { params: Params }) 
       ) : (
         <Text as="p">{messageText(approved ? "leave_started" : "not_cancellable")}</Text>
       )}
-    </VStack>
+    </Page>
   );
 }

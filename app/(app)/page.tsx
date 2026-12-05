@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
 import { Button } from "@astryxdesign/core/Button";
+import { Grid } from "@astryxdesign/core/Grid";
+import { VStack } from "@astryxdesign/core/VStack";
+import { formatDateLine } from "@/components/ui/format";
+import { companyToday } from "@/components/ui/today";
 import { ApprovalsPart } from "@/app/(app)/_home/approvals-part";
 import { approvalNotice } from "@/app/(app)/approvals/approval-notice";
 import { ChangesPart } from "@/app/(app)/_home/changes-part";
@@ -70,52 +74,60 @@ export default async function HomePage({
   const notice = (await approvalNotice(await searchParams, "home")) ?? <Notice tone="success" />;
   const { headings } = HOME_TEXT;
 
+  const today = companyToday();
+
   return (
-    <Page title={section.label} notice={notice} action={action}>
-      {approvals.ok ? (
-        <Part heading={headings.approvals}>
-          <ApprovalsPart grant={approvals.grant} emphasis={action ? "secondary" : "primary"} />
-        </Part>
-      ) : null}
-      {/* Near the top, under the page's main action: the button above, or an approver's rows. */}
-      {changes.ok ? (
-        <Part heading={headings.changes}>
-          <ChangesPart grant={changes.grant} />
-        </Part>
-      ) : null}
-      {tasks.ok ? (
-        <Part heading={headings.myTasks}>
-          <MyTasksPart tasks={myTasks ?? []} />
-        </Part>
-      ) : null}
-      {leave?.ok ? (
-        <>
-          <Part heading={headings.balances}>
-            <BalancesPart grant={leave.grant} />
-          </Part>
-          <Part heading={headings.requests}>
-            <RequestsPart grant={leave.grant} />
-          </Part>
-        </>
-      ) : null}
-      {offWeek.ok ? (
-        <Part heading={headings.offWeek}>
-          <OffWeekPart
-            grant={offWeek.grant}
-            emptyText={user.role === "hr_admin" ? OFF_WEEK_TEXT.emptyHr : OFF_WEEK_TEXT.emptyManager}
-          />
-        </Part>
-      ) : null}
-      {company.ok ? (
-        <Part heading={headings.headcount}>
-          <HeadcountPart grant={company.grant} />
-        </Part>
-      ) : null}
-      {onboarding?.ok ? (
-        <Part heading={headings.onboarding}>
-          <OnboardingPart grant={onboarding.grant} />
-        </Part>
-      ) : null}
+    <Page title={section.label} eyebrow={formatDateLine(today)} notice={notice} action={action}>
+      <Grid columns={{ minWidth: 420, max: 2 }} gap={4} align="start">
+        <VStack gap={4}>
+          {approvals.ok ? (
+            <Part heading={headings.approvals} seeAll={{ label: "See all", href: "/approvals" }}>
+              <ApprovalsPart grant={approvals.grant} emphasis={action ? "secondary" : "primary"} />
+            </Part>
+          ) : null}
+          {/* Near the top, under the page's main action: the button above, or an approver's rows. */}
+          {changes.ok ? (
+            <Part heading={headings.changes}>
+              <ChangesPart grant={changes.grant} />
+            </Part>
+          ) : null}
+          {tasks.ok ? (
+            <Part heading={headings.myTasks} seeAll={{ label: "Onboarding", href: "/onboarding" }}>
+              <MyTasksPart tasks={myTasks ?? []} />
+            </Part>
+          ) : null}
+          {leave?.ok ? (
+            <Part heading={headings.requests} seeAll={{ label: "See all", href: "/my-leave" }}>
+              <RequestsPart grant={leave.grant} />
+            </Part>
+          ) : null}
+        </VStack>
+        <VStack gap={4}>
+          {onboarding?.ok ? (
+            <Part heading={headings.onboarding} seeAll={{ label: "See all", href: "/onboarding" }}>
+              <OnboardingPart grant={onboarding.grant} />
+            </Part>
+          ) : null}
+          {offWeek.ok ? (
+            <Part heading={headings.offWeek}>
+              <OffWeekPart
+                grant={offWeek.grant}
+                emptyText={user.role === "hr_admin" ? OFF_WEEK_TEXT.emptyHr : OFF_WEEK_TEXT.emptyManager}
+              />
+            </Part>
+          ) : null}
+          {company.ok ? (
+            <Part heading={headings.headcount}>
+              <HeadcountPart grant={company.grant} />
+            </Part>
+          ) : null}
+          {leave?.ok ? (
+            <Part heading={headings.balances} seeAll={{ label: "Open", href: "/my-leave" }}>
+              <BalancesPart grant={leave.grant} />
+            </Part>
+          ) : null}
+        </VStack>
+      </Grid>
     </Page>
   );
 }

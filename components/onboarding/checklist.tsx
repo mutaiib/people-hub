@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
-import { Badge } from "@astryxdesign/core/Badge";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
-import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
-import { formatDate } from "@/components/ui/format";
+import { DataList } from "@/components/ui/data-list";
+import { DateText } from "@/components/ui/date-text";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { ProgressMeter } from "@/components/onboarding/progress-meter";
 import { CHECKLIST_TEXT, doneByText, ownerLabel, progressLine } from "@/components/onboarding/text";
 import { todayInZone } from "@/lib/domain/dates";
@@ -52,12 +51,13 @@ export function Checklist<T extends Task>({
   if (tasks.length === 0) return <Text as="p">{emptyText}</Text>;
 
   const { columns } = CHECKLIST_TEXT;
+  const today = todayInZone(timeZone, new Date());
 
   function status(task: T): ReactNode {
     if (task.doneBy !== null && task.doneAt !== null) {
       return doneByText(task.doneByName ?? "", todayInZone(timeZone, new Date(task.doneAt)));
     }
-    return task.overdue ? <Badge variant="warning" label={CHECKLIST_TEXT.overdueBadge} /> : CHECKLIST_TEXT.toDo;
+    return task.overdue ? <StatusBadge kind="task" status="overdue" /> : CHECKLIST_TEXT.toDo;
   }
 
   return (
@@ -66,35 +66,32 @@ export function Checklist<T extends Task>({
         <ProgressMeter percent={progress.percent} />
         <Text>{progressLine(progress)}</Text>
       </HStack>
-      <Table hasHover>
-        <VisuallyHidden as="caption">{caption}</VisuallyHidden>
-        <TableHeader>
-          <TableRow>
-            <TableHeaderCell>{columns.task}</TableHeaderCell>
-            <TableHeaderCell>{columns.owner}</TableHeaderCell>
-            <TableHeaderCell>{columns.due}</TableHeaderCell>
-            <TableHeaderCell>{columns.status}</TableHeaderCell>
-            {renderAction ? (
-              <TableHeaderCell>
-                <VisuallyHidden>{CHECKLIST_TEXT.actions}</VisuallyHidden>
-              </TableHeaderCell>
-            ) : null}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {tasks.map((task) => (
-            <TableRow key={task.id}>
-              <TableCell>
-                <TaskTitle title={task.title} href={taskHref?.(task)} />
-              </TableCell>
-              <TableCell>{ownerLabel(task.owner)}</TableCell>
-              <TableCell>{formatDate(task.dueDate)}</TableCell>
-              <TableCell>{status(task)}</TableCell>
-              {renderAction ? <TableCell>{renderAction(task)}</TableCell> : null}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      <DataList
+        inCard
+        caption={caption}
+        columns={[
+          { key: "task", label: columns.task, isMain: true },
+          { key: "owner", label: columns.owner },
+          { key: "due", label: columns.due },
+          { key: "status", label: columns.status },
+        ]}
+        rows={tasks}
+        rowKey={(task) => task.id}
+        actionLabel={CHECKLIST_TEXT.actions}
+        renderCell={(task, key) => {
+          switch (key) {
+            case "task":
+              return <TaskTitle title={task.title} href={taskHref?.(task)} />;
+            case "owner":
+              return ownerLabel(task.owner);
+            case "due":
+              return <DateText start={task.dueDate} today={today} relative={task.doneBy === null ? "due" : "none"} />;
+            default:
+              return status(task);
+          }
+        }}
+        rowAction={renderAction}
+      />
     </VStack>
   );
 }

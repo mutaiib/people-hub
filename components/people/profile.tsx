@@ -1,14 +1,14 @@
-import { Badge } from "@astryxdesign/core/Badge";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
-import { List, ListItem } from "@astryxdesign/core/List";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { Grid } from "@astryxdesign/core/Grid";
+import { ListRows } from "@/components/ui/list-row";
+import { PersonAvatar, PersonCell } from "@/components/ui/person";
+import { SectionCard } from "@/components/ui/section-card";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { COMMON_TEXT, PROFILE_TEXT, ROLE_LABELS, STATUS_LABELS, firstName, noticeText, type Notice } from "@/components/people/text";
+import { COMMON_TEXT, PROFILE_TEXT, ROLE_LABELS, STATUS_LABELS, firstName } from "@/components/people/text";
 import { formatDate } from "@/components/ui/format";
 import type { EmployeeStatus, Role } from "@/lib/types";
 
@@ -28,9 +28,6 @@ type Person = {
 
 type Props = {
   person: Person;
-  notice?: Notice;
-  /** The buttons under the heading. */
-  actions?: React.ReactNode;
   /** The "Contact details" section shows only when this is given. */
   contact?: { phone: string | null; emergencyContact: string | null };
   /** "Working" or "On leave" shows beside each direct report only when this is given. */
@@ -38,92 +35,72 @@ type Props = {
 };
 
 /** One person's profile. It decides nothing about access: it shows what it is handed. */
-export function Profile({ person, notice, actions, contact, onLeaveIds }: Props) {
+export function Profile({ person, contact, onLeaveIds }: Props) {
   const first = firstName(person.fullName);
 
   return (
-    <VStack gap={6} padding={6}>
-      <VStack gap={3}>
-        <Link href="/people" isStandalone hasUnderline>
-          {COMMON_TEXT.backToPeople}
-        </Link>
-        <VStack gap={1}>
-          <Heading level={1}>{person.fullName}</Heading>
-          <HStack gap={2} vAlign="center" wrap="wrap">
-            <Text>{person.jobTitle}</Text>
-            <StatusBadge kind="employee" status={person.status} />
-          </HStack>
-        </VStack>
-        {notice ? <Banner status="success" title={noticeText(notice, first)} /> : null}
-        {actions}
-      </VStack>
+    <>
+      <HStack gap={2} vAlign="center" wrap="wrap">
+        <PersonAvatar name={person.fullName} size="lg" />
+        <Text>{person.jobTitle}</Text>
+        <StatusBadge kind="employee" status={person.status} />
+      </HStack>
 
-      <VStack gap={3}>
-        <Heading level={2}>{PROFILE_TEXT.jobDetails}</Heading>
-        <MetadataList>
-          <MetadataListItem label={PROFILE_TEXT.workEmail}>{person.workEmail}</MetadataListItem>
-          <MetadataListItem label={PROFILE_TEXT.department}>{person.departmentName}</MetadataListItem>
-          <MetadataListItem label={PROFILE_TEXT.role}>{ROLE_LABELS[person.role]}</MetadataListItem>
-          <MetadataListItem label={PROFILE_TEXT.status}>{STATUS_LABELS[person.status]}</MetadataListItem>
-          <MetadataListItem label={PROFILE_TEXT.joinDate}>{formatDate(person.joinDate)}</MetadataListItem>
-          {person.status === "exited" && person.exitDate ? (
-            <MetadataListItem label={PROFILE_TEXT.exitDate}>{formatDate(person.exitDate)}</MetadataListItem>
-          ) : null}
-          <MetadataListItem label={PROFILE_TEXT.manager}>
-            {person.managerId ? (
-              <Link href={`/people/${person.managerId}`} hasUnderline>
-                {person.managerName}
-              </Link>
-            ) : (
-              COMMON_TEXT.noManager
-            )}
-          </MetadataListItem>
-        </MetadataList>
-      </VStack>
-
-      {contact ? (
-        <VStack gap={3}>
-          <Heading level={2}>{PROFILE_TEXT.contactDetails}</Heading>
+      <Grid columns={{ minWidth: 380, max: 2 }} gap={4} align="start">
+        <SectionCard title={PROFILE_TEXT.jobDetails}>
           <MetadataList>
-            <MetadataListItem label={PROFILE_TEXT.phone}>{contact.phone ?? COMMON_TEXT.notAdded}</MetadataListItem>
-            <MetadataListItem label={PROFILE_TEXT.emergencyContact}>
-              {contact.emergencyContact ?? COMMON_TEXT.notAdded}
+            <MetadataListItem label={PROFILE_TEXT.workEmail}>{person.workEmail}</MetadataListItem>
+            <MetadataListItem label={PROFILE_TEXT.department}>{person.departmentName}</MetadataListItem>
+            <MetadataListItem label={PROFILE_TEXT.role}>{ROLE_LABELS[person.role]}</MetadataListItem>
+            <MetadataListItem label={PROFILE_TEXT.status}>{STATUS_LABELS[person.status]}</MetadataListItem>
+            <MetadataListItem label={PROFILE_TEXT.joinDate}>{formatDate(person.joinDate)}</MetadataListItem>
+            {person.status === "exited" && person.exitDate ? (
+              <MetadataListItem label={PROFILE_TEXT.exitDate}>{formatDate(person.exitDate)}</MetadataListItem>
+            ) : null}
+            <MetadataListItem label={PROFILE_TEXT.manager}>
+              {person.managerId ? (
+                <Link href={`/people/${person.managerId}`} hasUnderline>
+                  {person.managerName}
+                </Link>
+              ) : (
+                COMMON_TEXT.noManager
+              )}
             </MetadataListItem>
           </MetadataList>
-        </VStack>
-      ) : null}
+        </SectionCard>
 
-      <VStack gap={3}>
-        <Heading level={2}>{PROFILE_TEXT.directReports}</Heading>
-        {person.directReports.length === 0 ? (
-          <Text as="p">{PROFILE_TEXT.noReports(first)}</Text>
-        ) : (
-          <VStack maxWidth={640}>
-            <List hasDividers edge="flush">
-              {person.directReports.map((report) => (
-                <ListItem
-                  key={report.id}
-                  label={
-                    <Link href={`/people/${report.id}`} hasUnderline>
-                      {report.fullName}
-                    </Link>
-                  }
-                  description={<Text type="supporting">{report.jobTitle}</Text>}
-                  endContent={onLeaveIds ? <Today isOnLeave={onLeaveIds.includes(report.id)} /> : undefined}
-                />
-              ))}
-            </List>
-          </VStack>
-        )}
-      </VStack>
-    </VStack>
+        <VStack gap={4}>
+          {contact ? (
+            <SectionCard title={PROFILE_TEXT.contactDetails}>
+              <MetadataList>
+                <MetadataListItem label={PROFILE_TEXT.phone}>{contact.phone ?? COMMON_TEXT.notAdded}</MetadataListItem>
+                <MetadataListItem label={PROFILE_TEXT.emergencyContact}>
+                  {contact.emergencyContact ?? COMMON_TEXT.notAdded}
+                </MetadataListItem>
+              </MetadataList>
+            </SectionCard>
+          ) : null}
+
+          <SectionCard title={PROFILE_TEXT.directReports}>
+            {person.directReports.length === 0 ? (
+              <Text as="p">{PROFILE_TEXT.noReports(first)}</Text>
+            ) : (
+              <ListRows
+                rows={person.directReports.map((report) => ({
+                  key: report.id,
+                  start: <PersonAvatar name={report.fullName} />,
+                  middle: <PersonCell name={report.fullName} href={`/people/${report.id}`} detail={report.jobTitle} size="xsm" />,
+                  end: onLeaveIds ? <Today isOnLeave={onLeaveIds.includes(report.id)} /> : undefined,
+                }))}
+              />
+            )}
+          </SectionCard>
+        </VStack>
+      </Grid>
+    </>
   );
 }
 
 function Today({ isOnLeave }: { isOnLeave: boolean }) {
-  return isOnLeave ? (
-    <Badge variant="warning" label={COMMON_TEXT.onLeave} />
-  ) : (
-    <Badge variant="neutral" label={COMMON_TEXT.working} />
-  );
+  return <Text type="supporting">{isOnLeave ? COMMON_TEXT.onLeave : COMMON_TEXT.working}</Text>;
 }

@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 import { editEmployeeAction } from "@/app/(app)/people/actions";
+import { Page } from "@/components/ui/page";
 import { NoAccess } from "@/components/no-access";
 import { EmployeeForm } from "@/components/people/employee-form";
 import { COMMON_TEXT, EDIT_TEXT, firstName, messageText } from "@/components/people/text";
@@ -41,21 +39,17 @@ export default async function EditEmployeePage({ params }: { params: Params }) {
   if (!person) notFound();
 
   const profileHref = `/people/${target.employeeId}`;
-  const heading = (
-    <VStack gap={3}>
-      <Link href={profileHref} isStandalone hasUnderline>
-        {COMMON_TEXT.backToProfile(firstName(person.fullName))}
-      </Link>
-      <Heading level={1}>{EDIT_TEXT.title(person.fullName)}</Heading>
-    </VStack>
-  );
+  const page = {
+    title: EDIT_TEXT.title(person.fullName),
+    back: { label: COMMON_TEXT.backToProfile(firstName(person.fullName)), href: profileHref },
+    width: "form" as const,
+  };
 
   if (person.status === "exited") {
     return (
-      <VStack gap={4} padding={6}>
-        {heading}
+      <Page {...page}>
         <Text as="p">{messageText("exited_read_only", { first: person.fullName })}</Text>
-      </VStack>
+      </Page>
     );
   }
 
@@ -76,8 +70,7 @@ export default async function EditEmployeePage({ params }: { params: Params }) {
   }
 
   return (
-    <VStack gap={4} padding={6}>
-      {heading}
+    <Page {...page}>
       <EmployeeForm
         mode="edit"
         action={editEmployeeAction.bind(null, target.employeeId)}
@@ -96,6 +89,6 @@ export default async function EditEmployeePage({ params }: { params: Params }) {
         }}
         cancelHref={profileHref}
       />
-    </VStack>
+    </Page>
   );
 }

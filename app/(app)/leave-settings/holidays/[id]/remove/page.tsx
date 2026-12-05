@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 import { removeHolidayAction } from "@/app/(app)/leave-settings/actions";
 import { ConfirmForm } from "@/components/leave/confirm-form";
 import { REMOVE_HOLIDAY_TEXT, TAB_TITLES } from "@/components/leave/text";
+import { Page } from "@/components/ui/page";
 import { NoAccess } from "@/components/no-access";
 import { COMMON_TEXT } from "@/components/people/text";
 import { authorize } from "@/lib/auth/guard";
@@ -32,13 +30,7 @@ export default async function RemoveHolidayPage({ params }: { params: Params }) 
   if (!holiday) notFound();
 
   return (
-    <VStack gap={4} padding={6}>
-      <VStack gap={3}>
-        <Link href="/leave-settings" isStandalone hasUnderline>
-          {REMOVE_HOLIDAY_TEXT.back}
-        </Link>
-        <Heading level={1}>{REMOVE_HOLIDAY_TEXT.title(holiday.name)}</Heading>
-      </VStack>
+    <Page title={REMOVE_HOLIDAY_TEXT.title(holiday.name)} back={{ label: REMOVE_HOLIDAY_TEXT.back, href: "/leave-settings" }} width="form">
       <ConfirmForm
         action={removeHolidayAction.bind(null, holiday.id)}
         submitLabel={REMOVE_HOLIDAY_TEXT.submit}
@@ -47,6 +39,6 @@ export default async function RemoveHolidayPage({ params }: { params: Params }) 
       >
         <Text as="p">{REMOVE_HOLIDAY_TEXT.text(holiday.holidayDate)}</Text>
       </ConfirmForm>
-    </VStack>
+    </Page>
   );
 }

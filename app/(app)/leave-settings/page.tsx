@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Heading } from "@astryxdesign/core/Heading";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
-import { VStack } from "@astryxdesign/core/VStack";
+import { Notice } from "@/components/ui/notice";
+import { Page } from "@/components/ui/page";
 import { HolidaysTable } from "@/components/leave/holidays-table";
 import { LeaveTypesTable } from "@/components/leave/leave-types-table";
 import { SETTINGS_NOTICES, SETTINGS_TEXT } from "@/components/leave/text";
@@ -47,17 +45,9 @@ export default async function LeaveSettingsPage({
   const notice = readNotice(query.notice);
 
   return (
-    <VStack gap={6} padding={6}>
-      {/* Always on the page, so a screen reader hears a notice that arrives without a new page. */}
-      <VisuallyHidden as="div" role="status">
-        {notice}
-      </VisuallyHidden>
-      <VStack gap={3}>
-        {notice ? <Banner status="success" title={notice} /> : null}
-        <Heading level={1}>{SETTINGS_TEXT.title}</Heading>
-      </VStack>
+    <Page title={SETTINGS_TEXT.title} notice={<Notice tone="success" text={notice} />}>
       <LeaveTypesTable types={types} />
       <HolidaysTable holidays={holidays} year={year} thisYear={thisYear} nextYear={nextYear} />
-    </VStack>
+    </Page>
   );
 }

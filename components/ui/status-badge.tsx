@@ -6,16 +6,17 @@ import type { EmployeeStatus, LeaveRequestStatus } from "@/lib/types";
 
 export type TaskStatus = "todo" | "overdue" | "done";
 
-type Variant = "neutral" | "info" | "success" | "warning" | "error";
+// Colour only for status (006 look): pending amber, approved and active green, rejected and overdue red, the rest grey.
+type Variant = "neutral" | "success" | "warning" | "error";
 
-const EMPLOYEE: Record<EmployeeStatus, Variant> = { onboarding: "info", active: "success", exited: "neutral" };
+const EMPLOYEE: Record<EmployeeStatus, Variant> = { onboarding: "neutral", active: "success", exited: "neutral" };
 const REQUEST: Record<LeaveRequestStatus, Variant> = {
   pending: "warning",
   approved: "success",
   rejected: "error",
   cancelled: "neutral",
 };
-const TASK: Record<TaskStatus, Variant> = { todo: "neutral", overdue: "warning", done: "success" };
+const TASK: Record<TaskStatus, Variant> = { todo: "neutral", overdue: "error", done: "success" };
 const TASK_LABELS: Record<TaskStatus, string> = {
   todo: CHECKLIST_TEXT.toDo,
   overdue: CHECKLIST_TEXT.overdueBadge,

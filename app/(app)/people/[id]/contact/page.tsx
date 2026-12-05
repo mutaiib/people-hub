@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Link } from "@astryxdesign/core/Link";
-import { VStack } from "@astryxdesign/core/VStack";
 import { editOwnContactAction } from "@/app/(app)/people/actions";
+import { Page } from "@/components/ui/page";
 import { NoAccess } from "@/components/no-access";
 import { ContactForm } from "@/components/people/contact-form";
 import { COMMON_TEXT, CONTACT_TEXT } from "@/components/people/text";
@@ -33,18 +31,12 @@ export default async function EditContactPage({ params }: { params: Params }) {
   const profileHref = `/people/${target.employeeId}`;
 
   return (
-    <VStack gap={4} padding={6}>
-      <VStack gap={3}>
-        <Link href={profileHref} isStandalone hasUnderline>
-          {CONTACT_TEXT.back}
-        </Link>
-        <Heading level={1}>{CONTACT_TEXT.title}</Heading>
-      </VStack>
+    <Page title={CONTACT_TEXT.title} back={{ label: CONTACT_TEXT.back, href: profileHref }} width="form">
       <ContactForm
         action={editOwnContactAction.bind(null, target.employeeId)}
         initial={{ phone: contact.phone ?? "", emergencyContact: contact.emergencyContact ?? "" }}
         cancelHref={profileHref}
       />
-    </VStack>
+    </Page>
   );
 }

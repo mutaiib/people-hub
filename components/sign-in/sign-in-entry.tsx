@@ -2,6 +2,7 @@
 
 import { useFormStatus } from "react-dom";
 import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { signIn } from "@/app/sign-in/actions";
@@ -23,19 +24,26 @@ export function SignInEntry({ id, fullName, role, note, tryText }: Props) {
   return (
     <form action={signIn}>
       <input type="hidden" name="employeeId" value={id} />
-      <VStack gap={1}>
-        <Submit label={`Sign in as ${firstName}, ${ROLE_LABELS[role]}`} describedBy={describedBy} />
-        {note ? (
-          <Text as="p" type="supporting" id={noteId}>
-            {note}
+      <HStack gap={3} vAlign="center" hAlign="between">
+        <VStack gap={1}>
+          <Text weight="semibold">
+            {fullName}, {ROLE_LABELS[role]}
           </Text>
-        ) : null}
-        {tryText ? (
-          <Text as="p" type="supporting" id={tryId}>
-            {tryText}
-          </Text>
-        ) : null}
-      </VStack>
+          {note ? (
+            <Text as="p" type="supporting" id={noteId}>
+              {note}
+            </Text>
+          ) : null}
+          {tryText ? (
+            <Text as="p" type="supporting" id={tryId}>
+              {tryText}
+            </Text>
+          ) : null}
+        </VStack>
+        <div className="shrink-0">
+          <Submit label={`Sign in as ${firstName}, ${ROLE_LABELS[role]}`} describedBy={describedBy} />
+        </div>
+      </HStack>
     </form>
   );
 }
@@ -43,5 +51,5 @@ export function SignInEntry({ id, fullName, role, note, tryText }: Props) {
 // Inside the form, so it can tell when the form is being sent.
 function Submit({ label, describedBy }: { label: string; describedBy: string | undefined }) {
   const { pending } = useFormStatus();
-  return <Button type="submit" label={label} aria-describedby={describedBy} isLoading={pending} />;
+  return <Button type="submit" label="Sign in" aria-label={label} aria-describedby={describedBy} isLoading={pending} variant="secondary" />;
 }

@@ -1,4 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// The short date hides the year of today, so the clock is fixed.
+vi.useFakeTimers({ toFake: ["Date"] });
+vi.setSystemTime(new Date("2026-12-05T10:00:00Z"));
+
 import type { LogNames, LogRow } from "@/lib/domain/activity";
 import { describeEntry } from "./describe";
 
@@ -40,7 +45,7 @@ describe("describeEntry", () => {
     const result = describeRow({ before: { job_title: "Engineer" }, after: { job_title: "Senior Engineer" } });
     expect(result).toEqual({
       id: "row-1",
-      when: "4 December 2026, 08:35",
+      when: "Fri 4 Dec, 08:35",
       who: "Priya Nair",
       what: "Edited an employee",
       about: "Sara Khan",
@@ -69,7 +74,7 @@ describe("describeEntry", () => {
       ["Manager", "Arjun Mehta"],
       ["Role", "Employee"],
       ["Status", "Onboarding"],
-      ["Join date", "9 December 2026"],
+      ["Join date", "Wed 9 Dec"],
       ["Checklist tasks", "8"],
     ]);
   });
@@ -89,11 +94,11 @@ describe("describeEntry", () => {
       after: { status: "approved", decided_by: ARJUN, decided_at: "2026-12-04T08:35:00.000Z" },
     });
     expect(result.what).toBe("Approved leave");
-    expect(result.about).toBe("Sara Khan's leave, 8 December 2026 to 9 December 2026");
+    expect(result.about).toBe("Sara Khan's leave, Tue 8 – Wed 9 Dec");
     expect(result.changes).toEqual([
       { label: "Status", before: "Pending", after: "Approved" },
       { label: "Decided by", before: "Empty", after: "Arjun Mehta" },
-      { label: "Decided at", before: "Empty", after: "4 December 2026, 08:35" },
+      { label: "Decided at", before: "Empty", after: "Fri 4 Dec, 08:35" },
     ]);
   });
 
@@ -125,7 +130,7 @@ describe("describeEntry", () => {
     expect(result.about).toBe("Founders Day");
     expect(result.changes).toEqual([
       { label: "Name", before: "Founders Day", after: null },
-      { label: "Date", before: "26 January 2027", after: null },
+      { label: "Date", before: "Tue 26 Jan 2027", after: null },
     ]);
   });
 
@@ -208,6 +213,6 @@ describe("describeEntry", () => {
 
   it("writes the time in the zone passed in", () => {
     const result = describeEntry(entry({ createdAt: "2026-12-04T20:00:00.000Z" }), NAMES, "Asia/Kolkata");
-    expect(result.when).toBe("5 December 2026, 01:30");
+    expect(result.when).toBe("Sat 5 Dec, 01:30");
   });
 });

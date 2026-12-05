@@ -1,21 +1,20 @@
 import { Suspense, type ReactNode } from "react";
-import { Heading } from "@astryxdesign/core/Heading";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
 import { PartBoundary } from "@/components/home/part-boundary";
+import { SectionCard } from "@/components/ui/section-card";
 import { UI_TEXT } from "@/components/ui/text";
 
-/** One part of Home. It loads, and fails, by itself. */
-export function Part({ heading, children }: { heading: string; children: ReactNode }) {
+/** One part of Home, as a card. It loads, and fails, by itself. */
+export function Part({ heading, seeAll, aside, children }: { heading: string; seeAll?: { label: string; href: string }; aside?: string; children: ReactNode }) {
   return (
-    <section>
-      <VStack gap={3}>
-        <Heading level={2}>{heading}</Heading>
+    <section aria-label={heading}>
+      <SectionCard title={heading} seeAll={seeAll} aside={aside}>
         <PartBoundary>
           <Suspense fallback={<PartSkeleton />}>{children}</Suspense>
         </PartBoundary>
-      </VStack>
+      </SectionCard>
     </section>
   );
 }

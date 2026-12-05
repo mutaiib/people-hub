@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Heading } from "@astryxdesign/core/Heading";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
 import { BalanceCards } from "@/components/leave/balance-cards";
 import { RequestTable } from "@/components/leave/request-table";
 import { BALANCE_TEXT, MY_LEAVE_NOTICES, MY_LEAVE_TEXT } from "@/components/leave/text";
 import { YearSwitch } from "@/components/leave/year-switch";
 import { NoAccess } from "@/components/no-access";
+import { Notice } from "@/components/ui/notice";
+import { Page } from "@/components/ui/page";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { getLeaveOverview } from "@/lib/data/leave";
@@ -53,36 +53,30 @@ export default async function MyLeavePage({
   const notice = readNotice(query.notice, approverName);
 
   return (
-    <VStack gap={6} padding={6}>
-      {/* Always on the page, so a screen reader hears a notice that arrives without a new page. */}
-      <VisuallyHidden as="div" role="status">
-        {notice}
-      </VisuallyHidden>
+    <Page
+      title={MY_LEAVE_TEXT.title}
+      notice={<Notice tone="success" text={notice} />}
+      action={applyGate.ok ? <Button label={MY_LEAVE_TEXT.applyButton} href="/my-leave/apply" variant="primary" /> : undefined}
+    >
       <VStack gap={3}>
-        {notice ? <Banner status="success" title={notice} /> : null}
-        <Heading level={1}>{MY_LEAVE_TEXT.title}</Heading>
-        {applyGate.ok ? (
-          <HStack>
-            <Button label={MY_LEAVE_TEXT.applyButton} href="/my-leave/apply" variant="primary" />
-          </HStack>
-        ) : null}
-      </VStack>
-      <VStack gap={3}>
-        <Heading level={2}>{BALANCE_TEXT.heading(year)}</Heading>
-        <YearSwitch basePath="/my-leave" year={year} thisYear={thisYear} nextYear={nextYear} />
+        <HStack hAlign="between" vAlign="center" wrap="wrap" gap={3}>
+          <Heading level={2}>{BALANCE_TEXT.heading(year)}</Heading>
+          <YearSwitch basePath="/my-leave" year={year} thisYear={thisYear} nextYear={nextYear} />
+        </HStack>
         <BalanceCards cards={cards} />
       </VStack>
       <VStack gap={3}>
         <Heading level={2}>{MY_LEAVE_TEXT.requestsHeading}</Heading>
-        <RequestTable
-          requests={requests}
-          caption={MY_LEAVE_TEXT.caption}
-          emptyText={MY_LEAVE_TEXT.noRequests}
-          waitingFor={{ approverName }}
-          showCancel
-          today={today}
-        />
+          <RequestTable
+            inCard
+            requests={requests}
+            caption={MY_LEAVE_TEXT.caption}
+            emptyText={MY_LEAVE_TEXT.noRequests}
+            waitingFor={{ approverName }}
+            showCancel
+            today={today}
+          />
       </VStack>
-    </VStack>
+    </Page>
   );
 }

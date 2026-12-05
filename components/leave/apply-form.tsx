@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import type { ApplyFormState } from "@/app/(app)/my-leave/actions";
-import { Banner } from "@astryxdesign/core/Banner";
+import { InlineBanner } from "@/components/ui/banner";
 import { Button } from "@astryxdesign/core/Button";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
@@ -24,6 +24,7 @@ import { isCalendarDate } from "@/lib/domain/dates";
 import { countWorkingDays, yearOf } from "@/lib/domain/leave-days";
 import type { LeaveField, LeaveMessageKey } from "@/lib/domain/leave-input";
 import { findOverlap } from "@/lib/domain/leave-overlap";
+
 
 type Props = {
   action: (
@@ -124,10 +125,10 @@ export function LeaveErrorSummary({ state }: { state: ErrorState }) {
     <div ref={summary} tabIndex={-1}>
       <VStack gap={2}>
         {hasFieldErrors ? (
-          <Banner status="error" role="alert" title={FORM_TEXT.checkFields} />
+          <InlineBanner status="error" role="alert" title={FORM_TEXT.checkFields} />
         ) : null}
         {state.formError ? (
-          <Banner
+          <InlineBanner
             status="error"
             role="alert"
             title={messageText(state.formError, state.details)}
@@ -269,9 +270,9 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
         {short || overlap ? (
           <VStack gap={2}>
             {short && chosen && left !== null && count !== null ? (
-              <Banner status="warning" title={APPLY_TEXT.shortWarning(chosen.name, left, year, count, record?.first)} />
+              <InlineBanner status="warning" title={APPLY_TEXT.shortWarning(chosen.name, left, year, count, record?.first)} />
             ) : null}
-            {overlap ? <Banner status="warning" title={APPLY_TEXT.overlapWarning(overlap.startDate, overlap.endDate, record?.first)} /> : null}
+            {overlap ? <InlineBanner status="warning" title={APPLY_TEXT.overlapWarning(overlap.startDate, overlap.endDate, record?.first)} /> : null}
           </VStack>
         ) : null}
       </div>
@@ -321,12 +322,4 @@ function previewCount(
   if (Math.abs(yearOf(end) - yearOf(start)) > 1) return null;
   return countWorkingDays(start, end, halfDay, new Set(holidays));
 }
-
-/** The days available per leave type, this year and next, from the two years' cards. */
-export function availableByYear(
-  cards: { leaveTypeId: string; available: number | null }[],
-  nextCards: { leaveTypeId: string; available: number | null }[],
-): Props["available"] {
-  const byType = (list: typeof cards) => Object.fromEntries(list.map((card) => [card.leaveTypeId, card.available]));
-  return { thisYear: byType(cards), nextYear: byType(nextCards) };
-}
+export type ApplyFormProps = Props;

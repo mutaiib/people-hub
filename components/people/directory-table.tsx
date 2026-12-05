@@ -1,9 +1,9 @@
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Link } from "@astryxdesign/core/Link";
-import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
+import { DataList } from "@/components/ui/data-list";
+import { PersonCell } from "@/components/ui/person";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { COMMON_TEXT, DIRECTORY_TEXT, directoryCount } from "@/components/people/text";
 import type { EmployeeStatus } from "@/lib/types";
@@ -38,39 +38,39 @@ export function DirectoryTable({ rows, total }: { rows: Row[]; total: number }) 
   return (
     <VStack gap={2}>
       <Text as="p">{directoryCount(rows.length, total)}</Text>
-      <Table hasHover>
-        <VisuallyHidden as="caption">{DIRECTORY_TEXT.caption}</VisuallyHidden>
-        <TableHeader>
-          <TableRow>
-            <TableHeaderCell>{columns.name}</TableHeaderCell>
-            <TableHeaderCell>{columns.jobTitle}</TableHeaderCell>
-            <TableHeaderCell>{columns.department}</TableHeaderCell>
-            <TableHeaderCell>{columns.manager}</TableHeaderCell>
-            <TableHeaderCell>{columns.status}</TableHeaderCell>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row) => (
-            <TableRow key={row.id}>
-              <TableCell>
-                <Link href={`/people/${row.id}`} hasUnderline>{row.fullName}</Link>
-              </TableCell>
-              <TableCell>{row.jobTitle}</TableCell>
-              <TableCell>{row.departmentName}</TableCell>
-              <TableCell>
-                {row.managerId ? (
-                  <Link href={`/people/${row.managerId}`} hasUnderline>{row.managerName}</Link>
-                ) : (
-                  COMMON_TEXT.noManager
-                )}
-              </TableCell>
-              <TableCell>
-                <StatusBadge kind="employee" status={row.status} />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      <DataList
+        inCard
+        caption={DIRECTORY_TEXT.caption}
+        columns={[
+          { key: "name", label: columns.name, isMain: true },
+          { key: "jobTitle", label: columns.jobTitle },
+          { key: "department", label: columns.department },
+          { key: "manager", label: columns.manager },
+          { key: "status", label: columns.status },
+        ]}
+        rows={rows}
+        rowKey={(row) => row.id}
+        renderCell={(row, key) => {
+          switch (key) {
+            case "name":
+              return <PersonCell name={row.fullName} href={`/people/${row.id}`} />;
+            case "jobTitle":
+              return row.jobTitle;
+            case "department":
+              return row.departmentName;
+            case "manager":
+              return row.managerId ? (
+                <Link href={`/people/${row.managerId}`} hasUnderline>
+                  {row.managerName}
+                </Link>
+              ) : (
+                COMMON_TEXT.noManager
+              );
+            default:
+              return <StatusBadge kind="employee" status={row.status} />;
+          }
+        }}
+      />
     </VStack>
   );
 }

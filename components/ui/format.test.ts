@@ -1,9 +1,14 @@
-import { describe, expect, it } from "vitest";
-import { formatDate, formatDateTime, formatDays, formatRequestDates } from "./format";
+import { describe, expect, it, vi } from "vitest";
+
+// The short date hides the year of today, so the clock is fixed.
+vi.useFakeTimers({ toFake: ["Date"] });
+vi.setSystemTime(new Date("2026-12-05T10:00:00Z"));
+
+import { formatDate, formatDateTime, formatDays, formatDue, formatRelativeDay, formatRequestDates, formatShortDate, formatShortRange } from "./format";
 
 describe("formatDate", () => {
   it("writes the day, month name and year", () => {
-    expect(formatDate("2026-12-03")).toBe("3 December 2026");
+    expect(formatDate("2026-12-03")).toBe("Thu 3 Dec");
   });
 
   // The join date field shows a refused value through this. A crafted post can send one that is not
@@ -27,17 +32,38 @@ describe("how numbers and dates show", () => {
   });
 
   it("shows the dates of a request", () => {
-    expect(formatRequestDates("2026-03-03", "2026-03-05", false)).toBe("3 March 2026 to 5 March 2026");
-    expect(formatRequestDates("2026-03-03", "2026-03-03", true)).toBe("3 March 2026 (half day)");
+    expect(formatRequestDates("2026-03-03", "2026-03-05", false)).toBe("Tue 3 – Thu 5 Mar");
+    expect(formatRequestDates("2026-03-03", "2026-03-03", true)).toBe("Tue 3 Mar (half day)");
   });
 });
 
 describe("formatDateTime", () => {
   it("writes the moment in the time zone passed in, on a 24-hour clock", () => {
-    expect(formatDateTime("2026-12-04T20:00:00.000Z", "Asia/Kolkata")).toBe("5 December 2026, 01:30");
+    expect(formatDateTime("2026-12-04T20:00:00.000Z", "Asia/Kolkata")).toBe("Sat 5 Dec, 01:30");
   });
 
   it("writes midnight as 00:00", () => {
-    expect(formatDateTime("2026-12-04T00:00:00.000Z", "UTC")).toBe("4 December 2026, 00:00");
+    expect(formatDateTime("2026-12-04T00:00:00.000Z", "UTC")).toBe("Fri 4 Dec, 00:00");
+  });
+});
+
+describe("the short dates of the design", () => {
+  const today = "2026-12-05";
+  it("writes a range with the month once", () => {
+    expect(formatShortRange("2026-12-23", "2026-12-24", false, today)).toBe("Wed 23 – Thu 24 Dec");
+  });
+  it("adds the year only when it is not this year", () => {
+    expect(formatShortRange("2027-01-04", "2027-01-05", false, today)).toBe("Mon 4 – Tue 5 Jan 2027");
+    expect(formatShortDate("2026-12-14", today)).toBe("Mon 14 Dec");
+    expect(formatShortRange("2026-12-30", "2027-01-02", false, today)).toBe("Wed 30 Dec 2026 – Sat 2 Jan 2027");
+  });
+  it("marks a half day", () => {
+    expect(formatShortRange("2026-12-07", "2026-12-07", true, today)).toBe("Mon 7 Dec · half day");
+  });
+  it("says how far away a day is", () => {
+    expect(formatRelativeDay("2026-12-23", today)).toBe("in 18 days");
+    expect(formatRelativeDay("2026-12-05", today)).toBe("today");
+    expect(formatDue("2026-11-28", today)).toBe("7 days overdue");
+    expect(formatDue("2026-12-06", today)).toBe("tomorrow");
   });
 });

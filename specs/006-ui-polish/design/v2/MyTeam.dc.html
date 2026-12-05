@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My team</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="font-family: Figtree, system-ui, sans-serif; color: #111111; background: #F4F4F4; min-height: 100vh; font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap">
+  <div style="flex: 1 1 240px; background: #EAEAEA; border-right: 1px solid #D6D6D6">
+    <dc-import name="Sidebar" role="manager" active="team" approvals="{{ 2 }}" hint-size="240px,640px"></dc-import>
+  </div>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px 40px 56px; box-sizing: border-box">
+    <div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px">
+
+      <header style="display: flex; flex-direction: column; gap: 4px">
+        <h1 style="margin: 0; font-size: 28px; font-weight: 700">My team</h1>
+        <p style="margin: 0; font-size: 15px; color: #3D3D3D">8 people report to you</p>
+      </header>
+
+      <section aria-label="Team at a glance" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); background: #FFFFFF; border: 1px solid #D6D6D6; border-radius: 12px; overflow: hidden">
+        <div style="display: flex; flex-direction: column; gap: 4px; padding: 16px 24px; border-right: 1px solid #E2E2E2">
+          <span style="font-size: 14px; color: #3D3D3D">Working this week</span>
+          <span style="font-size: 28px; font-weight: 700">7 <span style="font-size: 15px; font-weight: 400; color: #3D3D3D">of 8</span></span>
+        </div>
+        <a href="Approvals.dc.html" style="display: flex; flex-direction: column; gap: 4px; padding: 16px 24px; border-right: 1px solid #E2E2E2; color: #111111; text-decoration: none">
+          <span style="font-size: 14px; color: #3D3D3D">Requests to review</span>
+          <span style="font-size: 28px; font-weight: 700">2</span>
+        </a>
+        <div style="display: flex; flex-direction: column; gap: 4px; padding: 16px 24px; border-right: 1px solid #E2E2E2">
+          <span style="font-size: 14px; color: #3D3D3D">Leave in the next 4 weeks</span>
+          <span style="font-size: 28px; font-weight: 700">2 <span style="font-size: 15px; font-weight: 400; color: #3D3D3D">people</span></span>
+        </div>
+        <a href="Onboarding-Kabir.dc.html" style="display: flex; flex-direction: column; gap: 4px; padding: 16px 24px; color: #111111; text-decoration: none">
+          <span style="font-size: 14px; color: #3D3D3D">New joiner onboarding</span>
+          <span style="font-size: 28px; font-weight: 700">1 <span style="font-size: 15px; font-weight: 400; color: #3D3D3D">· 63% done</span></span>
+        </a>
+      </section>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+
+        <section aria-label="Team members" style="flex: 2 1 560px; min-width: 0; background: #FFFFFF; border: 1px solid #D6D6D6; border-radius: 12px; padding: 24px; overflow-x: auto">
+          <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px">
+            <h2 style="margin: 0; font-size: 17px; font-weight: 600">Team <span style="font-weight: 400; color: #3D3D3D">· 8</span></h2>
+            <label style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: #3D3D3D">Sort
+              <select style="height: 32px; padding: 0 6px; border-radius: 8px; border: 1px solid #8F8F8F; background: #FFFFFF; font: 400 14px Figtree, system-ui, sans-serif; color: #111111"><option>Name</option><option>Next leave</option></select>
+            </label>
+          </div>
+          <div style="min-width: 0">
+            <div style="display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1.1fr); gap: 12px; padding: 8px 0; font-size: 14px; color: #4A4A4A; border-bottom: 1px solid #E2E2E2">
+              <span>Name</span><span>This week</span><span>Next leave</span>
+            </div>
+            <sc-for list="{{team}}" as="m" hint-placeholder-count="8">
+              <a href="Profile.dc.html" style="display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1.1fr); gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid #E2E2E2; font-size: 15px; color: #111111; text-decoration: none">
+                <span style="display: flex; align-items: center; gap: 10px; min-width: 0">
+                  <span style="width: 32px; height: 32px; flex: none; border-radius: 50%; background: {{m.avBg}}; color: {{m.avFg}}; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">{{m.ini}}</span>
+                  <span style="display: flex; flex-direction: column; gap: 1px; min-width: 0">
+                    <span style="color: #111111; font-weight: 500">{{m.name}}</span>
+                    <span style="font-size: 14px; color: #3D3D3D">{{m.title}}{{m.onb}}</span>
+                  </span>
+                </span>
+                <span style="display: inline-flex; align-items: center; gap: 8px; color: {{m.weekCol}}">{{m.week}}</span>
+                <span style="display: flex; flex-direction: column; gap: 2px">
+                  <span>{{m.next}}</span>
+                  <span style="font-size: 14px; color: #3D3D3D">{{m.nextMeta}}</span>
+                </span>
+              </a>
+            </sc-for>
+          </div>
+        </section>
+
+        <div style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+          <section style="background: #FFFFFF; border: 1px solid #D6D6D6; border-radius: 12px; padding: 24px">
+            <h2 style="margin: 0 0 12px; font-size: 17px; font-weight: 600">Needs you</h2>
+            <a href="Approvals.dc.html" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid #E2E2E2; color: #111111; text-decoration: none; font-size: 15px">
+              <span>2 leave requests to review</span>
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#4A4A4A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"></path></svg>
+            </a>
+            <a href="Onboarding-Kabir.dc.html" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid #E2E2E2; color: #111111; text-decoration: none; font-size: 15px">
+              <span style="display: flex; flex-direction: column; gap: 2px"><span>Agree goals with Kabir</span><span style="font-size: 14px; color: #3D3D3D">Wed 9 Dec · in 4 days</span></span>
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#4A4A4A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"></path></svg>
+            </a>
+          </section>
+
+          <section style="background: #FFFFFF; border: 1px solid #D6D6D6; border-radius: 12px; padding: 24px">
+            <h2 style="margin: 0 0 12px; font-size: 17px; font-weight: 600">Team leave · next 4 weeks</h2>
+            <sc-for list="{{weeks}}" as="w" hint-placeholder-count="4">
+              <div style="padding: 12px 0; border-top: 1px solid #E2E2E2">
+                <div style="font-size: 14px; color: #3D3D3D; padding-bottom: 6px">{{w.label}}</div>
+                <sc-if value="{{w.empty}}" hint-placeholder-val="{{ false }}"><span style="font-size: 15px; color: #4A4A4A">Everyone’s in</span></sc-if>
+                <sc-for list="{{w.items}}" as="i" hint-placeholder-count="1">
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; font-size: 15px">
+                    <span style="display: inline-flex; align-items: center; gap: 8px">{{i.who}} · {{i.when}}</span>
+                    <span style="color: #3D3D3D">{{i.status}}</span>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-for>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var TINTS = [['#E4E4E4', '#222222'], ['#E4E4E4', '#222222'], ['#E4E4E4', '#222222'], ['#E4E4E4', '#222222'], ['#E4E4E4', '#222222'], ['#E4E4E4', '#222222']];
+    var DOT = { Annual: '#0E9F8E', Sick: '#E8590C', Casual: '#8B5CF6', Unpaid: '#707070' };
+    function av(name) {
+      var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 997;
+      var t = TINTS[h % 6], parts = name.split(' ');
+      return { ini: parts[0][0] + parts[parts.length - 1][0], avBg: t[0], avFg: t[1] };
+    }
+    var ACTIVE = { status: 'Active', sBg: '#E6F4EA', sFg: '#1E6B34', sDot: '#2E8B57' };
+    var ONB = { status: 'Onboarding', sBg: '#E4E4E4', sFg: '#222222', sDot: '#111111' };
+    function m(name, title, st, week, weekType, next, nextMeta) {
+      return Object.assign(av(name), st, {
+        name: name, title: title, onb: st === ONB ? ' · Onboarding' : '', week: week, weekDot: weekType ? DOT[weekType] : '#2E8B57', weekCol: weekType ? '#111111' : '#3D3D3D',
+        next: next, nextMeta: nextMeta
+      });
+    }
+    var PEND = { status: 'pending', sBg: '#FFF4D6', sFg: '#7A5200' };
+    var APPR = { status: 'approved', sBg: '#E6F4EA', sFg: '#1E6B34' };
+    function li(who, when, type, st) { return Object.assign({ who: who, when: when, dot: DOT[type] }, st); }
+    return {
+      team: [
+        m('Aditi Kumar', 'Senior Software Engineer', ACTIVE, 'Off Thu 3 Dec', 'Casual', '—', ''),
+        m('Amar Sharma', 'Test Engineer', ACTIVE, 'Working', null, '—', ''),
+        m('Isha Pillai', 'Software Engineer', ACTIVE, 'Working', null, 'Mon 14 Dec', 'Casual · pending'),
+        m('Kabir Das', 'Software Engineer', ONB, 'Working', null, '—', ''),
+        m('Neha Kapoor', 'Software Engineer', ACTIVE, 'Working', null, '—', ''),
+        m('Rohan Iyer', 'QA Engineer', ACTIVE, 'Working', null, '—', ''),
+        m('Sara Khan', 'Software Engineer', ACTIVE, 'Working', null, 'Wed 23 Dec', 'Annual · pending'),
+        m('Vivek Menon', 'Software Engineer', ACTIVE, 'Working', null, '—', '')
+      ],
+      weeks: [
+        { label: 'Week of 7 Dec', empty: true, items: [] },
+        { label: 'Week of 14 Dec', empty: false, items: [li('Isha Pillai', 'Mon', 'Casual', PEND)] },
+        { label: 'Week of 21 Dec', empty: false, items: [li('Sara Khan', 'Wed – Thu', 'Annual', PEND)] },
+        { label: 'Week of 28 Dec', empty: false, items: [li('You', 'Wed – Thu', 'Annual', APPR)] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

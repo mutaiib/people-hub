@@ -1,8 +1,8 @@
-import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import type { DecisionState } from "@/app/(app)/approvals/actions";
-import { ApproveButton } from "@/components/leave/approve-button";
+import { ApproveButton, RejectButton } from "@/components/leave/approve-button";
+import { PersonCell } from "@/components/ui/person";
 import { RequestDates } from "@/components/leave/request-dates";
 import { APPROVALS_TEXT, LABELS, waitingCount } from "@/components/leave/text";
 import { DataList } from "@/components/ui/data-list";
@@ -73,6 +73,7 @@ export function ApprovalsTable({
     <VStack gap={2}>
       <Text as="p">{text.count(rows.length)}</Text>
       <DataList
+        inCard
         caption={text.caption}
         columns={shown}
         rows={rows}
@@ -81,11 +82,7 @@ export function ApprovalsTable({
         renderCell={(row, key) => {
           switch (key) {
             case "employee":
-              return (
-                <Link href={`/people/${row.employeeId}`} hasUnderline>
-                  {row.fullName}
-                </Link>
-              );
+              return <PersonCell name={row.fullName} href={`/people/${row.employeeId}`} />;
             case "manager":
               return row.managerName ?? LABELS.noManager;
             case "leaveType":
@@ -102,14 +99,7 @@ export function ApprovalsTable({
         }}
         rowAction={(row) => (
           <ApproveButton action={row.approve} fullName={row.fullName}>
-            <Link
-              href={`/approvals/${row.requestId}/reject`}
-              label={APPROVALS_TEXT.rejectLabel(row.fullName)}
-              isStandalone
-              hasUnderline
-            >
-              {APPROVALS_TEXT.reject}
-            </Link>
+            <RejectButton requestId={row.requestId} fullName={row.fullName} />
           </ApproveButton>
         )}
       />

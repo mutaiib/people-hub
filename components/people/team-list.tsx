@@ -1,11 +1,12 @@
 import { HStack } from "@astryxdesign/core/HStack";
-import { Link } from "@astryxdesign/core/Link";
 import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { COMMON_TEXT, MY_TEAM_TEXT, teamCount } from "@/components/people/text";
 import { DataList } from "@/components/ui/data-list";
-import { formatRequestDates } from "@/components/ui/format";
+import { DateText } from "@/components/ui/date-text";
+import { PersonCell } from "@/components/ui/person";
+import { companyToday } from "@/components/ui/today";
 import { EmptyList } from "@/components/ui/states";
 
 export type TeamRow = {
@@ -33,6 +34,7 @@ export function TeamList({ rows }: { rows: TeamRow[] }) {
     <VStack gap={2}>
       <Text as="p">{teamCount(rows.length)}</Text>
       <DataList
+        inCard
         caption={MY_TEAM_TEXT.caption}
         columns={[
           { key: "name", label: columns.name, isMain: true },
@@ -45,16 +47,12 @@ export function TeamList({ rows }: { rows: TeamRow[] }) {
         renderCell={(row, key) => {
           switch (key) {
             case "name":
-              return (
-                <Link href={`/people/${row.id}`} hasUnderline>
-                  {row.fullName}
-                </Link>
-              );
+              return <PersonCell name={row.fullName} href={`/people/${row.id}`} />;
             case "jobTitle":
               return row.jobTitle;
             case "nextLeave":
               return row.nextLeave
-                ? formatRequestDates(row.nextLeave.startDate, row.nextLeave.endDate, row.nextLeave.halfDay)
+                ? <DateText start={row.nextLeave.startDate} end={row.nextLeave.endDate} halfDay={row.nextLeave.halfDay} today={companyToday()} />
                 : MY_TEAM_TEXT.noNextLeave;
             default: {
               // The dot and the word together: colour never carries the status alone.

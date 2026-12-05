@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Heading } from "@astryxdesign/core/Heading";
-import { VStack } from "@astryxdesign/core/VStack";
 import { completeTaskAction } from "@/app/(app)/onboarding/actions";
 import { NoAccess } from "@/components/no-access";
 import { Checklist } from "@/components/onboarding/checklist";
 import { CompleteButton } from "@/components/onboarding/complete-button";
 import { NewHiresTable } from "@/components/onboarding/new-hires-table";
 import { CHECKLIST_TEXT, ONBOARDING_TEXT, TAB_TITLES } from "@/components/onboarding/text";
+import { Heading } from "@astryxdesign/core/Heading";
+import { VStack } from "@astryxdesign/core/VStack";
+import { Page } from "@/components/ui/page";
 import { authorize, employeeTarget, filterCompletable } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { getChecklist, listNewHires } from "@/lib/data/onboarding";
@@ -53,8 +54,7 @@ export default async function OnboardingPage() {
   }
 
   return (
-    <VStack gap={6} padding={6}>
-      <Heading level={1}>{ONBOARDING_TEXT.title}</Heading>
+    <Page title={ONBOARDING_TEXT.title}>
       {own ? (
         <VStack gap={3}>
           <Heading level={2}>{ONBOARDING_TEXT.myChecklistHeading}</Heading>
@@ -85,6 +85,6 @@ export default async function OnboardingPage() {
           />
         </VStack>
       ) : null}
-    </VStack>
+    </Page>
   );
 }

@@ -23,11 +23,16 @@ export function BalanceCards({ cards }: { cards: Balance[] }) {
         <Card key={card.leaveTypeId}>
           <VStack gap={3}>
             <Heading level={3}>{card.name}</Heading>
+            <VStack gap={0}>
+              <Text as="div" size="3xl" weight="bold" hasTabularNumbers>
+                {numberOrNoLimit(card.available)}
+              </Text>
+              <Text type="supporting">{BALANCE_TEXT.available}</Text>
+            </VStack>
             <MetadataList>
               <MetadataListItem label={BALANCE_TEXT.allocated}>{numberOrNoLimit(card.allocated)}</MetadataListItem>
               <MetadataListItem label={BALANCE_TEXT.used}>{formatNumber(card.used)}</MetadataListItem>
               <MetadataListItem label={BALANCE_TEXT.pending}>{formatNumber(card.pending)}</MetadataListItem>
-              <MetadataListItem label={BALANCE_TEXT.available}>{numberOrNoLimit(card.available)}</MetadataListItem>
             </MetadataList>
             <Text as="p" type="supporting">
               {givenText(card.given)}

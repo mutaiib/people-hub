@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { rejectFromPersonLeaveAction, rejectLeaveAction } from "@/app/(app)/approvals/actions";
 import { RejectForm } from "@/components/leave/reject-form";
 import { CANCEL_TEXT, REJECT_TEXT, TAB_TITLES, firstName, messageText } from "@/components/leave/text";
 import { formatRequestDates } from "@/components/ui/format";
+import { Page } from "@/components/ui/page";
 import { NoAccess } from "@/components/no-access";
 import { COMMON_TEXT } from "@/components/people/text";
 import { authorize, leaveRequestTarget } from "@/lib/auth/guard";
@@ -51,13 +50,7 @@ export default async function RejectPage({
   const backHref = fromPerson ? `/people/${request.employeeId}/leave` : "/approvals";
 
   return (
-    <VStack gap={4} padding={6}>
-      <VStack gap={3}>
-        <Link href={backHref} isStandalone hasUnderline>
-          {fromPerson ? CANCEL_TEXT.backToPerson(first) : REJECT_TEXT.back}
-        </Link>
-        <Heading level={1}>{REJECT_TEXT.title(first)}</Heading>
-      </VStack>
+    <Page title={REJECT_TEXT.title(first)} back={{ label: fromPerson ? CANCEL_TEXT.backToPerson(first) : REJECT_TEXT.back, href: backHref }} width="form">
       <VStack gap={1}>
         <Text as="p">
           {REJECT_TEXT.summary(
@@ -77,6 +70,6 @@ export default async function RejectPage({
       ) : (
         <Text as="p">{messageText("not_pending")}</Text>
       )}
-    </VStack>
+    </Page>
   );
 }

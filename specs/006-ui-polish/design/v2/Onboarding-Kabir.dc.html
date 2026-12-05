@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kabir Das · Onboarding checklist</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="font-family: Figtree, system-ui, sans-serif; color: #111111; background: #F4F4F4; min-height: 100vh; font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap">
+  <div style="flex: 1 1 240px; background: #EAEAEA; border-right: 1px solid #D6D6D6">
+    <dc-import name="Sidebar" role="hr" active="onboarding" approvals="{{ 6 }}" hint-size="240px,640px"></dc-import>
+  </div>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px 40px 56px; box-sizing: border-box">
+    <div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px">
+
+      <nav aria-label="Breadcrumb" style="font-size: 15px; color: #3D3D3D"><a href="Onboarding.dc.html" style="color: #3D3D3D; text-decoration: none">Onboarding</a> / <span aria-current="page" style="color: #111111">Kabir Das</span></nav>
+
+      <header style="display: flex; flex-direction: column; gap: 10px">
+        <h1 style="margin: 0; font-size: 28px; font-weight: 700">Kabir Das’s checklist</h1>
+        <span style="font-size: 15px; color: #3D3D3D">Joined 25 Nov 2026 · Manager Arjun Mehta</span>
+        <div style="display: flex; align-items: center; gap: 12px; max-width: 420px">
+          <span style="flex: 1; height: 6px; border-radius: 3px; background: #EAEAEA"><span style="display: block; height: 100%; width: 63%; background: #111111; border-radius: 3px"></span></span>
+          <span style="font-size: 15px; white-space: nowrap">5 of 8 done</span>
+        </div>
+      </header>
+
+      <section style="background: #FFFFFF; border: 1px solid #D6D6D6; border-radius: 12px; padding: 24px">
+        <h2 style="margin: 0 0 12px; font-size: 17px; font-weight: 600">To do <span style="font-weight: 400; color: #3D3D3D">· 3</span></h2>
+        <p style="margin: 0 0 8px; font-size: 14px; color: #3D3D3D">You can tick off tasks HR owns. Others are ticked by their owner.</p>
+
+        <div style="display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid #E2E2E2">
+          <span aria-hidden="true" style="width: 20px; height: 20px; flex: none; margin-top: 1px; border-radius: 50%; border: 1.5px solid #D98B83; box-sizing: border-box"></span>
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 15px">Add your phone number and emergency contact</span>
+            <span style="font-size: 14px; color: #3D3D3D">Owner: New hire (Kabir Das)</span>
+          </span>
+          <span style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 14px; white-space: nowrap">
+            <span style="color: #A12A1F; font-weight: 500">7 days overdue</span>
+            <span style="color: #3D3D3D; text-decoration: none">Due Sat 28 Nov</span>
+          </span>
+        </div>
+
+        <div style="display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid #E2E2E2">
+          <span aria-hidden="true" style="width: 20px; height: 20px; flex: none; margin-top: 1px; border-radius: 50%; border: 1.5px dashed #8A8A8A; box-sizing: border-box"></span>
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 15px">Agree goals for the first 90 days</span>
+            <span style="font-size: 14px; color: #3D3D3D">Owner: Manager (Arjun Mehta)</span>
+          </span>
+          <span style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 14px; white-space: nowrap"><span>Wed 9 Dec</span><span style="color: #3D3D3D; text-decoration: none">in 4 days</span></span>
+        </div>
+
+        <div style="display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid #E2E2E2">
+          <button type="button" aria-label="Mark as done: First month check-in with HR" style="width: 20px; height: 20px; flex: none; margin-top: 1px; border-radius: 50%; border: 1.5px solid #111111; background: #FFFFFF; padding: 0; cursor: pointer"></button>
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+            <span style="font-size: 15px; font-weight: 500">First month check-in with HR</span>
+            <span style="font-size: 14px; color: #3D3D3D">Owner: HR · you can mark this done</span>
+          </span>
+          <span style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 14px; white-space: nowrap"><span>Fri 25 Dec</span><span style="color: #3D3D3D; text-decoration: none">in 20 days</span></span>
+        </div>
+      </section>
+
+      <section style="background: #FFFFFF; border: 1px solid #D6D6D6; border-radius: 12px; padding: 24px">
+        <h2 style="margin: 0 0 12px; font-size: 17px; font-weight: 600">Done <span style="font-weight: 400; color: #3D3D3D">· 5</span></h2>
+        <sc-for list="{{done}}" as="d" hint-placeholder-count="5">
+          <div style="display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 0.8fr) minmax(0, 1.8fr); gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid #E2E2E2; font-size: 15px">
+            <span style="display: flex; align-items: center; gap: 8px">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#1E6B34" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
+              {{d.task}}
+            </span>
+            <span style="color: #3D3D3D; text-decoration: none">{{d.owner}}</span>
+            <span style="color: #3D3D3D; text-decoration: none">{{d.by}}</span>
+          </div>
+        </sc-for>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      done: [
+        { task: 'Collect signed offer letter and joining forms', owner: 'HR', by: 'Priya Nair · 25 Nov' },
+        { task: 'Create work email and accounts', owner: 'IT', by: 'Amar Pandey · 25 Nov' },
+        { task: 'Hand over laptop and access card', owner: 'IT', by: 'Amar Pandey · 26 Nov' },
+        { task: 'Welcome meeting and team introductions', owner: 'Manager', by: 'Arjun Mehta · 26 Nov' },
+        { task: 'Read the leave policy', owner: 'New hire', by: 'Kabir Das · 28 Nov' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
