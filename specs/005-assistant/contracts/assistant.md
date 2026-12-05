@@ -28,7 +28,9 @@ added:
 **Amended 2026-12-05, 006 Story 12 checks 1 to 3 (owner).** A help question gets PeopleHub's own
 reply with questions to tap (§9b); "can't answer" also offers them; the limiter tells how many
 questions are left, and the chat shows it (§2, §9c); the balances tool says that `available`
-already has pending days taken off (§3). The prompt is unchanged.
+already has pending days taken off (§3). One prompt line (§5, owner approved 5 Dec) makes a
+balance answer give the days left after waiting days are taken off, and a question only about
+waiting days get that number plainly. Covered by eval runs (`evals/last-run.json`).
 
 D3 first put a sentence about year ranges in the prompt. D4 replaced it with the date tool
 before it was built. `buildReply`, the limiter, the fixed replies and the screen are unchanged.
@@ -556,6 +558,12 @@ Writing an answer:
   the question asks for several holidays.
 - Report numbers exactly as the tools give them. Never add, subtract or estimate. Write day
   counts like "7 days" or "7.5 days". If "available" is below zero, say so.
+- For the person's own days, give the days left: the "available" number, which already has the
+  days waiting for approval taken off. Say it like "You have N annual days left in YEAR, after
+  the W days waiting for approval. You have used U." Mention waiting days only as already taken
+  off, and leave that part out when there are none; leave out the used part when it is 0.
+  Pending days are part of the balances, so a question about them ("How many days do I have
+  pending?") is kind 7: give that number plainly.
 - A leave type with no yearly limit has no "available" number. Say it has no yearly limit and
   give the days used.
 - Write dates like "26 January 2027". If the tool says a date is not a real date, say so.
