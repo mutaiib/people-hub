@@ -4,7 +4,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import type { DecisionState } from "@/app/(app)/approvals/actions";
 import { ApproveButton } from "@/components/leave/approve-button";
 import { RequestDates } from "@/components/leave/request-dates";
-import { APPROVALS_TEXT, LABELS, waitingCount } from "@/components/leave/text";
+import { APPROVALS_TEXT, APPROVE_NOTE_TEXT, LABELS, waitingCount } from "@/components/leave/text";
 import { DataList } from "@/components/ui/data-list";
 import { formatDays } from "@/components/ui/format";
 import { EmptyList } from "@/components/ui/states";
@@ -109,6 +109,15 @@ export function ApprovalsTable({
               hasUnderline
             >
               {APPROVALS_TEXT.reject}
+            </Link>
+            {/* Approve stays one click; a note is the other way (006 Story 10 check 14). */}
+            <Link
+              href={`/approvals/${row.requestId}/approve`}
+              label={APPROVE_NOTE_TEXT.linkLabel(row.fullName)}
+              isStandalone
+              hasUnderline
+            >
+              {APPROVE_NOTE_TEXT.link}
             </Link>
           </ApproveButton>
         )}

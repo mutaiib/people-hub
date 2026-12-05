@@ -123,8 +123,10 @@ export async function endLeaveEarlyAction(requestId: string, _previous: ConfirmS
   }
 
   revalidatePath("/", "layout");
+  // Ended on its first day, the whole request is cancelled, and the notice says so.
+  const notice = result.outcome === "cancelled" ? "cancelled" : "ended";
   if (target.employeeId !== gate.user.id) {
-    redirect(`/people/${target.employeeId}/leave?notice=ended`);
+    redirect(`/people/${target.employeeId}/leave?notice=${notice}`);
   }
-  redirect("/my-leave?notice=ended");
+  redirect(`/my-leave?notice=${notice}`);
 }

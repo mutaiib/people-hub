@@ -13,8 +13,9 @@ import {
 
 describe("messageText", () => {
   it("has text for every message key", () => {
-    // The five rows of the "Messages" table in contracts/routes.md.
-    expect(MESSAGE_KEYS).toHaveLength(5);
+    // The five rows of the "Messages" table in contracts/routes.md, and the four of 006 Story 10
+    // checks 15 and 16 (the contact task and Undo).
+    expect(MESSAGE_KEYS).toHaveLength(9);
 
     for (const key of MESSAGE_KEYS) {
       expect(messageText(key).trim(), key).not.toBe("");
@@ -83,15 +84,35 @@ describe("waitingText: who must act on a stalled checklist", () => {
 });
 
 describe("taskHref: the new hire's own tasks link to where they are done", () => {
-  it("links the contact task to the person's contact form", () => {
-    expect(taskHref("Add your phone number and emergency contact", "k1")).toBe("/people/k1/contact");
+  // By the template key (owner and place), never the title (006 Story 10 checks 10 and 17).
+  it("links the contact task to My profile, where the contact form is", () => {
+    expect(taskHref({ owner: "new_hire", sortOrder: 6 })).toBe("/my-profile");
   });
 
   it("links the policy task to the HR assistant, which answers from the policy", () => {
-    expect(taskHref("Read the leave policy", "k1")).toBe("/assistant");
+    expect(taskHref({ owner: "new_hire", sortOrder: 5 })).toBe("/assistant");
   });
 
   it("links no other task", () => {
-    expect(taskHref("Agree goals for the first 90 days", "k1")).toBeUndefined();
+    expect(taskHref({ owner: "manager", sortOrder: 7 })).toBeUndefined();
+    expect(taskHref({ owner: "hr", sortOrder: 6 })).toBeUndefined();
+  });
+});
+
+describe("Undo after Mark as done (006 Story 10 check 16)", () => {
+  it("says the task reopened, and names a person who is Onboarding again", () => {
+    expect(NOTICE_TEXT.undone()).toBe("Task reopened.");
+    expect(NOTICE_TEXT.undone_onboarding("Kabir Das")).toBe("Task reopened. Kabir is Onboarding again.");
+  });
+
+  it("explains each refusal in plain words", () => {
+    expect(messageText("not_your_mark")).toBe("Only the person who marked this task done can undo it.");
+    expect(messageText("checklist_changed")).toBe(
+      "The checklist has changed since this task was marked done, so it can't be undone.",
+    );
+    expect(messageText("task_not_done")).toBe("This task is not done, so there is nothing to undo.");
+    expect(messageText("contact_task")).toBe(
+      "This task is done by saving a phone number and emergency contact on My profile.",
+    );
   });
 });

@@ -29,7 +29,7 @@ export function MyTasksPart({ tasks }: { tasks: Awaited<ReturnType<typeof listMy
         if (key === "task") {
           return (
             // A new hire's own contact and policy tasks open where they are done (006 Story 10).
-            <Link href={(task.own && taskHref(task.title, task.employeeId)) || `/onboarding/${task.employeeId}`} hasUnderline>
+            <Link href={(task.own && taskHref(task)) || `/onboarding/${task.employeeId}`} hasUnderline>
               {task.title}
             </Link>
           );

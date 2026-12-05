@@ -222,9 +222,13 @@ export async function editOwnContactAction(
   const result = await editOwnContact(gate.grant, { phone: values.phone, emergencyContact: values.emergencyContact });
   if (!result.ok) return refused(values, result);
 
-  // The address uses the id as stored, from the guard, not the text that was posted.
+  // The address uses the id as stored, from the guard, not the text that was posted. A save from
+  // My profile goes back there (006 Story 10 check 17); `from` picks one of two fixed addresses.
+  // When the save also did the new hire's contact-details task, the notice says so (check 15).
   // redirect() works by throwing, so it stays outside any try block.
-  revalidatePath("/people", "layout");
-  const profile = `/people/${target.employeeId}`;
-  redirect(result.changed ? `${profile}?notice=contact_saved` : profile);
+  revalidatePath("/", "layout");
+  const back = formData instanceof FormData && formData.get("from") === "my_profile" ? "/my-profile" : `/people/${target.employeeId}`;
+  if (!result.changed) redirect(`${back}?notice=contact_unchanged`);
+  const notice = result.contactTask === undefined ? "contact_saved" : `contact_${result.contactTask === "all_done" ? "all_done" : "task_done"}`;
+  redirect(`${back}?notice=${notice}`);
 }

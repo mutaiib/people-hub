@@ -9,17 +9,25 @@ import { Link } from "@astryxdesign/core/Link";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { VStack } from "@astryxdesign/core/VStack";
 import { LeaveErrorSummary, useAttempt } from "@/components/leave/apply-form";
-import { REJECT_TEXT, messageText } from "@/components/leave/text";
+import { APPROVE_NOTE_TEXT, REJECT_TEXT, messageText } from "@/components/leave/text";
 
 type Props = {
   action: (previous: DecisionState, formData: FormData) => Promise<DecisionState>;
   /** The requester's first name. */
   first: string;
   cancelHref: string;
+  /**
+   * Approve with an optional note instead (006 Story 10 check 14): the same one field, not required,
+   * and the primary button approves.
+   */
+  approve?: boolean;
 };
 
-/** The comment a rejection needs. The server checks it, and whether the request can still be decided. */
-export function RejectForm({ action, first, cancelHref }: Props) {
+/**
+ * The comment a rejection needs, or the optional note with an approval. The server checks it, and
+ * whether the request can still be decided.
+ */
+export function RejectForm({ action, first, cancelHref, approve = false }: Props) {
   const [state, formAction, isPending] = useActionState(action, { values: {}, fieldErrors: {} });
   const attempt = useAttempt(state);
 
@@ -37,9 +45,14 @@ export function RejectForm({ action, first, cancelHref }: Props) {
     <form action={formAction} noValidate>
       <VStack gap={4} maxWidth={560}>
         <LeaveErrorSummary state={state} />
-        <Comment key={attempt} state={state} first={first} />
+        <Comment key={attempt} state={state} first={first} approve={approve} />
         <HStack gap={3} vAlign="center" wrap="wrap">
-          <Button label={REJECT_TEXT.submit} type="submit" variant="destructive" isLoading={isPending} />
+          <Button
+            label={approve ? APPROVE_NOTE_TEXT.submit : REJECT_TEXT.submit}
+            type="submit"
+            variant={approve ? "primary" : "destructive"}
+            isLoading={isPending}
+          />
           <Link href={cancelHref} isStandalone hasUnderline>
             {REJECT_TEXT.cancel}
           </Link>
@@ -49,15 +62,15 @@ export function RejectForm({ action, first, cancelHref }: Props) {
   );
 }
 
-function Comment({ state, first }: { state: DecisionState; first: string }) {
+function Comment({ state, first, approve }: { state: DecisionState; first: string; approve: boolean }) {
   const [comment, setComment] = useState(state.values.comment ?? "");
   const key = state.fieldErrors.comment;
 
   return (
-    <FormLayout defaultOptionality="required">
+    <FormLayout defaultOptionality={approve ? "optional" : "required"}>
       <TextArea
-        label={REJECT_TEXT.comment(first)}
-        description={REJECT_TEXT.commentHelp(first)}
+        label={approve ? APPROVE_NOTE_TEXT.note(first) : REJECT_TEXT.comment(first)}
+        description={approve ? APPROVE_NOTE_TEXT.noteHelp(first) : REJECT_TEXT.commentHelp(first)}
         htmlName="comment"
         value={comment}
         onChange={setComment}

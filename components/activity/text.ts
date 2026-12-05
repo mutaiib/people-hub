@@ -24,6 +24,7 @@ const KIND_LABELS: Record<string, string> = {
   "holiday.edit": "Changed a holiday",
   "holiday.delete": "Removed a holiday",
   "onboarding.complete_task": "Completed an onboarding task",
+  "onboarding.undo_task": "Undid an onboarding task",
   "demo.reset": "Reset the demo data (sign-in page)",
 };
 

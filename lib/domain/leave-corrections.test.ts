@@ -185,6 +185,22 @@ describe("decideRecord: a good record", () => {
   });
 });
 
+// Across New Year (T083): two rows, both approved by HR now, each with its own leave.record log.
+describe("decideRecord: across New Year", () => {
+  it("Tue 29 Dec 2026 to Sat 2 Jan 2027 → two approved rows, one per year", () => {
+    const result = decideRecord(
+      { leaveTypeId: "annual", startDate: "2026-12-29", endDate: "2027-01-02", reason: "Called in" },
+      snapshot(),
+      { status: "active", fullName: "Sara Khan" },
+      { ...recordCtx, secondId: "req-new-2" },
+    );
+    if (!result.ok) throw new Error(JSON.stringify(result));
+    expect(result.row).toMatchObject({ endDate: "2026-12-31", status: "approved", decidedBy: "priya", decidedAt: NOW });
+    expect(result.next?.row).toMatchObject({ id: "req-new-2", startDate: "2027-01-01", status: "approved", decidedBy: "priya" });
+    expect(result.next?.log).toMatchObject({ action: "leave.record", entityId: "req-new-2", before: null });
+  });
+});
+
 describe("decideRecord: the reason is required", () => {
   it.each([
     ["missing", undefined],

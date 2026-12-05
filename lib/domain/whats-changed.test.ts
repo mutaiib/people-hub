@@ -33,6 +33,8 @@ function event(overrides: Partial<ChangeEvent>): ChangeEvent {
     managerBefore: null,
     managerAfter: null,
     statusAfter: null,
+    requestStatusAfter: null,
+    entityId: `entity-${nextId}`,
     person: { id: EMPLOYEE, fullName: "Sara Khan", managerId: MANAGER, status: "active" },
     request: null,
     tasksForViewer: 0,
@@ -67,7 +69,11 @@ describe("CHANGE_ACTIONS", () => {
         "leave.approve",
         "leave.cancel",
         "leave.reject",
+        "leave.record",
+        "leave.end_early",
+        "leave.undo_approve",
         "onboarding.complete_task",
+        "onboarding.undo_task",
       ].sort(),
     );
   });
@@ -326,5 +332,80 @@ describe("whatChanged: the list", () => {
     const copy = structuredClone(rows);
     whatChanged(hr, rows);
     expect(rows).toEqual(copy);
+  });
+});
+
+// QA (T081): undone marks, recorded leave and leave ended early (follow-ups in delivery/log.md).
+describe("whatChanged: undone, recorded and ended-early leave", () => {
+  it("an approval taken back later gives no 'approved' line", () => {
+    const rows = [
+      event({ logId: "100", action: "leave.approve", actorId: MANAGER, request, entityId: "req-1" }),
+      event({ logId: "101", action: "leave.undo_approve", actorId: MANAGER, request, entityId: "req-1" }),
+    ];
+    expect(kinds(employee, rows)).toEqual([]);
+  });
+
+  it("approved again after the undo: one line, from the new approval", () => {
+    const rows = [
+      event({ logId: "110", action: "leave.approve", actorId: MANAGER, request, entityId: "req-2" }),
+      event({ logId: "111", action: "leave.undo_approve", actorId: MANAGER, request, entityId: "req-2" }),
+      event({ logId: "112", action: "leave.approve", actorId: MANAGER, request, entityId: "req-2" }),
+    ];
+    expect(whatChanged(employee, rows).lines.map((l) => l.logId)).toEqual(["112"]);
+  });
+
+  it("an undo on another request does not hide this approval", () => {
+    const rows = [
+      event({ logId: "120", action: "leave.approve", actorId: MANAGER, request, entityId: "req-3" }),
+      event({ logId: "121", action: "leave.undo_approve", actorId: MANAGER, request, entityId: "req-4" }),
+    ];
+    expect(kinds(employee, rows)).toEqual(["leave_decided"]);
+  });
+
+  it("a last task undone later gives no 'checklist finished' or 'report Active' line", () => {
+    const rows = [
+      event({ logId: "130", action: "onboarding.complete_task", actorId: HR, statusAfter: "active", entityId: "task-1" }),
+      event({ logId: "131", action: "onboarding.undo_task", actorId: HR, entityId: "task-1" }),
+    ];
+    expect(kinds(employee, rows)).toEqual([]);
+    expect(kinds(manager, rows)).toEqual([]);
+  });
+
+  it("the undo rows give no line of their own", () => {
+    const rows = [
+      event({ action: "leave.undo_approve", actorId: MANAGER, request, entityId: "req-5" }),
+      event({ action: "onboarding.undo_task", actorId: HR, entityId: "task-2" }),
+    ];
+    expect(kinds(employee, rows)).toEqual([]);
+    expect(kinds(manager, rows)).toEqual([]);
+    expect(kinds(hr, rows)).toEqual([]);
+  });
+
+  it("leave HR recorded for you shows as approved, linking to My leave", () => {
+    const { lines } = whatChanged(employee, [event({ action: "leave.record", actorId: HR, request })]);
+    expect(lines).toEqual([
+      expect.objectContaining({ kind: "leave_decided", decision: "approved", startDate: "2026-12-14", href: "/my-leave" }),
+    ]);
+  });
+
+  it("leave ended early by someone else: 'ended_early', or 'cancelled' when nothing was taken", () => {
+    expect(
+      whatChanged(employee, [event({ action: "leave.end_early", actorId: HR, request, requestStatusAfter: "approved" })]).lines[0],
+    ).toMatchObject({ kind: "leave_decided", decision: "ended_early", href: "/my-leave" });
+    expect(
+      whatChanged(employee, [event({ action: "leave.end_early", actorId: HR, request, requestStatusAfter: "cancelled" })]).lines[0],
+    ).toMatchObject({ kind: "leave_decided", decision: "cancelled" });
+  });
+
+  it("ending your own leave early is not news, and others never see it", () => {
+    expect(kinds(employee, [event({ action: "leave.end_early", actorId: EMPLOYEE, request, requestStatusAfter: "approved" })])).toEqual([]);
+    const other = { id: OTHER, fullName: "Dev Rao", managerId: MANAGER, status: "active" as const };
+    const rows = [
+      event({ action: "leave.end_early", actorId: HR, request, person: other, requestStatusAfter: "approved" }),
+      event({ action: "leave.record", actorId: HR, request, person: other }),
+    ];
+    expect(kinds(employee, rows)).toEqual([]);
+    expect(kinds(manager, rows)).toEqual([]);
+    expect(kinds(hr, rows)).toEqual([]);
   });
 });

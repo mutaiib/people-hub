@@ -3,6 +3,8 @@ import { assertGrant, grantedEmployeeId, type Grant } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { todayInZone } from "@/lib/domain/dates";
 import type { RawInput } from "@/lib/domain/employee-input";
+import { decideContactTask } from "@/lib/domain/onboarding";
+import type { OnboardingOwner } from "@/lib/types";
 import {
   decideAdd,
   decideEdit,
@@ -29,7 +31,19 @@ import { saveChange, type WriteTx } from "./write";
  * What every people change returns (contracts/changes.md section 2). `addedAs: "working"` only
  * when Add employee added someone already working here, with no checklist (006 Story 10 check 8).
  */
-export type ChangeResult = { ok: true; employeeId: string; changed: boolean; addedAs?: "working" } | Refusal;
+export type ChangeResult =
+  | {
+      ok: true;
+      employeeId: string;
+      changed: boolean;
+      addedAs?: "working";
+      /**
+       * Set only when a contact save also did the person's own contact-details task (006 Story 10
+       * check 15): "done", or "all_done" when it was their last open task and they are now Active.
+       */
+      contactTask?: "done" | "all_done";
+    }
+  | Refusal;
 
 /** The database's unique index on lower(work_email): the backstop for a taken email. */
 const EMAIL_INDEX = "employees_work_email_lower_key";
@@ -359,6 +373,53 @@ export async function moveReports(grant: Grant, input: RawInput): Promise<Change
  */
 const CONTACT_COLUMNS = ["phone", "emergency_contact"] as const satisfies readonly (keyof ContactColumns)[];
 
+type ChecklistKeyRow = { id: string; owner: OnboardingOwner; sortOrder: number; doneBy: string | null };
+
+/**
+ * Every task of the person's checklist, with the owner and place that give its template key, for
+ * the contact save (006 Story 10 check 15). Runs after the people lock, so it can't change before
+ * the save ends.
+ */
+async function loadChecklistKeys(tx: WriteTx, id: string): Promise<ChecklistKeyRow[]> {
+  const rows = await tx<ChecklistKeyRow[]>`
+    select
+      id,
+      owner,
+      sort_order as "sortOrder",
+      done_by as "doneBy"
+    from onboarding_tasks
+    where employee_id = ${id}
+  `;
+  return [...rows];
+}
+
+/**
+ * The contact-details task marked done by its new hire: the task, only if still open, and for the
+ * last open task the person, only if still Onboarding (as completeTask in onboarding-changes.ts).
+ */
+async function writeContactTaskDone(
+  tx: WriteTx,
+  id: string,
+  change: { taskId: string; set: { doneBy: string; doneAt: string }; becomesActive: boolean },
+): Promise<void> {
+  await tx`
+    update onboarding_tasks
+    set
+      done_by = ${change.set.doneBy},
+      done_at = ${change.set.doneAt}
+    where id = ${change.taskId} and done_by is null
+  `;
+  if (change.becomesActive) {
+    await tx`
+      update employees
+      set
+        status = 'active',
+        updated_at = now()
+      where id = ${id} and status = 'onboarding'
+    `;
+  }
+}
+
 /**
  * A person changes their own phone and emergency contact (contracts/changes.md section 2
  * "editOwnContact"; FR-027, FR-028, FR-033, FR-035, FR-036; ER-3). The person is the grant's
@@ -368,7 +429,11 @@ const CONTACT_COLUMNS = ["phone", "emergency_contact"] as const satisfies readon
  * save that changes nothing writes nothing. `input` is the form's fields as plain text, keyed by
  * the field names; every key but `phone` and `emergencyContact` is ignored.
  */
-export async function editOwnContact(grant: Grant, input: RawInput): Promise<ChangeResult> {
+export async function editOwnContact(
+  grant: Grant,
+  input: RawInput,
+  now: string = new Date().toISOString(),
+): Promise<ChangeResult> {
   const id = grantedEmployeeId(grant, "employee.edit_own_contact");
 
   return saveChange<ChangeResult>(grant, async (tx) => {
@@ -384,21 +449,57 @@ export async function editOwnContact(grant: Grant, input: RawInput): Promise<Cha
     // 2. The rules decide: a refusal, nothing changed, or which of the two columns to set.
     const decision = decideOwnContact(current, input);
     if (!decision.ok) return { outcome: "refused", result: decision };
-    if (!decision.changed) {
+
+    // 3. An Onboarding person's own contact-details task is done by this save when both fields
+    // hold something afterwards (006 Story 10 check 15; OB-3). The same lock covers the checklist.
+    let contactTask: ReturnType<typeof decideContactTask> = null;
+    if (current.status === "onboarding") {
+      const contactAfter = {
+        phone: decision.changed && Object.hasOwn(decision.set, "phone") ? (decision.set.phone ?? null) : current.phone,
+        emergencyContact:
+          decision.changed && Object.hasOwn(decision.set, "emergency_contact")
+            ? (decision.set.emergency_contact ?? null)
+            : current.emergency_contact,
+      };
+      const tasks = await loadChecklistKeys(tx, id);
+      contactTask = decideContactTask(current, contactAfter, tasks, { doerId: grant.user.id, now });
+    }
+
+    if (!decision.changed && contactTask === null) {
       return { outcome: "no_change", result: { ok: true, employeeId: id, changed: false } };
     }
 
-    // 3. Only the changed contact columns, and updated_at. decideOwnContact never sets another
+    // 4. Only the changed contact columns, and updated_at. decideOwnContact never sets another
     // column; the column list comes from CONTACT_COLUMNS all the same.
-    const { set, log } = decision;
-    const columns = CONTACT_COLUMNS.filter((column) => Object.hasOwn(set, column));
-    await tx`
-      update employees
-      set ${tx(set, columns)}, updated_at = now()
-      where id = ${id}
-    `;
+    const logs: LogEntry[] = [];
+    if (decision.changed) {
+      const { set, log } = decision;
+      const columns = CONTACT_COLUMNS.filter((column) => Object.hasOwn(set, column));
+      await tx`
+        update employees
+        set ${tx(set, columns)}, updated_at = now()
+        where id = ${id}
+      `;
+      logs.push(log);
+    }
 
-    // 4. Saved: saveChange writes the log row with the same handle.
-    return { outcome: "saved", result: { ok: true, employeeId: id, changed: true }, log };
+    // 5. The task, and for the last open task the person's status, with the task's own log row.
+    if (contactTask !== null) {
+      await writeContactTaskDone(tx, id, contactTask);
+      logs.push(contactTask.log);
+    }
+
+    // 6. Saved: saveChange writes the log rows with the same handle, in order.
+    const [first, ...rest] = logs;
+    return {
+      outcome: "saved",
+      result: {
+        ok: true,
+        employeeId: id,
+        changed: true,
+        ...(contactTask !== null && { contactTask: contactTask.becomesActive ? "all_done" : "done" }),
+      },
+      log: rest.length === 0 ? first : [first, ...rest],
+    };
   });
 }

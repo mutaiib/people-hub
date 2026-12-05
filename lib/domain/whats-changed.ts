@@ -1,11 +1,14 @@
 // "What's changed" on Home (006 Story 9 check 3; PRD DA-1, line added 5 Dec 2026): which activity
 // log rows of the last 7 days a person's list holds, and where each line links.
-// - Everyone: a decision on their own leave made by someone else; their own checklist ready with
+// - Everyone: a decision on their own leave made by someone else (approved, rejected, cancelled,
+//   recorded by HR, ended early); their own checklist ready with
 //   tasks for them; their own checklist finished (now Active).
 // - Anyone with a team: a person joining it (added with them as manager, or moved to them) or
 //   leaving it (moved away, or exited), and a report finishing onboarding (now Active).
 // - HR (home.view_company): people added and exited, and waiting requests from people with no
 //   manager.
+// An approval or a task mark taken back later (leave.undo_approve, onboarding.undo_task on the same
+// request or task, with a higher log id) gives no line; the undo rows give none of their own.
 // A line carries a name, dates and counts only: never a reason, a comment or contact details. Each
 // link goes to a page the person may open: their own leave and checklist, a profile (open to every
 // role, ER-2), HR's checklist view and Approvals.
@@ -27,10 +30,14 @@ export const CHANGE_ACTIONS = [
   "leave.approve",
   "leave.reject",
   "leave.cancel",
+  "leave.record",
+  "leave.end_early",
+  "leave.undo_approve",
   "employee.create",
   "employee.edit",
   "employee.exit",
   "onboarding.complete_task",
+  "onboarding.undo_task",
 ] as const;
 
 /** One activity log row, with the facts the rule reads. Nothing else of the row is read. */
@@ -45,6 +52,10 @@ export type ChangeEvent = {
   managerAfter: string | null;
   /** `employee_status` in the row's after: "active" when a last task made the person Active. */
   statusAfter: string | null;
+  /** `status` in the row's after, for a leave row: "cancelled" when ending early cancelled it. */
+  requestStatusAfter: string | null;
+  /** The row's entity_id: the request, task or person it is about. */
+  entityId: string;
   /** Whose record, request or checklist the row is about, as stored now. */
   person: { id: string; fullName: string; managerId: string | null; status: EmployeeStatus };
   /** The leave request, for a leave row. */
@@ -53,10 +64,13 @@ export type ChangeEvent = {
   tasksForViewer: number;
 };
 
+/** What happened to your leave. "ended_early": leave in progress shortened by someone else. */
+export type LeaveDecision = "approved" | "rejected" | "cancelled" | "ended_early";
+
 type Dates = { startDate: string; endDate: string; halfDay: boolean };
 
 export type ChangeLine = { logId: string; at: string; href: string } & (
-  | ({ kind: "leave_decided"; decision: "approved" | "rejected" | "cancelled" } & Dates)
+  | ({ kind: "leave_decided"; decision: LeaveDecision } & Dates)
   | { kind: "your_checklist"; tasks: number }
   | { kind: "checklist_done" }
   | { kind: "joined_team"; name: string; tasks: number }
@@ -72,8 +86,9 @@ export function changesSince(today: string): string {
   return addDays(today, -(CHANGE_DAYS - 1));
 }
 
-const DECISIONS: Record<string, "approved" | "rejected" | "cancelled"> = {
+const DECISIONS: Record<string, LeaveDecision> = {
   "leave.approve": "approved",
+  "leave.record": "approved",
   "leave.reject": "rejected",
   "leave.cancel": "cancelled",
 };
@@ -90,13 +105,20 @@ function lineFor(viewerId: string, seesCompany: boolean, e: ChangeEvent): LineBo
 
   switch (e.action) {
     case "leave.approve":
+    case "leave.record":
     case "leave.reject":
     case "leave.cancel":
+    case "leave.end_early": {
       // Your own leave, decided by someone else. What you did yourself is not news.
-      if (isSelf && dates && e.actorId !== viewerId) {
-        return { kind: "leave_decided", decision: DECISIONS[e.action], ...dates, href: "/my-leave" };
-      }
-      return null;
+      if (!isSelf || !dates || e.actorId === viewerId) return null;
+      const decision =
+        e.action === "leave.end_early"
+          ? e.requestStatusAfter === "cancelled"
+            ? "cancelled"
+            : "ended_early"
+          : DECISIONS[e.action];
+      return { kind: "leave_decided", decision, ...dates, href: "/my-leave" };
+    }
 
     case "leave.apply": {
       // An Exited person is nobody's report (002 B3, 003 C3), so their request has no manager.
@@ -149,6 +171,12 @@ function lineFor(viewerId: string, seesCompany: boolean, e: ChangeEvent): LineBo
   }
 }
 
+/** Each undo kind and the kind it takes back. The undo rows give no line of their own. */
+const UNDOES: Record<string, string> = {
+  "leave.undo_approve": "leave.approve",
+  "onboarding.undo_task": "onboarding.complete_task",
+};
+
 /** Newest first: by time, then by log id. ISO text of one format sorts in time order. */
 function newestFirst(a: { at: string; logId: string }, b: { at: string; logId: string }): number {
   if (a.at !== b.at) return a.at < b.at ? 1 : -1;
@@ -163,7 +191,21 @@ export function whatChanged(user: PermissionUser, events: readonly ChangeEvent[]
   if (!can(user, "home.view_changes", { kind: "none" })) return { lines: [], total: 0 };
   const seesCompany = can(user, "home.view_company", { kind: "none" });
 
+  // The rows an undo took back: an approval or a task mark with a later undo on the same entity.
+  const undoneBefore = new Map<string, number>();
+  for (const e of events) {
+    const key = UNDOES[e.action];
+    if (key === undefined) continue;
+    const id = `${key}:${e.entityId}`;
+    undoneBefore.set(id, Math.max(undoneBefore.get(id) ?? 0, Number(e.logId)));
+  }
+  const takenBack = (e: ChangeEvent): boolean => {
+    const undoId = undoneBefore.get(`${e.action}:${e.entityId}`);
+    return undoId !== undefined && Number(e.logId) < undoId;
+  };
+
   const all = events
+    .filter((e) => !takenBack(e))
     .flatMap((e) => {
       const body = lineFor(user.id, seesCompany, e);
       return body ? [{ logId: e.logId, at: e.at, ...body } as ChangeLine] : [];

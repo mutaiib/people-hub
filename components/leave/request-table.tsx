@@ -3,7 +3,7 @@ import { Link } from "@astryxdesign/core/Link";
 import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
-import { LABELS, REQUEST_STATUS_LABELS, REQUEST_TABLE_TEXT } from "@/components/leave/text";
+import { END_TEXT, LABELS, REQUEST_STATUS_LABELS, REQUEST_TABLE_TEXT } from "@/components/leave/text";
 import { formatDays, formatRequestDates } from "@/components/ui/format";
 import type { LeaveRequestStatus } from "@/lib/types";
 
@@ -88,6 +88,15 @@ export function RequestTable(props: Props) {
                     {REQUEST_TABLE_TEXT.cancelLink}
                   </Link>
                 ) : null}
+                {props.showCancel && isInProgress(request, props.today) ? (
+                  <Link
+                    href={`/my-leave/requests/${request.id}/end`}
+                    label={END_TEXT.linkLabel(request.typeName, formatRequestDates(request.startDate, request.endDate, request.halfDay))}
+                    hasUnderline
+                  >
+                    {END_TEXT.link}
+                  </Link>
+                ) : null}
                 {rowAction?.(request)}
               </TableCell>
             ) : null}
@@ -102,10 +111,16 @@ export function RequestTable(props: Props) {
 function decisionText({ status, decidedByName, decisionComment }: Row): string {
   if (!decidedByName || status === "pending") return "";
   if (status === "rejected") return REQUEST_TABLE_TEXT.rejectedBy(decidedByName, decisionComment ?? "");
-  return REQUEST_TABLE_TEXT.approvedBy(decidedByName);
+  // An approval note (006 Story 10 check 14) shows as a rejection comment does.
+  return REQUEST_TABLE_TEXT.approvedBy(decidedByName, status === "approved" ? decisionComment : null);
 }
 
 /** Whether the link shows. The cancel page and its action ask the guard and the rule again. */
 function canStillCancel({ status, startDate }: Row, today: string): boolean {
   return status === "pending" || (status === "approved" && startDate > today);
+}
+
+/** Approved leave that has started and not ended (006 Story 10 check 13). The rule decides again. */
+export function isInProgress({ status, startDate, endDate }: Pick<Row, "status" | "startDate" | "endDate">, today: string): boolean {
+  return status === "approved" && startDate <= today && today <= endDate;
 }

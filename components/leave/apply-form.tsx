@@ -18,6 +18,7 @@ import {
   workingDaysLine,
   type MessageDetails,
 } from "@/components/leave/text";
+import type { AvailableByYear } from "@/components/leave/available-by-year";
 import { DateField } from "@/components/ui/date-field";
 import { FORM_TEXT } from "@/components/people/text";
 import { isCalendarDate } from "@/lib/domain/dates";
@@ -33,7 +34,7 @@ type Props = {
   /** The active leave types. */
   leaveTypes: { id: string; name: string }[];
   /** Days available per leave type, this year and next: the form shows the year the dates fall in. */
-  available: { thisYear: Record<string, number | null>; nextYear: Record<string, number | null> };
+  available: AvailableByYear;
   /** The waiting and approved requests, to warn of an overlap before Send. */
   taken: { startDate: string; endDate: string }[];
   /** Holidays of this year and next, with their names. */
@@ -167,8 +168,8 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
     }));
   const changeStart = (start: string) => {
     const end = value("endDate");
-    const endFits =
-      end !== "" && end >= start && end.slice(0, 4) === start.slice(0, 4);
+    // The end may be in the next year (006 Story 10 check 18): it is sent as one request per year.
+    const endFits = end !== "" && end >= start;
     setDates({
       startDate: start,
       endDate: start !== "" && !endFits ? start : end,
@@ -203,7 +204,26 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
           taken.map((t, i) => ({ id: String(i), ...t, status: "approved" as const })),
         )
       : null;
-  const short = chosen && left !== null && count !== null && count > left;
+  // Across New Year (006 Story 10 check 18): one part per year, each against its own year's days.
+  const end = value("endDate");
+  const crosses = count !== null && count > 0 && yearOf(end) === yearOf(start) + 1;
+  const parts = crosses
+    ? [
+        { year: yearOf(start), count: countWorkingDays(start, `${yearOf(start)}-12-31`, false, new Set(holidayDates)) },
+        { year: yearOf(end), count: countWorkingDays(`${yearOf(end)}-01-01`, end, false, new Set(holidayDates)) },
+      ]
+    : count !== null
+      ? [{ year, count }]
+      : [];
+  const leftIn = (partYear: number) =>
+    chosen ? ((partYear === thisYear ? available.thisYear : available.nextYear)[chosen.id] ?? null) : null;
+  const shortPart = chosen
+    ? parts.find((part) => {
+        const partLeft = leftIn(part.year);
+        return partLeft !== null && part.count > partLeft;
+      })
+    : undefined;
+  const short = shortPart !== undefined;
   const skipped =
     count === null ? [] : holidays.filter(({ date }) => date >= start && date <= value("endDate") && isWeekday(date));
 
@@ -242,11 +262,7 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
           value={value("endDate")}
           onChange={changeEnd}
           min={value("startDate") || `${thisYear}-01-01`}
-          max={
-            value("startDate")
-              ? `${value("startDate").slice(0, 4)}-12-31`
-              : `${thisYear + 1}-12-31`
-          }
+          max={`${thisYear + 1}-12-31`}
           status={status("endDate")}
         />
       </FormLayout>
@@ -255,7 +271,8 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
         {count === null ? null : (
           <VStack gap={1}>
             <Text as="p">{workingDaysLine(count)}</Text>
-            {chosen && left !== null && count > 0 && !short ? (
+            {crosses ? <Text as="p">{APPLY_TEXT.splitNote(parts)}</Text> : null}
+            {chosen && left !== null && count > 0 && !short && !crosses ? (
               <Text as="p">{APPLY_TEXT.leftAfter(chosen.name, left - count, year, record?.first)}</Text>
             ) : null}
             <Text as="p" type="supporting">
@@ -268,8 +285,17 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
       <div aria-live="polite">
         {short || overlap ? (
           <VStack gap={2}>
-            {short && chosen && left !== null && count !== null ? (
-              <Banner status="warning" title={APPLY_TEXT.shortWarning(chosen.name, left, year, count, record?.first)} />
+            {shortPart && chosen ? (
+              <Banner
+                status="warning"
+                title={APPLY_TEXT.shortWarning(
+                  chosen.name,
+                  leftIn(shortPart.year) ?? 0,
+                  shortPart.year,
+                  shortPart.count,
+                  record?.first,
+                )}
+              />
             ) : null}
             {overlap ? <Banner status="warning" title={APPLY_TEXT.overlapWarning(overlap.startDate, overlap.endDate, record?.first)} /> : null}
           </VStack>
@@ -320,13 +346,4 @@ function previewCount(
   if (!isCalendarDate(start) || !isCalendarDate(end)) return null;
   if (Math.abs(yearOf(end) - yearOf(start)) > 1) return null;
   return countWorkingDays(start, end, halfDay, new Set(holidays));
-}
-
-/** The days available per leave type, this year and next, from the two years' cards. */
-export function availableByYear(
-  cards: { leaveTypeId: string; available: number | null }[],
-  nextCards: { leaveTypeId: string; available: number | null }[],
-): Props["available"] {
-  const byType = (list: typeof cards) => Object.fromEntries(list.map((card) => [card.leaveTypeId, card.available]));
-  return { thisYear: byType(cards), nextYear: byType(nextCards) };
 }

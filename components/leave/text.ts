@@ -46,6 +46,8 @@ export const TAB_TITLES = {
   leaveSettings: "Leave settings",
   apply: "Apply for leave",
   cancel: "Cancel this request?",
+  endEarly: "End this leave early?",
+  approve: (first: string) => `Approve ${first}'s request`,
   reject: (first: string) => `Reject ${first}'s request?`,
   personLeave: (fullName: string) => `${fullName}'s leave`,
   addType: "Add leave type",
@@ -82,7 +84,8 @@ export const REQUEST_TABLE_TEXT = {
     status: "Status",
     decision: "Decision",
   },
-  approvedBy: (fullName: string) => `Approved by ${fullName}`,
+  approvedBy: (fullName: string, note?: string | null) =>
+    note ? `Approved by ${fullName}: ${note}` : `Approved by ${fullName}`,
   /** A waiting request: who decides it (006 Story 10 check 2). No manager: HR decides. */
   waitingFor: (approverName: string | null) => `Waiting for ${approverName ?? "HR"}`,
   rejectedBy: (fullName: string, comment: string) => `Rejected by ${fullName}: ${comment}`,
@@ -103,6 +106,8 @@ export const MY_LEAVE_NOTICES = {
   /** Says who will decide (006 Story 10 check 2). No manager: HR decides. */
   applied: (approverName: string | null) => `Request sent to ${approverName ?? "HR"}.`,
   cancelled: "Request cancelled.",
+  /** 006 Story 10 check 13. */
+  ended: "Leave ended early. The days from today on are back in the balance.",
 };
 
 /** /my-leave/apply */
@@ -116,7 +121,12 @@ export const APPLY_TEXT = {
   typeHelp: (year: number) => `Days available in ${year}, the year the dates start in.`,
   startDate: "Start date",
   endDate: "End date",
-  endDateHelp: "For one day, use the same date as the start date.",
+  endDateHelp: "For one day, use the same date as the start date. Leave can run into next year.",
+  /** Leave across New Year (006 Story 10 check 18; LV-2). */
+  splitNote: (parts: { year: number; count: number }[]) =>
+    `This will be sent as 2 requests, one for each year: ${parts
+      .map(({ year, count }) => `${formatDays(count)} in ${year}`)
+      .join(" and ")}.`,
   halfDay: "Half day",
   halfDayHelp: "Tick this for half of one day. The start and end date must be the same.",
   reason: "Reason (optional)",
@@ -151,6 +161,33 @@ export const CANCEL_TEXT = {
   text: "The days go back to your balance. You can't undo this, but you can apply again.",
   submit: "Cancel request",
   keep: "Keep request",
+};
+
+/**
+ * /my-leave/requests/[id]/end: end leave in progress early (006 Story 10 check 13; LV-6). `first` is
+ * set when HR ends someone else's leave.
+ */
+export const END_TEXT = {
+  link: "End early",
+  linkLabel: (typeName: string, dates: string) => `End ${typeName}, ${dates}, early`,
+  title: "End this leave early?",
+  shortened: (lastDay: string, days: number, first?: string) =>
+    `${first ? `${first}'s` : "Your"} leave will end on ${formatDate(lastDay)}. ${formatDays(days)} from today on go back to ${first ? "their" : "your"} balance.`,
+  cancelled: (days: number, first?: string) =>
+    `No working day has been taken yet, so the whole request is cancelled. ${formatDays(days)} go back to ${first ? `${first}'s` : "your"} balance.`,
+  undoNote: "You can't undo this.",
+  submit: "End leave",
+  keep: "Keep leave",
+};
+
+/** /approvals/[id]/approve: approve with an optional note (006 Story 10 check 14; LV-5). */
+export const APPROVE_NOTE_TEXT = {
+  link: "Add a note",
+  linkLabel: (fullName: string) => `Approve ${fullName}'s request with a note`,
+  title: (first: string) => `Approve ${first}'s request`,
+  note: (first: string) => `Note for ${first}`,
+  noteHelp: (first: string) => `Optional. ${first} will see it on My leave.`,
+  submit: "Approve request",
 };
 
 /** /approvals */
@@ -239,6 +276,7 @@ export const PERSON_LEAVE_TEXT = {
   cancelLabel: (typeName: string, dates: string) => `Cancel ${typeName}, ${dates}`,
   recorded: "Leave recorded and approved.",
   cancelled: "Request cancelled.",
+  ended: "Leave ended early. The days from today on are back in the balance.",
 };
 
 /** /people/[id]/leave/record: HR records leave for someone (006 Story 10 check 6, LV-6). */
@@ -261,6 +299,7 @@ export const PROFILE_LINK_TEXT = {
 /** /leave-settings */
 export const SETTINGS_TEXT = {
   title: "Leave settings",
+  undo: "Undo",
   typesHeading: "Leave types",
   addTypeButton: "Add leave type",
   setDaysButton: "Set days for everyone",
@@ -287,6 +326,9 @@ export const SETTINGS_NOTICES = {
   holiday_added: "Holiday added.",
   holiday_saved: "Changes saved.",
   holiday_removed: "Holiday removed.",
+  // Undo after removing a holiday (006 spec R-2).
+  holiday_restored: "Holiday put back.",
+  holiday_restore_refused: "We couldn't put the holiday back. It may have been added again already. Check the list.",
 };
 
 /** /leave-settings/types/new and /leave-settings/types/[id]/edit */
@@ -357,15 +399,17 @@ const MESSAGES: Record<LeaveMessageKey, (d: MessageDetails) => string> = {
   end_date_required: () => "Enter an end date",
   end_date_invalid: () => "Enter a real date",
   end_before_start: () => "The end date can't be before the start date.",
-  crosses_year: () => "Leave can't cross into a new year. Make one request for each year.",
   year_not_allowed: (d) => `Choose dates in ${d.thisYear} or ${d.nextYear}.`,
   half_day_two_dates: () => "A half day must start and end on the same day.",
   reason_too_long: () => "Reason must be 500 characters or fewer",
   overlap: (d) =>
     `You already have leave on ${formatRequestDates(d.start ?? "", d.end ?? "", false)}. Choose other dates.`,
-  no_working_days: () => "These dates have no working days. Choose other dates.",
+  no_working_days: (d) =>
+    d.year
+      ? `Your dates in ${d.year} have no working days. Each year's part needs at least one.`
+      : "These dates have no working days. Choose other dates.",
   over_balance: (d) =>
-    `You have ${formatNumber(d.available ?? 0)} ${d.typeName} ${d.available === 1 ? "day" : "days"} available. This request needs ${formatNumber(d.needed ?? 0)}.`,
+    `You have ${formatNumber(d.available ?? 0)} ${d.typeName} ${d.available === 1 ? "day" : "days"} available${d.year ? ` in ${d.year}` : ""}. This ${d.year ? "part" : "request"} needs ${formatNumber(d.needed ?? 0)}.`,
   comment_required: () => "Enter a comment to say why you are rejecting this request.",
   comment_too_long: () => "Comment must be 500 characters or fewer",
   note_too_long: () => "Note must be 500 characters or fewer",
@@ -385,7 +429,7 @@ const MESSAGES: Record<LeaveMessageKey, (d: MessageDetails) => string> = {
   record_overlap: (d) =>
     `${d.firstName} already has leave on ${formatRequestDates(d.start ?? "", d.end ?? "", false)}. Choose other dates.`,
   record_over_balance: (d) =>
-    `${d.firstName} has ${formatNumber(d.available ?? 0)} ${d.typeName} ${d.available === 1 ? "day" : "days"} available. This needs ${formatNumber(d.needed ?? 0)}.`,
+    `${d.firstName} has ${formatNumber(d.available ?? 0)} ${d.typeName} ${d.available === 1 ? "day" : "days"} available${d.year ? ` in ${d.year}` : ""}. This needs ${formatNumber(d.needed ?? 0)}.`,
   record_person_exited: (d) => `${d.firstName} has exited. Leave can't be recorded.`,
   not_found: () => "We can't find this request.",
   no_access: () => "You don't have access to this",

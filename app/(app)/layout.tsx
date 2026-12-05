@@ -10,7 +10,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <Shell
       fullName={user.fullName}
       role={user.role}
-      profileHref={`/people/${user.id}`}
+      profileHref="/my-profile"
       sections={visibleSections(user)}
     >
       <ReloadOnRestore />

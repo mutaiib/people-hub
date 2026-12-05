@@ -7,7 +7,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { authorize, onboardingTaskTarget } from "@/lib/auth/guard";
-import { completeTask } from "@/lib/data/onboarding-changes";
+import { completeTask, undoTask } from "@/lib/data/onboarding-changes";
 import type { OnboardingMessageKey } from "@/lib/domain/onboarding";
 
 /** What "Mark as done" answers when it refuses. */
@@ -35,5 +35,30 @@ export async function completeTaskAction(taskId: string, _previous: CompleteStat
 
   // redirect() works by throwing, so it stays outside any try block.
   revalidatePath("/", "layout");
-  redirect(`/onboarding/${target.employeeId}?notice=${result.becameActive ? "all_done" : "done"}`);
+  // The task id lets the notice offer Undo (006 Story 10 check 16). It is the id as stored.
+  redirect(`/onboarding/${target.employeeId}?notice=${result.becameActive ? "all_done" : "done"}&task=${target.taskId}`);
+}
+
+/**
+ * Undo, from the "marked done" notice (006 Story 10 check 16; OB-3 red line of 5 Dec 2026). The
+ * posted task id is used only to ask onboardingTaskTarget() which task it is; the guard then asks
+ * can() as for Mark as done, and undoTask lets only the person who marked it, while it is the
+ * latest change to the checklist. Every answer is a notice on the checklist.
+ */
+export async function undoTaskAction(formData: FormData): Promise<void> {
+  const entries = formData instanceof FormData ? formData.getAll("task") : [];
+  const taskId = entries.length === 1 && typeof entries[0] === "string" ? entries[0] : "";
+  const target = await onboardingTaskTarget(taskId);
+  if (!target) return redirect("/");
+
+  const checklist = `/onboarding/${target.employeeId}`;
+  const gate = await authorize("onboarding.complete_task", target);
+  if (!gate.ok) return redirect(`${checklist}?notice=undo_refused&why=no_access`);
+
+  // No id goes in: undoTask acts on the task in the grant.
+  const result = await undoTask(gate.grant);
+  if (!result.ok) return redirect(`${checklist}?notice=undo_refused&why=${result.formError}`);
+
+  revalidatePath("/", "layout");
+  redirect(`${checklist}?notice=${result.backToOnboarding ? "undone_onboarding" : "undone"}`);
 }

@@ -8,10 +8,12 @@ import { approveFromPersonLeaveAction } from "@/app/(app)/approvals/actions";
 import { approvalNotice } from "@/app/(app)/approvals/approval-notice";
 import { ApproveButton } from "@/components/leave/approve-button";
 import { BalanceCards } from "@/components/leave/balance-cards";
-import { RequestTable } from "@/components/leave/request-table";
+import { RequestTable, isInProgress } from "@/components/leave/request-table";
 import {
   APPROVALS_TEXT,
+  APPROVE_NOTE_TEXT,
   BALANCE_TEXT,
+  END_TEXT,
   PERSON_LEAVE_TEXT,
   REQUEST_TABLE_TEXT,
   TAB_TITLES,
@@ -85,8 +87,9 @@ export default async function PersonLeavePage({
   // still be cancelled (the rule decides again).
   const actions = new Map<string, React.ReactNode>();
   for (const request of requests) {
+    const inProgress = isInProgress(request, today);
     const open = request.status === "pending" || (request.status === "approved" && request.startDate > today);
-    if (!open) continue;
+    if (!open && !inProgress) continue;
     const requestTarget = await leaveRequestTarget(request.id);
     if (!requestTarget) continue;
     const dates = formatRequestDates(request.startDate, request.endDate, request.halfDay);
@@ -106,8 +109,30 @@ export default async function PersonLeavePage({
           >
             {APPROVALS_TEXT.reject}
           </Link>
+          <Link
+            href={`/approvals/${requestTarget.requestId}/approve?from=person`}
+            label={APPROVE_NOTE_TEXT.linkLabel(person.fullName)}
+            isStandalone
+            hasUnderline
+          >
+            {APPROVE_NOTE_TEXT.link}
+          </Link>
         </ApproveButton>,
       );
+    } else if (inProgress) {
+      // HR ends someone's leave in progress early (006 Story 10 check 13).
+      if (requestTarget.employeeId !== user.id && (await authorize("leave.end_early", requestTarget)).ok) {
+        actions.set(
+          request.id,
+          <Link
+            href={`/my-leave/requests/${requestTarget.requestId}/end`}
+            label={END_TEXT.linkLabel(request.typeName, dates)}
+            hasUnderline
+          >
+            {END_TEXT.link}
+          </Link>,
+        );
+      }
     } else if (requestTarget.employeeId !== user.id && (await authorize("leave.cancel", requestTarget)).ok) {
       actions.set(
         request.id,
@@ -128,6 +153,8 @@ export default async function PersonLeavePage({
       <Notice text={PERSON_LEAVE_TEXT.recorded} tone="success" />
     ) : query.notice === "cancelled" ? (
       <Notice text={PERSON_LEAVE_TEXT.cancelled} tone="neutral" />
+    ) : query.notice === "ended" ? (
+      <Notice text={PERSON_LEAVE_TEXT.ended} tone="neutral" />
     ) : (
       <Notice tone="success" />
     ));

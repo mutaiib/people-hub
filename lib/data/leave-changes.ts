@@ -121,28 +121,37 @@ export async function applyForLeave(
     const snapshot = await loadSnapshot(tx, id, yearOf(today));
 
     // 4. The rules decide: a refusal, or exactly the row to insert and its log entry.
-    const decision = decideApply(input, snapshot, { employeeId: id, newId: crypto.randomUUID(), today });
+    const decision = decideApply(input, snapshot, {
+      employeeId: id,
+      newId: crypto.randomUUID(),
+      secondId: crypto.randomUUID(),
+      today,
+    });
     if (!decision.ok) return { outcome: "refused", result: decision };
 
-    // 5. The new request, as Pending, with empty decision fields.
-    const { row, log } = decision;
-    await tx`
-      insert into leave_requests
-        (id, employee_id, leave_type_id, start_date, end_date, half_day, reason, status)
-      values (
-        ${row.id},
-        ${row.employeeId},
-        ${row.leaveTypeId},
-        ${row.startDate},
-        ${row.endDate},
-        ${row.halfDay},
-        ${row.reason},
-        ${row.status}
-      )
-    `;
+    // 5. The new request, as Pending, with empty decision fields. Across New Year, one per year
+    // (006 Story 10 check 18, T083), each with its own log row, in this same transaction.
+    const parts = decision.next ? [decision, decision.next] : [decision];
+    for (const { row } of parts) {
+      await tx`
+        insert into leave_requests
+          (id, employee_id, leave_type_id, start_date, end_date, half_day, reason, status)
+        values (
+          ${row.id},
+          ${row.employeeId},
+          ${row.leaveTypeId},
+          ${row.startDate},
+          ${row.endDate},
+          ${row.halfDay},
+          ${row.reason},
+          ${row.status}
+        )
+      `;
+    }
 
-    // 6. Saved: saveChange writes the log row with the same handle.
-    return { outcome: "saved", result: { ok: true, requestId: row.id }, log };
+    // 6. Saved: saveChange writes the log rows with the same handle.
+    const log = decision.next ? ([decision.log, decision.next.log] as const) : decision.log;
+    return { outcome: "saved", result: { ok: true, requestId: decision.row.id }, log };
   });
 }
 
@@ -414,30 +423,35 @@ export async function recordLeave(
       employeeId: id,
       deciderId: grant.user.id,
       newId: crypto.randomUUID(),
+      secondId: crypto.randomUUID(),
       today,
       now,
     });
     if (!decision.ok) return { outcome: "refused", result: decision };
 
-    const { row, log } = decision;
-    await tx`
-      insert into leave_requests
-        (id, employee_id, leave_type_id, start_date, end_date, half_day, reason, status, decided_by, decided_at)
-      values (
-        ${row.id},
-        ${row.employeeId},
-        ${row.leaveTypeId},
-        ${row.startDate},
-        ${row.endDate},
-        ${row.halfDay},
-        ${row.reason},
-        ${row.status},
-        ${row.decidedBy},
-        ${row.decidedAt}
-      )
-    `;
+    // One insert per part: across New Year, one per year (006 Story 10 check 18, T083).
+    const parts = decision.next ? [decision, decision.next] : [decision];
+    for (const { row } of parts) {
+      await tx`
+        insert into leave_requests
+          (id, employee_id, leave_type_id, start_date, end_date, half_day, reason, status, decided_by, decided_at)
+        values (
+          ${row.id},
+          ${row.employeeId},
+          ${row.leaveTypeId},
+          ${row.startDate},
+          ${row.endDate},
+          ${row.halfDay},
+          ${row.reason},
+          ${row.status},
+          ${row.decidedBy},
+          ${row.decidedAt}
+        )
+      `;
+    }
 
-    return { outcome: "saved", result: { ok: true, requestId: row.id }, log };
+    const log = decision.next ? ([decision.log, decision.next.log] as const) : decision.log;
+    return { outcome: "saved", result: { ok: true, requestId: decision.row.id }, log };
   });
 }
 

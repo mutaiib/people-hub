@@ -68,17 +68,25 @@ export type LeaveRefusal = {
 
 type RawInput = Record<string, string | undefined>;
 
+/** One saved request and its log entry. */
+export type AppliedPart = { row: RequestRow; log: LogEntry };
+
 /**
  * Apply for leave, in the six steps of contracts/changes.md §1, in order; steps 3 to 5 stop at the
  * first refusal. Every refusal carries `details.thisYear` and `details.nextYear` (from `today`).
  * The person is `ctx.employeeId`: any id in `raw` is ignored. The `leave.apply` log has `before`
  * null and no day count (data-model.md "activity_log").
+ *
+ * Across New Year (006 Story 10 check 18; LV-2 red line of 5 Dec 2026): the dates are split at
+ * 31 December into one part per year. `row` and `log` are the first year's part and `next` the
+ * second's, with the id `ctx.secondId`. Each part needs a working day and fits its own year's
+ * balance; a part that fails refuses the whole, with `details.year` naming that part's year.
  */
 export function decideApply(
   raw: RawInput,
   snapshot: LeaveSnapshot,
-  ctx: { employeeId: string; newId: string; today: string },
-): LeaveRefusal | { ok: true; row: RequestRow; log: LogEntry } {
+  ctx: { employeeId: string; newId: string; today: string; secondId?: string },
+): LeaveRefusal | ({ ok: true; next?: AppliedPart } & AppliedPart) {
   const thisYear = yearOf(ctx.today);
   const years = { thisYear, nextYear: thisYear + 1 };
 
@@ -95,7 +103,7 @@ export function decideApply(
     return { ok: false, fieldErrors: { leaveTypeId: "leave_type_not_available" }, details: years };
   }
 
-  // 3. No overlap with another pending or approved request.
+  // 3. No overlap with another pending or approved request (the whole span: both parts at once).
   const other = findOverlap(input.startDate, input.endDate, snapshot.requests);
   if (other) {
     return {
@@ -105,60 +113,84 @@ export function decideApply(
     };
   }
 
-  // 4. At least one working day.
-  const needed = countWorkingDays(input.startDate, input.endDate, input.halfDay, snapshot.holidays);
-  if (needed === 0) {
-    return { ok: false, fieldErrors: { startDate: "no_working_days" }, details: years };
+  // The parts: one, or one per year when the dates cross New Year (the form allows only this year
+  // into next).
+  const startYear = yearOf(input.startDate);
+  const split = yearOf(input.endDate) !== startYear;
+  const spans = split
+    ? [
+        { startDate: input.startDate, endDate: `${startYear}-12-31` },
+        { startDate: `${startYear + 1}-01-01`, endDate: input.endDate },
+      ]
+    : [{ startDate: input.startDate, endDate: input.endDate }];
+  if (split && ctx.secondId === undefined) {
+    throw new Error("decideApply needs ctx.secondId for leave across New Year.");
+  }
+  const parts = spans.map((span) => ({
+    ...span,
+    year: yearOf(span.startDate),
+    needed: countWorkingDays(span.startDate, span.endDate, input.halfDay, snapshot.holidays),
+  }));
+  const yearDetail = (year: number) => (split ? { year } : {});
+
+  // 4. At least one working day, in each part.
+  for (const part of parts) {
+    if (part.needed === 0) {
+      return { ok: false, fieldErrors: { startDate: "no_working_days" }, details: { ...yearDetail(part.year), ...years } };
+    }
   }
 
-  // 5. Enough days left in the request's year, when the type has a limit.
-  const year = yearOf(input.startDate);
-  const own = snapshot.allocations.find((a) => a.leaveTypeId === type.id && a.year === year);
-  const allocated = daysGiven(own, type.daysPerYear, snapshot.joinDate ?? null, year).days;
-  if (allocated !== null) {
-    const { available } = balance(allocated, snapshot.requests, type.id, year, snapshot.holidays);
-    if (available !== null && needed > available) {
+  // 5. Enough days left in each part's year, when the type has a limit.
+  for (const part of parts) {
+    const own = snapshot.allocations.find((a) => a.leaveTypeId === type.id && a.year === part.year);
+    const allocated = daysGiven(own, type.daysPerYear, snapshot.joinDate ?? null, part.year).days;
+    if (allocated === null) continue;
+    const { available } = balance(allocated, snapshot.requests, type.id, part.year, snapshot.holidays);
+    if (available !== null && part.needed > available) {
       return {
         ok: false,
         fieldErrors: { leaveTypeId: "over_balance" },
-        details: { available, needed, typeName: type.name, ...years },
+        details: { available, needed: part.needed, typeName: type.name, ...yearDetail(part.year), ...years },
       };
     }
   }
 
-  // 6. Ok: a pending row with empty decision fields.
-  const row: RequestRow = {
-    id: ctx.newId,
-    employeeId: ctx.employeeId,
-    leaveTypeId: input.leaveTypeId,
-    startDate: input.startDate,
-    endDate: input.endDate,
-    halfDay: input.halfDay,
-    reason: input.reason,
-    status: "pending",
-    decidedBy: null,
-    decidedAt: null,
-    decisionComment: null,
-  };
-  return {
-    ok: true,
-    row,
-    log: {
-      action: "leave.apply",
-      entityType: "leave_request",
-      entityId: row.id,
-      before: null,
-      after: {
-        employee_id: row.employeeId,
-        leave_type_id: row.leaveTypeId,
-        start_date: row.startDate,
-        end_date: row.endDate,
-        half_day: row.halfDay,
-        reason: row.reason,
-        status: row.status,
+  // 6. Ok: a pending row per part, with empty decision fields, and its log entry.
+  const made = parts.map((part, i): AppliedPart => {
+    const row: RequestRow = {
+      id: i === 0 ? ctx.newId : (ctx.secondId as string),
+      employeeId: ctx.employeeId,
+      leaveTypeId: input.leaveTypeId,
+      startDate: part.startDate,
+      endDate: part.endDate,
+      halfDay: input.halfDay,
+      reason: input.reason,
+      status: "pending",
+      decidedBy: null,
+      decidedAt: null,
+      decisionComment: null,
+    };
+    return {
+      row,
+      log: {
+        action: "leave.apply",
+        entityType: "leave_request",
+        entityId: row.id,
+        before: null,
+        after: {
+          employee_id: row.employeeId,
+          leave_type_id: row.leaveTypeId,
+          start_date: row.startDate,
+          end_date: row.endDate,
+          half_day: row.halfDay,
+          reason: row.reason,
+          status: row.status,
+        },
       },
-    },
-  };
+    };
+  });
+  const [first, second] = made;
+  return second ? { ok: true, ...first, next: second } : { ok: true, ...first };
 }
 
 type Requester = { status: EmployeeStatus; fullName: string };

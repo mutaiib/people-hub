@@ -53,13 +53,13 @@ describe("endLeaveEarlyAction", () => {
     expect(mocks.redirect).toHaveBeenCalledWith("/my-leave?notice=ended");
   });
 
-  it("HR ending someone's leave lands on that person's leave", async () => {
+  it("HR ending someone's leave on its first day lands on their leave, saying it is cancelled", async () => {
     mocks.authorize.mockResolvedValue({ ok: true, grant: GRANT, user: { id: PRIYA_ID } });
     mocks.endLeaveEarly.mockResolvedValue({ ok: true, requestId: REQUEST_ID, outcome: "cancelled", daysBack: 2 });
 
     await endLeaveEarlyAction(REQUEST_ID, {}, new FormData());
 
-    expect(mocks.redirect).toHaveBeenCalledWith(`/people/${SARA_ID}/leave?notice=ended`);
+    expect(mocks.redirect).toHaveBeenCalledWith(`/people/${SARA_ID}/leave?notice=cancelled`);
   });
 
   it("refused by the guard: nothing ended", async () => {
