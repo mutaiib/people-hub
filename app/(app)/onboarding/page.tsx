@@ -19,6 +19,7 @@ import { getConfig } from "@/lib/config";
 import { getChecklist, listNewHires } from "@/lib/data/onboarding";
 import { todayInZone } from "@/lib/domain/dates";
 import { SECTIONS } from "@/lib/domain/sections";
+import { PendingRegion } from "@/components/ui/view-change";
 
 // Onboarding: /onboarding (contracts/routes.md, "Onboarding").
 
@@ -154,6 +155,7 @@ export default async function OnboardingPage({
               />
             </div>
           ) : null}
+          <PendingRegion>
           <NewHiresTable
             rows={visible}
             showManager={user.role === "hr_admin"}
@@ -165,6 +167,7 @@ export default async function OnboardingPage({
                   : ONBOARDING_TEXT.emptyManager
             }
           />
+          </PendingRegion>
           {/* Under the list at the right, as on every list (Story 12 check 31). */}
           {filtered.length > PAGE_SIZE ? <NewHiresPager page={page} pageSize={PAGE_SIZE} totalItems={filtered.length} /> : null}
         </VStack>

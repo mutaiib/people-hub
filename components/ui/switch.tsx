@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { withoutOneTime } from "@/components/ui/one-time";
+import { useViewChange } from "@/components/ui/view-change";
 
 export type SwitchChoice = {
   value: string;
@@ -29,6 +30,8 @@ type Props = {
   resets?: string[];
   /** A choice kept outside the address (such as Biscuit's look on this device): called instead of changing the address. */
   onPick?: (value: string) => void;
+  /** The PendingRegion this switch drives, which dims while the new view loads (check 35). */
+  region?: string;
 };
 
 /**
@@ -37,8 +40,8 @@ type Props = {
  * parameters (ONE_TIME_PARAMS), so an old message never shows again. The count sits in the label. Items are
  * 32 px tall or more (see `.ph-switch` in `app/globals.css`).
  */
-export function Switch({ label, param, defaultValue, value, choices, size = "md", resets = [], onPick }: Props) {
-  const router = useRouter();
+export function Switch({ label, param, defaultValue, value, choices, size = "md", resets = [], onPick, region }: Props) {
+  const { go: change } = useViewChange(region);
   const pathname = usePathname();
   const params = useSearchParams();
   // Shows the pick at once while the page loads; the address wins again when it arrives.
@@ -60,7 +63,7 @@ export function Switch({ label, param, defaultValue, value, choices, size = "md"
     if (next === defaultValue) query.delete(param);
     else query.set(param, next);
     const text = query.toString();
-    router.push(text ? `${pathname}?${text}` : pathname, { scroll: false });
+    change(text ? `${pathname}?${text}` : pathname, { scroll: false });
   };
 
   return (

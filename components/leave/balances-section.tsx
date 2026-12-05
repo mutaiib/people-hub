@@ -5,6 +5,7 @@ import { BalanceCards } from "@/components/leave/balance-cards";
 import { BALANCE_TEXT, YEAR_TEXT } from "@/components/leave/text";
 import { Switch } from "@/components/ui/switch";
 import type { Card } from "@/lib/domain/leave-balance";
+import { PendingRegion } from "@/components/ui/view-change";
 
 /** "Balances for 2026" with the year choice beside it, then the cards (006 Story 11 check 37). The same on My leave and a person's leave. */
 export function BalancesSection({ cards, year, thisYear, nextYear }: { cards: Card[]; year: number; thisYear: number; nextYear: number }) {
@@ -18,13 +19,17 @@ export function BalancesSection({ cards, year, thisYear, nextYear }: { cards: Ca
           defaultValue={String(thisYear)}
           value={String(year)}
           size="sm"
+          region="balances"
           choices={[
             { value: String(thisYear), label: String(thisYear) },
             { value: String(nextYear), label: String(nextYear) },
           ]}
         />
       </HStack>
-      <BalanceCards cards={cards} />
+      {/* The year drives the cards: they dim while the other year loads (check 35). */}
+      <PendingRegion region="balances">
+        <BalanceCards cards={cards} />
+      </PendingRegion>
     </VStack>
   );
 }

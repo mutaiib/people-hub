@@ -341,6 +341,27 @@ form .astryx-field [data-variant="detached"][data-type] { margin-top: 0.25rem; }
   }
 }
 
+/* A view loading in place (Story 12 check 35, components/ui/view-change.tsx). The region is busy at
+   once; after 120 ms (data-shown, set in script so a quick change never flashes) its content dims and
+   the skeleton's shimmer sweeps over it. The veil lies on top, clipped to the region, so nothing
+   changes size or moves. With reduced motion or animations off it only dims. */
+.ph-pending { position: relative; }
+.ph-pending-veil { position: absolute; inset: 0; overflow: hidden; pointer-events: none; opacity: 0; border-radius: var(--radius-container, 0.5rem); }
+.ph-pending-veil::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  /* A faint navy tint, not a pale wash, so the dimmed words stay readable under the band. */
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ph-navy) 7%, transparent), transparent);
+}
+.ph-pending[data-shown] > .ph-pending-body { opacity: 0.6; }
+@media (prefers-reduced-motion: no-preference) {
+  .ph-pending-body { transition: opacity 150ms ease-out; }
+  .ph-pending[data-shown] > .ph-pending-veil { opacity: 1; transition: opacity 150ms ease-out; }
+  .ph-pending[data-shown] > .ph-pending-veil::after { animation: ph-skeleton-shimmer 1.8s ease-in-out infinite; }
+}
+
 /* Checklist motion (check 39): the checklist reads as steps (components/onboarding/checklist.tsx).
    A round 28 px tick fills navy and draws its check while it posts; the ring fills to the new
    value; rows rise in once; the last task gets a small grainy burst. Every move is a transform,
