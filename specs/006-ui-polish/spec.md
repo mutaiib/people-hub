@@ -196,6 +196,20 @@ earlier the same day.
     controls keep their place, and counts, help lines and messages appear in space kept for them.
     For example, on Approvals the counts sit in the switch ("For you · 0", "All waiting · 4"), and
     the line under the title shows whether or not the list is empty. (§6; owner, 5 Dec 2026)
+16. Given any role opens **Home**, then Home is that role's dashboard: the facts DA-1 lists, shown as
+    pictures where a picture reads faster than words. No separate dashboard page. (DA-1; owner,
+    5 Dec 2026: "a dashboard and visual representations, e.g. leaves on Home")
+    - Everyone: balances as meters (kept); "My next leave" as a strip of the coming weeks, approved
+      days filled and waiting days outlined.
+    - Manager: "Off this week" as a Mon–Fri strip naming who is off each day; each approval row has
+      a small meter of days left after it.
+    - HR Admin: the same week strip for the company, headcount by department (kept), each new
+      hire's checklist as a progress bar, and how many requests wait with managers.
+    - New hire: their checklist as a progress bar ("5 of 8 done") with the next task named.
+    - My leave: the year as one strip showing the person's own requests.
+    Every picture also says its facts in words for screen readers, uses a word or icon besides
+    colour, and follows the `dataviz` skill. Cards with nothing to show stay hidden (owner, 14:20).
+    These are fixed views of this week and one's own leave, not a team calendar (PRD "After the MVP").
 
 ## Rules
 
