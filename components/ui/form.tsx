@@ -186,17 +186,17 @@ export function FormActions({
   );
 
   // In a dialog: the kept line first, then the buttons at the bottom right, Cancel before the main
-  // button. On a phone (under 768 px) every button row sits at the left, the main button first, then
-  // Cancel (owner, check 39). Elsewhere: buttons first, then the line.
+  // button. On a phone the dialog is a bottom sheet and the two buttons share its width, Cancel
+  // then the main button, nearest the thumb (Story 12 check 7). Elsewhere: buttons first, then the line.
   if (inDialog) {
     return (
       <div className="flex flex-col gap-2">
         {line}
         <div className="ph-button-row flex flex-row flex-wrap items-center justify-start gap-3 md:justify-end">
-          <span className="order-2 inline-flex md:order-1">
+          <span className="inline-flex">
             <Button type="button" label={cancelLabel ?? ""} variant="secondary" onClick={closeDialog ?? undefined} />
           </span>
-          <span className="order-1 inline-flex md:order-2">{submit}</span>
+          <span className="inline-flex">{submit}</span>
         </div>
       </div>
     );

@@ -28,8 +28,9 @@ type Props = {
  * A small action in a dialog over the page the person is on (Story 11 check 18). A button opens it;
  * the form inside posts to the existing server action and shows its errors in the dialog; a save
  * redirects to the page it opened on with a notice, which closes it, and the page shows the result. Astryx's dialog traps focus, closes on Escape,
- * labels itself with the title and returns focus to the button. On a phone it is a full-height sheet
- * with a 44 px close button. See README, "Small actions in a dialog".
+ * labels itself with the title and returns focus to the button. On a phone it is a bottom sheet as
+ * tall as its content, kept above the on-screen keyboard, with a 44 px close button (globals.css).
+ * See README, "Small actions in a dialog".
  */
 export function ActionDialog({ title, trigger, children, isOpen: controlledOpen, onOpenChange }: Props) {
   const [ownOpen, setOwnOpen] = useState(false);
@@ -49,6 +50,22 @@ export function ActionDialog({ title, trigger, children, isOpen: controlledOpen,
     if (isOpen && opened.current !== address) setIsOpen(false);
     if (!isOpen) opened.current = address;
   }, [address, isOpen, setIsOpen]);
+  // While it is open, the height the on-screen keyboard takes goes to --ph-keyboard on the page, so
+  // the phone sheet sits above the keyboard. The keyboard shrinks only the visible area, not 100dvh.
+  useEffect(() => {
+    const view = window.visualViewport;
+    if (!isOpen || !view) return;
+    const root = document.documentElement;
+    const fit = () => root.style.setProperty("--ph-keyboard", `${Math.max(0, window.innerHeight - view.height - view.offsetTop)}px`);
+    fit();
+    view.addEventListener("resize", fit);
+    view.addEventListener("scroll", fit);
+    return () => {
+      view.removeEventListener("resize", fit);
+      view.removeEventListener("scroll", fit);
+      root.style.removeProperty("--ph-keyboard");
+    };
+  }, [isOpen]);
   const close = () => setIsOpen(false);
   return (
     <>

@@ -65,13 +65,28 @@ button[data-date][data-ph-mark~="booked"]::after { border-radius: 1px; }
 
 /* "See all" arrow link: a 24 px target with a visible focus ring (Story 11 checks 13 and 21). */
 
-/* Action dialog (components/ui/action-dialog.tsx): the close button is a 44 px target and the
-   dialog is a full-height sheet on a phone. */
+/* Action dialog (components/ui/action-dialog.tsx): the close button is a 44 px target. On a phone
+   the dialog is a bottom sheet as tall as its content, over the dimmed page, with its buttons side by
+   side at the bottom in thumb reach (Story 12 check 7). --ph-keyboard is the height the on-screen
+   keyboard takes (action-dialog.tsx), so the sheet and its fields sit right above it. */
 @media (max-width: 767px) {
   .ph-action-dialog button[aria-label*="lose" i] { min-width: 2.75rem; min-height: 2.75rem; }
-  dialog:has(.ph-action-dialog) { width: 100vw !important; max-width: 100vw !important; height: 100dvh; max-height: 100dvh !important; border-radius: 0; }
-  /* On a desktop the dialog's top edge is fixed at 12vh (action-dialog.tsx); the phone sheet starts at the top. */
-  dialog:has(.ph-action-dialog) { --x-top: 0px !important; --x-insetInlineStart: 0px !important; }
+  dialog:has(.ph-action-dialog) {
+    --x-top: auto !important;
+    --x-bottom: var(--ph-keyboard, 0px) !important;
+    --x-insetInlineStart: 0px !important;
+    inset: auto 0 var(--ph-keyboard, 0px) 0 !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: auto !important;
+    max-height: calc(100dvh - var(--ph-keyboard, 0px) - 2rem) !important;
+    border-radius: 1.25rem 1.25rem 0 0;
+    overflow-y: auto;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  dialog:has(.ph-action-dialog) > * { height: auto !important; max-height: none !important; }
+  .ph-action-dialog .ph-button-row > * { flex: 1 1 0; min-width: 0; }
+  .ph-action-dialog .ph-button-row button { width: 100%; }
 }
 
 /* Home's My leave card shows the shared leave calendar small (006 Story 11 check 38): cells as short
@@ -131,6 +146,10 @@ form .astryx-field [data-variant="detached"][data-type] {
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: none; }
 }
+@keyframes ph-sheet-in {
+  from { opacity: 0.6; translate: 0 2rem; }
+  to { opacity: 1; translate: 0 0; }
+}
 @keyframes ph-dialog-in {
   from { opacity: 0; scale: 0.98; }
   to { opacity: 1; scale: 1; }
@@ -148,6 +167,7 @@ form .astryx-field [data-variant="detached"][data-type] {
   .ph-ring-fill { animation: ph-ring-fill 600ms ease-out both; }
   .ph-banner-in { animation: ph-notice-in 160ms ease-out both; }
   dialog[open]:has(.ph-action-dialog) { animation: ph-dialog-in 160ms ease-out both; }
+  @media (max-width: 767px) { dialog[open]:has(.ph-action-dialog) { animation: ph-sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both; } }
 
   /* Buttons already press to 0.98 in Astryx (its :active rule), so nothing is added for them. */
 
@@ -1433,8 +1453,8 @@ form .astryx-field-status span:has(> .astryx-field-status-icon) { height: 1rem !
   .ph-row-action .astryx-stack { justify-content: flex-start !important; }
   /* Leave rings: three even columns from the card's left edge to its right, so no ring wraps alone. */
   .ph-ring-row > .astryx-stack { display: grid !important; grid-template-columns: repeat(3, auto); justify-content: space-between; column-gap: 0.5rem; }
-  .ph-row-action .astryx-button { min-height: 2.25rem !important; height: 2.25rem; position: relative; }
-  .ph-row-action .astryx-button::after {
+  .ph-row-action .astryx-button:not(dialog *) { min-height: 2.25rem !important; height: 2.25rem; position: relative; }
+  .ph-row-action .astryx-button:not(dialog *)::after {
     content: "";
     position: absolute;
     left: 0;
