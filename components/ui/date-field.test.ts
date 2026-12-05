@@ -37,7 +37,7 @@ describe("dayMarks", () => {
   });
 
   it("marks a booked day, and a holiday that falls on a weekend gets both", () => {
-    expect(dayMarks("2026-12-29", marks)).toEqual({ kinds: ["booked"], spoken: "already booked, Your leave" });
+    expect(dayMarks("2026-12-29", marks)).toEqual({ kinds: ["booked"], spoken: "Your leave" });
     const both = dayMarks("2027-01-01", { weekends: true, holidays: { "2027-01-01": "New Year" } });
     expect(both.kinds).toEqual(["holiday"]);
     expect(dayMarks("2027-01-02", { weekends: true, holidays: { "2027-01-02": "Make-up day" } }).kinds).toEqual(["weekend", "holiday"]);

@@ -159,9 +159,9 @@ export const APPLY_TEXT = {
   summaryType: "Type",
   summaryDates: "Dates",
   summaryDays: "Working days",
-  summaryLeft: (year: number) => `Left after, ${year}`,
+  summaryLeft: (year: number) => `Left in ${year} after this`,
   /** Over the balance (006 Story 12 check 9): what they have, never a number below zero. */
-  summaryHave: (year: number) => `Days left, ${year}`,
+  summaryHave: (year: number) => `Days left in ${year}`,
   summaryNoLimit: "No limit",
   summaryNotCounted: "Not counted",
   reason: "Reason (optional)",
@@ -179,7 +179,7 @@ export const APPLY_TEXT = {
   submit: "Send request",
   /** Beside Send while it is off (006 Story 11 checks 9 and 17). */
   blockedOverlap: (start: string, end: string, first?: string) =>
-    `Send is off. ${first ? `${first} already has` : "You already have"} leave on ${formatRequestDates(start, end, false)}. Choose other dates.`,
+    `You can't send yet: ${first ? `${first} already has` : "you already have"} leave on ${formatRequestDates(start, end, false)}. Choose other dates.`,
   /** Over the balance (006 Story 12 check 9). `year` is named only when it is not the plain case. */
   blockedShort: (available: number, needed: number, first?: string, year?: number) =>
     `That's ${formatDays(needed)}${year ? ` in ${year}` : ""}. ${first ? `${first} has` : "You have"} ${formatNumber(Math.max(0, available))} left${year ? ` in ${year}` : ""}. Pick fewer days.`,
@@ -212,7 +212,7 @@ export const APPLY_TEXT = {
       .filter(Boolean)
       .join(" · "),
   /** A day on the calendar that already holds the person's leave. */
-  bookedMark: "your leave",
+  bookedMark: "Your leave",
   cancel: COMMON_TEXT.cancel,
   noTypes: "There are no leave types to choose from. Ask HR.",
 };
