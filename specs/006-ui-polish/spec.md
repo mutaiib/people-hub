@@ -165,7 +165,10 @@ As any user, every control behaves the way the question it asks does.
   (Story 8, added 5 Dec 2026). HR's default approval list narrows to requests with no manager, and people added in the app join the sign-in list (Story 8, checks 6 and 7); who may approve does not change. Story 9 adds the features in its checks, each traced to a red PRD line of 5 Dec 2026; the new rules are the late-joiner days, the reset and what each Home's changes may show. Story 10 adds the owner-approved changes of 5 Dec 2026: undoing an approval, moving all reports before an exit, HR recording or cancelling leave for someone, choosing new hire or existing employee, and a manager picker over all active people. A control may hide or block only what the server already refuses, or a date range that would run backwards.
 - **R-2**: Undo is offered only where an existing action can put things back: removing a holiday
   (it comes back with the same name and date; the Activity log shows the removal and the add).
-  Every other action that changes data keeps one clear confirm step.
+  Every other action that changes data keeps one clear confirm step. Added 5 Dec 2026 (code
+  review): a holiday's Undo restores only a removal this HR Admin made in the last 30 minutes,
+  taken from the Activity log, never from the page address; an approval's Undo never applies to
+  leave HR recorded, which HR cancels instead.
 - **R-3**: Every screen has exactly one main action; an approval list may have one per row.
 - **R-4**: Every check runs as each role that uses the screen, at 1440 px and 390 px wide, with
   screenshots.

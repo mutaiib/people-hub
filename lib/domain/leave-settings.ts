@@ -456,3 +456,35 @@ export function decideRemoveHoliday(current: HolidayRow | null): SettingsRefusal
     },
   };
 }
+
+/** How long after removing a holiday its Undo still works, in minutes (006 spec R-2). */
+export const HOLIDAY_UNDO_MINUTES = 30;
+
+/**
+ * One `holiday.delete` log row, as read: who removed the holiday, when (an ISO time) and the row as
+ * it was (`before`, as decideRemoveHoliday logged it).
+ */
+export type HolidayRemoval = { actorId: string; at: string; before: unknown };
+
+/**
+ * Undo after removing a holiday (006 spec R-2, Story 2 check 3): the holiday to add back, read from
+ * the removal's log row, never from the address. Null (nothing to restore) unless the row is this
+ * person's, for `ctx.holidayDate`, at most HOLIDAY_UNDO_MINUTES before `ctx.now`, and holds a date
+ * and a name. The add itself then runs decideAddHoliday, so a date taken again is refused there.
+ */
+export function decideRestoreHoliday(
+  removal: HolidayRemoval | null,
+  ctx: { actorId: string; holidayDate: string; now: string },
+): HolidayInput | null {
+  if (removal === null || removal.actorId !== ctx.actorId) return null;
+
+  const before = removal.before;
+  if (typeof before !== "object" || before === null) return null;
+  const { holiday_date: holidayDate, name } = before as Record<string, unknown>;
+  if (holidayDate !== ctx.holidayDate || typeof name !== "string" || name.trim() === "") return null;
+
+  const age = Date.parse(ctx.now) - Date.parse(removal.at);
+  if (!Number.isFinite(age) || age > HOLIDAY_UNDO_MINUTES * 60_000) return null;
+
+  return { holidayDate, name };
+}

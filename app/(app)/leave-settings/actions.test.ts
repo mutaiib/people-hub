@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   getHoliday: vi.fn(),
   addHoliday: vi.fn(),
   removeHoliday: vi.fn(),
+  restoreHoliday: vi.fn(),
   getConfig: vi.fn(),
   redirect: vi.fn(),
   revalidatePath: vi.fn(),
@@ -24,6 +25,7 @@ vi.mock("@/lib/data/leave-settings-changes", () => ({
   editHoliday: vi.fn(),
   editLeaveType: vi.fn(),
   removeHoliday: mocks.removeHoliday,
+  restoreHoliday: mocks.restoreHoliday,
   setAllocationForEveryone: vi.fn(),
 }));
 vi.mock("@/lib/config", () => ({ getConfig: mocks.getConfig }));
@@ -40,6 +42,7 @@ beforeEach(() => {
   mocks.getHoliday.mockResolvedValue(HOLIDAY);
   mocks.removeHoliday.mockResolvedValue({ ok: true });
   mocks.addHoliday.mockResolvedValue({ ok: true });
+  mocks.restoreHoliday.mockResolvedValue({ ok: true });
 });
 
 function form(fields: Record<string, string>): FormData {
@@ -49,14 +52,12 @@ function form(fields: Record<string, string>): FormData {
 }
 
 describe("removeHolidayAction", () => {
-  it("asks the guard first, removes once, and lands with the removed name and date", async () => {
+  it("asks the guard first, removes once, and lands with the removed date only (the name comes from the log)", async () => {
     await removeHolidayAction("h1", {}, new FormData());
 
     expect(mocks.authorize).toHaveBeenCalledWith("leave.configure", { kind: "none" });
     expect(mocks.removeHoliday).toHaveBeenCalledTimes(1);
-    expect(mocks.redirect).toHaveBeenCalledWith(
-      "/leave-settings?year=2026&notice=holiday_removed&name=Republic%20Day%20%26%20Co&date=2026-01-26",
-    );
+    expect(mocks.redirect).toHaveBeenCalledWith("/leave-settings?year=2026&notice=holiday_removed&date=2026-01-26");
   });
 
   it("returns a refusal without a redirect", async () => {
@@ -68,25 +69,29 @@ describe("removeHolidayAction", () => {
 });
 
 describe("undoRemoveHolidayAction", () => {
-  it("adds the holiday back through the guard and addHoliday, then lands on its year", async () => {
-    await undoRemoveHolidayAction(form({ holidayDate: "2026-01-26", name: "Republic Day" }));
+  it("restores through the guard and restoreHoliday with the date only, then lands on its year", async () => {
+    await undoRemoveHolidayAction(form({ holidayDate: "2026-01-26", name: "Made Up Day" }));
 
     expect(mocks.authorize).toHaveBeenCalledWith("leave.configure", { kind: "none" });
-    expect(mocks.addHoliday).toHaveBeenCalledTimes(1);
-    expect(mocks.addHoliday.mock.calls[0][1]).toEqual({ holidayDate: "2026-01-26", name: "Republic Day" });
+    expect(mocks.restoreHoliday).toHaveBeenCalledTimes(1);
+    // The name in the form is never read: restoreHoliday takes the name from the removal's log row.
+    expect(mocks.restoreHoliday.mock.calls[0].slice(0, 3)).toEqual([GRANT, "2026-01-26", expect.any(String)]);
+    expect(mocks.restoreHoliday.mock.calls[0][3]).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(mocks.addHoliday).not.toHaveBeenCalled();
     expect(mocks.redirect).toHaveBeenCalledWith("/leave-settings?year=2026&notice=holiday_restored");
   });
 
-  it("adds nothing when the guard refuses", async () => {
+  it("restores nothing when the guard refuses", async () => {
     mocks.authorize.mockResolvedValue({ ok: false });
-    await undoRemoveHolidayAction(form({ holidayDate: "2026-01-26", name: "Republic Day" }));
+    await undoRemoveHolidayAction(form({ holidayDate: "2026-01-26" }));
+    expect(mocks.restoreHoliday).not.toHaveBeenCalled();
     expect(mocks.addHoliday).not.toHaveBeenCalled();
     expect(mocks.redirect).toHaveBeenCalledWith("/leave-settings?notice=holiday_restore_refused");
   });
 
-  it("lands with a plain notice when the add is refused", async () => {
-    mocks.addHoliday.mockResolvedValue({ ok: false, fieldErrors: { holidayDate: "holiday_exists" } });
-    await undoRemoveHolidayAction(form({ holidayDate: "2026-01-26", name: "Republic Day" }));
+  it("lands with a plain notice when there is nothing to restore (no removal of hers for that date)", async () => {
+    mocks.restoreHoliday.mockResolvedValue({ ok: false, fieldErrors: {}, formError: "holiday_not_found" });
+    await undoRemoveHolidayAction(form({ holidayDate: "2026-01-26" }));
     expect(mocks.redirect).toHaveBeenCalledWith("/leave-settings?year=2026&notice=holiday_restore_refused");
   });
 });

@@ -440,6 +440,7 @@ const MESSAGES: Record<LeaveMessageKey, (d: MessageDetails) => string> = {
   not_approved: () => "This request is no longer approved.",
   not_your_approval: () => "Only the person who approved this request can undo it.",
   undo_leave_started: () => "This leave has started, so the approval can't be undone.",
+  undo_recorded_leave: () => "HR recorded this leave, so it can't go back to waiting. Cancel it instead.",
   record_reason_required: () => "Enter a reason",
   record_overlap: (d) =>
     `${d.firstName} already has leave on ${formatRequestDates(d.start ?? "", d.end ?? "", false)}. Choose other dates.`,

@@ -9,7 +9,7 @@ import { NoAccess } from "@/components/no-access";
 import { undoRemoveHolidayAction } from "@/app/(app)/leave-settings/actions";
 import { authorize } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
-import { listHolidays, listLeaveTypes } from "@/lib/data/leave";
+import { getHolidayRemoval, listHolidays, listLeaveTypes } from "@/lib/data/leave";
 import { isCalendarDate, todayInZone } from "@/lib/domain/dates";
 import { parseYear } from "@/lib/domain/leave-input";
 import { SECTIONS } from "@/lib/domain/sections";
@@ -45,16 +45,12 @@ export default async function LeaveSettingsPage({
     listHolidays(configureGate.grant, year),
   ]);
   const notice = readNotice(query.notice);
-  // Undo after removing a holiday (006 spec R-2): the removed name and date come with the notice.
+  // Undo after removing a holiday (006 spec R-2): only when this HR user's own recent removal of
+  // that date is in the log. The address gives just the date to look for; the action checks again.
   const removed =
-    query.notice === "holiday_removed" &&
-    typeof query.name === "string" &&
-    query.name.trim().length >= 1 &&
-    query.name.length <= 80 &&
-    typeof query.date === "string" &&
-    isCalendarDate(query.date)
-      ? { holidayDate: query.date, name: query.name }
-      : undefined;
+    query.notice === "holiday_removed" && typeof query.date === "string" && isCalendarDate(query.date)
+      ? await getHolidayRemoval(configureGate.grant, query.date, new Date().toISOString())
+      : null;
 
   return (
     <Page
@@ -63,7 +59,11 @@ export default async function LeaveSettingsPage({
         <Notice
           text={notice}
           tone={query.notice === "holiday_restore_refused" ? "neutral" : "success"}
-          undo={removed ? { label: SETTINGS_TEXT.undo, action: undoRemoveHolidayAction, fields: removed } : undefined}
+          undo={
+            removed
+              ? { label: SETTINGS_TEXT.undo, action: undoRemoveHolidayAction, fields: { holidayDate: removed.holidayDate } }
+              : undefined
+          }
         />
       }
     >

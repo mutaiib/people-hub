@@ -63,7 +63,7 @@ function refusal<T extends { ok: boolean }>(result: T): LeaveRefusal {
 // ---------------------------------------------------------------------------------------------
 
 describe("decideUndoApprove: who and when", () => {
-  const ctx = { deciderId: "arjun", today: TODAY };
+  const ctx = { deciderId: "arjun", today: TODAY, recorded: false };
 
   it("refuses a request that is not there with not_found", () => {
     expect(decideUndoApprove(null, ctx)).toEqual({ ok: false, fieldErrors: {}, formError: "not_found" });
@@ -74,7 +74,7 @@ describe("decideUndoApprove: who and when", () => {
   });
 
   it("refuses someone who did not approve it, even HR: only the approver can undo", () => {
-    expect(refusal(decideUndoApprove(request(), { deciderId: "priya", today: TODAY })).formError).toBe(
+    expect(refusal(decideUndoApprove(request(), { deciderId: "priya", today: TODAY, recorded: false })).formError).toBe(
       "not_your_approval",
     );
   });
@@ -100,11 +100,28 @@ describe("decideUndoApprove: who and when", () => {
   it("accepts when the leave starts tomorrow", () => {
     expect(decideUndoApprove(request({ startDate: TOMORROW, endDate: TOMORROW }), ctx).ok).toBe(true);
   });
+
+  // Leave HR recorded (LV-6) is saved approved with HR as the decider. Undo would turn it into a
+  // waiting request the person never sent, so it is refused, even for the HR user who recorded it.
+  it("refuses leave HR recorded with undo_recorded_leave, even for the HR user who recorded it", () => {
+    const recorded = request({ decidedBy: "priya" });
+    expect(refusal(decideUndoApprove(recorded, { deciderId: "priya", today: TODAY, recorded: true })).formError).toBe(
+      "undo_recorded_leave",
+    );
+  });
+
+  it("the earlier refusals still win over recorded leave: not there, not approved", () => {
+    const hr = { deciderId: "priya", today: TODAY, recorded: true };
+    expect(refusal(decideUndoApprove(null, hr)).formError).toBe("not_found");
+    expect(refusal(decideUndoApprove(request({ status: "cancelled", decidedBy: "priya" }), hr)).formError).toBe(
+      "not_approved",
+    );
+  });
 });
 
 describe("decideUndoApprove: what it sets and logs", () => {
   it("puts the request back to waiting and clears who decided, when, and any approval note (T078)", () => {
-    const result = decideUndoApprove(request({ decisionComment: null }), { deciderId: "arjun", today: TODAY });
+    const result = decideUndoApprove(request({ decisionComment: null }), { deciderId: "arjun", today: TODAY, recorded: false });
     expect(result).toEqual({
       ok: true,
       set: { status: "pending", decidedBy: null, decidedAt: null, decisionComment: null },

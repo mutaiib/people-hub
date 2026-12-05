@@ -11,7 +11,7 @@ import type { LeaveMessageKey } from "@/lib/domain/leave-input";
 
 // The notice after an approval decision, on Approvals, Home and a person's leave page (006 Story 10
 // check 1; LV-5 red line of 5 Dec 2026). "Approved" names the person and the dates, and offers Undo
-// to the one who approved it while the leave has not started. The request id comes from the
+// to the one who approved it while the leave has not started, unless HR recorded it. The request id comes from the
 // address, so it is used only to ask the guard (leave.undo_approve) before anything is read. Anyone
 // else, or a request that is no longer approved, gets the plain words.
 
@@ -25,6 +25,7 @@ const UNDO_REFUSALS: readonly LeaveMessageKey[] = [
   "not_approved",
   "not_your_approval",
   "undo_leave_started",
+  "undo_recorded_leave",
 ];
 
 function one(value: string | string[] | undefined): string {
@@ -63,8 +64,9 @@ async function ApprovedNotice({ requestId, from }: { requestId: string; from: Fr
     formatRequestDates(request.startDate, request.endDate, request.halfDay),
   );
   const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
-  // Only shows the button: the action asks the guard and the rule again.
-  const canUndo = request.decidedBy === gate.user.id && today < request.startDate;
+  // Only shows the button: the action asks the guard and the rule again. Leave HR recorded never
+  // offers Undo (decideUndoApprove refuses it).
+  const canUndo = !request.recorded && request.decidedBy === gate.user.id && today < request.startDate;
 
   return (
     <Notice
