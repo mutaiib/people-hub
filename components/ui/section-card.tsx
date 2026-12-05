@@ -32,8 +32,9 @@ export function SectionCard({ title, count, seeAll, aside, tools, children }: Pr
               </Text>
             ) : null}
           </Text>
-          <HStack gap={3} vAlign="center" wrap="wrap">
-            {tools}
+          <HStack gap={3} vAlign="center">
+            {/* Controls sit in the header on wider screens and on their own line on a phone. */}
+            {tools ? <div className="hidden md:block">{tools}</div> : null}
             {seeAll ? (
               <Link href={seeAll.href} isStandalone>
                 {seeAll.label}
@@ -43,6 +44,7 @@ export function SectionCard({ title, count, seeAll, aside, tools, children }: Pr
             ) : null}
           </HStack>
         </HStack>
+        {tools ? <div className="md:hidden">{tools}</div> : null}
         {children}
       </VStack>
     </Card>

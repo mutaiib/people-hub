@@ -76,7 +76,7 @@ export function Page({
  */
 export function WelcomePage({ name, tagline, children }: { name: string; tagline: string; children: React.ReactNode }) {
   return (
-    <div className="grid min-h-dvh w-full grid-cols-1 md:grid-cols-2">
+    <div className="grid min-h-dvh w-full grid-cols-1 grid-rows-[auto_1fr] md:grid-cols-2 md:grid-rows-1">
       <div
         className="flex min-h-40 flex-col justify-start bg-center p-6 md:min-h-dvh md:p-10"
         style={{
@@ -95,7 +95,7 @@ export function WelcomePage({ name, tagline, children }: { name: string; tagline
           </Text>
         </VStack>
       </div>
-      <div className="flex w-full items-center justify-center px-4 py-10 md:px-10">
+      <div className="flex w-full items-start justify-center px-4 py-8 md:items-center md:px-10 md:py-10">
         <div className="w-full max-w-[420px]">
           <VStack gap={6}>
             <HStack gap={2} vAlign="center">
