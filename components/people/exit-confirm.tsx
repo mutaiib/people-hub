@@ -47,9 +47,11 @@ export function ExitConfirm({ action, first, cancelHref, today, joinDate }: Prop
 
   return (
     <form action={formAction} noValidate>
-      <VStack gap={3} maxWidth={560}>
+      <VStack gap={0}>
         <ExitFields key={attempt} state={state} today={today} joinDate={joinDate} />
-        <Text as="p">{EXIT_TEXT.explanation(first)}</Text>
+        <span className="mb-6 block">
+          <Text as="p">{EXIT_TEXT.explanation(first)}</Text>
+        </span>
         <FormActions
           submitLabel={EXIT_TEXT.submit}
           pendingLabel="Exiting…"
@@ -76,7 +78,6 @@ function ExitFields({ state, today, joinDate }: { state: FormState; today: strin
 
   return (
     <FormLayout>
-      <VStack gap={3}>
         <RadioList
           label={EXIT_TEXT.reasonLabel}
           htmlName={"exitReason" satisfies FieldName}
@@ -104,8 +105,8 @@ function ExitFields({ state, today, joinDate }: { state: FormState; today: strin
           value={note}
           onChange={setNote}
           status={status("exitNote")}
+          rows={3}
         />
-      </VStack>
     </FormLayout>
   );
 }

@@ -58,7 +58,7 @@ export default async function RecordLeavePage({ params, searchParams }: { params
       title={RECORD_TEXT.title(first)}
       breadcrumbs={trail(rootCrumb(from, PEOPLE_CRUMB), { label: person.fullName, href: withFrom(profileHref, from) }, { label: "Leave", href: backHref }, { label: "Record leave" })}
       help={RECORD_TEXT.help(first)}
-      width="form"
+      width="split"
     >
       {leaveTypes.length === 0 ? (
         <Text as="p">{APPLY_TEXT.noTypes}</Text>

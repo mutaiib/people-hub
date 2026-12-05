@@ -2,11 +2,12 @@
 
 import { useActionState, useMemo, useState } from "react";
 import type { ApplyFormState } from "@/app/(app)/my-leave/actions";
-import { FormActions, useAnswerCount, type Problem } from "@/components/ui/form";
+import { FormActions, FormGroup, useAnswerCount, type Problem } from "@/components/ui/form";
+import { ApplySummary } from "@/components/leave/apply-summary";
+import { Card } from "@astryxdesign/core/Card";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { Selector } from "@astryxdesign/core/Selector";
-import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { VStack } from "@astryxdesign/core/VStack";
 import {
@@ -64,7 +65,6 @@ export function ApplyForm({
 
   return (
     <form action={formAction} noValidate>
-      <VStack gap={4} maxWidth={560}>
         <Fields
           key={attempt}
           state={state}
@@ -76,7 +76,6 @@ export function ApplyForm({
           record={record}
           cancelHref={cancelHref}
         />
-      </VStack>
     </form>
   );
 }
@@ -206,8 +205,6 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
   const skipped =
     count === null ? [] : holidays.filter(({ date }) => date >= start && date <= value("endDate") && isWeekday(date));
 
-  const previewLine =
-    count === null ? "" : APPLY_TEXT.previewLine(count, crosses ? parts : null, skipped);
   const previewFull =
     count === null
       ? ""
@@ -220,95 +217,119 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
           .filter(Boolean)
           .join(" ");
 
+  const summary = (
+    <ApplySummary
+      typeName={chosen?.name ?? null}
+      start={start}
+      end={end}
+      halfDay={halfDay}
+      count={count}
+      previewFull={previewFull}
+      left={!crosses && chosen ? left : undefined}
+      year={year}
+      crosses={crosses}
+      parts={parts}
+      skipped={skipped}
+      warning={blockedReason}
+      first={record?.first}
+    />
+  );
+  const actions = (
+    <FormActions
+      submitLabel={record?.submit ?? APPLY_TEXT.submit}
+      pendingLabel={record ? PENDING_TEXT.record : PENDING_TEXT.send}
+      cancelLabel={APPLY_TEXT.cancel}
+      cancelHref={cancelHref}
+      isDisabled={!!blockedReason}
+      reason={blockedReason ? APPLY_TEXT.blockedSeeSummary : undefined}
+      problems={leaveProblems({ ...state, fieldErrors: Object.fromEntries(Object.entries(state.fieldErrors).filter(([field]) => !changed.has(field))) }, {
+        leaveTypeId: APPLY_TEXT.leaveType,
+        startDate: APPLY_TEXT.startDate,
+        endDate: APPLY_TEXT.endDate,
+        halfDay: APPLY_TEXT.halfDay,
+        reason: record?.reason ?? APPLY_TEXT.reasonName,
+      })}
+      answer={state}
+    />
+  );
+
+  // Two columns on a wide screen: the form (about 480 px) and the summary beside it, which stays in
+  // view. On a phone the summary sits under the fields, above the pinned action bar. Only one of the
+  // two summaries is drawn at a time (the other is display: none), so each fact is read once.
   return (
-    <VStack gap={4}>
-      <FormLayout defaultOptionality="required">
-        <Selector
-          label={APPLY_TEXT.leaveType}
-          htmlName={"leaveTypeId" satisfies LeaveField}
-          options={[
-            { value: "", label: APPLY_TEXT.chooseType },
-            ...leaveTypes.map(({ id, name }) => ({
-              value: id,
-              label: APPLY_TEXT.typeOption(name, daysLeft[id] ?? null),
-            })),
-          ]}
-          value={value("leaveTypeId")}
-          onChange={set("leaveTypeId")}
-          status={status("leaveTypeId")}
-          width="100%"
-        />
-        <DateField
-          label={APPLY_TEXT.startDate}
-          name={"startDate" satisfies LeaveField}
-          value={value("startDate")}
-          onChange={changeStart}
-          min={`${thisYear}-01-01`}
-          max={`${thisYear + 1}-12-31`}
-          marks={marks}
-          status={status("startDate")}
-        />
-        <DateField
-          label={APPLY_TEXT.endDate}
-          description={APPLY_TEXT.endDateHelp}
-          name={"endDate" satisfies LeaveField}
-          value={value("endDate")}
-          onChange={changeEnd}
-          min={value("startDate") || `${thisYear}-01-01`}
-          max={`${thisYear + 1}-12-31`}
-          marks={marks}
-          status={status("endDate")}
-        />
-        <div className="min-h-[3.5rem]">
-          <CheckboxInput
-            label={APPLY_TEXT.halfDay}
-            description={APPLY_TEXT.halfDayHelp}
-            htmlName={"halfDay" satisfies LeaveField}
-            value={halfDay}
-            onChange={(checked) => set("halfDay")(checked ? "on" : "")}
-            isDisabled={!sameDay}
-            status={status("halfDay")}
-          />
-        </div>
-        <TextArea
-          label={record?.reason ?? APPLY_TEXT.reason}
-          description={record?.reasonHelp}
-          isRequired={record !== undefined}
-          htmlName={"reason" satisfies LeaveField}
-          value={value("reason")}
-          onChange={set("reason")}
-          status={status("reason")}
-        />
-      </FormLayout>
-      {/* The preview is one line of a fixed height, so picking dates moves nothing (006 Story 11 check 15). The
-          full text is in the tooltip and is what a screen reader hears. */}
-      <div aria-live="polite" className="h-6">
-        {count === null ? null : (
-          <div className="truncate" title={previewFull}>
-            <Text as="span">
-              <span aria-hidden="true">{previewLine}</span>
-              <span className="sr-only">{previewFull}</span>
-            </Text>
-          </div>
-        )}
-      </div>
-      <FormActions
-        submitLabel={record?.submit ?? APPLY_TEXT.submit}
-        pendingLabel={record ? PENDING_TEXT.record : PENDING_TEXT.send}
-        cancelLabel={APPLY_TEXT.cancel}
-        cancelHref={cancelHref}
-        isDisabled={!!blockedReason}
-        reason={blockedReason ?? undefined}
-        problems={leaveProblems({ ...state, fieldErrors: Object.fromEntries(Object.entries(state.fieldErrors).filter(([field]) => !changed.has(field))) }, {
-          leaveTypeId: APPLY_TEXT.leaveType,
-          startDate: APPLY_TEXT.startDate,
-          endDate: APPLY_TEXT.endDate,
-          halfDay: APPLY_TEXT.halfDay,
-          reason: record?.reason ?? APPLY_TEXT.reasonName,
-        })}
-        answer={state}
-      />
-    </VStack>
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,480px)_minmax(0,1fr)]">
+      <Card padding={5}>
+        <VStack gap={0}>
+          <FormLayout defaultOptionality="required">
+            <FormGroup title={APPLY_TEXT.groupDates}>
+              <Selector
+                label={APPLY_TEXT.leaveType}
+                htmlName={"leaveTypeId" satisfies LeaveField}
+                options={[
+                  { value: "", label: APPLY_TEXT.chooseType },
+                  ...leaveTypes.map(({ id, name }) => ({
+                    value: id,
+                    label: APPLY_TEXT.typeOption(name, daysLeft[id] ?? null),
+                  })),
+                ]}
+                value={value("leaveTypeId")}
+                onChange={set("leaveTypeId")}
+                status={status("leaveTypeId")}
+                width="100%"
+              />
+              <div className="ph-date-pair grid grid-cols-2 gap-x-3">
+                <DateField
+                  label={APPLY_TEXT.startDate}
+                  name={"startDate" satisfies LeaveField}
+                  value={value("startDate")}
+                  onChange={changeStart}
+                  min={`${thisYear}-01-01`}
+                  max={`${thisYear + 1}-12-31`}
+                  marks={marks}
+                  status={status("startDate")}
+                />
+                <DateField
+                  label={APPLY_TEXT.endDate}
+                  name={"endDate" satisfies LeaveField}
+                  value={value("endDate")}
+                  onChange={changeEnd}
+                  min={value("startDate") || `${thisYear}-01-01`}
+                  max={`${thisYear + 1}-12-31`}
+                  marks={marks}
+                  status={status("endDate")}
+                />
+              </div>
+              <div className="ph-half-day mb-6">
+                <CheckboxInput
+                  label={APPLY_TEXT.halfDay}
+                  description={sameDay ? APPLY_TEXT.halfDayHelp : APPLY_TEXT.halfDayOff}
+                  htmlName={"halfDay" satisfies LeaveField}
+                  value={halfDay}
+                  onChange={(checked) => set("halfDay")(checked ? "on" : "")}
+                  isDisabled={!sameDay}
+                  status={status("halfDay")}
+                />
+              </div>
+            </FormGroup>
+            <FormGroup title={APPLY_TEXT.groupAbout}>
+              <TextArea
+                label={record?.reason ?? APPLY_TEXT.reason}
+                description={record?.reasonHelp}
+                isRequired={record !== undefined}
+                htmlName={"reason" satisfies LeaveField}
+                value={value("reason")}
+                onChange={set("reason")}
+                status={status("reason")}
+                rows={3}
+              />
+            </FormGroup>
+          </FormLayout>
+          <div className="mb-5 lg:hidden">{summary}</div>
+          {actions}
+        </VStack>
+      </Card>
+      <div className="hidden lg:sticky lg:top-6 lg:block">{summary}</div>
+    </div>
   );
 }
 

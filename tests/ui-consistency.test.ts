@@ -245,7 +245,7 @@ describe("screens use the shared parts", () => {
     const css = readFileSync(join(root, "app/globals.css"), "utf8");
     expect(css).toMatch(/form \.astryx-field \{[^}]*padding-bottom: 1\.5rem/);
     expect(css).toMatch(/form \.astryx-field:has\([^)]*\) \{ padding-bottom: 0; \}/);
-    expect(css).toMatch(/\[data-variant="attached"\]\[data-type\][^{]*\{[^}]*min-height: 1\.5rem/);
+    expect(css).toMatch(/\[data-variant="attached"\]\[data-type\][^{]*\{[^}]*min-height: 1\.125rem/);
     expect(css).toMatch(/button\[aria-label="Open calendar"\] \{[^}]*min-height: 1\.5rem/);
     const dateField = readFileSync(join(root, "components/ui/date-field.tsx"), "utf8");
     expect(dateField).toContain("button.title = hint");

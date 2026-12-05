@@ -1,3 +1,5 @@
+import { AppIcon } from "@/components/ui/app-icon";
+import { Card } from "@astryxdesign/core/Card";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -115,16 +117,24 @@ export default async function ExitEmployeePage({
           ) : null}
         </VStack>
       ) : (
-        <VStack gap={3}>
-          <Heading level={2}>{EXIT_TEXT.happensHeading()}</Heading>
-          <ul className="m-0 list-disc pl-5">
-            {EXIT_TEXT.happens(first).map((line) => (
-              <li key={line}>
-                <Text as="span">{line}</Text>
-              </li>
-            ))}
-          </ul>
-        </VStack>
+        // What happens, as a calm info card above the fields (check 39).
+        <span className="mb-6 block">
+          <Card padding={4} variant="blue">
+            <VStack gap={2}>
+              <span className="flex items-center gap-2">
+                <AppIcon name="info" size="sm" color="secondary" />
+                <Heading level={3} accessibilityLevel={2}>{EXIT_TEXT.happensHeading()}</Heading>
+              </span>
+              <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
+                {EXIT_TEXT.happens(first).map((line) => (
+                  <li key={line}>
+                    <Text as="span">{line}</Text>
+                  </li>
+                ))}
+              </ul>
+            </VStack>
+          </Card>
+        </span>
       )}
       {refusal || reports ? null : (
         <ExitConfirm

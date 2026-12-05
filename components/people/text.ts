@@ -159,6 +159,11 @@ export function noticeText(notice: Notice, first: string): string {
 
 /** The fields shared by the add, edit and contact forms. */
 export const FIELD_TEXT = {
+  /** The form's short groups (check 39). */
+  groupPerson: "Person",
+  groupRole: "Role and team",
+  groupStart: "Start",
+  groupContact: "Contact",
   fullName: "Full name",
   workEmail: "Work email",
   jobTitle: "Job title",
@@ -210,7 +215,8 @@ export const EDIT_TEXT = {
 /** Confirm exit: /people/[id]/exit */
 export const EXIT_TEXT = {
   title: (fullName: string) => `Exit ${fullName}?`,
-  explanation: (first: string) => `This can't be undone. ${first}'s record and leave history stay.`,
+  /** Beside the Exit button. What stays is said once, in the "What happens" card above (check 39). */
+  explanation: (first: string) => `You can't undo ${first}'s exit.`,
   // What the app does today, from people-decisions.ts (decideExit), leave.ts (the approval list leaves
   // out Exited people), leave-decisions.ts (requester_exited) and onboarding.ts (hire_exited).
   happensHeading: () => `What happens`,
