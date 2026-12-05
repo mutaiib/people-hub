@@ -260,7 +260,15 @@ earlier the same day.
     dimmed, "+N more" when a day is full, with a text alternative. It shows only what the page
     already shows, as a calendar. Every calendar and strip cell shows its date; hovering, focusing or
     tapping a cell shows what happens that day (who is off and their status, half day, holiday,
-    weekend, or no one off), without moving anything. (LV-1, LV-5, LV-7, DA-1; owner, 5 Dec 2026: "like My leave, we
+    weekend, or no one off), without moving anything.
+34. Given any page below a menu page (a profile, its leave, its history, a checklist, a form), then
+    breadcrumbs above the title show where it sits and link back up: People › Sara Khan › Leave.
+    When the person came from another menu page, the first crumb is that page (Approvals › Sara
+    Khan › Leave), carried in the address and checked against the menu. On a phone, only the
+    step back shows. On a profile, its actions read as buttons at full strength (one primary),
+    and avatars are large enough to recognise: large in a profile header, medium in lists.
+    (owner, 5 Dec 2026: "add breadcrumbs… the buttons look a little duller in profile and avatars
+    are small") (LV-1, LV-5, LV-7, DA-1; owner, 5 Dec 2026: "like My leave, we
     can have a calendar view and a default one")
 
 ## Rules
