@@ -60,14 +60,14 @@ export async function MyLeavePart({ grant, today }: { grant: Grant; today: strin
             <VStack as="ul" gap={2}>
               {coming.slice(0, SHOWN).map((r) => (
                 <li key={r.id} className="flex items-center justify-between gap-3">
-                  <span className="min-w-0 truncate">
+                  <span className="min-w-0">
                     <Text weight="medium">{r.typeName}</Text>
                     <Text type="supporting" hasTabularNumbers>
                       {` · ${formatShortRange(r.startDate, r.endDate, r.halfDay, today)} · ${formatDays(r.workingDays)}`}
                     </Text>
                   </span>
                   <span className="shrink-0">
-                    <StatusBadge kind="request" status={r.status} />
+                    <StatusBadge kind="request" status={r.status} compact />
                   </span>
                 </li>
               ))}
