@@ -18,6 +18,8 @@ type Props = {
   departmentId: string | null;
   status: EmployeeStatus | null;
   isFiltered: boolean;
+  /** The List | Org chart switch, shown at the right end of the search row. */
+  viewSwitch?: React.ReactNode;
 };
 
 /** How long typing must pause before the list narrows. */
@@ -38,7 +40,7 @@ const STATUS_OPTIONS = [
  * starts again at page 1. Nothing above the list changes size: the clear button keeps its place,
  * and on a phone the department and status sit behind one Filters button.
  */
-export function DirectoryFilters({ departments, q, departmentId, status, isFiltered }: Props) {
+export function DirectoryFilters({ departments, q, departmentId, status, isFiltered, viewSwitch }: Props) {
   const router = useRouter();
   const [search, setSearch] = useState(q ?? "");
   const [isSearching, startSearch] = useTransition();
@@ -163,6 +165,8 @@ export function DirectoryFilters({ departments, q, departmentId, status, isFilte
           <div className={isFiltered ? "hidden md:block" : "invisible hidden md:block"}>
             <Button label={DIRECTORY_TEXT.clearFilters} href="/people" variant="ghost" />
           </div>
+          {/* List | Org chart at the right end of the search row (owner, 5 Dec). */}
+          {viewSwitch ? <div className="ml-auto hidden shrink-0 self-start md:block">{viewSwitch}</div> : null}
         </HStack>
       </form>
 
