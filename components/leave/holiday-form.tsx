@@ -36,12 +36,12 @@ export function HolidayForm({
     fieldErrors: {},
   });
   const attempt = useAnswerCount(state);
-  const { onSubmit, status, problems, answer } = useSettingsErrors(state, { holidayDate: "holiday_date_required", name: "holiday_name_required" }, { holidayDate: HOLIDAY_FORM_TEXT.date, name: HOLIDAY_FORM_TEXT.name });
+  const { onSubmit, onChange, edit, status, problems, answer } = useSettingsErrors(state, { holidayDate: "holiday_date_required", name: "holiday_name_required" }, { holidayDate: HOLIDAY_FORM_TEXT.date, name: HOLIDAY_FORM_TEXT.name });
 
   return (
-    <form action={formAction} onSubmit={onSubmit} noValidate>
+    <form action={formAction} onSubmit={onSubmit} onChange={onChange} noValidate>
       <VStack gap={4} maxWidth={560}>
-        <Fields key={attempt} state={state} thisYear={thisYear} status={status} />
+        <Fields key={attempt} state={state} thisYear={thisYear} status={status} edit={edit} />
         {mode === "edit" ? (
           <Text as="p">{HOLIDAY_FORM_TEXT.editNote}</Text>
         ) : null}
@@ -62,15 +62,19 @@ function Fields({
   state,
   thisYear,
   status,
+  edit,
 }: {
   state: SettingsFormState;
   thisYear: number;
   status: (field: SettingsField) => { type: "error"; message: string } | undefined;
+  edit: (field: string, value: string) => void;
 }) {
   const [values, setValues] = useState(state.values);
 
-  const set = (field: SettingsField) => (next: string) =>
+  const set = (field: SettingsField) => (next: string) => {
     setValues((current) => ({ ...current, [field]: next }));
+    edit(field, next);
+  };
   return (
     <FormLayout defaultOptionality="required">
       <DateField

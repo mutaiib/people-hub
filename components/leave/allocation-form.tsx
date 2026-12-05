@@ -31,12 +31,12 @@ export function AllocationForm({ action, leaveTypes, thisYear, nextYear, year }:
     fieldErrors: {},
   });
   const attempt = useAnswerCount(state);
-  const { onSubmit, status, problems, answer } = useSettingsErrors(state, { leaveTypeId: "alloc_type_required", days: "alloc_days_required" }, { leaveTypeId: ALLOCATION_TEXT.leaveType, year: ALLOCATION_TEXT.year, days: ALLOCATION_TEXT.days });
+  const { onSubmit, onChange, edit, status, problems, answer } = useSettingsErrors(state, { leaveTypeId: "alloc_type_required", days: "alloc_days_required" }, { leaveTypeId: ALLOCATION_TEXT.leaveType, year: ALLOCATION_TEXT.year, days: ALLOCATION_TEXT.days });
 
   return (
-    <form action={formAction} onSubmit={onSubmit} noValidate>
+    <form action={formAction} onSubmit={onSubmit} onChange={onChange} noValidate>
       <VStack gap={4} maxWidth={560}>
-        <Fields key={attempt} state={state} leaveTypes={leaveTypes} years={[thisYear, nextYear]} year={year} status={status} />
+        <Fields key={attempt} state={state} leaveTypes={leaveTypes} years={[thisYear, nextYear]} year={year} status={status} edit={edit} />
         <Text as="p">{ALLOCATION_TEXT.note}</Text>
         <FormActions submitLabel={ALLOCATION_TEXT.submit} pendingLabel={PENDING_TEXT.save} problems={problems} answer={answer} />
       </VStack>
@@ -52,11 +52,14 @@ type FieldsProps = {
   status: (field: SettingsField) => { type: "error"; message: string } | undefined;
 };
 
-function Fields({ state, leaveTypes, years, year, status }: FieldsProps) {
+function Fields({ state, leaveTypes, years, year, status, edit }: FieldsProps & { edit: (field: string, value: string) => void }) {
   const [values, setValues] = useState(state.values);
 
   const value = (field: SettingsField) => values[field] ?? "";
-  const set = (field: SettingsField) => (next: string) => setValues((current) => ({ ...current, [field]: next }));
+  const set = (field: SettingsField) => (next: string) => {
+    setValues((current) => ({ ...current, [field]: next }));
+    edit(field, next);
+  };
   return (
     <FormLayout defaultOptionality="required">
       <Selector

@@ -6,7 +6,7 @@ import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { formProblems } from "@/components/people/employee-form";
-import { FormActions, useAnswerCount } from "@/components/ui/form";
+import { FormActions, useAnswerCount, useFixing } from "@/components/ui/form";
 import { COMMON_TEXT, FIELD_TEXT, messageText } from "@/components/people/text";
 
 type Props = {
@@ -22,26 +22,29 @@ type Props = {
 export function ContactForm({ action, initial, submitLabel = COMMON_TEXT.saveChanges, inDialog = false }: Props) {
   const [state, formAction] = useActionState(action, { values: initial, fieldErrors: {} });
   const attempt = useAnswerCount(state);
+  // A problem clears as soon as its field changes (Story 12 check 16).
+  const fixing = useFixing(state);
+  const problems = fixing.open(formProblems(state));
 
   return (
-    <form action={formAction} noValidate>
+    <form action={formAction} onChange={fixing.onChange} noValidate>
       <VStack gap={3} maxWidth={560}>
-        <Fields key={attempt} state={state} />
+        <Fields key={attempt} state={state} isFixed={fixing.isFixed} />
         {inDialog ? (
-          <FormActions submitLabel={submitLabel} pendingLabel="Saving…" problems={formProblems(state)} answer={state} cancelLabel={COMMON_TEXT.cancel} closesDialog />
+          <FormActions submitLabel={submitLabel} pendingLabel="Saving…" problems={problems} answer={state} cancelLabel={COMMON_TEXT.cancel} closesDialog />
         ) : (
-          <FormActions submitLabel={submitLabel} pendingLabel="Saving…" problems={formProblems(state)} answer={state} />
+          <FormActions submitLabel={submitLabel} pendingLabel="Saving…" problems={problems} answer={state} />
         )}
       </VStack>
     </form>
   );
 }
 
-function Fields({ state }: { state: FormState }) {
+function Fields({ state, isFixed }: { state: FormState; isFixed: (field: string) => boolean }) {
   const [values, setValues] = useState(state.values);
 
   const text = (field: "phone" | "emergencyContact") => {
-    const key = state.fieldErrors[field];
+    const key = isFixed(field) ? undefined : state.fieldErrors[field];
     return {
       htmlName: field,
       value: values[field] ?? "",

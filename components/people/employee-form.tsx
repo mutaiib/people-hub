@@ -14,7 +14,7 @@ import {
   FIELD_TEXT,
   messageText,
 } from "@/components/people/text";
-import { FormActions, FormGroup, useAnswerCount, useRequiredCheck, type Problem } from "@/components/ui/form";
+import { FormActions, FormGroup, useAnswerCount, useFixing, useRequiredCheck, type Problem } from "@/components/ui/form";
 import { DateField } from "@/components/ui/date-field";
 import { PersonPicker } from "@/components/ui/person-picker";
 import { isCalendarDate } from "@/lib/domain/dates";
@@ -54,12 +54,16 @@ export function EmployeeForm({
   const attempt = useAnswerCount(state);
   // The browser checks the empty required fields first, in the server's own words (the server checks again).
   const { errors, onSubmit } = useRequiredCheck(REQUIRED);
+  const answer = Object.keys(errors).length > 0 ? errors : state;
+  // A problem clears as soon as its field is filled in again (Story 12 check 16).
+  const fixing = useFixing(answer);
 
   return (
-    <form action={formAction} onSubmit={onSubmit} noValidate>
+    <form action={formAction} onSubmit={onSubmit} onChange={fixing.onChange} noValidate>
       <VStack gap={0}>
         <Fields
           key={attempt}
+          fixing={fixing}
           clientErrors={errors}
           mode={mode}
           state={state}
@@ -73,8 +77,8 @@ export function EmployeeForm({
           pendingLabel={mode === "add" ? "Adding…" : "Saving…"}
           cancelLabel={COMMON_TEXT.cancel}
           cancelHref={cancelHref}
-          problems={formProblems(state, errors)}
-          answer={Object.keys(errors).length > 0 ? errors : state}
+          problems={fixing.open(formProblems(state, errors))}
+          answer={answer}
         />
       </VStack>
     </form>
@@ -130,15 +134,19 @@ type FieldsProps = Pick<Props, "mode" | "departments" | "managers" | "today"> & 
   clientErrors: Record<string, string>;
   /** The manager the form opened with. Keeping them changes no one's role. */
   initialManagerId: string;
+  fixing: ReturnType<typeof useFixing>;
 };
 
-function Fields({ mode, state, clientErrors, departments, managers, initialManagerId, today }: FieldsProps) {
+function Fields({ mode, state, clientErrors, departments, managers, initialManagerId, today, fixing }: FieldsProps) {
   const [values, setValues] = useState<Values>(state.values);
 
   const value = (field: FieldName) => values[field] ?? "";
-  const set = (field: FieldName) => (next: string) =>
+  const set = (field: FieldName) => (next: string) => {
     setValues((current) => ({ ...current, [field]: next }));
+    fixing.edit(field, next);
+  };
   const status = (field: FieldName) => {
+    if (fixing.isFixed(field)) return undefined;
     if (clientErrors[field]) return { type: "error" as const, message: clientErrors[field] };
     const key = state.fieldErrors[field];
     return key
