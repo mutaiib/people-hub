@@ -1,4 +1,3 @@
-import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Button } from "@astryxdesign/core/Button";
@@ -37,14 +36,16 @@ export async function MyRequestsPart({ grant, today, canApply }: { grant: Grant;
         <VStack gap={3}>
           <VStack as="ul" gap={4}>
             {coming.slice(0, SHOWN).map((r) => (
-              <li key={r.id}>
-                <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
-                  <VStack gap={1}>
-                    <Text weight="semibold">{r.typeName}</Text>
-                    <Text type="supporting">{`${formatShortRange(r.startDate, r.endDate, r.halfDay, today)} · ${formatDays(r.workingDays)}`}</Text>
-                  </VStack>
+              // The status sits beside the leave type on a phone and centred on the right from tablet
+              // width, so it is in the same place on every row (check 34).
+              <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
+                <Text weight="semibold">{r.typeName}</Text>
+                <span className="col-start-2 row-start-1 justify-self-end md:row-span-2">
                   <StatusBadge kind="request" status={r.status} />
-                </HStack>
+                </span>
+                <span className="col-span-2 md:col-span-1">
+                  <Text type="supporting" hasTabularNumbers>{`${formatShortRange(r.startDate, r.endDate, r.halfDay, today)} · ${formatDays(r.workingDays)}`}</Text>
+                </span>
               </li>
             ))}
           </VStack>
