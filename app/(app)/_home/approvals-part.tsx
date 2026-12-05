@@ -75,7 +75,7 @@ export async function ApprovalsPart({ grant }: { grant: Grant }) {
           })}
         </ul>
       )}
-      {waiting.length > SHOWN ? <MoreRow href={href} count={waiting.length - SHOWN} /> : null}
+      {waiting.length > SHOWN ? <MoreRow href={href} count={waiting.length - SHOWN} isAfterPaddedRows /> : null}
     </SectionCard>
   );
 }

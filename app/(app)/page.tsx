@@ -20,6 +20,8 @@ import { Notice } from "@/components/ui/notice";
 import { Page } from "@/components/ui/page";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { listMyTasks } from "@/lib/data/onboarding";
+import { getProfile } from "@/lib/data/people";
+import { HandNote } from "@/components/home/hand-note";
 import { getConfig } from "@/lib/config";
 import { todayInZone } from "@/lib/domain/dates";
 import { SECTIONS } from "@/lib/domain/sections";
@@ -54,10 +56,11 @@ export default async function HomePage({
       authorize("home.view_company", { kind: "none" }),
             authorize("employee.create", { kind: "none" }),
     ]);
-  const [leave, applyGate, onboarding] = await Promise.all([
+  const [leave, applyGate, onboarding, selfView] = await Promise.all([
     target ? authorize("leave.view", target) : null,
     target ? authorize("leave.apply", target) : null,
     company.ok ? authorize("onboarding.list", { kind: "none" }) : null,
+    target ? authorize("employee.view", target) : null,
   ]);
 
   const searchQuery = await searchParams;
@@ -122,6 +125,10 @@ export default async function HomePage({
         ? MY_LEAVE_NOTICES.ended
         : undefined;
   const notice = approval ?? <Notice text={leaveNotice} tone="success" />;
+  // The handwritten note beside the greeting: the person's job title and team (owner, 5 Dec).
+  const self = selfView?.ok ? await getProfile(selfView.grant) : null;
+  const note = self ? `${self.jobTitle} · ${self.departmentName}` : null;
+
   const { headings } = HOME_TEXT;
 
   // Managers and HR have Who's off beside it, so My leave is one card in the right column. Everyone
@@ -137,6 +144,7 @@ export default async function HomePage({
     <Page
       title={`${greeting(new Date(), getConfig().COMPANY_TIME_ZONE)}, ${user.fullName.split(" ")[0]}`}
       eyebrow={formatDateLine(today)}
+      titleAside={note ? <HandNote text={note} /> : undefined}
       notice={notice}
       action={action}
     >
@@ -157,15 +165,15 @@ export default async function HomePage({
               <WelcomePart firstName={firstName(user.fullName)} progress={progress} nextHref={welcomeTask ? firstHref : undefined} />
             </Part>
           ) : null}
+          {/* Who's off comes before My tasks (owner, 5 Dec); My leave sits on the right for those who see both. */}
+          {offWeek.ok ? (
+            <Part heading={headings.whosOff} isSelfFramed mayHide id="whos-off" className="order-3 lg:order-none">
+              <WhosOffPart grant={offWeek.grant} today={today} />
+            </Part>
+          ) : null}
           {tasks.ok ? (
             <Part heading={headings.myTasks} isSelfFramed className="order-3 lg:order-none">
               <MyTasksPart tasks={listedTasks} selected={typeof searchQuery.tasks === "string" ? searchQuery.tasks : undefined} />
-            </Part>
-          ) : null}
-          {/* Who's off, then My leave on the right for those who see both. */}
-          {offWeek.ok ? (
-            <Part heading={headings.whosOff} isSelfFramed mayHide id="whos-off" className="order-5 lg:order-none">
-              <WhosOffPart grant={offWeek.grant} today={today} />
             </Part>
           ) : null}
           {offWeek.ok ? null : leaveCard("days", "order-4")}

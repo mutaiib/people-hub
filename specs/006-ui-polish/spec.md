@@ -352,6 +352,8 @@ earlier the same day.
       is turned off.
     - No arrow icons on links: a card's title is itself the link to its page, underlined on hover
       and focus; the assistant's next-step buttons have no arrow.
+    - The browser tab shows today's date on the grainy navy haze, like a desk calendar; the plain
+      haze is the fallback icon.
     - Forms are calm and tidy: fields in short labelled groups with an even rhythm, widths that
       fit what goes in them (dates side by side), help under the label, one reserved line for an
       error, and the actions in one bar at the end (pinned to the bottom on a phone). Apply for

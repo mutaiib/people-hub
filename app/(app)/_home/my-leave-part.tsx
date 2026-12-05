@@ -7,7 +7,7 @@ import { requestDays } from "@/components/leave/calendar-days";
 import { BALANCE_TEXT } from "@/components/leave/text";
 import { calendarMonth, calendarNav } from "@/components/ui/calendar-nav";
 import { LeaveCalendar } from "@/components/ui/leave-calendar";
-import { LeaveDonut } from "@/components/ui/leave-donut";
+import { DonutLegend, LeaveDonut } from "@/components/ui/leave-donut";
 import { SectionCard } from "@/components/ui/section-card";
 import { MoreRow } from "@/app/(app)/_home/more-row";
 import { EmptyList } from "@/components/ui/states";
@@ -52,6 +52,7 @@ export async function MyLeavePart({
             <LeaveDonut key={card.leaveTypeId} name={card.name} allocated={card.allocated ?? 0} used={card.used} pending={card.pending} size={!isRoomy ? "md" : part === "both" ? "lg" : "xl"} />
           ))}
         </HStack>
+        <DonutLegend hasWaiting={limited.slice(0, cap).some((card) => card.pending > 0)} hasUsed={limited.slice(0, cap).some((card) => card.used > 0)} />
         {limited.length > cap ? <MoreRow href="/my-leave" count={limited.length - cap} /> : null}
       </VStack>
     );
