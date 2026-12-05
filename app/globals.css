@@ -162,13 +162,34 @@ form .astryx-field [data-variant="detached"][data-type] {
   background: var(--ph-tint);
   color: var(--color-text-primary);
 }
+/* The menu's name sits in a grainy navy haze that thins out into the menu on every side, like the
+   sign-in picture's sky: no box edges. The haze is a layer behind the name, so the name stays solid. */
 .ph-brand-band {
-  height: 2rem;
-  border-radius: 0.375rem;
-  background-image: linear-gradient(rgba(8, 18, 56, 0.62), rgba(8, 18, 56, 0.62)), url('/sign-in-grain.svg'), url('/grain-tile.svg');
+  position: relative;
+  isolation: isolate;
+  height: 3rem;
+}
+.ph-brand-band::before {
+  content: "";
+  position: absolute;
+  inset: -0.625rem -0.625rem -3.25rem -0.625rem;
+  z-index: -1;
+  pointer-events: none;
+  background-image: linear-gradient(rgba(8, 18, 56, 0.55), rgba(8, 18, 56, 0.55)), url('/sign-in-grain.svg'), url('/grain-tile.svg');
   background-size: cover, cover, 180px 180px;
-  background-position: center;
+  background-position: left top;
   background-color: var(--ph-navy);
+  -webkit-mask-image: radial-gradient(ellipse 115% 95% at 25% 0%, #000 0%, #000 30%, rgba(0, 0, 0, 0.6) 52%, rgba(0, 0, 0, 0.2) 75%, transparent 100%);
+  mask-image: radial-gradient(ellipse 115% 95% at 25% 0%, #000 0%, #000 30%, rgba(0, 0, 0, 0.6) 52%, rgba(0, 0, 0, 0.2) 75%, transparent 100%);
+}
+/* In the phone's top bar the name is small and the bar clips: the haze stays inside the name's
+   own space and thins out to the right instead of downwards. */
+.astryx-app-shell-header .ph-brand-band { height: 2rem; padding-right: 2.5rem; }
+.astryx-app-shell-header .ph-brand-band::before {
+  inset: 0;
+  border-radius: 0.375rem 0 0 0.375rem;
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 45%, rgba(0, 0, 0, 0.4) 75%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 45%, rgba(0, 0, 0, 0.4) 75%, transparent 100%);
 }
 .ph-brand-band, .ph-brand-band * { color: #fff; }
 .astryx-side-nav-item[aria-current="page"],
