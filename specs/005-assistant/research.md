@@ -7,16 +7,16 @@ what phase 5 must decide. Each point has a decision, a reason, and what we turne
 means `specs/001-foundation`, and so on.
 
 **Amended 2026-12-04 (D1).** The owner decided the assistant uses the owner's OpenAI key, not
-the Claude API (`delivery/log.md`, owner and coordinator lines of 2026-12-04 23:1x). Sections 1,
+the Claude API (delivery log, 2026-12-04). Sections 1,
 5, 7, 8 and 12 were rewritten for that. The tools, the data they can reach, the reply rules, the
 fixed wording and every limit a person can see are unchanged.
 
-**Synced 2026-12-04** with phases 1 to 3 as built and phase 4 as planned
-(`delivery/sync-check-planner.md`). Sentences added then start with "As built".
+**Synced 2026-12-04** with phases 1 to 3 as built and phase 4 as planned.
+Sentences added then start with "As built".
 
 **Amended 2026-12-04 (D3 and D4).** After the first real answers the coordinator decided the
-model is `gpt-4.1` (`delivery/log.md`, decision D3; `delivery/d2-evidence.md`, last section):
-section 1, with the evidence. Then the owner added scope (`delivery/d4-brief.md`): a tool that
+model is `gpt-4.1` (decision D3):
+section 1, with the evidence. Then the owner added scope (D4): a tool that
 works out dates (section 15), checks on every answer (16), cleaning of the question (17), evals
 (18) and retries (section 7, rewritten). Each section says why the practice is worth its cost
 here, and what was turned down.
@@ -28,10 +28,10 @@ our own server over plain HTTP with `fetch`. The address is
 `https://api.openai.com/v1/chat/completions`. The model is `gpt-4.1` (D3; it was `gpt-4.1-mini`
 under D1). We add no package. We write the loop ourselves.
 
-**Why OpenAI**: the owner decided it (`delivery/log.md`, 2026-12-04: "the HR assistant uses the
+**Why OpenAI**: the owner decided it (2026-12-04: "the HR assistant uses the
 owner's OpenAI key, not Claude"). The owner already has this key and pays for it. This is an
 owner decision about the stack, not a design choice of this plan. The constitution says "OpenAI
-API" since version 1.1.0. PRD §6 gets the same one-line change (`delivery/prd-change.md`; plan,
+API" since version 1.1.0. PRD §6 gets the same one-line change (plan,
 Open Points 2).
 
 **Why Chat Completions** (coordinator decision D1):
@@ -46,7 +46,7 @@ Open Points 2).
 - The smaller model was a starting point, not a requirement. Nobody had tried it on our
   questions when D1 chose it.
 - It does not follow the rules for the kind of reply. The evidence is in
-  `delivery/d2-evidence.md`. On the first screen check it gave five wrong replies of eight.
+  the local delivery notes. On the first screen check it gave five wrong replies of eight.
   After the prompt was rewritten (D2, T017a) the browser check was still five right of eight.
   Asked about another person's leave, it answered with the asker's own numbers. Asked to approve
   a request, it answered instead of refusing, and once said "Your leave request for next week is
@@ -451,11 +451,11 @@ app, and again on the live URL (quickstart 4).
 **Decision**: three documents and no new code path (details in `contracts/release.md` and
 `contracts/readme.md`).
 
-- **Permission review** → `delivery/permission-review.md`. One reviewer on Opus or Fable, with the
+- **Permission review** → a local delivery note. One reviewer on Opus or Fable, with the
   `security-review` skill, over all code from phases 1 to 5. Its checklist is fixed in the
   contract. Each finding takes one of two routes (spec FR-042): the code departs from an approved
   spec → a fix task here that names the old requirement, test first; or it needs new behaviour →
-  the owner decides, and it goes to `delivery/parking-lot.md` or a spec change.
+  the owner decides, and it goes to the parking lot or a spec change.
 - **Release checklist** → `release-checklist.md`, already written with its 20 + 21 + 2 lines.
   The release tasks fill in the result columns from a browser on the live URL.
 - **README** → `README.md` at the top of the repository, from `contracts/readme.md`. Every
@@ -495,7 +495,7 @@ pure and tested (`contracts/assistant.md` §10). There are still exactly three t
 
 - Spec US2-4 says a date with no year means the next time it comes round, and the answer names
   the year.
-- Neither model works that out every time (`delivery/d2-evidence.md`). On 4 December 2026, with
+- Neither model works that out every time (the D2 evidence). On 4 December 2026, with
   D2's sentence in the prompt, `gpt-4.1` read "26 January" as 2026 on one run and as 2027 on the
   next, and read "15 August" as 2026.
 - Comparing two dates is a small sum that an AI gets wrong now and then and code never does. A
@@ -551,7 +551,7 @@ already:
 
 **Why**:
 
-- Each of the three was seen, or is one step from what was seen (`delivery/d2-evidence.md`).
+- Each of the three was seen, or is one step from what was seen in the D2 evidence.
   Asked about Arjun's leave, the smaller model answered with Sara's own numbers as if they were
   his. Asked to approve a request, it said "Your leave request for next week is pending
   approval", a fact no tool gave it.
