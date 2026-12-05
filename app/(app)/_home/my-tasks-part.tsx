@@ -36,7 +36,13 @@ export function MyTasksPart({ tasks, selected }: { tasks: Task[]; selected?: str
   const listFor = (span: SpanKey) => {
     const rows = groups[span];
     return rows.length === 0 ? (
-      <EmptyList title={MY_TASKS_TEXT.emptySpan[span]} />
+      <EmptyList
+        title={
+          groups[span === "week" ? "next" : "week"].length > 0
+            ? `${MY_TASKS_TEXT.emptySpan[span]} · ${MY_TASKS_TEXT.elsewhere[span](groups[span === "week" ? "next" : "week"].length)}`
+            : MY_TASKS_TEXT.emptySpan[span]
+        }
+      />
     ) : (
       <DataList
         caption={MY_TASKS_TEXT.caption}

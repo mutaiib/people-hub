@@ -23,6 +23,8 @@ export const MY_TASKS_TEXT = {
   you: "You",
   caption: "My tasks",
   emptySpan: { week: "Nothing due this week", next: "Nothing due next week" },
+  /** An empty week whose other week has tasks says where they are (owner, 5 Dec). */
+  elsewhere: { week: (n: number) => `${n} due next week`, next: (n: number) => `${n} due this week` },
   spans: { week: "This week", next: "Next week" },
   /** The main button of a new hire's Home: says what it opens; the task's name sits in the welcome card. */
   openTask: "Open next task",
@@ -38,7 +40,7 @@ export const MY_LEAVE_PART_TEXT = {
 export const WHOS_OFF_TEXT = {
   /** Read aloud for the "+ N" link: the names it stands for. */
   moreNames: (names: string[]) => `Also off: ${names.join(", ")}. Open the team calendar.`,
-  noOne: "No one off this week",
+  noOne: "No one off for the next two weeks",
   halfDay: "(half day)",
   openLabel: "Open the leave calendar",
 };
