@@ -1,5 +1,6 @@
 import { Card } from "@astryxdesign/core/Card";
 import { Divider } from "@astryxdesign/core/Divider";
+import { HStack } from "@astryxdesign/core/HStack";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
@@ -41,7 +42,7 @@ export function DataList<Row>({ caption, columns, rows, rowKey, renderCell, rowA
           <TableHeader>
             <TableRow>
               {columns.map((column) => (
-                <TableHeaderCell key={column.key}>{column.align === "end" ? <div className="text-right">{column.label}</div> : column.label}</TableHeaderCell>
+                <TableHeaderCell key={column.key}>{column.align === "end" ? <HStack justify="end">{column.label}</HStack> : column.label}</TableHeaderCell>
               ))}
               {rowAction ? (
                 <TableHeaderCell>
@@ -54,11 +55,11 @@ export function DataList<Row>({ caption, columns, rows, rowKey, renderCell, rowA
             {rows.map((row) => (
               <TableRow key={rowKey(row)}>
                 {columns.map((column) => (
-                  <TableCell key={column.key}>{column.align === "end" ? <div className="text-right tabular-nums">{renderCell(row, column.key)}</div> : renderCell(row, column.key)}</TableCell>
+                  <TableCell key={column.key}>{column.align === "end" ? <Text as="div" type="inherit" justify="end" hasTabularNumbers>{renderCell(row, column.key)}</Text> : renderCell(row, column.key)}</TableCell>
                 ))}
                 {rowAction ? (
                   <TableCell>
-                    <div className="flex justify-end">{rowAction(row)}</div>
+                    <HStack justify="end">{rowAction(row)}</HStack>
                   </TableCell>
                 ) : null}
               </TableRow>
@@ -69,7 +70,7 @@ export function DataList<Row>({ caption, columns, rows, rowKey, renderCell, rowA
       <ul aria-label={caption} className="m-0 list-none p-0 md:hidden">
         <VStack gap={3}>
           {rows.map((row, index) => (
-            <li key={rowKey(row)}>
+            <VStack as="li" key={rowKey(row)} gap={0}>
               {index > 0 ? <Divider /> : null}
               <VStack gap={2} paddingBlockStart={index > 0 ? 3 : 0}>
                 <Text as="div" weight="semibold">
@@ -82,9 +83,9 @@ export function DataList<Row>({ caption, columns, rows, rowKey, renderCell, rowA
                     </MetadataListItem>
                   ))}
                 </MetadataList>
-                {rowAction ? <div>{rowAction(row)}</div> : null}
+                {rowAction ? <VStack gap={0}>{rowAction(row)}</VStack> : null}
               </VStack>
-            </li>
+            </VStack>
           ))}
         </VStack>
       </ul>

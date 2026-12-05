@@ -1,3 +1,4 @@
+import { VStack } from "@astryxdesign/core/VStack";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { percentText } from "@/components/onboarding/text";
 
@@ -8,8 +9,8 @@ import { percentText } from "@/components/onboarding/text";
 export function ProgressMeter({ percent }: { percent: number | null }) {
   if (percent === null) return null;
   return (
-    <div aria-hidden="true" className="w-32 shrink-0">
+    <VStack aria-hidden="true" width={128}>
       <ProgressBar label={percentText(percent)} isLabelHidden value={percent} variant="accent" />
-    </div>
+    </VStack>
   );
 }

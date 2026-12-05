@@ -108,9 +108,9 @@ export function Checklist<T extends Task>({
   return (
     <VStack gap={4}>
       <HStack gap={3} vAlign="center" wrap="wrap">
-        <div aria-hidden="true" className="w-64 max-w-full">
+        <VStack aria-hidden="true" width={256} maxWidth="100%">
           <ProgressBar label={`${progress.percent ?? 0}%`} isLabelHidden value={progress.percent ?? 0} variant="accent" />
-        </div>
+        </VStack>
         <Text weight="semibold" hasTabularNumbers>
           {progress.done}/{progress.total}
         </Text>

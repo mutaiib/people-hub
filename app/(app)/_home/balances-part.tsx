@@ -25,26 +25,26 @@ export async function BalancesPart({ grant }: { grant: Grant }) {
         const hasBar = card.allocated !== null && card.allocated > 0;
         const busy = card.used > 0 || card.pending > 0;
         return (
-          <li key={card.leaveTypeId}>
+          <VStack as="li" key={card.leaveTypeId} gap={0}>
             <HStack gap={3} vAlign="center">
-              <span className="w-16 shrink-0">
+              <HStack width={64}>
                 <Text weight="medium">{card.name}</Text>
-              </span>
+              </HStack>
               <span className="min-w-0 flex-1">
                 {hasBar ? <SplitBar used={card.used} pending={card.pending} total={card.allocated ?? 0} /> : null}
               </span>
-              <span className="w-16 shrink-0 text-right">
+              <HStack width={64} justify="end">
                 <Text hasTabularNumbers>
                   {card.available === null ? LABELS.noLimit : `${formatNumber(card.available)} left`}
                 </Text>
-              </span>
+              </HStack>
             </HStack>
             {hasBar && busy ? (
               <Text type="supporting" hasTabularNumbers>
                 {BALANCE_TEXT.usedLine(card.used, card.pending)}
               </Text>
             ) : null}
-          </li>
+          </VStack>
         );
       })}
     </VStack>

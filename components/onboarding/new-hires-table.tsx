@@ -96,9 +96,9 @@ export function NewHiresTable({ rows, showManager, emptyText, compact = false }:
               <Text type="supporting">{ONBOARDING_TEXT.noTasks}</Text>
             ) : (
               <HStack gap={2} vAlign="center">
-                <div aria-hidden="true" className="w-32 shrink-0">
+                <VStack aria-hidden="true" width={128}>
                   <ProgressBar label={`${row.progress.percent}%`} isLabelHidden value={row.progress.percent} variant="accent" />
-                </div>
+                </VStack>
                 <Text type="supporting" hasTabularNumbers>
                   {row.progress.done}/{row.progress.total}
                 </Text>
@@ -118,9 +118,9 @@ function OverdueCell({ row }: { row: Row }) {
   const waiting = waitingText(row.waitingOn, { hireName: row.fullName, managerName: row.managerName });
   return (
     <VStack gap={1}>
-      <div>
+      <HStack>
         <StatusBadge kind="task" status="overdue" />
-      </div>
+      </HStack>
       {waiting ? <Text type="supporting">{waiting}</Text> : null}
     </VStack>
   );

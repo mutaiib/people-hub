@@ -10,14 +10,14 @@ export function ListRows({ rows }: { rows: { key: string; start?: React.ReactNod
   return (
     <VStack gap={0}>
       {rows.map((row, index) => (
-        <div key={row.key}>
+        <VStack key={row.key} gap={0}>
           {index > 0 ? <Divider /> : null}
           <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap" padding={2}>
             {row.start}
             <div className="min-w-0 flex-1">{row.middle}</div>
             {row.end}
           </HStack>
-        </div>
+        </VStack>
       ))}
     </VStack>
   );

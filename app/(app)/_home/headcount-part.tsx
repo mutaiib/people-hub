@@ -21,7 +21,7 @@ export async function HeadcountPart({ grant }: { grant: Grant }) {
       ) : (
         <VStack as="ul" gap={2} aria-label={HEADCOUNT_TEXT.caption}>
           {rows.map((row) => (
-            <li key={row.departmentId}>
+            <VStack as="li" key={row.departmentId} gap={0}>
               <HStack gap={3} vAlign="center">
                 <div className="w-28 shrink-0 truncate">
                   <Link href={`/people?department=${row.departmentId}`} isStandalone>
@@ -29,11 +29,11 @@ export async function HeadcountPart({ grant }: { grant: Grant }) {
                   </Link>
                 </div>
                 <Bar count={row.count} largest={largest} />
-                <div className="w-8 shrink-0 text-right">
+                <HStack width={32} justify="end">
                   <Text hasTabularNumbers>{row.count}</Text>
-                </div>
+                </HStack>
               </HStack>
-            </li>
+            </VStack>
           ))}
         </VStack>
       )}
