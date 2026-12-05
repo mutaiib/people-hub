@@ -117,3 +117,9 @@ export function formatWeekday(isoDate: string): string {
   if (!isCalendarDate(isoDate)) return isoDate;
   return new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(`${isoDate}T00:00:00Z`));
 }
+
+/** "Jan" for a YYYY-MM-DD date: the month labels of a year strip. */
+export function formatMonthShort(isoDate: string): string {
+  if (!isCalendarDate(isoDate)) return isoDate;
+  return new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" }).format(new Date(`${isoDate}T00:00:00Z`));
+}

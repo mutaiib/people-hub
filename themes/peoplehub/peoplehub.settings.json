@@ -292,6 +292,11 @@
       "thing": "text-size",
       "value": "14",
       "source": "dial"
+    },
+    {
+      "thing": "--text-supporting-size",
+      "value": "13px",
+      "source": "token"
     }
   ],
   "lifted": [],

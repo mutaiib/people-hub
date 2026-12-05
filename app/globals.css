@@ -20,3 +20,39 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .ph-fade-in { animation: none; }
 }
+
+/* The shared switch (components/ui/switch.tsx): counts in tabular figures, items 32 px or more. */
+.ph-switch { font-variant-numeric: tabular-nums; }
+.ph-switch label,
+.ph-switch [role="radio"] { min-height: 2rem; }
+
+/* Tap targets (Story 11 check 13, WCAG 2.5.8): a link is 24 px or more each way. */
+.ph-link { display: inline-flex; align-items: center; min-height: 1.5rem; min-width: 1.5rem; }
+.ph-link a { min-height: 1.5rem; display: inline-flex; align-items: center; }
+
+/* The "decision" size: Approve and Reject are 44 px tall on a phone. */
+@media (max-width: 767px) {
+  .ph-decision button,
+  .ph-decision a { min-height: 2.75rem; }
+}
+
+/* Calendar marks (components/ui/date-field.tsx): weekends dimmed, holidays and booked days get a dot. */
+button[data-date][data-ph-mark~="weekend"] { opacity: 0.55; }
+button[data-date][data-ph-mark~="holiday"],
+button[data-date][data-ph-mark~="booked"] { position: relative; }
+button[data-date][data-ph-mark~="holiday"]::after,
+button[data-date][data-ph-mark~="booked"]::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  background: currentColor;
+}
+button[data-date][data-ph-mark~="holiday"]::after { border-radius: 9999px; }
+button[data-date][data-ph-mark~="booked"]::after { border-radius: 1px; }
+
+/* A field's error box keeps 8 px or more at its sides (F37), for every field including the date and person pickers. */
+.astryx-field-status { padding-inline: 0.5rem; }

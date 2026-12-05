@@ -1,11 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
-import { Button } from "@astryxdesign/core/Button";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Link } from "@astryxdesign/core/Link";
 import { VStack } from "@astryxdesign/core/VStack";
-import { ErrorSummary } from "@/components/ui/form";
+import { ErrorSummary, FormActions } from "@/components/ui/form";
 
 type Props<S extends { formError?: unknown }> = {
   action: (previous: S, formData: FormData) => Promise<S>;
@@ -33,7 +30,7 @@ export function ConfirmStep<S extends { formError?: unknown }>({
   errorText,
   children,
 }: Props<S>) {
-  const [state, formAction, isPending] = useActionState(
+  const [state, formAction] = useActionState(
     action as unknown as (previous: Awaited<S>, formData: FormData) => Promise<Awaited<S>>,
     initialState as Awaited<S>,
   );
@@ -47,12 +44,7 @@ export function ConfirmStep<S extends { formError?: unknown }>({
     <form action={formAction}>
       <VStack gap={4}>
         {children}
-        <HStack gap={3} vAlign="center" wrap="wrap">
-          <Button label={submitLabel} type="submit" variant="destructive" isLoading={isPending} />
-          <Link href={cancelHref} isStandalone hasUnderline>
-            {cancelLabel}
-          </Link>
-        </HStack>
+        <FormActions submitLabel={submitLabel} variant="destructive" cancelLabel={cancelLabel} cancelHref={cancelHref} />
       </VStack>
     </form>
   );

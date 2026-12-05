@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { setAllocationAction } from "@/app/(app)/leave-settings/actions";
 import { AllocationForm } from "@/components/leave/allocation-form";
-import { ALLOCATION_TEXT, TAB_TITLES } from "@/components/leave/text";
+import { TAB_TITLES } from "@/components/leave/text";
+import { ALLOCATION_TEXT } from "@/components/leave/settings-text";
 import { Page } from "@/components/ui/page";
 import { NoAccess } from "@/components/no-access";
 import { authorize } from "@/lib/auth/guard";

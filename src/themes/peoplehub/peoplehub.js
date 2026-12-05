@@ -61,7 +61,7 @@ export const peoplehubTheme = {
     "--text-code-size": "var(--font-size-base)",
     "--text-code-weight": "var(--font-weight-normal)",
     "--text-code-leading": "1.4286",
-    "--text-supporting-size": "var(--font-size-sm)",
+    "--text-supporting-size": "13px",
     "--text-supporting-weight": "var(--font-weight-normal)",
     "--text-supporting-leading": "1.6667",
     "--text-display-1-size": "var(--font-size-5xl)",

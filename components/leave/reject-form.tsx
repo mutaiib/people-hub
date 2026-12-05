@@ -6,7 +6,7 @@ import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { VStack } from "@astryxdesign/core/VStack";
 import { LeaveErrorSummary, useAttempt } from "@/components/leave/apply-form";
-import { FormButtons, SubmitButton } from "@/components/leave/form-buttons";
+import { FormActions } from "@/components/ui/form";
 import { APPROVE_NOTE_TEXT, PENDING_TEXT, REJECT_TEXT, messageText } from "@/components/leave/text";
 
 type Props = {
@@ -44,16 +44,12 @@ export function RejectForm({ action, first, cancelHref, approve = false }: Props
       <VStack gap={4} maxWidth={560}>
         <LeaveErrorSummary state={state} />
         <Comment key={attempt} state={state} first={first} approve={approve} />
-        <FormButtons
+        <FormActions
+          submitLabel={approve ? APPROVE_NOTE_TEXT.submit : REJECT_TEXT.submit}
+          pendingLabel={approve ? PENDING_TEXT.approve : PENDING_TEXT.reject}
+          variant={approve ? "primary" : "destructive"}
           cancelLabel={REJECT_TEXT.cancel}
           cancelHref={cancelHref}
-          submit={
-            <SubmitButton
-              label={approve ? APPROVE_NOTE_TEXT.submit : REJECT_TEXT.submit}
-              pendingLabel={approve ? PENDING_TEXT.approve : PENDING_TEXT.reject}
-              variant={approve ? "primary" : "destructive"}
-            />
-          }
         />
       </VStack>
     </form>

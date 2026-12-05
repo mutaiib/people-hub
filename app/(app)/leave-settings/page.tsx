@@ -4,7 +4,7 @@ import { Page } from "@/components/ui/page";
 import { SettingsTabs } from "@/app/(app)/leave-settings/settings-tabs";
 import { HolidaysTable } from "@/components/leave/holidays-table";
 import { LeaveTypesTable } from "@/components/leave/leave-types-table";
-import { SETTINGS_NOTICES, SETTINGS_TEXT } from "@/components/leave/text";
+import { SETTINGS_NOTICES, SETTINGS_TEXT } from "@/components/leave/settings-text";
 import { NoAccess } from "@/components/no-access";
 import { undoRemoveHolidayAction } from "@/app/(app)/leave-settings/actions";
 import { authorize } from "@/lib/auth/guard";

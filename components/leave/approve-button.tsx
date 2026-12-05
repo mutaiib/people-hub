@@ -5,9 +5,8 @@ import type { DecisionState } from "@/app/(app)/approvals/actions";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
 import { VStack } from "@astryxdesign/core/VStack";
-import { SubmitButton } from "@/components/leave/form-buttons";
+import { ErrorSummary, SubmitButton } from "@/components/ui/form";
 import { APPROVALS_TEXT, APPROVE_NOTE_TEXT, PENDING_TEXT, messageText } from "@/components/leave/text";
-import { ErrorSummary } from "@/components/ui/form";
 
 type Props = {
   action: (previous: DecisionState, formData: FormData) => Promise<DecisionState>;

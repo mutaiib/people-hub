@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { addHolidayAction } from "@/app/(app)/leave-settings/actions";
 import { HolidayForm } from "@/components/leave/holiday-form";
-import { HOLIDAY_FORM_TEXT, TAB_TITLES } from "@/components/leave/text";
+import { TAB_TITLES } from "@/components/leave/text";
+import { HOLIDAY_FORM_TEXT } from "@/components/leave/settings-text";
 import { Page } from "@/components/ui/page";
 import { NoAccess } from "@/components/no-access";
 import { authorize } from "@/lib/auth/guard";

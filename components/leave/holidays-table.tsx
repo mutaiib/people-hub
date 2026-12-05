@@ -7,7 +7,8 @@ import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } f
 import { Text } from "@astryxdesign/core/Text";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
-import { LABELS, SETTINGS_TEXT } from "@/components/leave/text";
+import { LABELS } from "@/components/leave/text";
+import { SETTINGS_TEXT } from "@/components/leave/settings-text";
 import { formatDateWithWeekday } from "@/components/ui/format";
 import { YearSwitch } from "@/components/leave/year-switch";
 

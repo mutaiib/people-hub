@@ -10,7 +10,8 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { LeaveErrorSummary, useAttempt } from "@/components/leave/apply-form";
-import { HOLIDAY_FORM_TEXT, messageText } from "@/components/leave/text";
+import { messageText } from "@/components/leave/text";
+import { HOLIDAY_FORM_TEXT } from "@/components/leave/settings-text";
 import { DateField } from "@/components/ui/date-field";
 import type { SettingsField } from "@/lib/domain/leave-settings";
 

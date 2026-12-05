@@ -1,6 +1,6 @@
 import { Card } from "@astryxdesign/core/Card";
 import { HStack } from "@astryxdesign/core/HStack";
-import { Link } from "@astryxdesign/core/Link";
+import { TextLink } from "@/components/ui/link";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 
@@ -36,9 +36,7 @@ export function SectionCard({ title, count, seeAll, aside, tools, children }: Pr
             {/* Controls sit in the header on wider screens and on their own line on a phone. */}
             {tools ? <div className="hidden md:block">{tools}</div> : null}
             {seeAll ? (
-              <Link href={seeAll.href} isStandalone>
-                {seeAll.label}
-              </Link>
+              <TextLink href={seeAll.href}>{seeAll.label}</TextLink>
             ) : aside ? (
               <Text type="supporting">{aside}</Text>
             ) : null}

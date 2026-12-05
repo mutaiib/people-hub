@@ -7,9 +7,6 @@
   "sheet-containers-4.png": "01a8d622ccfb8300d41a323d36be69ca1338f247c25c07c7bebd15219001d8a1",
   "sheet-containers-5.png": "e3bc342b48f7ff01b7166099e3e434efb343c0811df460e707e85301e38c5174",
   "sheet-containers-6.png": "c331916945beece361e997c2f5558879f646f5563f080de8cb76c61ba5c0e25d",
-  "preview.png": "072130eac5f38164c9e352d6ec2c601f3c38c2a8dba93361d5583a2e69120a27",
-  "sheet-overlays.png": "a2dee181181c1ba84a40052faf5b0ec1bf019e1f8cb8c81bea3842f1cef944c2",
-  "sheet-actions.png": "836f6621d3d68af39f1240bd8a1fea1a379b67173db0e564410aed50eb2767b1",
   "sheet-inputs.png": "ebf6f0bb331587944dd79772bbef58e95af527453d7af9dedf9ac779aa3b5ba7",
   "sheet-inputs-1.png": "9533104cdcc169377e8a874100ffb9030003ef32791777faf08d54187ea64d78",
   "sheet-inputs-2.png": "3a41f1a2a5ca5f3250993f3e9cbafd325b2be0f47493c5261f01e2f1dfb7954e",
@@ -21,6 +18,5 @@
   "sheet-selection-2.png": "c59c305c9dd49df29b910c4ac27e86d409ad6845a1414e5710ecaac1509c8696",
   "sheet-selection-3.png": "6fc9aba6ef5eb31547c3e7f1228c600f4f513b30a3199968c7a46f98c79576c5",
   "sheet-selection-4.png": "fc51923545bc65c1effa95cbd078a40038679748414b062dd3c691f0712b4e61",
-  "sheet-selection-5.png": "3f3ff5ff31c0a4ab54a5462477b528dc1c0b896c300d45355044c3184413f26c",
-  "sheet-feedback.png": "429de15f79186d61898c8e7018c905d8451194aff2345c6e9b6d53c58833d735"
+  "sheet-selection-5.png": "3f3ff5ff31c0a4ab54a5462477b528dc1c0b896c300d45355044c3184413f26c"
 }

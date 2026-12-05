@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import type { ApplyFormState } from "@/app/(app)/my-leave/actions";
 import { InlineBanner } from "@/components/ui/banner";
-import { FormButtons, SubmitButton } from "@/components/leave/form-buttons";
+import { FormActions } from "@/components/ui/form";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { Selector } from "@astryxdesign/core/Selector";
@@ -77,15 +77,11 @@ export function ApplyForm({
           thisYear={thisYear}
           record={record}
         />
-        <FormButtons
+        <FormActions
+          submitLabel={record?.submit ?? APPLY_TEXT.submit}
+          pendingLabel={record ? PENDING_TEXT.record : PENDING_TEXT.send}
           cancelLabel={APPLY_TEXT.cancel}
           cancelHref={cancelHref}
-          submit={
-            <SubmitButton
-              label={record?.submit ?? APPLY_TEXT.submit}
-              pendingLabel={record ? PENDING_TEXT.record : PENDING_TEXT.send}
-            />
-          }
         />
       </VStack>
     </form>
