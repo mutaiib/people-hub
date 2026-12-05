@@ -124,8 +124,9 @@ export function previousText(previous: Record<string, unknown>): string {
 
 export const ACTIVITY_TEXT = {
   title: "Activity log",
-  intro: "Every change made in PeopleHub, newest first.",
   filterLegend: "Filter the log",
+  changes: "Changes",
+  applying: "Applying…",
   actor: "Who did it",
   anyone: "Anyone",
   // Who a change is about (006 Story 10 check 11; DA-2).
@@ -135,15 +136,15 @@ export const ACTIVITY_TEXT = {
   anyChange: "Any change",
   from: "From",
   to: "To",
-  apply: "Apply filters",
-  clear: "Clear filters",
+  apply: "Apply",
+  clear: "Clear",
   caption: "Activity",
   columns: { when: "When", who: "Who", what: "What", about: "About", changes: "Changes" },
   changedTo: "changed to",
   newer: "Newer",
   older: "Older",
   page: (n: number) => `Page ${n}`,
-  empty: "No activity yet. Changes will show here as people make them.",
-  noMatch: "No activity matches these filters",
+  empty: "No activity yet.",
+  noMatch: "No matching activity",
   loadError: "We can't load the activity log.",
 };

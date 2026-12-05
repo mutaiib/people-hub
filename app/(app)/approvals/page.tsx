@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { Link } from "@astryxdesign/core/Link";
 import { approveLeaveAction } from "@/app/(app)/approvals/actions";
 import { approvalNotice } from "@/app/(app)/approvals/approval-notice";
+import { ApprovalsSwitch } from "@/components/leave/approvals-switch";
 import { ApprovalsTable } from "@/components/leave/approvals-table";
 import {
   allWaitingCount,
@@ -41,51 +41,32 @@ export default async function ApprovalsPage({
   const rows = await listPendingForApprover(listGate.grant, view);
   // Approved (with its dates and Undo), rejected, or an undo's answer (006 Story 10 check 1).
   const notice = (await approvalNotice(params, "approvals")) ?? <Notice tone="success" />;
+  const all = view === "all";
   const table = (
     <ApprovalsTable
       rows={rows.map((row) => ({ ...row, approve: approveLeaveAction.bind(null, row.requestId) }))}
       showManager={isHr}
-      text={
-        view === "all"
-          ? {
-              caption: HR_APPROVALS_TEXT.allCaption,
-              count: allWaitingCount,
-              empty: HR_APPROVALS_TEXT.allEmpty,
-              emptyWhy: HR_APPROVALS_TEXT.allEmptyWhy,
-            }
-          : {
-              caption: APPROVALS_TEXT.caption,
-              count: waitingCount,
-              empty: APPROVALS_TEXT.empty,
-              emptyWhy: isHr ? HR_APPROVALS_TEXT.mineEmptyWhy : APPROVALS_TEXT.emptyWhy,
-            }
-      }
+      text={{
+        caption: all ? HR_APPROVALS_TEXT.allCaption : APPROVALS_TEXT.caption,
+        count: all ? allWaitingCount : waitingCount,
+        empty: all ? HR_APPROVALS_TEXT.allEmpty : APPROVALS_TEXT.empty,
+      }}
     />
   );
-
-  if (view === "all") {
-    return (
-      <Page
-        title={HR_APPROVALS_TEXT.allTitle}
-        back={{ label: HR_APPROVALS_TEXT.back, href: "/approvals" }}
-        help={HR_APPROVALS_TEXT.allHelp}
-        notice={notice}
-      >
-        {table}
-      </Page>
-    );
-  }
 
   return (
     <Page
       title={APPROVALS_TEXT.title}
-      help={isHr ? HR_APPROVALS_TEXT.mineHelp : undefined}
+      help={rows.length > 0 ? (all ? allWaitingCount : waitingCount)(rows.length) : undefined}
       notice={notice}
     >
       {isHr ? (
-        <Link href="/approvals?show=all" isStandalone hasUnderline>
-          {HR_APPROVALS_TEXT.seeAll}
-        </Link>
+        <div>
+          <ApprovalsSwitch
+            value={view}
+            labels={{ mine: HR_APPROVALS_TEXT.forYou, all: HR_APPROVALS_TEXT.allWaiting, name: HR_APPROVALS_TEXT.switchLabel }}
+          />
+        </div>
       ) : null}
       {table}
     </Page>

@@ -2,13 +2,11 @@
 
 import { useActionState, useState } from "react";
 import type { FormState } from "@/app/(app)/people/actions";
-import { Button } from "@astryxdesign/core/Button";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Link } from "@astryxdesign/core/Link";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { ErrorSummary, useAttempt } from "@/components/people/employee-form";
+import { FormButtons } from "@/components/people/form-buttons";
 import { COMMON_TEXT, FIELD_TEXT, messageText } from "@/components/people/text";
 
 type Props = {
@@ -24,15 +22,16 @@ export function ContactForm({ action, initial, cancelHref }: Props) {
 
   return (
     <form action={formAction} noValidate>
-      <VStack gap={4} maxWidth={560}>
+      <VStack gap={3} maxWidth={560}>
         <ErrorSummary state={state} />
         <Fields key={attempt} state={state} />
-        <HStack gap={3} vAlign="center" wrap="wrap">
-          <Button label={COMMON_TEXT.saveChanges} type="submit" variant="primary" isLoading={isPending} />
-          <Link href={cancelHref} isStandalone hasUnderline>
-            {COMMON_TEXT.cancel}
-          </Link>
-        </HStack>
+        <FormButtons
+          submitLabel={COMMON_TEXT.saveChanges}
+          pendingLabel="Saving…"
+          isPending={isPending}
+          cancelLabel={COMMON_TEXT.cancel}
+          cancelHref={cancelHref}
+        />
       </VStack>
     </form>
   );

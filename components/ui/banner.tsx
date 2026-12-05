@@ -2,7 +2,7 @@ import { Banner } from "@astryxdesign/core/Banner";
 
 type Props = {
   status: "info" | "success" | "warning" | "error";
-  title: string;
+  title: React.ReactNode;
   description?: React.ReactNode;
   role?: "alert" | "status";
   endContent?: React.ReactNode;

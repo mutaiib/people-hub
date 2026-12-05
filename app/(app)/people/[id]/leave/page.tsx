@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
-import { Link } from "@astryxdesign/core/Link";
 import { VStack } from "@astryxdesign/core/VStack";
 import { approveFromPersonLeaveAction } from "@/app/(app)/approvals/actions";
 import { approvalNotice } from "@/app/(app)/approvals/approval-notice";
@@ -98,26 +97,25 @@ export default async function PersonLeavePage({
           fullName={person.fullName}
           emphasis="secondary"
         >
-          <Link
+          <Button
             href={`/approvals/${requestTarget.requestId}/reject?from=person`}
-            label={APPROVALS_TEXT.rejectLabel(person.fullName)}
-            isStandalone
-            hasUnderline
-          >
-            {APPROVALS_TEXT.reject}
-          </Link>
+            label={APPROVALS_TEXT.reject}
+            aria-label={APPROVALS_TEXT.rejectLabel(person.fullName)}
+            variant="secondary"
+            size="sm"
+          />
         </ApproveButton>,
       );
     } else if (requestTarget.employeeId !== user.id && (await authorize("leave.cancel", requestTarget)).ok) {
       actions.set(
         request.id,
-        <Link
+        <Button
           href={`/my-leave/requests/${requestTarget.requestId}/cancel`}
-          label={PERSON_LEAVE_TEXT.cancelLabel(request.typeName, dates)}
-          hasUnderline
-        >
-          {REQUEST_TABLE_TEXT.cancelLink}
-        </Link>,
+          label={REQUEST_TABLE_TEXT.cancelLink}
+          aria-label={PERSON_LEAVE_TEXT.cancelLabel(request.typeName, dates)}
+          variant="secondary"
+          size="sm"
+        />,
       );
     }
   }
@@ -143,6 +141,7 @@ export default async function PersonLeavePage({
             label={PERSON_LEAVE_TEXT.recordButton(first)}
             href={`${profileHref}/leave/record`}
             variant="primary"
+            size="sm"
           />
         ) : undefined
       }

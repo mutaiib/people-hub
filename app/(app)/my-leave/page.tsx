@@ -56,7 +56,7 @@ export default async function MyLeavePage({
     <Page
       title={MY_LEAVE_TEXT.title}
       notice={<Notice tone="success" text={notice} />}
-      action={applyGate.ok ? <Button label={MY_LEAVE_TEXT.applyButton} href="/my-leave/apply" variant="primary" /> : undefined}
+      action={applyGate.ok ? <Button label={MY_LEAVE_TEXT.applyButton} href="/my-leave/apply" variant="primary" size="sm" /> : undefined}
     >
       <VStack gap={3}>
         <HStack hAlign="between" vAlign="center" wrap="wrap" gap={3}>

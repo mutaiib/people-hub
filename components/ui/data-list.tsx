@@ -1,11 +1,13 @@
 import { Card } from "@astryxdesign/core/Card";
+import { Divider } from "@astryxdesign/core/Divider";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
 
-type Column = { key: string; label: string; isMain?: boolean };
+/** `align: "end"` for numbers and counts: right-aligned, header and values alike. */
+type Column = { key: string; label: string; isMain?: boolean; align?: "start" | "end" };
 
 type Props<Row> = {
   /** Names the list for a screen reader. */
@@ -34,12 +36,12 @@ export function DataList<Row>({ caption, columns, rows, rowKey, renderCell, rowA
   const list = (
     <>
       <div className="hidden md:block">
-        <Table hasHover>
+        <Table hasHover density="compact">
           <VisuallyHidden as="caption">{caption}</VisuallyHidden>
           <TableHeader>
             <TableRow>
               {columns.map((column) => (
-                <TableHeaderCell key={column.key}>{column.label}</TableHeaderCell>
+                <TableHeaderCell key={column.key}>{column.align === "end" ? <div className="text-right">{column.label}</div> : column.label}</TableHeaderCell>
               ))}
               {rowAction ? (
                 <TableHeaderCell>
@@ -52,9 +54,13 @@ export function DataList<Row>({ caption, columns, rows, rowKey, renderCell, rowA
             {rows.map((row) => (
               <TableRow key={rowKey(row)}>
                 {columns.map((column) => (
-                  <TableCell key={column.key}>{renderCell(row, column.key)}</TableCell>
+                  <TableCell key={column.key}>{column.align === "end" ? <div className="text-right tabular-nums">{renderCell(row, column.key)}</div> : renderCell(row, column.key)}</TableCell>
                 ))}
-                {rowAction ? <TableCell>{rowAction(row)}</TableCell> : null}
+                {rowAction ? (
+                  <TableCell>
+                    <div className="flex justify-end">{rowAction(row)}</div>
+                  </TableCell>
+                ) : null}
               </TableRow>
             ))}
           </TableBody>
@@ -62,9 +68,10 @@ export function DataList<Row>({ caption, columns, rows, rowKey, renderCell, rowA
       </div>
       <ul aria-label={caption} className="m-0 list-none p-0 md:hidden">
         <VStack gap={3}>
-          {rows.map((row) => (
+          {rows.map((row, index) => (
             <li key={rowKey(row)}>
-              <VStack gap={2}>
+              {index > 0 ? <Divider /> : null}
+              <VStack gap={2} paddingBlockStart={index > 0 ? 3 : 0}>
                 <Text as="div" weight="semibold">
                   {renderCell(row, main.key)}
                 </Text>

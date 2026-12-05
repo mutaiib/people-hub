@@ -4,8 +4,8 @@
 // prettier-ignore
 export const peoplehubPaletteRefs = {
   accent: {
-    light: {5: '#111111', 85: '#d4d4d4'},
-    dark: {5: '#111111', 30: '#474747', 60: '#919191'},
+    light: {40: '#254ec3', 45: '#2f5bd3', 85: '#c9d5ec'},
+    dark: {30: '#1a3c97', 45: '#2f5bd3', 60: '#5d89f4'},
   },
   white: '#ffffff',
 };

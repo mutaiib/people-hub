@@ -8,10 +8,13 @@ import { NoAccess } from "@/components/no-access";
 import { ONBOARDING_LINK_TEXT } from "@/components/onboarding/text";
 import { Profile } from "@/components/people/profile";
 import { Page } from "@/components/ui/page";
+import { PersonAvatar } from "@/components/ui/person";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { COMMON_TEXT, NOTICES, PROFILE_TEXT, firstName, noticeText, type Notice } from "@/components/people/text";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { getContact, getProfile, listReportsOnLeave } from "@/lib/data/people";
+import { formatDate } from "@/components/ui/format";
 import { todayInZone } from "@/lib/domain/dates";
 
 type Params = Promise<{ id: string }>;
@@ -78,21 +81,21 @@ export default async function ProfilePage({
   const historyGate = await authorize("activity_log.view", { kind: "none" });
   const profileHref = `/people/${target.employeeId}`;
   const leaveHref = leaveGate.user.id === target.employeeId ? "/my-leave" : `${profileHref}/leave`;
-  const buttons = [
-    editGate.ok && !isExited ? { label: PROFILE_TEXT.editButton, href: `${profileHref}/edit` } : null,
-    exitGate.ok && !isExited ? { label: PROFILE_TEXT.exitButton, href: `${profileHref}/exit` } : null,
-    ownContactGate.ok ? { label: PROFILE_TEXT.editContactButton, href: `${profileHref}/contact` } : null,
+  const buttons: { label: string; href: string; variant?: "secondary" | "primary" | "destructive" }[] = [
+    historyGate.ok ? { label: PROFILE_TEXT.historyButton, href: `/activity-log?about=${target.employeeId}` } : null,
     leaveGate.ok ? { label: PROFILE_LINK_TEXT.viewLeave, href: leaveHref } : null,
     onboardingGate.ok && person.status === "onboarding"
       ? { label: ONBOARDING_LINK_TEXT.viewChecklist, href: `/onboarding/${target.employeeId}` }
       : null,
-    historyGate.ok ? { label: PROFILE_TEXT.historyButton, href: `/activity-log?about=${target.employeeId}` } : null,
+    ownContactGate.ok ? { label: PROFILE_TEXT.editContactButton, href: `${profileHref}/contact` } : null,
+    editGate.ok && !isExited ? { label: PROFILE_TEXT.editButton, href: `${profileHref}/edit` } : null,
+    exitGate.ok && !isExited ? { label: PROFILE_TEXT.exitButton, href: `${profileHref}/exit`, variant: "destructive" as const } : null,
   ].filter((button) => button !== null);
   const actions =
     buttons.length > 0 ? (
-      <HStack gap={3} wrap="wrap">
+      <HStack gap={2} wrap="wrap" vAlign="center">
         {buttons.map((button) => (
-          <Button key={button.href} label={button.label} href={button.href} />
+          <Button key={button.href} label={button.label} href={button.href} variant={button.variant ?? "secondary"} size="sm" />
         ))}
       </HStack>
     ) : undefined;
@@ -100,8 +103,11 @@ export default async function ProfilePage({
   return (
     <Page
       title={person.fullName}
+      help={`${person.jobTitle} · ${person.departmentName} · ${PROFILE_TEXT.joined} ${formatDate(person.joinDate)}`}
       back={{ label: COMMON_TEXT.backToPeople, href: "/people" }}
       notice={<NoticeToast tone="success" text={notice ? noticeText(notice, firstName(person.fullName)) : undefined} />}
+      media={<PersonAvatar name={person.fullName} size="lg" />}
+      titleAside={<StatusBadge kind="employee" status={person.status} />}
       action={actions}
     >
       <Profile person={person} contact={contact} onLeaveIds={onLeaveIds} />

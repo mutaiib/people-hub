@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Text } from "@astryxdesign/core/Text";
 import { setAllocationAction } from "@/app/(app)/leave-settings/actions";
 import { AllocationForm } from "@/components/leave/allocation-form";
 import { ALLOCATION_TEXT, TAB_TITLES } from "@/components/leave/text";
@@ -23,8 +22,7 @@ export default async function AllocationsPage() {
   const { thisYear, nextYear } = parseYear(undefined, todayInZone(getConfig().COMPANY_TIME_ZONE, new Date()));
 
   return (
-    <Page title={ALLOCATION_TEXT.title} back={{ label: ALLOCATION_TEXT.back, href: "/leave-settings" }} width="form">
-      <Text as="p">{ALLOCATION_TEXT.intro}</Text>
+    <Page title={ALLOCATION_TEXT.title} back={{ label: ALLOCATION_TEXT.back, href: "/leave-settings" }} help="Replaces what everyone has now. No request changes." width="form">
       <AllocationForm
         action={setAllocationAction}
         leaveTypes={types.map(({ id, name }) => ({ id, name }))}

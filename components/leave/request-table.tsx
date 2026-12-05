@@ -1,9 +1,11 @@
-import { Button } from "@astryxdesign/core/Button";
+import { VStack } from "@astryxdesign/core/VStack";
 import { Text } from "@astryxdesign/core/Text";
+import { Button } from "@astryxdesign/core/Button";
 import { LABELS, REQUEST_TABLE_TEXT } from "@/components/leave/text";
 import { DataList } from "@/components/ui/data-list";
 import { DateText } from "@/components/ui/date-text";
 import { formatDays } from "@/components/ui/format";
+import { EmptyList } from "@/components/ui/states";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { companyToday } from "@/components/ui/today";
 import type { LeaveRequestStatus } from "@/lib/types";
@@ -45,7 +47,8 @@ type Props = {
 export function RequestTable(props: Props) {
   const { requests, caption, emptyText, waitingFor, rowAction, inCard } = props;
   const hasActions = props.showCancel || rowAction !== undefined;
-  if (requests.length === 0) return <Text as="p">{emptyText}</Text>;
+  if (requests.length === 0)
+    return <EmptyList title={emptyText} icon="calendar" />;
 
   const { columns } = REQUEST_TABLE_TEXT;
   const today = companyToday();
@@ -57,8 +60,6 @@ export function RequestTable(props: Props) {
       columns={[
         { key: "leaveType", label: columns.leaveType, isMain: true },
         { key: "dates", label: columns.dates },
-        { key: "days", label: columns.days },
-        { key: "reason", label: columns.reason },
         { key: "status", label: columns.status },
         { key: "decision", label: columns.decision },
       ]}
@@ -68,13 +69,22 @@ export function RequestTable(props: Props) {
       renderCell={(request, key) => {
         switch (key) {
           case "leaveType":
-            return request.typeName;
+            return (
+              <TypeAndReason
+                typeName={request.typeName}
+                reason={request.reason}
+              />
+            );
           case "dates":
-            return <DateText start={request.startDate} end={request.endDate} halfDay={request.halfDay} today={today} />;
-          case "days":
-            return formatDays(request.workingDays);
-          case "reason":
-            return request.reason ?? LABELS.noReason;
+            return (
+              <DateText
+                start={request.startDate}
+                end={request.endDate}
+                halfDay={request.halfDay}
+                today={today}
+                note={formatDays(request.workingDays)}
+              />
+            );
           case "status":
             return <StatusBadge kind="request" status={request.status} />;
           default:
@@ -86,7 +96,7 @@ export function RequestTable(props: Props) {
       rowAction={
         hasActions
           ? (request) => (
-              <>
+              <div className="flex flex-wrap items-center gap-2 md:justify-end">
                 {props.showCancel && canStillCancel(request, props.today) ? (
                   <Button
                     label={REQUEST_TABLE_TEXT.cancelLink}
@@ -96,7 +106,7 @@ export function RequestTable(props: Props) {
                   />
                 ) : null}
                 {rowAction?.(request)}
-              </>
+              </div>
             )
           : undefined
       }
@@ -107,11 +117,29 @@ export function RequestTable(props: Props) {
 // A Cancelled request that names a decider was approved first: a rejected one can't be cancelled.
 function decisionText({ status, decidedByName, decisionComment }: Row): string {
   if (!decidedByName || status === "pending") return "";
-  if (status === "rejected") return REQUEST_TABLE_TEXT.rejectedBy(decidedByName, decisionComment ?? "");
+  if (status === "rejected")
+    return REQUEST_TABLE_TEXT.rejectedBy(decidedByName, decisionComment ?? "");
   return REQUEST_TABLE_TEXT.approvedBy(decidedByName);
 }
 
 /** Whether the link shows. The cancel page and its action ask the guard and the rule again. */
 function canStillCancel({ status, startDate }: Row, today: string): boolean {
   return status === "pending" || (status === "approved" && startDate > today);
+}
+
+/** The leave type, with the person's reason in grey under it when they gave one (003 FR-006, Story 3). */
+function TypeAndReason({
+  typeName,
+  reason,
+}: {
+  typeName: string;
+  reason: string | null;
+}) {
+  if (!reason) return typeName;
+  return (
+    <VStack gap={0}>
+      <Text>{typeName}</Text>
+      <Text type="supporting">{reason}</Text>
+    </VStack>
+  );
 }

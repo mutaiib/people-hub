@@ -20,8 +20,8 @@ export function CompleteButton({ action, title }: Props) {
   return (
     <form action={formAction}>
       <VStack gap={2}>
-        <Button label={CHECKLIST_TEXT.markDoneLabel(title)} type="submit" isLoading={isPending}>
-          {CHECKLIST_TEXT.markDone}
+        <Button label={CHECKLIST_TEXT.markDoneLabel(title)} type="submit" size="sm" isLoading={isPending}>
+          {isPending ? CHECKLIST_TEXT.saving : CHECKLIST_TEXT.markDone}
         </Button>
         {state.formError ? (
           <InlineBanner status="error" role="alert" title={messageText(state.formError, state.details)} />

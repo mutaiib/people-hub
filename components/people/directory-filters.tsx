@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
-import { Link } from "@astryxdesign/core/Link";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Selector } from "@astryxdesign/core/Selector";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { DIRECTORY_TEXT, STATUS_LABELS } from "@/components/people/text";
@@ -17,56 +18,86 @@ type Props = {
   isFiltered: boolean;
 };
 
-const STATUSES: EmployeeStatus[] = ["onboarding", "active", "exited"];
+// "All" is the directory's opening choice: no status in the address (Active and Onboarding).
+const STATUSES: EmployeeStatus[] = ["active", "onboarding", "exited"];
 
 /**
- * The search form: a plain GET form to /people, so the search lives in the address. It runs in the
- * browser only because Astryx fields hold their value in React state. The caller gives it a new
- * key for each search, so the fields start from the current address.
+ * The filter row: search, department and status in one line. The search lives in the address
+ * (/people?q=&department=&status=). It runs in the browser only because Astryx fields hold their
+ * value in React state. The caller gives it a new key for each search, so the fields start from
+ * the current address.
  */
 export function DirectoryFilters({ departments, q, departmentId, status, isFiltered }: Props) {
+  const router = useRouter();
   const [search, setSearch] = useState(q ?? "");
   const [department, setDepartment] = useState(departmentId ?? "");
   const [chosenStatus, setChosenStatus] = useState<string>(status ?? "");
 
+  const go = (next: { search?: string; department?: string; status?: string }) => {
+    const params = new URLSearchParams();
+    const s = (next.search ?? search).trim();
+    const d = next.department ?? department;
+    const st = next.status ?? chosenStatus;
+    if (s) params.set("q", s);
+    if (d) params.set("department", d);
+    if (st) params.set("status", st);
+    router.push(params.size > 0 ? `/people?${params}` : "/people");
+  };
+
   return (
-    <form method="get" action="/people">
-      <HStack gap={3} wrap="wrap" vAlign="end">
+    <form
+      method="get"
+      action="/people"
+      onSubmit={(event) => {
+        event.preventDefault();
+        go({});
+      }}
+    >
+      <HStack gap={2} wrap="wrap" vAlign="center">
         <TextInput
           label={DIRECTORY_TEXT.searchLabel}
+          isLabelHidden
+          placeholder={DIRECTORY_TEXT.searchLabel}
           htmlName="q"
           type="search"
+          startIcon="search"
           value={search}
           onChange={setSearch}
-          width={280}
+          width={260}
+          size="sm"
         />
         <Selector
           label={DIRECTORY_TEXT.departmentLabel}
+          isLabelHidden
           htmlName="department"
           options={[
             { value: "", label: DIRECTORY_TEXT.allDepartments },
             ...departments.map(({ id, name }) => ({ value: id, label: name })),
           ]}
           value={department}
-          onChange={setDepartment}
-          width={220}
+          onChange={(value) => {
+            setDepartment(value);
+            go({ department: value });
+          }}
+          width={200}
+          size="sm"
         />
-        <Selector
+        <SegmentedControl
+          size="sm"
           label={DIRECTORY_TEXT.statusLabel}
-          htmlName="status"
-          options={[
-            { value: "", label: DIRECTORY_TEXT.defaultStatus },
-            ...STATUSES.map((value) => ({ value, label: STATUS_LABELS[value] })),
-          ]}
           value={chosenStatus}
-          onChange={setChosenStatus}
-          width={220}
-        />
-        <Button label={DIRECTORY_TEXT.searchButton} type="submit" variant="primary" />
+          onChange={(value) => {
+            setChosenStatus(value);
+            go({ status: value });
+          }}
+        >
+          <SegmentedControlItem value="" label={DIRECTORY_TEXT.statusAll} />
+          {STATUSES.map((value) => (
+            <SegmentedControlItem key={value} value={value} label={STATUS_LABELS[value]} />
+          ))}
+        </SegmentedControl>
         {isFiltered ? (
-          <Link href="/people" isStandalone hasUnderline>
-            {DIRECTORY_TEXT.clearSearch}
-          </Link>
+          <Button label={DIRECTORY_TEXT.clearSearch} href="/people" variant="ghost" size="sm" />
         ) : null}
       </HStack>
     </form>

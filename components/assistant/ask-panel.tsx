@@ -2,13 +2,21 @@
 
 import { InlineBanner } from "@/components/ui/banner";
 import { Button } from "@astryxdesign/core/Button";
-import { Heading } from "@astryxdesign/core/Heading";
+import {
+  ChatComposer,
+  ChatComposerInput,
+  type ChatComposerInputHandle,
+  ChatLayout,
+  ChatMessage,
+  ChatMessageBubble,
+  ChatMessageList,
+  ChatSystemMessage,
+} from "@astryxdesign/core/Chat";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
-import { TextArea } from "@astryxdesign/core/TextArea";
 import { VStack } from "@astryxdesign/core/VStack";
-import { type FormEvent, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   ASSISTANT_TEXT,
   EXAMPLES,
@@ -19,7 +27,12 @@ import {
   tryAgain,
   unavailableText,
 } from "@/components/assistant/text";
-import { type AskResult, checkQuestion, type NextStep, QUESTION_MAX } from "@/lib/domain/assistant";
+import {
+  type AskResult,
+  checkQuestion,
+  type NextStep,
+  QUESTION_MAX,
+} from "@/lib/domain/assistant";
 
 // The HR assistant's box, examples and this visit's questions (contracts/routes.md, "HR
 // assistant"). Everything lives in this component's memory: leaving or reloading clears it.
@@ -28,7 +41,12 @@ import { type AskResult, checkQuestion, type NextStep, QUESTION_MAX } from "@/li
 /** How long the page waits for a reply before it says the assistant isn't available. */
 const GIVE_UP_MS = 30_000;
 
-type Entry = { question: string; reply: string; sourceLine?: string; next?: NextStep[] };
+type Entry = {
+  question: string;
+  reply: string;
+  sourceLine?: string;
+  next?: NextStep[];
+};
 type Problem = "unavailable" | "no_access";
 
 /** Line breaks are kept, and a very long word wraps instead of widening the page. */
@@ -36,13 +54,17 @@ const AS_TYPED = { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } as const;
 /** A long example wraps on a narrow screen instead of being cut off. */
 const WRAPPING_BUTTON = { height: "auto", whiteSpace: "normal" } as const;
 
-export function AskPanel({ ask }: { ask: (question: string) => Promise<AskResult> }) {
+export function AskPanel({
+  ask,
+}: {
+  ask: (question: string) => Promise<AskResult>;
+}) {
   const [question, setQuestion] = useState("");
   const [visit, setVisit] = useState<Entry[]>([]);
   const [boxError, setBoxError] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [isWaiting, setIsWaiting] = useState(false);
-  const box = useRef<HTMLTextAreaElement>(null);
+  const box = useRef<ChatComposerInputHandle>(null);
 
   async function send() {
     if (isWaiting) return;
@@ -59,7 +81,10 @@ export function AskPanel({ ask }: { ask: (question: string) => Promise<AskResult
     setIsWaiting(false);
 
     const add = (entry: Omit<Entry, "question">) =>
-      setVisit((entries) => [...entries, { question: checked.question, ...entry }]);
+      setVisit((entries) => [
+        ...entries,
+        { question: checked.question, ...entry },
+      ]);
     const startAgain = () => {
       setQuestion("");
       box.current?.focus();
@@ -67,7 +92,11 @@ export function AskPanel({ ask }: { ask: (question: string) => Promise<AskResult
 
     switch (result.status) {
       case "answer":
-        add({ reply: result.text, sourceLine: result.sourceLine, next: result.next });
+        add({
+          reply: result.text,
+          sourceLine: result.sourceLine,
+          next: result.next,
+        });
         startAgain();
         break;
       case "fixed":
@@ -88,11 +117,6 @@ export function AskPanel({ ask }: { ask: (question: string) => Promise<AskResult
     }
   }
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    void send();
-  }
-
   /** "Try again" leaves the page with the alert, so focus goes to the box first. */
   function sendAgain() {
     box.current?.focus();
@@ -106,103 +130,127 @@ export function AskPanel({ ask }: { ask: (question: string) => Promise<AskResult
   }
 
   return (
-    <VStack>
-      {/* Always on the page, so a screen reader hears a reply when it is added. */}
-      <div aria-live="polite">
-        {visit.length === 0 ? null : (
-          <VStack gap={4} paddingBlockEnd={6}>
-            <Heading level={2}>{ASSISTANT_TEXT.visitHeading}</Heading>
-            <VStack as="ol" gap={4}>
-              {visit.map((entry, index) => (
-                <VStack as="li" key={index} gap={2}>
-                  <VStack gap={1}>
-                    <Text type="label">{ASSISTANT_TEXT.youAsked}</Text>
-                    <div style={AS_TYPED}>
-                      <Text as="p">{entry.question}</Text>
-                    </div>
-                  </VStack>
-                  <div style={AS_TYPED}>
-                    <Text as="p">{entry.reply}</Text>
-                  </div>
-                  {entry.sourceLine ? (
-                    <Text as="p" type="supporting">
-                      {entry.sourceLine}
-                    </Text>
-                  ) : null}
-                  {/* Links the server chose from the kind of reply, never part of its text. */}
-                  {entry.next && entry.next.length > 0 ? (
-                    <nav aria-label={NEXT_STEPS_LABEL}>
-                      <HStack gap={4} wrap="wrap">
-                        {entry.next.map((step) => (
-                          <Link key={step} href={NEXT_STEP_LINKS[step].href} isStandalone hasUnderline>
-                            {NEXT_STEP_LINKS[step].label}
-                          </Link>
-                        ))}
-                      </HStack>
-                    </nav>
-                  ) : null}
-                </VStack>
+    <div className="flex h-[calc(100dvh-220px)] min-h-[420px] flex-col">
+      <ChatLayout
+        density="compact"
+        emptyState={
+          <VStack gap={3} hAlign="center" padding={4}>
+            <Text type="supporting">{ASSISTANT_TEXT.examplesHeading}</Text>
+            <HStack gap={2} wrap="wrap" hAlign="center">
+              {EXAMPLES.map((example) => (
+                <Button
+                  key={example}
+                  label={example}
+                  size="sm"
+                  style={WRAPPING_BUTTON}
+                  onClick={() => pickExample(example)}
+                />
               ))}
-            </VStack>
+            </HStack>
           </VStack>
+        }
+        composer={
+          <VStack gap={2}>
+            {problem ? (
+              <InlineBanner
+                status="error"
+                role="alert"
+                title={
+                  problem === "unavailable" ? unavailableText : noAccessText
+                }
+                endContent={
+                  problem === "unavailable" ? (
+                    <Button label={tryAgain} onClick={sendAgain} />
+                  ) : undefined
+                }
+              />
+            ) : null}
+            <ChatComposer
+              density="compact"
+              onSubmit={() => void send()}
+              isDisabled={isWaiting}
+              status={
+                boxError ? { type: "error", message: boxError } : undefined
+              }
+              input={
+                <ChatComposerInput
+                  handleRef={box}
+                  label={ASSISTANT_TEXT.boxLabel}
+                  placeholder={ASSISTANT_TEXT.boxLabel}
+                  value={question}
+                  onChange={(value) =>
+                    setQuestion(value.slice(0, QUESTION_MAX))
+                  }
+                  onSubmit={() => void send()}
+                  isDisabled={isWaiting}
+                  pasteAsToken={false}
+                  maxRows={4}
+                />
+              }
+            />
+          </VStack>
+        }
+      >
+        {visit.length === 0 && !isWaiting ? null : (
+          <ChatMessageList density="compact" isStreaming={isWaiting}>
+            {visit.flatMap((entry, index) => [
+              <ChatMessage key={`q${index}`} sender="user">
+                <ChatMessageBubble>
+                  <span style={AS_TYPED}>{entry.question}</span>
+                </ChatMessageBubble>
+              </ChatMessage>,
+              <ChatMessage
+                key={`a${index}`}
+                sender="assistant"
+                name={ASSISTANT_TEXT.heading}
+                metadata={
+                  entry.sourceLine || (entry.next && entry.next.length > 0) ? (
+                    <HStack gap={3} wrap="wrap" vAlign="center">
+                      {entry.sourceLine ? (
+                        <Text type="supporting">{entry.sourceLine}</Text>
+                      ) : null}
+                      {/* Links the server chose from the kind of reply, never part of its text. */}
+                      {entry.next && entry.next.length > 0 ? (
+                        <nav aria-label={NEXT_STEPS_LABEL}>
+                          <HStack gap={3} wrap="wrap">
+                            {entry.next.map((step) => (
+                              <Link
+                                key={step}
+                                href={NEXT_STEP_LINKS[step].href}
+                                isStandalone
+                              >
+                                {NEXT_STEP_LINKS[step].label}
+                              </Link>
+                            ))}
+                          </HStack>
+                        </nav>
+                      ) : null}
+                    </HStack>
+                  ) : undefined
+                }
+              >
+                <ChatMessageBubble>
+                  <span style={AS_TYPED}>{entry.reply}</span>
+                </ChatMessageBubble>
+              </ChatMessage>,
+            ])}
+            {isWaiting ? (
+              <ChatSystemMessage key="waiting">
+                <span role="status">{ASSISTANT_TEXT.lookingUp}</span>
+              </ChatSystemMessage>
+            ) : null}
+          </ChatMessageList>
         )}
-      </div>
-
-      <form onSubmit={submit} noValidate>
-        <VStack gap={3} hAlign="start">
-          <TextArea
-            ref={box}
-            label={ASSISTANT_TEXT.boxLabel}
-            description={ASSISTANT_TEXT.hint}
-            rows={3}
-            maxLength={QUESTION_MAX}
-            value={question}
-            onChange={setQuestion}
-            isReadOnly={isWaiting}
-            status={boxError ? { type: "error", message: boxError } : undefined}
-            width="100%"
-          />
-          <Button
-            label={isWaiting ? ASSISTANT_TEXT.asking : ASSISTANT_TEXT.ask}
-            type="submit"
-            variant="primary"
-            isDisabled={isWaiting}
-          />
-        </VStack>
-      </form>
-
-      {/* Always on the page, so "Looking that up…" is announced when it appears. */}
-      <div role="status">
-        {isWaiting ? (
-          <VStack paddingBlockStart={3}>
-            <Text as="p">{ASSISTANT_TEXT.lookingUp}</Text>
-          </VStack>
-        ) : null}
-      </div>
-
-      {problem ? (
-        <VStack paddingBlockStart={3}>
-          <InlineBanner
-            status="error"
-            role="alert"
-            title={problem === "unavailable" ? unavailableText : noAccessText}
-            endContent={problem === "unavailable" ? <Button label={tryAgain} onClick={sendAgain} /> : undefined}
-          />
-        </VStack>
-      ) : null}
-
-      <VStack gap={3} paddingBlockStart={6} hAlign="start">
-        <Heading level={2}>{ASSISTANT_TEXT.examplesHeading}</Heading>
-        {EXAMPLES.map((example) => (
-          <Button key={example} label={example} style={WRAPPING_BUTTON} onClick={() => pickExample(example)} />
-        ))}
-      </VStack>
-    </VStack>
+      </ChatLayout>
+    </div>
   );
 }
 
 /** The action's reply. A thrown error, or no reply in time, counts as "unavailable". */
-function replyInTime(ask: (question: string) => Promise<AskResult>, question: string): Promise<AskResult> {
+function replyInTime(
+  ask: (question: string) => Promise<AskResult>,
+  question: string,
+): Promise<AskResult> {
   return new Promise((resolve) => {
     const unavailable = () => resolve({ status: "unavailable" });
     const timer = setTimeout(unavailable, GIVE_UP_MS);

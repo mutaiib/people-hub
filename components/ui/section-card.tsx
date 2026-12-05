@@ -1,5 +1,4 @@
 import { Card } from "@astryxdesign/core/Card";
-import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
@@ -13,16 +12,18 @@ type Props = {
   seeAll?: { label: string; href: string };
   /** Text on the right when there is no link, such as the week. */
   aside?: string;
+  /** Controls on the right, before "See all", such as a switch. */
+  tools?: React.ReactNode;
   children: React.ReactNode;
 };
 
 /** A white card with a title, its count and a "See all" link. The one frame of a part of a screen. */
-export function SectionCard({ title, count, seeAll, aside, children }: Props) {
+export function SectionCard({ title, count, seeAll, aside, tools, children }: Props) {
   return (
-    <Card padding={4}>
-      <VStack gap={3}>
+    <Card padding={3}>
+      <VStack gap={2}>
         <HStack hAlign="between" vAlign="center" gap={3}>
-          <Heading level={2}>
+          <Text as="h2" size="lg" weight="semibold">
             {title}
             {count !== undefined ? (
               <Text as="span" type="supporting" hasTabularNumbers>
@@ -30,14 +31,17 @@ export function SectionCard({ title, count, seeAll, aside, children }: Props) {
                 {count}
               </Text>
             ) : null}
-          </Heading>
-          {seeAll ? (
-            <Link href={seeAll.href} isStandalone>
-              {seeAll.label}
-            </Link>
-          ) : aside ? (
-            <Text type="supporting">{aside}</Text>
-          ) : null}
+          </Text>
+          <HStack gap={3} vAlign="center" wrap="wrap">
+            {tools}
+            {seeAll ? (
+              <Link href={seeAll.href} isStandalone>
+                {seeAll.label}
+              </Link>
+            ) : aside ? (
+              <Text type="supporting">{aside}</Text>
+            ) : null}
+          </HStack>
         </HStack>
         {children}
       </VStack>

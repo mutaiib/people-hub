@@ -8,6 +8,7 @@ import { NewHiresTable } from "@/components/onboarding/new-hires-table";
 import { CHECKLIST_TEXT, ONBOARDING_TEXT, TAB_TITLES } from "@/components/onboarding/text";
 import { Heading } from "@astryxdesign/core/Heading";
 import { VStack } from "@astryxdesign/core/VStack";
+import { InlineBanner } from "@/components/ui/banner";
 import { Page } from "@/components/ui/page";
 import { authorize, employeeTarget, filterCompletable } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
@@ -50,11 +51,28 @@ export default async function OnboardingPage() {
   if (listGate.ok) {
     const rows = await listNewHires(listGate.grant, today);
     // Their own checklist is already on the page.
-    newHires = own ? rows.filter((row) => row.employeeId !== user.id) : rows;
+    newHires = (own ? rows.filter((row) => row.employeeId !== user.id) : rows).toSorted(
+      (a, b) => b.progress.overdue - a.progress.overdue,
+    );
   }
 
+  const overdueCount = newHires?.filter((row) => row.progress.overdue > 0).length ?? 0;
+
   return (
-    <Page title={ONBOARDING_TEXT.title}>
+    <Page
+      title={ONBOARDING_TEXT.title}
+      help={
+        newHires && newHires.length > 0
+          ? `${newHires.length} new ${newHires.length === 1 ? "hire" : "hires"}`
+          : undefined
+      }
+    >
+      {overdueCount > 0 ? (
+        <InlineBanner
+          status="warning"
+          title={`${overdueCount} ${overdueCount === 1 ? "checklist is" : "checklists are"} overdue`}
+        />
+      ) : null}
       {own ? (
         <VStack gap={3}>
           <Heading level={2}>{ONBOARDING_TEXT.myChecklistHeading}</Heading>
@@ -77,7 +95,7 @@ export default async function OnboardingPage() {
       ) : null}
       {newHires ? (
         <VStack gap={3}>
-          {own ? <Heading level={2}>{ONBOARDING_TEXT.newHiresHeading}</Heading> : null}
+          {own ? <Heading level={2}>{`${ONBOARDING_TEXT.newHiresHeading} · ${newHires.length}`}</Heading> : null}
           <NewHiresTable
             rows={newHires}
             showManager={user.role === "hr_admin"}

@@ -103,3 +103,17 @@ export function formatDateLine(isoDate: string): string {
   const part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" }).format(moment);
   return `${part({ weekday: "long" })}, ${part({ day: "numeric" })} ${part({ month: "long" })}`;
 }
+
+/** "Good morning", "Good afternoon" or "Good evening" for the hour now in the company's time zone. */
+export function greeting(now: Date, timeZone: string): string {
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone }).format(now));
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
+
+/** "Mon" for a YYYY-MM-DD date: the column heads of a week strip. */
+export function formatWeekday(isoDate: string): string {
+  if (!isCalendarDate(isoDate)) return isoDate;
+  return new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" }).format(new Date(`${isoDate}T00:00:00Z`));
+}

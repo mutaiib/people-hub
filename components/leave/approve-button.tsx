@@ -5,7 +5,8 @@ import type { DecisionState } from "@/app/(app)/approvals/actions";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
 import { VStack } from "@astryxdesign/core/VStack";
-import { APPROVALS_TEXT, messageText } from "@/components/leave/text";
+import { SubmitButton } from "@/components/leave/form-buttons";
+import { APPROVALS_TEXT, PENDING_TEXT, messageText } from "@/components/leave/text";
 import { ErrorSummary } from "@/components/ui/form";
 
 type Props = {
@@ -20,16 +21,20 @@ type Props = {
 
 /** "Approve" for one row, with "Reject" beside it. It posts at once; a refusal shows under both. */
 export function ApproveButton({ action, fullName, children, emphasis = "primary" }: Props) {
-  const [state, formAction, isPending] = useActionState(action, { values: {}, fieldErrors: {} });
+  const [state, formAction] = useActionState(action, { values: {}, fieldErrors: {} });
 
   return (
     <form action={formAction}>
       <VStack gap={2}>
-        <HStack gap={3} vAlign="center" wrap="wrap">
+        <HStack gap={2} vAlign="center" hAlign="end" wrap="wrap">
           {children}
-          <Button label={APPROVALS_TEXT.approveLabel(fullName)} type="submit" variant={emphasis} isLoading={isPending}>
-            {APPROVALS_TEXT.approve}
-          </Button>
+          <SubmitButton
+            label={APPROVALS_TEXT.approve}
+            pendingLabel={PENDING_TEXT.approve}
+            accessibleName={APPROVALS_TEXT.approveLabel(fullName)}
+            variant={emphasis}
+            size="sm"
+          />
         </HStack>
         <ErrorSummary
           messages={state.formError ? [messageText(state.formError, state.details)] : []}
@@ -48,6 +53,7 @@ export function RejectButton({ requestId, fullName }: { requestId: string; fullN
       aria-label={APPROVALS_TEXT.rejectLabel(fullName)}
       href={`/approvals/${requestId}/reject`}
       variant="secondary"
+      size="sm"
     />
   );
 }

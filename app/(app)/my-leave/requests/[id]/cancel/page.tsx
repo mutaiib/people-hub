@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Text } from "@astryxdesign/core/Text";
 import { cancelLeaveAction } from "@/app/(app)/my-leave/actions";
 import { ConfirmForm } from "@/components/leave/confirm-form";
-import { CANCEL_TEXT, TAB_TITLES, firstName, messageText } from "@/components/leave/text";
+import { CANCEL_TEXT, PENDING_TEXT, TAB_TITLES, firstName, messageText } from "@/components/leave/text";
 import { formatRequestDates } from "@/components/ui/format";
 import { Page } from "@/components/ui/page";
 import { NoAccess } from "@/components/no-access";
@@ -62,6 +62,7 @@ export default async function CancelRequestPage({ params }: { params: Params }) 
           submitLabel={CANCEL_TEXT.submit}
           cancelLabel={CANCEL_TEXT.keep}
           cancelHref={backHref}
+          pendingLabel={PENDING_TEXT.cancel}
         >
           <Text as="p">{forSomeone ? CANCEL_TEXT.textFor(first) : CANCEL_TEXT.text}</Text>
         </ConfirmForm>

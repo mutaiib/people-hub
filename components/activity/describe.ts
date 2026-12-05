@@ -11,6 +11,8 @@ import type { LogNames, LogRow } from "@/lib/domain/activity";
 export type Described = {
   id: string;
   when: string;
+  /** The moment as an ISO timestamp, for a relative time with the full date on hover. */
+  whenIso: string;
   who: string;
   what: string;
   about: string;
@@ -112,6 +114,7 @@ export function describeEntry(row: LogRow, names: LogNames, timeZone: string): D
   return {
     id: row.id,
     when: formatDateTime(row.createdAt, timeZone),
+    whenIso: row.createdAt,
     who: find(names.employees, row.actorId) ?? VALUE_TEXT.unknownPerson,
     what: logKindLabel(row.action),
     about: aboutText(row, names),

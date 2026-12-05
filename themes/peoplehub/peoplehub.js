@@ -115,12 +115,12 @@ export const peoplehubTheme = {
     "--color-syntax-added-marker": "var(--color-syntax-punctuation)",
     "--color-syntax-removed-marker": "var(--color-syntax-punctuation)",
     "--color-background-surface": "light-dark(#FFFFFF, #262626)",
-    "--color-background-body": "light-dark(#F4F4F4, #1b1b1b)",
+    "--color-background-body": "light-dark(#FFFFFF, #1b1b1b)",
     "--color-background-card": "light-dark(#FFFFFF, #1b1b1b)",
     "--color-background-popover": "light-dark(#ffffff, #1b1b1b)",
-    "--color-background-muted": "light-dark(#f4f4f4, #1b1b1b)",
-    "--color-accent": "light-dark(#111111, #111111)",
-    "--color-accent-muted": "light-dark(#d4d4d4, #474747)",
+    "--color-background-muted": "light-dark(#ffffff, #1b1b1b)",
+    "--color-accent": "light-dark(#2f5bd3, #2f5bd3)",
+    "--color-accent-muted": "light-dark(#c9d5ec, #1a3c97)",
     "--color-neutral": "light-dark(#0000000F, #ffffff1A)",
     "--color-overlay": "light-dark(#00000080, #000000CC)",
     "--color-overlay-hover": "light-dark(#0000000D, #ffffff0D)",
@@ -128,7 +128,7 @@ export const peoplehubTheme = {
     "--color-text-primary": "light-dark(#111111, #ffffff)",
     "--color-text-secondary": "light-dark(#3D3D3D, #9e9e9e)",
     "--color-text-disabled": "light-dark(#919191, #525252)",
-    "--color-text-accent": "light-dark(#111111, #919191)",
+    "--color-text-accent": "light-dark(#254ec3, #5d89f4)",
     "--color-on-dark": "#ffffff",
     "--color-on-light": "#111111",
     "--color-on-accent": "light-dark(#ffffff, #ffffff)",
@@ -146,7 +146,7 @@ export const peoplehubTheme = {
     "--color-on-success-muted": "light-dark(#1E6B34, var(--color-text-green))",
     "--color-on-warning-muted": "light-dark(#6B4700, var(--color-text-yellow))",
     "--color-on-error-muted": "light-dark(#A12A1F, var(--color-text-red))",
-    "--color-icon-accent": "light-dark(#111111, #919191)",
+    "--color-icon-accent": "light-dark(#254ec3, #5d89f4)",
     "--color-icon-primary": "light-dark(#000000, #ffffff)",
     "--color-icon-secondary": "light-dark(#6a6a6a, #9e9e9e)",
     "--color-icon-disabled": "light-dark(#919191, #525252)",
@@ -156,7 +156,7 @@ export const peoplehubTheme = {
     "--color-success-muted": "light-dark(#E6F4EA, #90ca903D)",
     "--color-error-muted": "light-dark(#FDECEA, #ff98903D)",
     "--color-warning-muted": "light-dark(#FFF4D6, #e2b6233D)",
-    "--color-border": "light-dark(#D6D6D6, #ffffff1A)",
+    "--color-border": "light-dark(#E3E5E8, #ffffff1A)",
     "--color-border-emphasized": "light-dark(#8F8F8F, #525252)",
     "--color-skeleton": "light-dark(#d4d4d4, #525252)",
     "--color-shadow": "light-dark(#0000001A, #0000004D)",
@@ -216,7 +216,25 @@ export const peoplehubTheme = {
     "--shadow-inset-success": "inset 0px 0px 0px 2px #2f7d334D",
     "--shadow-inset-warning": "inset 0px 0px 0px 2px #f8d36a4D",
     "--shadow-inset-error": "inset 0px 0px 0px 2px #de47454D",
-    "--focus-outline-color": "light-dark(#111111, #111111)",
+    "--focus-outline-color": "light-dark(#2f5bd3, #2f5bd3)",
+    "--spacing-0": "0rem",
+    "--spacing-0-5": "0.109rem",
+    "--spacing-1": "0.219rem",
+    "--spacing-1-5": "0.328rem",
+    "--spacing-2": "0.438rem",
+    "--spacing-3": "0.656rem",
+    "--spacing-4": "0.875rem",
+    "--spacing-5": "1.094rem",
+    "--spacing-6": "1.313rem",
+    "--spacing-7": "1.531rem",
+    "--spacing-8": "1.75rem",
+    "--spacing-9": "1.969rem",
+    "--spacing-10": "2.188rem",
+    "--spacing-11": "2.406rem",
+    "--spacing-12": "2.625rem",
+    "--size-element-sm": "25px",
+    "--size-element-md": "28px",
+    "--size-element-lg": "32px",
     "--color-icon-info": "light-dark(#3D3D3D, var(--color-text-info))",
     "--color-border-info": "light-dark(#8F8F8F, var(--color-text-info))"
   },
@@ -575,22 +593,22 @@ export const peoplehubTheme = {
       "base": {},
       "variant:wash": {
         "@light": {
-          "backgroundColor": "#F4F4F4"
+          "backgroundColor": "#FFFFFF"
         }
       },
       "variant:surface": {
         "@light": {
-          "backgroundColor": "#F4F4F4"
+          "backgroundColor": "#FFFFFF"
         }
       },
       "variant:section": {
         "@light": {
-          "backgroundColor": "#F4F4F4"
+          "backgroundColor": "#FFFFFF"
         }
       },
       "variant:elevated": {
         "@light": {
-          "backgroundColor": "#F4F4F4"
+          "backgroundColor": "#FFFFFF"
         }
       }
     },
@@ -598,22 +616,22 @@ export const peoplehubTheme = {
       "base": {},
       "variant:wash": {
         "@light": {
-          "backgroundColor": "#F4F4F4"
+          "backgroundColor": "#FFFFFF"
         }
       },
       "variant:surface": {
         "@light": {
-          "backgroundColor": "#F4F4F4"
+          "backgroundColor": "#FFFFFF"
         }
       },
       "variant:section": {
         "@light": {
-          "backgroundColor": "#F4F4F4"
+          "backgroundColor": "#FFFFFF"
         }
       },
       "variant:elevated": {
         "@light": {
-          "backgroundColor": "#F4F4F4"
+          "backgroundColor": "#FFFFFF"
         }
       }
     },
@@ -621,22 +639,29 @@ export const peoplehubTheme = {
       "base": {},
       "variant:wash": {
         "@light": {
-          "backgroundColor": "#EAEAEA"
+          "backgroundColor": "#F5F6F8"
         }
       },
       "variant:surface": {
         "@light": {
-          "backgroundColor": "#EAEAEA"
+          "backgroundColor": "#F5F6F8"
         }
       },
       "variant:section": {
         "@light": {
-          "backgroundColor": "#EAEAEA"
+          "backgroundColor": "#F5F6F8"
         }
       },
       "variant:elevated": {
         "@light": {
-          "backgroundColor": "#EAEAEA"
+          "backgroundColor": "#F5F6F8"
+        }
+      }
+    },
+    "progress-bar-track": {
+      "base": {
+        "@light": {
+          "backgroundColor": "#E3E5E8"
         }
       }
     }
@@ -698,8 +723,12 @@ export const peoplehubTheme = {
         "family": "Figtree",
         "fallbacks": "system-ui, sans-serif",
         "weights": {
-          "3": "bold",
-          "4": "bold"
+          "1": "var(--font-weight-semibold)",
+          "2": "var(--font-weight-semibold)",
+          "3": "var(--font-weight-bold)",
+          "4": "var(--font-weight-bold)",
+          "5": "var(--font-weight-semibold)",
+          "6": "var(--font-weight-semibold)"
         }
       },
       "code": {

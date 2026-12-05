@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useFormStatus } from "react-dom";
+import { Card } from "@astryxdesign/core/Card";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
 import { Selector } from "@astryxdesign/core/Selector";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { ACTIVITY_TEXT, logKindLabel } from "@/components/activity/text";
 import { DateField } from "@/components/ui/date-field";
 import { PersonPicker } from "@/components/ui/person-picker";
@@ -39,11 +40,8 @@ export function LogFilters({ actors, people, filters }: Props) {
   ].some((value) => value !== null);
 
   return (
-    <form method="get" action="/activity-log">
-      <fieldset>
-        <VisuallyHidden as="legend">
-          {ACTIVITY_TEXT.filterLegend}
-        </VisuallyHidden>
+    <form method="get" action="/activity-log" aria-label={ACTIVITY_TEXT.filterLegend}>
+      <Card padding={2}>
         <HStack gap={3} wrap="wrap" vAlign="end">
           <PersonPicker
             label={ACTIVITY_TEXT.actor}
@@ -52,7 +50,7 @@ export function LogFilters({ actors, people, filters }: Props) {
             people={actors.map(({ id, fullName }) => ({ id, label: fullName }))}
             value={actor}
             onChange={setActor}
-            width={220}
+            width={190}
           />
           <PersonPicker
             label={ACTIVITY_TEXT.about}
@@ -61,9 +59,10 @@ export function LogFilters({ actors, people, filters }: Props) {
             people={people.map(({ id, fullName }) => ({ id, label: fullName }))}
             value={about}
             onChange={setAbout}
-            width={220}
+            width={190}
           />
           <Selector
+            size="sm"
             label={ACTIVITY_TEXT.kind}
             htmlName="kind"
             options={[
@@ -75,7 +74,7 @@ export function LogFilters({ actors, people, filters }: Props) {
             ]}
             value={kind}
             onChange={setKind}
-            width={260}
+            width={190}
           />
           <DateField
             label={ACTIVITY_TEXT.from}
@@ -83,7 +82,7 @@ export function LogFilters({ actors, people, filters }: Props) {
             value={from}
             onChange={setFrom}
             max={to || undefined}
-            width={180}
+            width={185}
           />
           <DateField
             label={ACTIVITY_TEXT.to}
@@ -91,16 +90,24 @@ export function LogFilters({ actors, people, filters }: Props) {
             value={to}
             onChange={setTo}
             min={from || undefined}
-            width={180}
+            width={185}
           />
-          <Button label={ACTIVITY_TEXT.apply} type="submit" variant="primary" />
+          <ApplyButton />
           {isFiltered ? (
             <Link href="/activity-log" isStandalone hasUnderline>
               {ACTIVITY_TEXT.clear}
             </Link>
           ) : null}
         </HStack>
-      </fieldset>
+      </Card>
     </form>
+  );
+}
+
+/** The filter button: it shows a pending label while the page loads. */
+function ApplyButton() {
+  const { pending } = useFormStatus();
+  return (
+    <Button label={pending ? ACTIVITY_TEXT.applying : ACTIVITY_TEXT.apply} type="submit" variant="primary" size="sm" isLoading={pending} />
   );
 }

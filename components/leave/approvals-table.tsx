@@ -26,7 +26,10 @@ export type ApprovalRow = {
   /** Who else on the team is off on those dates (006 Story 10 check 4). */
   alsoOff: TeamLeave[];
   /** The approve action, bound to this row's request. */
-  approve: (previous: DecisionState, formData: FormData) => Promise<DecisionState>;
+  approve: (
+    previous: DecisionState,
+    formData: FormData,
+  ) => Promise<DecisionState>;
 };
 
 /** The words that say which list it is: the caption, the count and the empty state. */
@@ -34,14 +37,12 @@ export type ApprovalsListText = {
   caption: string;
   count: (n: number) => string;
   empty: string;
-  emptyWhy: string;
 };
 
 const YOUR_LIST: ApprovalsListText = {
   caption: APPROVALS_TEXT.caption,
   count: waitingCount,
   empty: APPROVALS_TEXT.empty,
-  emptyWhy: APPROVALS_TEXT.emptyWhy,
 };
 
 /** The requests waiting for a decision. It decides nothing about access: it shows what it is handed. */
@@ -55,7 +56,7 @@ export function ApprovalsTable({
   text?: ApprovalsListText;
 }) {
   if (rows.length === 0) {
-    return <EmptyList title={text.empty} why={text.emptyWhy} />;
+    return <EmptyList title={text.empty} />;
   }
 
   const { columns } = APPROVALS_TEXT;
@@ -64,14 +65,11 @@ export function ApprovalsTable({
     ...(showManager ? [{ key: "manager", label: columns.manager }] : []),
     { key: "leaveType", label: columns.leaveType },
     { key: "dates", label: columns.dates },
-    { key: "days", label: columns.days },
-    { key: "available", label: columns.available },
-    { key: "reason", label: columns.reason },
+    { key: "available", label: columns.available, align: "end" as const },
   ];
 
   return (
     <VStack gap={2}>
-      <Text as="p">{text.count(rows.length)}</Text>
       <DataList
         inCard
         caption={text.caption}
@@ -82,27 +80,60 @@ export function ApprovalsTable({
         renderCell={(row, key) => {
           switch (key) {
             case "employee":
-              return <PersonCell name={row.fullName} href={`/people/${row.employeeId}`} />;
+              return (
+                <PersonCell
+                  name={row.fullName}
+                  href={`/people/${row.employeeId}`}
+                  size="xsm"
+                />
+              );
             case "manager":
               return row.managerName ?? LABELS.noManager;
             case "leaveType":
-              return row.typeName;
+              return (
+                <TypeAndReason typeName={row.typeName} reason={row.reason} />
+              );
             case "dates":
-              return <RequestDates {...row} />;
-            case "days":
-              return formatDays(row.workingDays);
-            case "available":
-              return row.available === null ? LABELS.noLimit : formatDays(row.available);
+              return (
+                <RequestDates {...row} note={formatDays(row.workingDays)} />
+              );
             default:
-              return row.reason ?? LABELS.noReason;
+              return (
+                <div className="md:text-right">
+                  <Text hasTabularNumbers>
+                    {row.available === null
+                      ? LABELS.noLimit
+                      : formatDays(row.available)}
+                  </Text>
+                </div>
+              );
           }
         }}
         rowAction={(row) => (
-          <ApproveButton action={row.approve} fullName={row.fullName}>
-            <RejectButton requestId={row.requestId} fullName={row.fullName} />
-          </ApproveButton>
+          <div className="md:flex md:justify-end">
+            <ApproveButton action={row.approve} fullName={row.fullName}>
+              <RejectButton requestId={row.requestId} fullName={row.fullName} />
+            </ApproveButton>
+          </div>
         )}
       />
+    </VStack>
+  );
+}
+
+/** The leave type, with the person's reason in grey under it when they gave one (003 FR-006, Story 3). */
+function TypeAndReason({
+  typeName,
+  reason,
+}: {
+  typeName: string;
+  reason: string | null;
+}) {
+  if (!reason) return typeName;
+  return (
+    <VStack gap={0}>
+      <Text>{typeName}</Text>
+      <Text type="supporting">{reason}</Text>
     </VStack>
   );
 }

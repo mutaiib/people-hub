@@ -77,13 +77,13 @@ export default async function ExitEmployeePage({
       title={EXIT_TEXT.title(person.fullName)}
       back={{ label: COMMON_TEXT.backToProfile(first), href: profileHref }}
       notice={<Notice text={moved ? EXIT_TEXT.moved(first) : undefined} tone="success" />}
+      width="form"
     >
       {refusal ? (
         <Text as="p">{refusal}</Text>
       ) : reports ? (
         <VStack gap={4}>
           <Text as="p">{EXIT_TEXT.reportsIntro(first, reports.length)}</Text>
-          <Heading level={2}>{EXIT_TEXT.reportsHeading(first)}</Heading>
           <DataList
             caption={EXIT_TEXT.reportsHeading(first)}
             columns={[
@@ -110,9 +110,9 @@ export default async function ExitEmployeePage({
           ) : null}
         </VStack>
       ) : (
-        <VStack gap={3} maxWidth={560}>
-          <Heading level={2}>{EXIT_TEXT.happensHeading(first)}</Heading>
-          <ul className="list-disc pl-5">
+        <VStack gap={3}>
+          <Heading level={2}>{EXIT_TEXT.happensHeading()}</Heading>
+          <ul className="m-0 list-disc pl-5">
             {EXIT_TEXT.happens(first).map((line) => (
               <li key={line}>
                 <Text as="span">{line}</Text>

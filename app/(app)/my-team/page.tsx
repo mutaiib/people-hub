@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { readMyTeam } from "@/app/(app)/my-team/team";
 import { NoAccess } from "@/components/no-access";
 import { TeamList } from "@/components/people/team-list";
-import { MY_TEAM_TEXT } from "@/components/people/text";
 import { Page } from "@/components/ui/page";
 import { authorize } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
@@ -24,7 +23,7 @@ export default async function MyTeamPage() {
   const rows = await readMyTeam(gate.grant, today);
 
   return (
-    <Page title={section.label} help={MY_TEAM_TEXT.help}>
+    <Page title={section.label}>
       <TeamList rows={rows} />
     </Page>
   );

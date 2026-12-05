@@ -3,17 +3,16 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import type { ApplyFormState } from "@/app/(app)/my-leave/actions";
 import { InlineBanner } from "@/components/ui/banner";
-import { Button } from "@astryxdesign/core/Button";
+import { FormButtons, SubmitButton } from "@/components/leave/form-buttons";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Link } from "@astryxdesign/core/Link";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { VStack } from "@astryxdesign/core/VStack";
 import {
   APPLY_TEXT,
+  PENDING_TEXT,
   messageText,
   workingDaysLine,
   type MessageDetails,
@@ -57,7 +56,7 @@ export function ApplyForm({
   cancelHref,
   record,
 }: Props) {
-  const [state, formAction, isPending] = useActionState(action, {
+  const [state, formAction] = useActionState(action, {
     values: {},
     fieldErrors: {},
   });
@@ -77,17 +76,16 @@ export function ApplyForm({
           thisYear={thisYear}
           record={record}
         />
-        <HStack gap={3} vAlign="center" wrap="wrap">
-          <Button
-            label={record?.submit ?? APPLY_TEXT.submit}
-            type="submit"
-            variant="primary"
-            isLoading={isPending}
-          />
-          <Link href={cancelHref} isStandalone hasUnderline>
-            {APPLY_TEXT.cancel}
-          </Link>
-        </HStack>
+        <FormButtons
+          cancelLabel={APPLY_TEXT.cancel}
+          cancelHref={cancelHref}
+          submit={
+            <SubmitButton
+              label={record?.submit ?? APPLY_TEXT.submit}
+              pendingLabel={record ? PENDING_TEXT.record : PENDING_TEXT.send}
+            />
+          }
+        />
       </VStack>
     </form>
   );
@@ -221,7 +219,6 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
               label: APPLY_TEXT.typeOption(name, daysLeft[id] ?? null),
             })),
           ]}
-          description={APPLY_TEXT.typeHelp(year)}
           value={value("leaveTypeId")}
           onChange={set("leaveTypeId")}
           status={status("leaveTypeId")}
@@ -259,9 +256,11 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
             {chosen && left !== null && count > 0 && !short ? (
               <Text as="p">{APPLY_TEXT.leftAfter(chosen.name, left - count, year, record?.first)}</Text>
             ) : null}
-            <Text as="p" type="supporting">
-              {skipped.length > 0 ? APPLY_TEXT.skippedHolidays(skipped) : APPLY_TEXT.countHelp}
-            </Text>
+            {skipped.length > 0 ? (
+              <Text as="p" type="supporting">
+                {APPLY_TEXT.skippedHolidays(skipped)}
+              </Text>
+            ) : null}
           </VStack>
         )}
       </div>

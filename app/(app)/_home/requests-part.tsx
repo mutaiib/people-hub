@@ -1,7 +1,6 @@
-import { Link } from "@astryxdesign/core/Link";
-import { VStack } from "@astryxdesign/core/VStack";
+import { SectionCard } from "@/components/ui/section-card";
 import { loadOverview } from "@/app/(app)/_home/overview";
-import { HOME_LEAVE_TEXT } from "@/components/home/text";
+import { HOME_LEAVE_TEXT, HOME_TEXT } from "@/components/home/text";
 import { RequestTable } from "@/components/leave/request-table";
 import type { Grant } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
@@ -14,9 +13,10 @@ const SHOWN = 5;
 export async function RequestsPart({ grant }: { grant: Grant }) {
   const thisYear = yearOf(todayInZone(getConfig().COMPANY_TIME_ZONE, new Date()));
   const { requests, approverName } = await loadOverview(grant, thisYear);
+  if (requests.length === 0) return null;
 
   return (
-    <VStack gap={3}>
+    <SectionCard title={HOME_TEXT.headings.requests} seeAll={{ label: HOME_TEXT.seeAll, href: "/my-leave" }}>
       <RequestTable
         requests={requests.slice(0, SHOWN)}
         caption={HOME_LEAVE_TEXT.caption}
@@ -24,9 +24,6 @@ export async function RequestsPart({ grant }: { grant: Grant }) {
         waitingFor={{ approverName }}
         showCancel={false}
       />
-      <Link href="/my-leave" isStandalone hasUnderline>
-        {HOME_LEAVE_TEXT.seeAll}
-      </Link>
-    </VStack>
+    </SectionCard>
   );
 }

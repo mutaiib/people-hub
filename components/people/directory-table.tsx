@@ -1,10 +1,9 @@
-import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 import { DataList } from "@/components/ui/data-list";
 import { PersonCell } from "@/components/ui/person";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { NoResults } from "@/components/ui/states";
 import { COMMON_TEXT, DIRECTORY_TEXT, directoryCount } from "@/components/people/text";
 import type { EmployeeStatus } from "@/lib/types";
 
@@ -18,13 +17,12 @@ type Row = {
   managerName: string | null;
 };
 
-export function DirectoryTable({ rows, total }: { rows: Row[]; total: number }) {
+export function DirectoryTable({ rows, total, fetched }: { rows: Row[]; total: number; fetched: number }) {
   if (rows.length === 0) {
     return (
-      <EmptyState
+      <NoResults
         title={DIRECTORY_TEXT.noResults}
-        headingLevel={2}
-        actions={
+        action={
           <Link href="/people" isStandalone hasUnderline>
             {DIRECTORY_TEXT.clearSearch}
           </Link>
@@ -36,8 +34,7 @@ export function DirectoryTable({ rows, total }: { rows: Row[]; total: number }) 
   const { columns } = DIRECTORY_TEXT;
 
   return (
-    <VStack gap={2}>
-      <Text as="p">{directoryCount(rows.length, total)}</Text>
+    <>
       <DataList
         inCard
         caption={DIRECTORY_TEXT.caption}
@@ -64,13 +61,18 @@ export function DirectoryTable({ rows, total }: { rows: Row[]; total: number }) 
                   {row.managerName}
                 </Link>
               ) : (
-                COMMON_TEXT.noManager
+                <Text type="supporting">{COMMON_TEXT.noManager}</Text>
               );
             default:
               return <StatusBadge kind="employee" status={row.status} />;
           }
         }}
       />
-    </VStack>
+      {total > fetched ? (
+        <Text as="p" type="supporting">
+          {directoryCount(fetched, total)}
+        </Text>
+      ) : null}
+    </>
   );
 }

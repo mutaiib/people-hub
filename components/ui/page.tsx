@@ -4,6 +4,7 @@ import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { HStack } from "@astryxdesign/core/HStack";
+import { AppIcon } from "@/components/ui/app-icon";
 
 type Props = {
   title: string;
@@ -14,6 +15,10 @@ type Props = {
   help?: string;
   /** The message after an action: a `Notice`. */
   notice?: React.ReactNode;
+  /** Shown left of the title, such as a person's avatar. */
+  media?: React.ReactNode;
+  /** Shown beside the title, such as a status badge. */
+  titleAside?: React.ReactNode;
   /** The one main action of the page. */
   action?: React.ReactNode;
   /** `form` limits the width for a form, `wide` for a list. */
@@ -24,26 +29,95 @@ type Props = {
 const WIDTHS = { form: "max-w-[560px]", wide: "max-w-[1200px]" } as const;
 
 /** The frame of every page: back link, notice, title, help, the main action, padding and width. */
-export function Page({ title, back, eyebrow, help, notice, action, width = "wide", children }: Props) {
+export function Page({
+  title,
+  back,
+  eyebrow,
+  help,
+  notice,
+  media,
+  titleAside,
+  action,
+  width = "wide",
+  children,
+}: Props) {
   return (
     <div className={`w-full p-4 md:p-6 ${WIDTHS[width]}`}>
       <VStack gap={4}>
-        {back ? (
-          <Link href={back.href} isStandalone hasUnderline>
-            {back.label}
-          </Link>
-        ) : null}
+        {back ? <BackLink label={back.label} href={back.href} /> : null}
         {notice}
         <HStack gap={3} vAlign="center" hAlign="between" wrap="wrap">
-          <VStack gap={1}>
-            {eyebrow ? <Text type="supporting">{eyebrow}</Text> : null}
-            <Heading level={1}>{title}</Heading>
-            {help ? <Text as="p">{help}</Text> : null}
-          </VStack>
+          <HStack gap={3} vAlign="center">
+            {media}
+            <VStack gap={1}>
+              {eyebrow ? <Text type="supporting">{eyebrow}</Text> : null}
+              <HStack gap={2} vAlign="center" wrap="wrap">
+                <Heading level={1}>{title}</Heading>
+                {titleAside}
+              </HStack>
+              {help ? (
+                <Text as="p" type="supporting">
+                  {help}
+                </Text>
+              ) : null}
+            </VStack>
+          </HStack>
           {action}
         </HStack>
         {width === "form" ? <Card padding={4}>{children}</Card> : children}
       </VStack>
     </div>
+  );
+}
+
+/**
+ * The frame of the sign-in page: a split page. On the left a calm, grainy accent picture with the
+ * app name and one line over it (a short band on top on a phone); on the right the form.
+ */
+export function WelcomePage({ name, tagline, children }: { name: string; tagline: string; children: React.ReactNode }) {
+  return (
+    <div className="grid min-h-dvh w-full grid-cols-1 md:grid-cols-2">
+      <div
+        className="flex min-h-40 flex-col justify-start bg-center p-6 md:min-h-dvh md:p-10"
+        style={{
+          backgroundImage: "url('/grain-tile.svg'), url('/sign-in-grain.svg')",
+          backgroundSize: "180px 180px, cover",
+          backgroundRepeat: "repeat, no-repeat",
+          backgroundColor: "var(--color-accent)",
+        }}
+      >
+        <VStack gap={1}>
+          <Text size="2xl" weight="bold" color="inherit">
+            <span className="text-white">{name}</span>
+          </Text>
+          <Text color="inherit">
+            <span className="text-white/90">{tagline}</span>
+          </Text>
+        </VStack>
+      </div>
+      <div className="flex w-full items-center justify-center px-4 py-10 md:px-10">
+        <div className="w-full max-w-[420px]">
+          <VStack gap={6}>
+            <HStack gap={2} vAlign="center">
+              <AppIcon name="team" size="md" color="accent" />
+              <Text weight="bold">{name}</Text>
+            </HStack>
+            {children}
+          </VStack>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The way back above a drill-down page's title: an arrow and where it goes. */
+export function BackLink({ label, href }: { label: string; href: string }) {
+  return (
+    <Link href={href} isStandalone>
+      <HStack gap={1} vAlign="center">
+        <AppIcon name="arrowLeft" />
+        {label}
+      </HStack>
+    </Link>
   );
 }

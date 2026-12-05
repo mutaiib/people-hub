@@ -5,7 +5,7 @@ import type { FormState } from "@/app/(app)/people/actions";
 import { VStack } from "@astryxdesign/core/VStack";
 import { ErrorSummary, useAttempt } from "@/components/people/employee-form";
 import { COMMON_TEXT, EXIT_TEXT, FIELD_TEXT, messageText } from "@/components/people/text";
-import { FormActions } from "@/components/ui/form";
+import { FormButtons } from "@/components/people/form-buttons";
 import { PersonPicker } from "@/components/ui/person-picker";
 import type { FieldName } from "@/lib/domain/employee-input";
 import type { Role } from "@/lib/types";
@@ -29,11 +29,12 @@ export function MoveReportsForm({ action, choices, count, cancelHref }: Props) {
 
   return (
     <form action={formAction} noValidate>
-      <VStack gap={4} maxWidth={560}>
+      <VStack gap={3} maxWidth={560}>
         <ErrorSummary state={state} />
         <ManagerField key={attempt} state={state} choices={choices} />
-        <FormActions
+        <FormButtons
           submitLabel={EXIT_TEXT.moveSubmit(count)}
+          pendingLabel="Moving…"
           isPending={isPending}
           cancelLabel={COMMON_TEXT.cancel}
           cancelHref={cancelHref}

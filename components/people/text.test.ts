@@ -53,8 +53,8 @@ describe("directoryCount", () => {
     [1, 1, "1 person"],
     [42, 42, "42 people"],
     [50, 50, "50 people"],
-    [50, 51, "Showing the first 50 of 51 people. Add more to your search to narrow it down."],
-    [50, 109, "Showing the first 50 of 109 people. Add more to your search to narrow it down."],
+    [50, 51, "Showing the first 50 of 51"],
+    [50, 109, "Showing the first 50 of 109"],
   ])("(%i shown, %i match) → %s", (shown, total, text) => {
     expect(directoryCount(shown, total)).toBe(text);
   });

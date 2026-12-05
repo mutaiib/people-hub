@@ -1,25 +1,17 @@
 import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
-import { Card } from "@astryxdesign/core/Card";
-import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
+import { DataList } from "@/components/ui/data-list";
+import { EmptyList } from "@/components/ui/states";
 import { DateText } from "@/components/ui/date-text";
 import { companyToday } from "@/components/ui/today";
 import { ListRows } from "@/components/ui/list-row";
 import { PersonAvatar } from "@/components/ui/person";
 import { ProgressLine } from "@/components/ui/progress-line";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { ProgressMeter } from "@/components/onboarding/progress-meter";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { VStack } from "@astryxdesign/core/VStack";
-import {
-  ONBOARDING_TEXT,
-  doneOfText,
-  nextTaskText,
-  overdueText,
-  percentText,
-  waitingText,
-} from "@/components/onboarding/text";
+import { ONBOARDING_TEXT, waitingText } from "@/components/onboarding/text";
 import type { Progress } from "@/lib/domain/onboarding";
 import type { OnboardingOwner } from "@/lib/types";
 
@@ -44,7 +36,7 @@ type Props = {
 
 /** The new hires and how far each one is. It decides nothing about access: it shows what it is handed. */
 export function NewHiresTable({ rows, showManager, emptyText, compact = false }: Props) {
-  if (rows.length === 0) return <Text as="p">{emptyText}</Text>;
+  if (rows.length === 0) return <EmptyList title={emptyText} icon="checklist" />;
 
   if (compact) {
     return (
@@ -72,62 +64,64 @@ export function NewHiresTable({ rows, showManager, emptyText, compact = false }:
   const today = companyToday();
 
   return (
-    <Card padding={2}>
-<Table hasHover>
-      <VisuallyHidden as="caption">{ONBOARDING_TEXT.caption}</VisuallyHidden>
-      <TableHeader>
-        <TableRow>
-          <TableHeaderCell>{columns.newHire}</TableHeaderCell>
-          {showManager ? <TableHeaderCell>{columns.manager}</TableHeaderCell> : null}
-          <TableHeaderCell>{columns.joinDate}</TableHeaderCell>
-          <TableHeaderCell>{columns.progress}</TableHeaderCell>
-          <TableHeaderCell>{columns.overdue}</TableHeaderCell>
-          <TableHeaderCell>{columns.nextTask}</TableHeaderCell>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((row) => (
-          <TableRow key={row.employeeId}>
-            <TableCell>
-              <Link href={`/onboarding/${row.employeeId}`} hasUnderline>
-                {row.fullName}
-              </Link>
-            </TableCell>
-            {showManager ? <TableCell>{row.managerName ?? ONBOARDING_TEXT.noManager}</TableCell> : null}
-            <TableCell>
-              <DateText start={row.joinDate} today={today} relative="none" />
-            </TableCell>
-            <TableCell>
-              {row.progress.percent === null ? (
-                ONBOARDING_TEXT.noTasks
-              ) : (
-                <HStack gap={3} vAlign="center" wrap="wrap">
-                  <ProgressMeter percent={row.progress.percent} />
-                  <Text>{percentText(row.progress.percent)}</Text>
-                  <Text>{doneOfText(row.progress.done, row.progress.total)}</Text>
-                </HStack>
-              )}
-            </TableCell>
-            <TableCell>
-              <OverdueCell row={row} />
-            </TableCell>
-            <TableCell>{nextTaskText(row.progress.nextTask)}</TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-</Card>
+    <DataList
+      inCard
+      caption={ONBOARDING_TEXT.caption}
+      columns={[
+        { key: "name", label: columns.newHire, isMain: true },
+        { key: "join", label: columns.joinDate },
+        ...(showManager ? [{ key: "manager", label: columns.manager }] : []),
+        { key: "progress", label: columns.progress },
+        { key: "status", label: columns.overdue },
+      ]}
+      rows={rows}
+      rowKey={(row) => row.employeeId}
+      renderCell={(row, key) => {
+        switch (key) {
+          case "name":
+            return (
+              <HStack gap={2} vAlign="center">
+                <PersonAvatar name={row.fullName} size="sm" />
+                <Link href={`/onboarding/${row.employeeId}`} isStandalone>
+                  {row.fullName}
+                </Link>
+              </HStack>
+            );
+          case "join":
+            return <DateText start={row.joinDate} today={today} relative="when" />;
+          case "manager":
+            return row.managerName ?? ONBOARDING_TEXT.noManager;
+          case "progress":
+            return row.progress.percent === null ? (
+              <Text type="supporting">{ONBOARDING_TEXT.noTasks}</Text>
+            ) : (
+              <HStack gap={2} vAlign="center">
+                <div aria-hidden="true" className="w-32 shrink-0">
+                  <ProgressBar label={`${row.progress.percent}%`} isLabelHidden value={row.progress.percent} variant="accent" />
+                </div>
+                <Text type="supporting" hasTabularNumbers>
+                  {row.progress.done}/{row.progress.total}
+                </Text>
+              </HStack>
+            );
+          default:
+            return <OverdueCell row={row} />;
+        }
+      }}
+    />
   );
 }
 
-/** The overdue count and, on a stalled checklist, who must act (006 Story 10 check 10; OB-2). */
+/** An Overdue badge and, on a stalled checklist, who must act (006 Story 10 check 10; OB-2). */
 function OverdueCell({ row }: { row: Row }) {
+  if (row.progress.overdue === 0) return null;
   const waiting = waitingText(row.waitingOn, { hireName: row.fullName, managerName: row.managerName });
-  if (!waiting) return overdueText(row.progress.overdue);
   return (
-    <VStack gap={0}>
-      <Text>{overdueText(row.progress.overdue)}</Text>
-      <Text type="supporting">{waiting}</Text>
+    <VStack gap={1}>
+      <div>
+        <StatusBadge kind="task" status="overdue" />
+      </div>
+      {waiting ? <Text type="supporting">{waiting}</Text> : null}
     </VStack>
   );
 }

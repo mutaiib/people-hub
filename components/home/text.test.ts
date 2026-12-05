@@ -17,6 +17,6 @@ describe("Home text", () => {
   });
 
   it("writes the week as two dates", () => {
-    expect(weekLine("2026-11-30", "2026-12-06")).toBe("Mon 30 Nov to Sun 6 Dec");
+    expect(weekLine("2026-11-30", "2026-12-06")).toBe("Mon 30 Nov – Sun 6 Dec");
   });
 });

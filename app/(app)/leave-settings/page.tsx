@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Notice } from "@/components/ui/notice";
 import { Page } from "@/components/ui/page";
+import { SettingsTabs } from "@/app/(app)/leave-settings/settings-tabs";
 import { HolidaysTable } from "@/components/leave/holidays-table";
 import { LeaveTypesTable } from "@/components/leave/leave-types-table";
 import { SETTINGS_NOTICES, SETTINGS_TEXT } from "@/components/leave/text";
@@ -46,8 +47,14 @@ export default async function LeaveSettingsPage({
 
   return (
     <Page title={SETTINGS_TEXT.title} notice={<Notice tone="success" text={notice} />}>
-      <LeaveTypesTable types={types} />
-      <HolidaysTable holidays={holidays} year={year} thisYear={thisYear} nextYear={nextYear} />
+      <SettingsTabs
+        // A year in the address, or a holiday notice, means the holidays list.
+        initial={query.year !== undefined || (typeof query.notice === "string" && query.notice.startsWith("holiday")) ? "holidays" : "types"}
+        typesLabel={`${SETTINGS_TEXT.typesHeading} · ${types.length}`}
+        holidaysLabel={`Holidays · ${holidays.length}`}
+        types={<LeaveTypesTable types={types} />}
+        holidays={<HolidaysTable holidays={holidays} year={year} thisYear={thisYear} nextYear={nextYear} />}
+      />
     </Page>
   );
 }

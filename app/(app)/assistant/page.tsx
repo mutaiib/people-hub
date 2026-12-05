@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Text } from "@astryxdesign/core/Text";
 import { askAction } from "@/app/(app)/assistant/actions";
 import { AskPanel } from "@/components/assistant/ask-panel";
 import { ASSISTANT_TEXT } from "@/components/assistant/text";
@@ -19,11 +18,10 @@ export default async function AssistantPage() {
   if (!gate.ok) return <NoAccess />;
 
   return (
-    <Page title={ASSISTANT_TEXT.heading} help={ASSISTANT_TEXT.intro} width="form">
-      <Text as="p" type="supporting">
-        {ASSISTANT_TEXT.secondLine}
-      </Text>
-      <AskPanel ask={askAction} />
+    <Page title={ASSISTANT_TEXT.heading} help={ASSISTANT_TEXT.intro}>
+      <div className="w-full max-w-[760px]">
+        <AskPanel ask={askAction} />
+      </div>
     </Page>
   );
 }

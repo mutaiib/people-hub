@@ -3,10 +3,8 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import type { FormState } from "@/app/(app)/people/actions";
 import { InlineBanner } from "@/components/ui/banner";
-import { Button } from "@astryxdesign/core/Button";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Link } from "@astryxdesign/core/Link";
+import { Grid } from "@astryxdesign/core/Grid";
 import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { Selector } from "@astryxdesign/core/Selector";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -18,6 +16,7 @@ import {
   FORM_TEXT,
   messageText,
 } from "@/components/people/text";
+import { FormButtons } from "@/components/people/form-buttons";
 import { DateField } from "@/components/ui/date-field";
 import { PersonPicker } from "@/components/ui/person-picker";
 import { isCalendarDate } from "@/lib/domain/dates";
@@ -58,7 +57,7 @@ export function EmployeeForm({
 
   return (
     <form action={formAction} noValidate>
-      <VStack gap={4} maxWidth={560}>
+      <VStack gap={3} maxWidth={720}>
         <ErrorSummary state={state} />
         <Fields
           key={attempt}
@@ -69,17 +68,13 @@ export function EmployeeForm({
           initialManagerId={initial.managerId ?? ""}
           today={today}
         />
-        <HStack gap={3} vAlign="center" wrap="wrap">
-          <Button
-            label={mode === "add" ? ADD_TEXT.submit : COMMON_TEXT.saveChanges}
-            type="submit"
-            variant="primary"
-            isLoading={isPending}
-          />
-          <Link href={cancelHref} isStandalone hasUnderline>
-            {COMMON_TEXT.cancel}
-          </Link>
-        </HStack>
+        <FormButtons
+          submitLabel={mode === "add" ? ADD_TEXT.submit : COMMON_TEXT.saveChanges}
+          pendingLabel={mode === "add" ? "Adding…" : "Saving…"}
+          isPending={isPending}
+          cancelLabel={COMMON_TEXT.cancel}
+          cancelHref={cancelHref}
+        />
       </VStack>
     </form>
   );
@@ -164,8 +159,9 @@ function Fields({ mode, state, departments, managers, initialManagerId, today }:
     mode === "add" && today !== undefined && isCalendarDate(joinDate) && asksNewHireOrWorking(joinDate, today);
 
   return (
-    <VStack gap={4}>
+    <VStack gap={3}>
       <FormLayout defaultOptionality="required">
+       <Grid columns={{ minWidth: 280, max: 2 }} gap={3} align="start">
         <TextInput label={FIELD_TEXT.fullName} {...text("fullName")} />
         <TextInput
           label={FIELD_TEXT.workEmail}
@@ -183,7 +179,7 @@ function Fields({ mode, state, departments, managers, initialManagerId, today }:
         />
         <PersonPicker
           label={FIELD_TEXT.manager}
-          description={promoted ? FIELD_TEXT.promotionNote(promoted.fullName) : FIELD_TEXT.managerHelp}
+          description={promoted ? FIELD_TEXT.promotionNote(promoted.fullName) : undefined}
           htmlName={"managerId" satisfies FieldName}
           leading={[
             { value: "", label: FIELD_TEXT.chooseManager },
@@ -236,15 +232,18 @@ function Fields({ mode, state, departments, managers, initialManagerId, today }:
             />
           </RadioList>
         ) : null}
+       </Grid>
       </FormLayout>
       {mode === "edit" ? (
         <FormLayout>
+         <Grid columns={{ minWidth: 280, max: 2 }} gap={3} align="start">
           <TextInput label={FIELD_TEXT.phone} {...text("phone")} />
           <TextInput
             label={FIELD_TEXT.emergencyContact}
             description={FIELD_TEXT.emergencyContactHelp}
             {...text("emergencyContact")}
           />
+         </Grid>
         </FormLayout>
       ) : null}
     </VStack>

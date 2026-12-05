@@ -1,10 +1,13 @@
 import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
-import { Card } from "@astryxdesign/core/Card";
 import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
+import { Timestamp } from "@astryxdesign/core/Timestamp";
+import { PersonAvatar } from "@/components/ui/person";
+import { SectionCard } from "@/components/ui/section-card";
+import { EmptyList, NoResults } from "@/components/ui/states";
 import type { Described } from "@/components/activity/describe";
 import { ACTIVITY_TEXT } from "@/components/activity/text";
 import type { LogFilters } from "@/lib/domain/activity";
@@ -21,48 +24,59 @@ export function LogTable({ entries, page, hasOlder, filters }: Props) {
   return (
     <VStack gap={3}>
       {entries.length === 0 ? (
-        <VStack gap={2}>
-          <Text as="p">{isFiltered ? ACTIVITY_TEXT.noMatch : ACTIVITY_TEXT.empty}</Text>
-          {isFiltered ? (
-            <Link href="/activity-log" isStandalone hasUnderline>
-              {ACTIVITY_TEXT.clear}
-            </Link>
-          ) : null}
-        </VStack>
+        isFiltered ? (
+          <NoResults
+            title={ACTIVITY_TEXT.noMatch}
+            action={
+              <Link href="/activity-log" isStandalone hasUnderline>
+                {ACTIVITY_TEXT.clear}
+              </Link>
+            }
+          />
+        ) : (
+          <EmptyList title={ACTIVITY_TEXT.empty} icon="clock" />
+        )
       ) : (
-        <Card padding={2}>
-<Table hasHover verticalAlign="top">
-          <VisuallyHidden as="caption">{ACTIVITY_TEXT.caption}</VisuallyHidden>
-          <TableHeader>
-            <TableRow>
-              <TableHeaderCell>{columns.when}</TableHeaderCell>
-              <TableHeaderCell>{columns.who}</TableHeaderCell>
-              <TableHeaderCell>{columns.what}</TableHeaderCell>
-              <TableHeaderCell>{columns.about}</TableHeaderCell>
-              <TableHeaderCell>{columns.changes}</TableHeaderCell>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {entries.map((entry) => (
-              <TableRow key={entry.id}>
-                <TableCell>{entry.when}</TableCell>
-                <TableCell>{entry.who}</TableCell>
-                <TableCell>{entry.what}</TableCell>
-                <TableCell>{entry.about}</TableCell>
-                <TableCell>
-                  <VStack as="ul" gap={1}>
-                    {entry.changes.map((change, index) => (
-                      <li key={index}>
-                        <ChangeLine {...change} />
-                      </li>
-                    ))}
-                  </VStack>
-                </TableCell>
+        <SectionCard title={ACTIVITY_TEXT.changes} count={entries.length}>
+          <Table density="compact" hasHover verticalAlign="top">
+            <VisuallyHidden as="caption">{ACTIVITY_TEXT.caption}</VisuallyHidden>
+            <TableHeader>
+              <TableRow>
+                <TableHeaderCell>{columns.when}</TableHeaderCell>
+                <TableHeaderCell>{columns.who}</TableHeaderCell>
+                <TableHeaderCell>{columns.what}</TableHeaderCell>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-</Card>
+            </TableHeader>
+            <TableBody>
+              {entries.map((entry) => (
+                <TableRow key={entry.id}>
+                  <TableCell>
+                    <Timestamp value={entry.whenIso} format="auto" />
+                  </TableCell>
+                  <TableCell>
+                    <HStack gap={2} vAlign="center">
+                      <PersonAvatar name={entry.who} />
+                      <Text>{entry.who}</Text>
+                    </HStack>
+                  </TableCell>
+                  <TableCell>
+                    <VStack gap={1}>
+                      <Text weight="medium">{entry.what}</Text>
+                      {entry.about ? <Text type="supporting">{entry.about}</Text> : null}
+                      {entry.changes.length > 0 ? (
+                        <VStack gap={0}>
+                          {entry.changes.map((change, index) => (
+                            <ChangeLine key={index} {...change} />
+                          ))}
+                        </VStack>
+                      ) : null}
+                    </VStack>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </SectionCard>
       )}
       {page > 1 || hasOlder ? (
         <HStack gap={4} vAlign="center">
@@ -85,11 +99,11 @@ export function LogTable({ entries, page, hasOlder, filters }: Props) {
 
 /** "<label>: <before> → <after>", or the one value there is. */
 function ChangeLine({ label, before, after }: Described["changes"][number]) {
-  if (before === null || after === null) return <Text>{`${label}: ${before ?? after ?? ""}`}</Text>;
+  if (before === null || after === null) return <Text type="supporting">{`${label}: ${before ?? after ?? ""}`}</Text>;
   return (
-    <Text>
+    <Text type="supporting">
       {`${label}: ${before} `}
-      <span aria-hidden="true">→</span>
+      <Text as="span" aria-hidden="true">→</Text>
       <VisuallyHidden>{ACTIVITY_TEXT.changedTo}</VisuallyHidden>
       {` ${after}`}
     </Text>

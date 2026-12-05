@@ -11,12 +11,25 @@ export type MenuGroup = { title: string; items: Item[] };
 /** The menu links in the design's groups. It marks the page the person is on. */
 export function Menu({ groups }: { groups: MenuGroup[] }) {
   const pathname = usePathname();
-  const isOn = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
+  const isOn = (href: string) =>
+    href === "/"
+      ? pathname === "/"
+      : pathname === href || pathname.startsWith(`${href}/`);
 
   return groups.map((group) => (
-    <SideNavSection key={group.title} title={group.title} isHeaderHidden={group.title === ""}>
+    <SideNavSection
+      key={group.title}
+      title={group.title}
+      isHeaderHidden={group.title === ""}
+    >
       {group.items.map((item) => (
-        <SideNavItem key={item.id} label={item.label} href={item.href} icon={navIcon(item.id)} isSelected={isOn(item.href)} />
+        <SideNavItem
+          key={item.id}
+          label={item.label}
+          href={item.href}
+          icon={navIcon(item.id)}
+          isSelected={isOn(item.href)}
+        />
       ))}
     </SideNavSection>
   ));

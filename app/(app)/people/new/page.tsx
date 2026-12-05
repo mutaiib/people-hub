@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { addEmployeeAction } from "@/app/(app)/people/actions";
+import { Card } from "@astryxdesign/core/Card";
 import { Page } from "@/components/ui/page";
 import { NoAccess } from "@/components/no-access";
 import { EmployeeForm } from "@/components/people/employee-form";
@@ -21,7 +22,8 @@ export default async function AddEmployeePage() {
   ]);
 
   return (
-    <Page title={ADD_TEXT.title} help={ADD_TEXT.intro} back={{ label: COMMON_TEXT.backToPeople, href: "/people" }} width="form">
+    <Page title={ADD_TEXT.title} back={{ label: COMMON_TEXT.backToPeople, href: "/people" }}>
+      <Card padding={4}>
       <EmployeeForm
         mode="add"
         action={addEmployeeAction}
@@ -30,6 +32,7 @@ export default async function AddEmployeePage() {
         cancelHref="/people"
         today={todayInZone(getConfig().COMPANY_TIME_ZONE, new Date())}
       />
+      </Card>
     </Page>
   );
 }

@@ -46,6 +46,7 @@ describe("describeEntry", () => {
     expect(result).toEqual({
       id: "row-1",
       when: "Fri 4 Dec, 08:35",
+      whenIso: "2026-12-04T08:35:00.000Z",
       who: "Priya Nair",
       what: "Edited an employee",
       about: "Sara Khan",

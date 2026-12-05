@@ -1,85 +1,64 @@
-import { HStack } from "@astryxdesign/core/HStack";
-import { Link } from "@astryxdesign/core/Link";
 import { RequestDates } from "@/components/leave/request-dates";
 import { PersonCell } from "@/components/ui/person";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 import { approveFromHomeAction } from "@/app/(app)/actions";
-import { seeAllApprovals } from "@/components/home/text";
+import { HOME_TEXT } from "@/components/home/text";
+import { SectionCard } from "@/components/ui/section-card";
 import { ApproveButton, RejectButton } from "@/components/leave/approve-button";
-import { APPROVALS_TEXT, HR_APPROVALS_TEXT, LABELS, waitingCount } from "@/components/leave/text";
+import { APPROVALS_TEXT, LABELS } from "@/components/leave/text";
 import { DataList } from "@/components/ui/data-list";
 import { formatDays } from "@/components/ui/format";
 import { EmptyList } from "@/components/ui/states";
 import type { Grant } from "@/lib/auth/guard";
-import { listPendingForApprover } from "@/lib/data/leave";
+import { loadPending } from "@/app/(app)/_home/reads";
 
 const SHOWN = 5;
 
 /**
  * Home, "Waiting for your approval": the oldest requests, with "Approve" right there. It is the
  * main action of each row, unless the page already has one (`emphasis` is then "secondary").
- * HR sees the requests that are hers to decide, and a link to every waiting request (LV-5).
+ * The title carries the count; "See all" opens Approvals (HR with none of her own: all waiting, LV-5).
  */
 export async function ApprovalsPart({ grant, emphasis }: { grant: Grant; emphasis: "primary" | "secondary" }) {
-  const waiting = await listPendingForApprover(grant);
+  const waiting = await loadPending(grant);
   const isHr = grant.user.role === "hr_admin";
   const { columns } = APPROVALS_TEXT;
+  // HR sees the count in the figures above, so an empty card would only repeat it.
+  if (isHr && waiting.length === 0) return null;
+
+  const seeAll = { label: HOME_TEXT.seeAll, href: isHr && waiting.length === 0 ? "/approvals?show=all" : "/approvals" };
 
   return (
-    <VStack gap={3}>
+    <SectionCard title={HOME_TEXT.headings.approvals} count={waiting.length} seeAll={seeAll}>
       {waiting.length === 0 ? (
-        <EmptyList title={APPROVALS_TEXT.empty} why={isHr ? HR_APPROVALS_TEXT.mineEmptyWhy : APPROVALS_TEXT.emptyWhy} />
+        <EmptyList title={APPROVALS_TEXT.empty} />
       ) : (
-        <VStack gap={2}>
-          <Text as="p">{waitingCount(waiting.length)}</Text>
-          <DataList
-            caption={APPROVALS_TEXT.caption}
-            columns={[
-              { key: "employee", label: columns.employee, isMain: true },
-              { key: "leaveType", label: columns.leaveType },
-              { key: "dates", label: columns.dates },
-              { key: "available", label: columns.available },
-            ]}
-            rows={waiting.slice(0, SHOWN)}
-            rowKey={(row) => row.requestId}
-            actionLabel={LABELS.actions}
-            renderCell={(row, key) => {
-              switch (key) {
-                case "employee":
-                  return <PersonCell name={row.fullName} href={`/people/${row.employeeId}`} />;
-                case "leaveType":
-                  return row.typeName;
-                case "dates":
-                  return <RequestDates {...row} note={formatDays(row.workingDays)} />;
-                default:
-                  return row.available === null ? LABELS.noLimit : formatDays(row.available);
-              }
-            }}
-            rowAction={(row) => (
-              <ApproveButton
-                action={approveFromHomeAction.bind(null, row.requestId)}
-                fullName={row.fullName}
-                emphasis={emphasis}
-              >
-                <RejectButton requestId={row.requestId} fullName={row.fullName} />
-              </ApproveButton>
-            )}
-          />
-        </VStack>
+        <DataList
+          caption={APPROVALS_TEXT.caption}
+          columns={[
+            { key: "employee", label: columns.employee, isMain: true },
+            { key: "leaveType", label: columns.leaveType },
+            { key: "dates", label: columns.dates },
+          ]}
+          rows={waiting.slice(0, SHOWN)}
+          rowKey={(row) => row.requestId}
+          actionLabel={LABELS.actions}
+          renderCell={(row, key) => {
+            switch (key) {
+              case "employee":
+                return <PersonCell name={row.fullName} href={`/people/${row.employeeId}`} />;
+              case "leaveType":
+                return row.typeName;
+              default:
+                return <RequestDates {...row} note={formatDays(row.workingDays)} />;
+            }
+          }}
+          rowAction={(row) => (
+            <ApproveButton action={approveFromHomeAction.bind(null, row.requestId)} fullName={row.fullName} emphasis={emphasis}>
+              <RejectButton requestId={row.requestId} fullName={row.fullName} />
+            </ApproveButton>
+          )}
+        />
       )}
-      <HStack gap={4} wrap="wrap">
-        {waiting.length > SHOWN ? (
-          <Link href="/approvals" isStandalone hasUnderline>
-            {seeAllApprovals(waiting.length)}
-          </Link>
-        ) : null}
-        {isHr ? (
-          <Link href="/approvals?show=all" isStandalone hasUnderline>
-            {HR_APPROVALS_TEXT.seeAll}
-          </Link>
-        ) : null}
-      </HStack>
-    </VStack>
+    </SectionCard>
   );
 }

@@ -1,63 +1,53 @@
 import { HStack } from "@astryxdesign/core/HStack";
+import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { HEADCOUNT_TEXT } from "@/components/home/text";
-import { peopleCount } from "@/components/people/text";
-import { DataList } from "@/components/ui/data-list";
 import { EmptyList } from "@/components/ui/states";
 import type { Grant } from "@/lib/auth/guard";
-import { getHeadcount } from "@/lib/data/home";
+import { loadHeadcount } from "@/app/(app)/_home/reads";
 
-/** Home, "Headcount by department": ranked bars in one colour, every number as text (research.md 8). */
+/**
+ * Home, "Headcount": one bar per department (the total is in the figure cards above), largest first in the data's order.
+ * Each department links to People filtered by it. One colour; every number is text.
+ */
 export async function HeadcountPart({ grant }: { grant: Grant }) {
-  const { total, largest, rows } = await getHeadcount(grant);
-  const { columns } = HEADCOUNT_TEXT;
+  const { largest, rows } = await loadHeadcount(grant);
 
   return (
     <VStack gap={3}>
-      <VStack gap={1}>
-        <Text as="p" size="3xl" weight="semibold">
-          {peopleCount(total)}
-        </Text>
-        <Text as="p" type="supporting">
-          {HEADCOUNT_TEXT.note}
-        </Text>
-      </VStack>
       {rows.length === 0 ? (
-        <EmptyList title={HEADCOUNT_TEXT.empty} why={HEADCOUNT_TEXT.emptyWhy} />
+        <EmptyList title={HEADCOUNT_TEXT.empty} />
       ) : (
-        <DataList
-          caption={HEADCOUNT_TEXT.caption}
-          columns={[
-            { key: "department", label: columns.department, isMain: true },
-            { key: "people", label: columns.people },
-          ]}
-          rows={rows}
-          rowKey={(row) => row.departmentId}
-          renderCell={(row, key) =>
-            key === "department" ? (
-              row.name
-            ) : (
+        <VStack as="ul" gap={2} aria-label={HEADCOUNT_TEXT.caption}>
+          {rows.map((row) => (
+            <li key={row.departmentId}>
               <HStack gap={3} vAlign="center">
+                <div className="w-28 shrink-0 truncate">
+                  <Link href={`/people?department=${row.departmentId}`} isStandalone>
+                    {row.name}
+                  </Link>
+                </div>
                 <Bar count={row.count} largest={largest} />
-                <Text hasTabularNumbers>{row.count}</Text>
+                <div className="w-8 shrink-0 text-right">
+                  <Text hasTabularNumbers>{row.count}</Text>
+                </div>
               </HStack>
-            )
-          }
-        />
+            </li>
+          ))}
+        </VStack>
       )}
     </VStack>
   );
 }
 
 /**
- * Decoration, hidden from screen readers: the number beside it carries the value. The track has a
- * fixed width, so the bars compare and the numbers line up. Square at the start, rounded at the end.
- * Astryx has no bar that is only a mark, so this is a plain span.
+ * Decoration, hidden from screen readers: the number beside it carries the value. Square at the
+ * start, rounded at the end. Astryx has no bar that is only a mark, so this is a plain span.
  */
 function Bar({ count, largest }: { count: number; largest: number }) {
   return (
-    <span aria-hidden="true" className="block w-40 shrink-0">
+    <span aria-hidden="true" className="block min-w-0 flex-1">
       {count > 0 && largest > 0 ? (
         <span
           className="block h-2 rounded-r-full"

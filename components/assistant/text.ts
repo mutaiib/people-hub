@@ -6,14 +6,14 @@ import type { Role } from "@/lib/types";
 
 export const ASSISTANT_TEXT = {
   heading: "HR assistant",
-  intro: "Ask about your leave balances, company holidays and the leave policy.",
+  intro: "Your leave, holidays and the leave policy. It sees only your own data.",
   secondLine:
     "It can only see your own balances, and it can't change anything. Each question is answered on its own, so ask the whole question each time.",
   boxLabel: "Your question",
   hint: "Up to 500 characters.",
   ask: "Ask",
   asking: "Asking…",
-  examplesHeading: "Examples",
+  examplesHeading: "Try asking",
   visitHeading: "This visit",
   youAsked: "You asked:",
   lookingUp: "Looking that up…",

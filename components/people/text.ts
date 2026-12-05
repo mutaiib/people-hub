@@ -33,7 +33,7 @@ export function worksHere(n: number): string {
 /** The directory's count line: `shown` rows in the table, `total` people who match (B12). */
 export function directoryCount(shown: number, total: number): string {
   if (total <= shown) return peopleCount(shown);
-  return `Showing the first ${shown} of ${total} people. Add more to your search to narrow it down.`;
+  return `Showing the first ${shown} of ${total}`;
 }
 
 export const COMMON_TEXT = {
@@ -49,19 +49,23 @@ export const COMMON_TEXT = {
   pageNotFound: "Page not found",
 };
 
+/** Rows per page in the directory table. */
+export const PAGE_SIZES = [10, 25, 50];
+
 /** Directory: /people */
 export const DIRECTORY_TEXT = {
   title: "People",
   addButton: "Add employee",
   downloadCsv: "Download CSV",
-  searchLabel: "Search by name or work email",
+  searchLabel: "Search by name or email",
   departmentLabel: "Department",
   allDepartments: "All departments",
   statusLabel: "Status",
-  defaultStatus: "Onboarding and Active",
+  defaultStatus: "Active and onboarding",
+  statusAll: "All",
   searchButton: "Search",
-  clearSearch: "Clear search",
-  browseHeading: "Browse by department",
+  clearSearch: "Clear",
+  
   caption: "People",
   columns: {
     name: "Name",
@@ -70,19 +74,20 @@ export const DIRECTORY_TEXT = {
     manager: "Manager",
     status: "Status",
   },
-  noResults: "No people match your search",
-  empty: "There are no people yet.",
+  noResults: "No one matches",
+  empty: "No people yet",
   loadError: "We can't load the directory.",
 };
 
 /** Profile: /people/[id] */
 export const PROFILE_TEXT = {
   editButton: "Edit",
-  exitButton: "Exit employee",
-  editContactButton: "Edit my contact details",
+  joined: "Joined",
+  exitButton: "Exit",
+  editContactButton: "Edit contact details",
   // The Activity log about this person (006 Story 10 check 11; DA-2).
-  historyButton: "See history",
-  jobDetails: "Job details",
+  historyButton: "History",
+  jobDetails: "Details",
   workEmail: "Work email",
   department: "Department",
   role: "Role",
@@ -94,7 +99,7 @@ export const PROFILE_TEXT = {
   phone: "Phone",
   emergencyContact: "Emergency contact",
   directReports: "Direct reports",
-  noReports: (first: string) => `Nobody reports to ${first}.`,
+  noReports: "No direct reports",
   loadError: "We can't load this profile.",
 };
 
@@ -124,7 +129,7 @@ export const FIELD_TEXT = {
   chooseManager: "Choose a manager",
   noManagerOption: "No manager",
   managerOption: (fullName: string, jobTitle: string) => `${fullName}, ${jobTitle}`,
-  managerHelp: "Anyone who works here. If you choose an Employee, they become a Manager when you save.",
+  managerHelp: "",
   promotionNote: (fullName: string) => `${fullName} will also become a Manager.`,
   role: "Role",
   chooseRole: "Choose a role",
@@ -137,7 +142,7 @@ export const FIELD_TEXT = {
   joinDate: "Join date",
   phone: "Phone (optional)",
   emergencyContact: "Emergency contact (optional)",
-  emergencyContactHelp: "The name and phone number of someone to call in an emergency.",
+  emergencyContactHelp: "Name and phone number",
 };
 
 export const FORM_TEXT = {
@@ -147,16 +152,16 @@ export const FORM_TEXT = {
 /** Add employee: /people/new */
 export const ADD_TEXT = {
   title: "Add employee",
-  intro: "New hires start as Onboarding, with a checklist of first tasks.",
+  
   submit: "Add employee",
   // A join date more than 30 days ago (006 Story 10 check 8; OB-1 red line of 5 Dec 2026).
   startAs: {
     label: "New hire, or already working here?",
-    help: "The join date is more than 30 days ago.",
+    help: "Join date is over 30 days ago",
     newHire: "New hire",
-    newHireHelp: "Starts as Onboarding, with a checklist of first tasks.",
+    newHireHelp: "Gets a checklist",
     working: "Already working here",
-    workingHelp: "Added as Active, with no checklist.",
+    workingHelp: "No checklist",
   },
 };
 
@@ -168,27 +173,25 @@ export const EDIT_TEXT = {
 /** Confirm exit: /people/[id]/exit */
 export const EXIT_TEXT = {
   title: (fullName: string) => `Exit ${fullName}?`,
-  explanation: (first: string) =>
-    `${first} will no longer be able to sign in. Their record stays, and you can find it with the Exited filter. You can't undo this.`,
+  explanation: (first: string) => `${first} will no longer be able to sign in. You can't undo this.`,
   // What the app does today, from people-decisions.ts (decideExit), leave.ts (the approval list leaves
   // out Exited people), leave-decisions.ts (requester_exited) and onboarding.ts (hire_exited).
-  happensHeading: (first: string) => `What happens when you exit ${first}`,
+  happensHeading: () => `What happens`,
   happens: (first: string) => [
-    `${first}'s status changes to Exited, and today is saved as their exit date.`,
-    `${first} is taken off the sign-in list.`,
-    `${first}'s requests that are waiting stop showing on approval lists, and nobody can approve them.`,
-    `Leave already approved stays on ${first}'s record.`,
-    `Open onboarding tasks stay as they are. Nobody can change them after the exit.`,
+    `${first} becomes Exited, with today as the exit date.`,
+    `${first} can no longer sign in.`,
+    `Waiting leave requests leave the approval lists.`,
+    `Approved leave stays on the record.`,
     `Nothing is deleted. The exit goes in the Activity log.`,
   ],
   submit: "Exit employee",
   // Direct reports move first (006 Story 10 check 7; ER-4 red line of 5 Dec 2026).
   reportsIntro: (first: string, count: number) =>
-    `${count === 1 ? "1 person reports" : `${count} people report`} to ${first}. Move them to a new manager first. Then you can exit ${first}.`,
+    `${count === 1 ? "1 person reports" : `${count} people report`} to ${first}. Move them first.`,
   reportsHeading: (first: string) => `Who reports to ${first}`,
   reportsColumns: { name: "Name", jobTitle: "Job title" },
   moveLabel: "New manager",
-  moveHelp: "Everyone in the list moves to this person. Each move goes in the Activity log.",
+  moveHelp: "Everyone listed moves to this person",
   moveSubmit: (count: number) => (count === 1 ? "Move 1 person" : `Move all ${count} people`),
   moved: (first: string) => `${first}'s team has a new manager. You can now exit ${first}.`,
 };
@@ -256,11 +259,11 @@ export function teamCount(n: number): string {
 
 // My team (006 Story 8): a manager's direct reports and who is working today.
 export const MY_TEAM_TEXT = {
-  help: "The people who report to you, who is on leave today, and when each is next off.",
   caption: "Your team today",
-  columns: { name: "Name", jobTitle: "Job title", today: "Today", nextLeave: "Next leave" },
+  columns: { name: "Name", jobTitle: "Job title", today: "Status", nextLeave: "Next leave" },
+  offNow: "Off now",
+  sectionTitle: "Team",
   /** No approved leave ahead (006 Story 10 check 1). */
   noNextLeave: "None planned",
-  empty: "No one reports to you now",
-  emptyWhy: "When HR makes you someone's manager, they show up here.",
+  empty: "No one reports to you yet",
 };

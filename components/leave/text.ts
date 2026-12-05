@@ -25,7 +25,7 @@ export function workingDaysLine(n: number): string {
 }
 
 export function waitingCount(n: number): string {
-  return n === 1 ? "1 request is waiting for you" : `${n} requests are waiting for you`;
+  return `${n} waiting`;
 }
 
 export const LABELS = {
@@ -59,6 +59,13 @@ export const TAB_TITLES = {
 /** Balances, the year switch and the cards: My leave and a person's leave. */
 export const BALANCE_TEXT = {
   heading: (year: number) => `Balances for ${year}`,
+  daysLeft: "days left",
+  usedLine: (used: number, pending: number) => (pending > 0 ? `${formatNumber(used)} used · ${formatNumber(pending)} pending` : `${formatNumber(used)} used`),
+  ofLine: (allocated: number | null, pending: number) =>
+    allocated === null
+      ? pending > 0 ? `${formatNumber(pending)} pending` : "No yearly limit"
+      : pending > 0 ? `of ${formatNumber(allocated)} · ${formatNumber(pending)} pending` : `of ${formatNumber(allocated)}`,
+  whyLabel: "How this is worked out",
   allocated: "Allocated",
   used: "Used",
   pending: "Pending",
@@ -71,6 +78,14 @@ export const BALANCE_TEXT = {
     `Joined this year: ${yearlyDays} × ${monthsLeft} of 12 months, rounded down to a half day = ${days}.`,
   requestsUsing: (count: number) => (count === 1 ? "1 request uses days" : `${count} requests use days`),
   noRequestsUsing: "No request uses days yet.",
+};
+
+export const PENDING_TEXT = {
+  send: "Sending…",
+  reject: "Rejecting…",
+  approve: "Approving…",
+  cancel: "Cancelling…",
+  record: "Recording…",
 };
 
 export const REQUEST_TABLE_TEXT = {
@@ -95,7 +110,7 @@ export const MY_LEAVE_TEXT = {
   applyButton: "Apply for leave",
   requestsHeading: "My requests",
   caption: "My requests",
-  noRequests: "You have no leave requests yet.",
+  noRequests: "No requests yet",
   loadError: "We can't load your leave.",
 };
 
@@ -113,14 +128,14 @@ export const APPLY_TEXT = {
   chooseType: "Choose a leave type",
   typeOption: (name: string, available: number | null) =>
     available === null ? `${name} (no limit)` : `${name} (${formatDays(available)} available)`,
-  typeHelp: (year: number) => `Days available in ${year}, the year the dates start in.`,
+  typeHelp: (year: number) => `Days left in ${year}`,
   startDate: "Start date",
   endDate: "End date",
-  endDateHelp: "For one day, use the same date as the start date.",
+  endDateHelp: "One day: same as start",
   halfDay: "Half day",
-  halfDayHelp: "Tick this for half of one day. The start and end date must be the same.",
+  halfDayHelp: "Start and end on the same day",
   reason: "Reason (optional)",
-  countHelp: "Weekends and company holidays are not counted.",
+  countHelp: "Weekends and holidays not counted",
   /** The holidays inside the dates that are not counted (006 Story 10 check 3). */
   skippedHolidays: (holidays: { date: string; name: string }[]) =>
     `Not counted: ${holidays.map(({ date, name }) => `${formatDate(date)} (${name})`).join(", ")}.`,
@@ -144,11 +159,11 @@ export const APPLY_TEXT = {
 export const CANCEL_TEXT = {
   /** HR cancels someone's leave (006 Story 10 check 6). */
   backToPerson: (first: string) => `Back to ${first}'s leave`,
-  textFor: (first: string) => `The days go back to ${first}'s balance. You can't undo this, but you can record leave again.`,
+  textFor: (first: string) => `The days go back to ${first}'s balance. You can't undo this.`,
   back: "Back to My leave",
   title: "Cancel this request?",
   summary: (typeName: string, dates: string, days: number) => `${typeName}, ${dates}, ${formatDays(days)}`,
-  text: "The days go back to your balance. You can't undo this, but you can apply again.",
+  text: "The days go back to your balance. You can't undo this.",
   submit: "Cancel request",
   keep: "Keep request",
 };
@@ -170,7 +185,7 @@ export const APPROVALS_TEXT = {
   approveLabel: (fullName: string) => `Approve ${fullName}'s request`,
   rejectLabel: (fullName: string) => `Reject ${fullName}'s request`,
   caption: "Requests waiting for you",
-  empty: "No requests are waiting for you.",
+  empty: "Nothing waiting for you",
   emptyWhy: "When someone asks for leave, the request shows here.",
   loadError: "We can't load the requests.",
 };
@@ -180,20 +195,20 @@ export const APPROVALS_TEXT = {
  * the requests that are hers to decide; "all" shows every waiting request, so she can step in.
  */
 export const HR_APPROVALS_TEXT = {
-  mineHelp: "Requests from people with no manager, and from your own team. Managers decide the rest.",
-  mineEmptyWhy: "Requests from people with no manager show here. Managers decide their own team's requests.",
-  seeAll: "See all waiting requests",
-  allTitle: "All waiting requests",
-  allHelp: "Every request waiting for a decision. Each person's manager decides it, but you can step in.",
+  switchLabel: "Which requests",
+  forYou: "For you",
+  allWaiting: "All waiting",
+  allTitle: "Approvals",
   allCaption: "All waiting requests",
-  allEmpty: "No requests are waiting.",
-  allEmptyWhy: APPROVALS_TEXT.emptyWhy,
-  back: "Back to requests waiting for you",
+  allEmpty: "Nothing waiting",
+  // Still read by Home.
+  mineEmptyWhy: "",
+  seeAll: "See all waiting requests",
 };
 
 /** The count over HR's "all" list. */
 export function allWaitingCount(n: number): string {
-  return n === 1 ? "1 request is waiting for a decision" : `${n} requests are waiting for a decision`;
+  return `${n} waiting`;
 }
 
 export const APPROVALS_NOTICES = {
@@ -221,7 +236,7 @@ export const REJECT_TEXT = {
   summary: (typeName: string, dates: string, days: number) => `${typeName}, ${dates}, ${formatDays(days)}`,
   reason: (reason: string | null) => `Reason: ${reason ?? LABELS.noReason}`,
   comment: (first: string) => `Comment for ${first}`,
-  commentHelp: (first: string) => `Say why. ${first} will see this.`,
+  commentHelp: (first: string) => `${first} will see this`,
   submit: "Reject request",
   cancel: COMMON_TEXT.cancel,
 };

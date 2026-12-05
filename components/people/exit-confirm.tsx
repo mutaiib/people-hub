@@ -2,12 +2,10 @@
 
 import { useActionState } from "react";
 import type { FormState } from "@/app/(app)/people/actions";
-import { Button } from "@astryxdesign/core/Button";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { ErrorSummary } from "@/components/people/employee-form";
+import { FormButtons } from "@/components/people/form-buttons";
 import { COMMON_TEXT, EXIT_TEXT } from "@/components/people/text";
 
 type Props = {
@@ -26,7 +24,7 @@ export function ExitConfirm({ action, first, cancelHref }: Props) {
   // back at the top (amendment B8).
   if (state.formError === "exit_has_reports" || state.formError === "already_exited") {
     return (
-      <VStack gap={4} maxWidth={560}>
+      <VStack gap={3} maxWidth={560}>
         <ErrorSummary state={state} />
       </VStack>
     );
@@ -34,15 +32,17 @@ export function ExitConfirm({ action, first, cancelHref }: Props) {
 
   return (
     <form action={formAction}>
-      <VStack gap={4} maxWidth={560}>
+      <VStack gap={3} maxWidth={560}>
         <ErrorSummary state={state} />
         <Text as="p">{EXIT_TEXT.explanation(first)}</Text>
-        <HStack gap={3} vAlign="center" wrap="wrap">
-          <Button label={EXIT_TEXT.submit} type="submit" variant="destructive" isLoading={isPending} />
-          <Link href={cancelHref} isStandalone hasUnderline>
-            {COMMON_TEXT.cancel}
-          </Link>
-        </HStack>
+        <FormButtons
+          submitLabel={EXIT_TEXT.submit}
+          pendingLabel="Exiting…"
+          isPending={isPending}
+          cancelLabel={COMMON_TEXT.cancel}
+          cancelHref={cancelHref}
+          variant="destructive"
+        />
       </VStack>
     </form>
   );

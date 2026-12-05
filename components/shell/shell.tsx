@@ -1,9 +1,10 @@
+import { HStack } from "@astryxdesign/core/HStack";
 import { AppShell } from "@astryxdesign/core/AppShell";
+import { Divider } from "@astryxdesign/core/Divider";
 import { SideNav, SideNavHeading } from "@astryxdesign/core/SideNav";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Menu, type MenuGroup } from "@/components/shell/menu";
 import { PersonBadge } from "@/components/shell/person-badge";
-import { SwitchUserButton } from "@/components/shell/switch-user-button";
 import type { Section } from "@/lib/domain/sections";
 import type { SectionId } from "@/lib/types";
 import type { Role } from "@/lib/types";
@@ -25,7 +26,9 @@ const ADMIN: SectionId[] = ["leave_settings", "activity_log"];
 /** The design's groups: Home, You, Team (Company for an employee), Admin. A group with no section is left out. */
 function groupSections(sections: Section[], role: Role): MenuGroup[] {
   const pick = (ids: SectionId[]) =>
-    ids.flatMap((id) => sections.filter((section) => section.id === id)).map(({ id, label, href }) => ({ id, label, href }));
+    ids
+      .flatMap((id) => sections.filter((section) => section.id === id))
+      .map(({ id, label, href }) => ({ id, label, href }));
   const groups: MenuGroup[] = [
     { title: "", items: pick(TOP) },
     { title: "You", items: pick(YOU) },
@@ -35,17 +38,25 @@ function groupSections(sections: Section[], role: Role): MenuGroup[] {
   return groups.filter((group) => group.items.length > 0);
 }
 
-/** The frame around every signed-in page: app name, menu, person and "Switch user". */
-export function Shell({ fullName, role, profileHref, sections, children }: Props) {
+/** The frame around every signed-in page: app name, then the user card, then the menu. */
+export function Shell({
+  fullName,
+  role,
+  profileHref,
+  sections,
+  children,
+}: Props) {
   return (
     <AppShell
       sideNav={
         <SideNav
           header={<SideNavHeading heading="PeopleHub" />}
           footer={
-            <VStack gap={3} padding={2}>
-              <PersonBadge fullName={fullName} role={role} profileHref={profileHref} />
-              <SwitchUserButton />
+            <VStack gap={2}>
+              <Divider />
+              <HStack>
+                <PersonBadge fullName={fullName} role={role} profileHref={profileHref} />
+              </HStack>
             </VStack>
           }
         >

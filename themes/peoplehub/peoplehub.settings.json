@@ -4,11 +4,6 @@
   "mode": "light-only",
   "settings": [
     {
-      "thing": "accent",
-      "value": "#111111",
-      "source": "dial"
-    },
-    {
       "thing": "--color-background-body",
       "value": "#F4F4F4",
       "source": "token"
@@ -103,20 +98,6 @@
       "value": "small",
       "source": "dial",
       "on": "button"
-    },
-    {
-      "thing": "background-color",
-      "value": "#F4F4F4",
-      "source": "property",
-      "on": "app-shell",
-      "mode": "light"
-    },
-    {
-      "thing": "background-color",
-      "value": "#EAEAEA",
-      "source": "property",
-      "on": "app-shell-sidenav",
-      "mode": "light"
     },
     {
       "thing": "background-color",
@@ -263,8 +244,56 @@
       "thing": "--radius-container",
       "value": "12px",
       "source": "token"
+    },
+    {
+      "thing": "accent",
+      "value": "#2F5BD3",
+      "source": "dial"
+    },
+    {
+      "thing": "--color-background-body",
+      "value": "#FFFFFF",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "background-color",
+      "value": "#FFFFFF",
+      "source": "property",
+      "on": "app-shell",
+      "mode": "light"
+    },
+    {
+      "thing": "background-color",
+      "value": "#F5F6F8",
+      "source": "property",
+      "on": "app-shell-sidenav",
+      "mode": "light"
+    },
+    {
+      "thing": "--color-border",
+      "value": "#E3E5E8",
+      "source": "token",
+      "mode": "light"
+    },
+    {
+      "thing": "background-color",
+      "value": "#E3E5E8",
+      "source": "property",
+      "on": "progress-bar-track",
+      "mode": "light"
+    },
+    {
+      "thing": "spacing",
+      "value": "compact",
+      "source": "dial"
+    },
+    {
+      "thing": "text-size",
+      "value": "14",
+      "source": "dial"
     }
   ],
   "lifted": [],
-  "palette": "5ee703a130f194e9d4a9cd5c20abcb707f69d10e0e812f04fe35dda669913edf"
+  "palette": "5cb81904d03594d691d47ae6e595d8c1f2ef03a9d6ee8f1d80a04843d11935e2"
 }
