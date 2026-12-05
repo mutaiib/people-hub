@@ -392,6 +392,23 @@ earlier the same day.
    once, never moves what is already on screen, and stays off when animations are off.
 7. Given a phone (390 px), then every main screen fits its content without long empty stretches,
    fixed bars don't cover content, and every control works with a thumb.
+8. Given an approver ticks two or more requests and presses **Approve selected**, then a dialog
+   lists each person, their dates and days, and asks "Approve N requests?" before anything is
+   saved. After approving, the notice offers **Undo**, which undoes each one under the same rule as
+   a single Undo. (LV-5)
+9. Given someone applies for leave, then the date picker marks weekends and company holidays (by
+   name) and shows the days left. End dates past the balance can't be picked, and a hint says the
+   last date that fits. The summary never shows a negative number; over the balance, it says how
+   many days they picked and how many they have. Types with no yearly limit are unaffected. The
+   server check on Send is unchanged. (LV-2)
+10. Given a phone, then Biscuit is sized for it: a tap opens the chat, a drag moves him without
+    scrolling the page or opening the chat, he never covers the bottom bar or a main button, his
+    bubble fits on screen, and the chat fills the screen with the box above the keyboard.
+11. Given a phone, then each card shows one main fact and one main action at a glance. Extra
+    detail moves behind "+ N more" or a link, and legends that only the desktop needs are dropped.
+
+Throughout Story 12: prevent the mistake rather than refuse it. An action that commits several
+things, or is hard to undo, asks first or offers Undo, and a disabled button says why, next to it.
 
 ## Rules
 

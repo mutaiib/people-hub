@@ -552,7 +552,7 @@ Each task writes its failing tests first, in the file it names, watches them fai
 
 ### Phase: Story 12, final polish (added 5 Dec 2026, owner)
 
-**Done when**: Story 12 checks 1 to 7 pass in the browser as each role at 1440 px and 390 px; tsc,
+**Done when**: Story 12 checks 1 to 11 pass in the browser as each role at 1440 px and 390 px; tsc,
 vitest, lint and the production build pass; `npm run eval:smoke` passes if any prompt changed.
 
 - [ ] T151 [Rule] [US12] Biscuit's help reply: a fixed "help" small-talk kind matched before the AI, with example questions to tap; the "not in sources" reply adds what Biscuit can help with (checks 1, 2). Tests first.
@@ -562,3 +562,8 @@ vitest, lint and the production build pass; `npm run eval:smoke` passes if any p
 - [ ] T155 [US12] Phone pass at 390 px for every role and main screen: remove long empty stretches, keep fixed bars off content, fix awkward interactions (check 7).
 - [ ] T156 [US12] Design and flow review of every main screen as each role at 1440 px; fix what it finds within the rules.
 - [ ] T157 Docs and specs match the shipped app; files that don't belong in the final version are removed.
+- [ ] T158 [Rule] [US12] Approve selected asks first in a dialog listing each request; the notice offers Undo for the batch, each under leave.undo_approve (check 8). Tests first.
+- [ ] T159 [US12] Apply's date picker marks weekends and holidays, shows days left, blocks end dates past the balance; the summary never shows a negative number (check 9).
+- [ ] T160 [US12] Biscuit on phones: size, tap versus drag, never over the bottom bar or main buttons, bubble on screen, full-screen chat above the keyboard (check 10).
+- [ ] T161 [US12] Calmer phone cards: one main fact and one action each (check 11).
+- [ ] T162 Every claim in the build email is true, with evidence: each write and its activity_log row in one transaction (with a test), prompts tested against the fixed eval set before each change (with a guard), each open PRD decision traced to a spec line.
