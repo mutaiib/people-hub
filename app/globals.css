@@ -149,3 +149,12 @@ form .astryx-field [data-variant="detached"][data-type] {
   .astryx-table-row, .ph-profile-card > a { transition: background-color 120ms ease-out; }
   .astryx-progress-bar-fill { animation: ph-bar-fill 400ms ease-out both; }
 }
+
+/* Empty-state art floats 3 px, slowly, only when motion is welcome. */
+@keyframes empty-art-float {
+  from { transform: translateY(0); }
+  to { transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .empty-art-float { animation: empty-art-float 4s ease-in-out infinite alternate; }
+}

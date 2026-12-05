@@ -1,4 +1,4 @@
-import { Text } from "@astryxdesign/core/Text";
+import { EmptyList } from "@/components/ui/states";
 import { RequestTable, type RequestRow } from "@/components/leave/request-table";
 import { REQUEST_GROUP_TEXT } from "@/components/leave/text";
 
@@ -28,11 +28,7 @@ export function RequestGroupList({
 }: { group: RequestGroup; rows: RequestRow[]; today: string } & TableProps) {
   const text = REQUEST_GROUP_TEXT[group];
   if (rows.length === 0)
-    return (
-      <Text as="p" type="supporting">
-        {text.empty}
-      </Text>
-    );
+    return <EmptyList title={text.empty} icon={group === "waiting" ? "inbox" : "calendar"} />;
   return (
     <RequestTable
       {...table}
