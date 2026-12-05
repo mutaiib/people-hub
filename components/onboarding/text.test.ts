@@ -8,6 +8,7 @@ import {
   overdueText,
   progressLine,
   taskHref,
+  lateLine,
   waitingText,
 } from "./text";
 
@@ -114,5 +115,16 @@ describe("Undo after Mark as done (006 Story 10 check 16)", () => {
     expect(messageText("contact_task")).toBe(
       "This task is done by saving a phone number and emergency contact on My profile.",
     );
+  });
+});
+
+describe("lateLine (006 Story 11)", () => {
+  const people = { hireName: "Kabir Das", managerName: "Arjun Mehta" };
+  it("names who must act and the late task", () => {
+    expect(lateLine(["new_hire"], "Add contact details", people)).toBe("Waiting for Kabir Das: Add contact details");
+  });
+  it("says who without a task, and nothing when nobody is late", () => {
+    expect(lateLine(["it"], null, people)).toBe("Waiting for IT");
+    expect(lateLine([], "x", people)).toBeNull();
   });
 });

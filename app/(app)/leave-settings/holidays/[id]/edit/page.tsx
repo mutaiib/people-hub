@@ -35,13 +35,13 @@ export default async function EditHolidayPage({ params }: { params: Params }) {
 
   const thisYear = yearOf(todayInZone(getConfig().COMPANY_TIME_ZONE, new Date()));
   return (
-    <Page title={HOLIDAY_FORM_TEXT.editTitle(holiday.name)} back={{ label: HOLIDAY_FORM_TEXT.back, href: "/leave-settings" }} width="form">
+    <Page title={HOLIDAY_FORM_TEXT.editTitle(holiday.name)} back={{ label: HOLIDAY_FORM_TEXT.back, href: "/leave-settings?tab=holidays" }} width="form">
       <HolidayForm
         mode="edit"
         action={editHolidayAction.bind(null, holiday.id)}
         initial={{ holidayDate: holiday.holidayDate, name: holiday.name }}
         thisYear={thisYear}
-        cancelHref="/leave-settings"
+        cancelHref="/leave-settings?tab=holidays"
       />
     </Page>
   );

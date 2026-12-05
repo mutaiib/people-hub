@@ -76,6 +76,17 @@ export function waitingText(
   return `Waiting for ${list}`;
 }
 
+/** "Waiting for Kabir Das: Add contact details": who must act, and on which late task. */
+export function lateLine(
+  owners: readonly OnboardingOwner[],
+  taskTitle: string | null,
+  people: { hireName: string; managerName: string | null },
+): string | null {
+  const who = waitingText(owners, people);
+  if (who === null) return null;
+  return taskTitle ? `${who}: ${taskTitle}` : who;
+}
+
 /**
  * Where a new hire does one of their own tasks (006 Story 10 checks 10 and 17; ER-3): the contact
  * task on My profile, where the contact form is, the policy task in the HR assistant, which answers
@@ -107,13 +118,14 @@ export const ONBOARDING_TEXT = {
   columns: {
     newHire: "New hire",
     manager: "Manager",
-    joinDate: "Joins",
+    startDate: "Start date",
     progress: "Progress",
     overdue: "Status",
     nextTask: "Next task",
   },
   noManager: COMMON_TEXT.noManager,
   noTasks: "No tasks",
+  onTrack: "On track",
   emptyHr: "Nobody is onboarding.",
   emptyManager: "Nobody on your team is onboarding.",
   loadError: "We can't load onboarding.",
@@ -125,7 +137,7 @@ export const CHECKLIST_TEXT = {
   backToHome: "Back to Home",
   exitedLine: (fullName: string) => `${firstName(fullName)} has left the company. Their checklist can't change.`,
   finishedLine: (fullName: string) => `${firstName(fullName)} has finished onboarding.`,
-  columns: { task: "Task", owner: "Owner", due: "Due", status: "Done" },
+  columns: { task: "Task", owner: "Owner", due: "Due", status: "Status", doneBy: "Done by" },
   actions: LABELS.actions,
   overdueBadge: "Overdue",
   toDo: "To do",

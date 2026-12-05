@@ -31,12 +31,12 @@ export default async function RemoveHolidayPage({ params }: { params: Params }) 
   if (!holiday) notFound();
 
   return (
-    <Page title={REMOVE_HOLIDAY_TEXT.title(holiday.name)} back={{ label: REMOVE_HOLIDAY_TEXT.back, href: "/leave-settings" }} width="form">
+    <Page title={REMOVE_HOLIDAY_TEXT.title(holiday.name)} back={{ label: REMOVE_HOLIDAY_TEXT.back, href: "/leave-settings?tab=holidays" }} width="form">
       <ConfirmForm
         action={removeHolidayAction.bind(null, holiday.id)}
         submitLabel={REMOVE_HOLIDAY_TEXT.submit}
         cancelLabel={REMOVE_HOLIDAY_TEXT.cancel}
-        cancelHref="/leave-settings"
+        cancelHref="/leave-settings?tab=holidays"
       >
         <Text as="p">{REMOVE_HOLIDAY_TEXT.text(holiday.holidayDate)}</Text>
       </ConfirmForm>

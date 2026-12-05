@@ -25,34 +25,23 @@ export async function BalancesPart({ grant }: { grant: Grant }) {
 
   return (
     <VStack gap={3}>
-      <VStack as="ul" gap={2}>
+      <VStack as="ul" gap={4}>
         {cards.map((card) => {
           const hasBar = card.allocated !== null && card.allocated > 0;
           const busy = card.used > 0 || card.pending > 0;
           return (
-            <VStack as="li" key={card.leaveTypeId} gap={0}>
-              <HStack gap={3} vAlign="center">
-                <HStack width={64}>
+            <VStack as="li" key={card.leaveTypeId} gap={1}>
+              {hasBar ? (
+                <>
                   <Text weight="medium">{card.name}</Text>
+                  <LeaveMeter name={card.name} allocated={card.allocated ?? 0} used={card.used} pending={card.pending} showNumber />
+                </>
+              ) : (
+                <HStack hAlign="between" vAlign="center" gap={3}>
+                  <Text weight="medium">{card.name}</Text>
+                  <Text hasTabularNumbers>{card.available === null ? LABELS.noLimit : formatNumber(card.available)}</Text>
                 </HStack>
-                <span className="min-w-0 flex-1">
-                  {hasBar ? (
-                    <LeaveMeter
-                      name={card.name}
-                      allocated={card.allocated ?? 0}
-                      used={card.used}
-                      pending={card.pending}
-                    />
-                  ) : null}
-                </span>
-                <HStack width={72} justify="end">
-                  <Text hasTabularNumbers>
-                    {card.available === null
-                      ? LABELS.noLimit
-                      : `${formatNumber(card.available)} of ${formatNumber(card.allocated ?? 0)}`}
-                  </Text>
-                </HStack>
-              </HStack>
+              )}
               {hasBar && busy ? (
                 <Text type="supporting" hasTabularNumbers>
                   {BALANCE_TEXT.usedLine(card.used, card.pending)}

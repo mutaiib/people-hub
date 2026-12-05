@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { HStack } from "@astryxdesign/core/HStack";
-import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { TextLink } from "@/components/ui/link";
 import { DataList } from "@/components/ui/data-list";
 import { DateText } from "@/components/ui/date-text";
 import { SectionCard } from "@/components/ui/section-card";
@@ -73,7 +73,7 @@ export function Checklist<T extends Task>({
     return task.overdue ? <StatusBadge kind="task" status="overdue" /> : <Text type="supporting">{CHECKLIST_TEXT.toDo}</Text>;
   }
 
-  function group(rows: T[], label: string, name: string) {
+  function group(rows: T[], label: string, name: string, isDone: boolean) {
     return (
       <SectionCard title={label} count={rows.length}>
         <DataList
@@ -82,7 +82,7 @@ export function Checklist<T extends Task>({
             { key: "task", label: columns.task, isMain: true },
             { key: "owner", label: columns.owner },
             { key: "due", label: columns.due },
-            { key: "status", label: columns.status },
+            { key: "status", label: isDone ? columns.doneBy : columns.status },
           ]}
           rows={rows}
           rowKey={(task) => task.id}
@@ -94,7 +94,7 @@ export function Checklist<T extends Task>({
               case "owner":
                 return ownerLabel(task.owner);
               case "due":
-                return <DateText start={task.dueDate} today={today} relative={task.doneBy === null ? "due" : "none"} />;
+                return <DateText start={task.dueDate} today={today} relative={task.doneBy === null && !task.overdue ? "due" : "none"} />;
               default:
                 return status(task);
             }
@@ -116,8 +116,8 @@ export function Checklist<T extends Task>({
         </Text>
         {progress.overdue > 0 ? <StatusBadge kind="task" status="overdue" /> : null}
       </HStack>
-      {todo.length > 0 ? group(todo, CHECKLIST_TEXT.toDo, "to do") : null}
-      {done.length > 0 ? group(done, CHECKLIST_TEXT.doneBadge, "done") : null}
+      {todo.length > 0 ? group(todo, CHECKLIST_TEXT.toDo, "to do", false) : null}
+      {done.length > 0 ? group(done, CHECKLIST_TEXT.doneBadge, "done", true) : null}
     </VStack>
   );
 }
@@ -125,8 +125,8 @@ export function Checklist<T extends Task>({
 function TaskTitle({ title, href }: { title: string; href: string | undefined }) {
   if (!href) return title;
   return (
-    <Link href={href} hasUnderline>
+    <TextLink href={href} inSentence>
       {title}
-    </Link>
+    </TextLink>
   );
 }

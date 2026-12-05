@@ -21,8 +21,8 @@ export default async function AddHolidayPage() {
 
   const thisYear = yearOf(todayInZone(getConfig().COMPANY_TIME_ZONE, new Date()));
   return (
-    <Page title={HOLIDAY_FORM_TEXT.addTitle} back={{ label: HOLIDAY_FORM_TEXT.back, href: "/leave-settings" }} width="form">
-      <HolidayForm mode="add" action={addHolidayAction} thisYear={thisYear} cancelHref="/leave-settings" />
+    <Page title={HOLIDAY_FORM_TEXT.addTitle} back={{ label: HOLIDAY_FORM_TEXT.back, href: "/leave-settings?tab=holidays" }} width="form">
+      <HolidayForm mode="add" action={addHolidayAction} thisYear={thisYear} cancelHref="/leave-settings?tab=holidays" />
     </Page>
   );
 }
