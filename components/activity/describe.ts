@@ -154,9 +154,10 @@ function sentenceText(row: LogRow, names: LogNames, timeZone: string, who: strin
     case "leave.reject":
       return `${who} rejected ${ownerLeave}`;
     case "leave.cancel":
-      return `${who} cancelled ${ownerLeave}`;
+      // Their own reads "Rohan Shah cancelled their leave on …" (006 Story 12 check 23).
+      return leave && leave.owner === who ? `${who} cancelled their ${leave.what}` : `${who} cancelled ${ownerLeave}`;
     case "leave.undo_approve":
-      return `${who} undid the approval of ${ownerLeave}`;
+      return `${who} reopened ${ownerLeave} for a decision`;
     case "leave.end_early": {
       const range = leave ? leave.what.replace(/^(leave|half day) on /, "") : "";
       return leave ? `${who} ended ${leave.owner}\u2019s leave early (${range})` : `${who} ended a leave early`;
@@ -179,7 +180,7 @@ function sentenceText(row: LogRow, names: LogNames, timeZone: string, who: strin
     case "onboarding.undo_task": {
       const task = find(names.tasks, row.entityId);
       const owner = task && find(names.employees, task.employeeId);
-      const verb = row.action === "onboarding.undo_task" ? "undid" : "completed";
+      const verb = row.action === "onboarding.undo_task" ? "reopened" : "completed";
       return task && owner ? `${who} ${verb} \u201c${task.title}\u201d for ${owner}` : `${who}: ${what}`;
     }
     case "demo.reset":

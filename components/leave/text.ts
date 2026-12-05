@@ -359,7 +359,7 @@ export const REJECT_TEXT = {
   title: (first: string) => `Reject ${first}'s request?`,
   reason: (reason: string | null) => `Reason: ${reason ?? LABELS.noReason}`,
   comment: (first: string) => `Comment for ${first}`,
-  commentHelp: (first: string) => `${first} will see this`,
+  commentHelp: (first: string) => `Required. ${first} will see this.`,
   /** One line that says what happens next. */
   next: (first: string) => `The days go back to ${first}. ${first} sees your comment.`,
   submit: "Reject",

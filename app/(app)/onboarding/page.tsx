@@ -64,7 +64,7 @@ export default async function OnboardingPage({
     const justMarked = own.tasks.find((task) => task.taskId === one(params.task));
     const undoTaskId =
       justMarked && justMarked.doneBy === user.id && templateTaskKey(justMarked) !== "contact_details" ? justMarked.taskId : null;
-    notice = readNotice(params, own.person.fullName, undoTaskId);
+    notice = readNotice(params, own.person.fullName, undoTaskId, justMarked?.title);
   }
 
   const listGate = await authorize("onboarding.list", { kind: "none" });

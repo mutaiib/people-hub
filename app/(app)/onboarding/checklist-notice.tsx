@@ -30,12 +30,14 @@ export function readNotice(
   params: Record<string, string | string[] | undefined>,
   fullName: string,
   undoTaskId: string | null,
+  /** The task just marked done, to name it in the notice. */
+  taskTitle?: string,
 ): React.ReactNode {
   const value = params.notice;
   if (value === "done" || value === "all_done") {
     return (
       <Notice
-        text={NOTICE_TEXT[value](fullName)}
+        text={value === "done" ? NOTICE_TEXT.done(fullName, taskTitle) : NOTICE_TEXT.all_done(fullName)}
         tone="success"
         undo={
           undoTaskId

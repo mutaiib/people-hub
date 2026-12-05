@@ -182,7 +182,8 @@ export const ONBOARDING_LINK_TEXT = {
 
 /** The notices at the top of a checklist, by the `?notice=` value. */
 export const NOTICE_TEXT = {
-  done: () => "Task marked as done.",
+  /** Names the task when it is known (006 Story 12 check 23). */
+  done: (_fullName: string, title?: string) => (title ? `Done: ${title}.` : "Task marked as done."),
   all_done: (fullName: string) => `All tasks are done. ${firstName(fullName)} is now Active.`,
   added: (fullName: string) => `${fullName} is added. Here is their onboarding checklist.`,
   // Undo after Mark as done (006 Story 10 check 16).

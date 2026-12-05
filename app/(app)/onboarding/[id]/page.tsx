@@ -68,7 +68,7 @@ export default async function ChecklistPage({
     justMarked && justMarked.doneBy === viewGate.user.id && templateTaskKey(justMarked) !== "contact_details"
       ? justMarked.taskId
       : null;
-  const notice = readNotice(query, person.fullName, undoTaskId);
+  const notice = readNotice(query, person.fullName, undoTaskId, justMarked?.title);
 
   let statusLine: string | undefined;
   if (person.status === "exited") statusLine = CHECKLIST_TEXT.exitedLine(person.fullName);

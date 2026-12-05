@@ -213,6 +213,15 @@ export const EDIT_TEXT = {
   title: (fullName: string) => `Edit ${fullName}`,
 };
 
+/**
+ * "Software Engineer · Engineering", or the title alone when it already names the department
+ * ("Head of People", not "Head of People · People") (006 Story 12 check 23).
+ */
+export function titleWithDepartment(jobTitle: string, departmentName: string): string {
+  const words = jobTitle.toLowerCase().split(/[^a-z0-9]+/);
+  return words.includes(departmentName.toLowerCase()) ? jobTitle : `${jobTitle} · ${departmentName}`;
+}
+
 /** "Aarav Bose, Isha Rao and Kabir Das". */
 function listNames(names: string[]): string {
   if (names.length <= 1) return names.join("");

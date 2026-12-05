@@ -7,7 +7,7 @@ import { NoAccess } from "@/components/no-access";
 import { HStack } from "@astryxdesign/core/HStack";
 import { VStack } from "@astryxdesign/core/VStack";
 import { ContactDialog } from "@/components/people/contact-dialog";
-import { COMMON_TEXT, MY_PROFILE_TEXT, PROFILE_TEXT, noticeText, firstName } from "@/components/people/text";
+import { COMMON_TEXT, MY_PROFILE_TEXT, PROFILE_TEXT, noticeText, firstName, titleWithDepartment } from "@/components/people/text";
 import { formatDate } from "@/components/ui/format";
 import { companyToday } from "@/components/ui/today";
 import { VOCAB } from "@/components/ui/text";
@@ -59,7 +59,7 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Se
       title={MY_PROFILE_TEXT.title}
       media={<PersonAvatar name={person.fullName} size="lg" />}
       titleAside={<StatusBadge kind="employee" status={person.status} />}
-      help={`${person.jobTitle} · ${person.departmentName}`}
+      help={titleWithDepartment(person.jobTitle, person.departmentName)}
       notice={<Notice text={notice ? noticeText(notice, firstName(person.fullName)) : undefined} tone="success" />}
     >
       <SectionCard title={MY_PROFILE_TEXT.detailsHeading}>

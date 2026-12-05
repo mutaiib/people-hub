@@ -90,3 +90,13 @@ describe("exitLine", () => {
     expect(messageText(key)).toBe(words);
   });
 });
+
+// Story 12 check 23: a title that already names the department isn't followed by it again.
+describe("titleWithDepartment", () => {
+  it("leaves out the department when the title names it", async () => {
+    const { titleWithDepartment } = await import("./text");
+    expect(titleWithDepartment("Head of People", "People")).toBe("Head of People");
+    expect(titleWithDepartment("Engineering Manager", "Engineering")).toBe("Engineering Manager");
+    expect(titleWithDepartment("Software Engineer", "Engineering")).toBe("Software Engineer · Engineering");
+  });
+});

@@ -5,6 +5,7 @@ import { Page } from "@/components/ui/page";
 import { PersonAvatar } from "@/components/ui/person";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { VOCAB } from "@/components/ui/text";
+import { titleWithDepartment } from "@/components/people/text";
 import { companyToday } from "@/components/ui/today";
 import type { EmployeeStatus } from "@/lib/types";
 
@@ -43,7 +44,7 @@ export function PersonPage({
   return (
     <Page
       title={person.fullName}
-      help={`${person.jobTitle} · ${person.departmentName} · ${VOCAB.joined(person.joinDate, companyToday())} ${formatDate(person.joinDate)}`}
+      help={`${titleWithDepartment(person.jobTitle, person.departmentName)} · ${VOCAB.joined(person.joinDate, companyToday())} ${formatDate(person.joinDate)}`}
       breadcrumbs={crumbs}
       notice={notice}
       media={<PersonAvatar name={person.fullName} size="lg" />}
