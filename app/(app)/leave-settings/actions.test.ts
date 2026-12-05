@@ -120,7 +120,7 @@ describe("addHolidayAction in a dialog", () => {
 
     expect(mocks.authorize).toHaveBeenCalledWith("leave.configure", { kind: "none" });
     expect(mocks.addHoliday).toHaveBeenCalledWith(GRANT, { holidayDate: "2027-01-26", name: "Republic Day" }, expect.any(String));
-    expect(mocks.redirect).toHaveBeenCalledWith("/leave-settings?year=2027&notice=holiday_added");
+    expect(mocks.redirect).toHaveBeenCalledWith("/leave-settings?tab=holidays&year=2027&notice=holiday_added");
     expect(allAddresses().filter((a) => DELETED.test(a))).toEqual([]);
   });
 
@@ -147,14 +147,14 @@ describe("editHolidayAction in a dialog", () => {
 
     expect(mocks.authorize).toHaveBeenCalledWith("leave.configure", { kind: "none" });
     expect(mocks.editHoliday).toHaveBeenCalledWith(GRANT, "h1", { holidayDate: "2026-01-27", name: "Republic Day" }, expect.any(String));
-    expect(mocks.redirect).toHaveBeenCalledWith("/leave-settings?year=2026&notice=holiday_saved");
+    expect(mocks.redirect).toHaveBeenCalledWith("/leave-settings?tab=holidays&year=2026&notice=holiday_saved");
     expect(allAddresses().filter((a) => DELETED.test(a))).toEqual([]);
   });
 
   it("nothing changed: the Holidays tab with no notice", async () => {
     mocks.editHoliday.mockResolvedValue({ ok: true, id: "h1", changed: false });
     await editHolidayAction("h1", EMPTY, form({ holidayDate: "2026-01-26", name: "Republic Day" }));
-    expect(mocks.redirect).toHaveBeenCalledWith("/leave-settings?year=2026");
+    expect(mocks.redirect).toHaveBeenCalledWith("/leave-settings?tab=holidays&year=2026");
   });
 
   it("a refusal comes back as form state, no redirect", async () => {
