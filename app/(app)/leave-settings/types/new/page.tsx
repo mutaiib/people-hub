@@ -4,6 +4,7 @@ import { LeaveTypeForm } from "@/components/leave/leave-type-form";
 import { TAB_TITLES } from "@/components/leave/text";
 import { TYPE_FORM_TEXT } from "@/components/leave/settings-text";
 import { Page } from "@/components/ui/page";
+import { trail } from "@/components/ui/crumbs";
 import { NoAccess } from "@/components/no-access";
 import { authorize } from "@/lib/auth/guard";
 
@@ -16,7 +17,7 @@ export default async function AddLeaveTypePage() {
   if (!gate.ok) return <NoAccess />;
 
   return (
-    <Page title={TYPE_FORM_TEXT.addTitle} back={{ label: TYPE_FORM_TEXT.back, href: "/leave-settings" }} width="form">
+    <Page title={TYPE_FORM_TEXT.addTitle} breadcrumbs={trail({ label: "Leave settings", href: "/leave-settings" }, { label: TYPE_FORM_TEXT.addTitle })} width="form">
       <LeaveTypeForm mode="add" action={addLeaveTypeAction} cancelHref="/leave-settings" />
     </Page>
   );

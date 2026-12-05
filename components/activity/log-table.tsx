@@ -49,7 +49,7 @@ export function LogTable({ entries, page, hasOlder, filters }: Props) {
             renderCell={(entry, key) =>
               key === "what" ? (
                 <HStack gap={2} vAlign="center">
-                  <PersonAvatar name={entry.who} />
+                  <PersonAvatar name={entry.who} size="md" />
                   <Text>{entry.sentence}</Text>
                 </HStack>
               ) : (

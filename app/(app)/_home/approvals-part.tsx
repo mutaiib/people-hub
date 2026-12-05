@@ -1,5 +1,6 @@
 import { VStack } from "@astryxdesign/core/VStack";
 import { RequestDates } from "@/components/leave/request-dates";
+import { withFrom } from "@/components/ui/crumbs";
 import { PersonCell } from "@/components/ui/person";
 import { approveFromHomeAction } from "@/app/(app)/actions";
 import { HOME_TEXT } from "@/components/home/text";
@@ -48,7 +49,7 @@ export async function ApprovalsPart({ grant, emphasis }: { grant: Grant; emphasi
           renderCell={(row, key) => {
             switch (key) {
               case "employee":
-                return <PersonCell name={row.fullName} href={`/people/${row.employeeId}`} />;
+                return <PersonCell name={row.fullName} href={withFrom(`/people/${row.employeeId}`, "home")} />;
               case "leaveType":
                 return <TypeAndReason typeName={row.typeName} reason={row.reason} />;
               default:

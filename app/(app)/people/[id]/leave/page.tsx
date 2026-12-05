@@ -24,6 +24,7 @@ import { LeaveMeterKey } from "@/components/ui/leave-meter";
 import { Notice } from "@/components/ui/notice";
 import { Switch } from "@/components/ui/switch";
 import { Page } from "@/components/ui/page";
+import { PEOPLE_CRUMB, readFrom, rootCrumb, trail, withFrom } from "@/components/ui/crumbs";
 import { authorize, employeeTarget, leaveRequestTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { getLeaveOverview } from "@/lib/data/leave";
@@ -79,6 +80,7 @@ export default async function PersonLeavePage({
 
   const first = firstName(person.fullName);
   const profileHref = `/people/${target.employeeId}`;
+  const from = readFrom(query.from);
   const user = viewGate.user;
 
   // What each request offers this viewer, asked of the guard one request at a time. Approve and
@@ -133,14 +135,22 @@ export default async function PersonLeavePage({
 
   return (
     <Page
+      tabs={{
+        label: "This person",
+        value: "leave",
+        items: [
+          { value: "profile", label: "Profile", href: withFrom(profileHref, from) },
+          { value: "leave", label: "Leave", href: withFrom(`${profileHref}/leave`, from) },
+        ],
+      }}
       title={PERSON_LEAVE_TEXT.title(person.fullName)}
-      back={{ label: PERSON_LEAVE_TEXT.back(first), href: profileHref }}
+      breadcrumbs={trail(rootCrumb(from, PEOPLE_CRUMB), { label: person.fullName, href: withFrom(profileHref, from) }, { label: "Leave" })}
       notice={notice}
       action={
         recordGate.ok ? (
           <Button
             label={PERSON_LEAVE_TEXT.recordButton(first)}
-            href={`${profileHref}/leave/record`}
+            href={withFrom(`${profileHref}/leave/record`, from)}
             variant="primary"
             size="sm"
           />

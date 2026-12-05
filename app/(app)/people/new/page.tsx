@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { addEmployeeAction } from "@/app/(app)/people/actions";
 import { Card } from "@astryxdesign/core/Card";
 import { Page } from "@/components/ui/page";
+import { PEOPLE_CRUMB, trail } from "@/components/ui/crumbs";
 import { NoAccess } from "@/components/no-access";
 import { EmployeeForm } from "@/components/people/employee-form";
-import { ADD_TEXT, COMMON_TEXT } from "@/components/people/text";
+import { ADD_TEXT } from "@/components/people/text";
 import { authorize } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { listDepartments, listManagerChoices } from "@/lib/data/people";
@@ -22,7 +23,7 @@ export default async function AddEmployeePage() {
   ]);
 
   return (
-    <Page title={ADD_TEXT.title} back={{ label: COMMON_TEXT.backToPeople, href: "/people" }}>
+    <Page title={ADD_TEXT.title} breadcrumbs={trail(PEOPLE_CRUMB, { label: ADD_TEXT.title })}>
       <Card padding={4}>
       <EmployeeForm
         mode="add"

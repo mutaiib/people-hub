@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Notice } from "@/components/ui/notice";
-import { Avatar } from "@astryxdesign/core/Avatar";
+import { PersonAvatar } from "@/components/ui/person";
 import { Link } from "@astryxdesign/core/Link";
 import { Text } from "@astryxdesign/core/Text";
 import { completeTaskAction, undoTaskAction } from "@/app/(app)/onboarding/actions";
@@ -11,6 +11,7 @@ import { CompleteButton } from "@/components/onboarding/complete-button";
 import { CHECKLIST_TEXT, NOTICE_TEXT, TAB_TITLES, joinLine, messageText, taskHref } from "@/components/onboarding/text";
 import { COMMON_TEXT } from "@/components/people/text";
 import { Page } from "@/components/ui/page";
+import { readFrom, rootCrumb, trail } from "@/components/ui/crumbs";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { authorize, employeeTarget, filterCompletable } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
@@ -134,12 +135,12 @@ export default async function ChecklistPage({
   return (
     <Page
       title={own ? title : person.fullName}
-      back={{
-        label: sectionGate.ok ? CHECKLIST_TEXT.backToOnboarding : CHECKLIST_TEXT.backToHome,
-        href: sectionGate.ok ? "/onboarding" : "/",
-      }}
+      breadcrumbs={trail(
+        rootCrumb(readFrom(query.from), sectionGate.ok ? { label: "Onboarding", href: "/onboarding" } : { label: "Home", href: "/" }),
+        { label: person.fullName },
+      )}
       notice={notice}
-      media={<Avatar name={person.fullName} size={60} tooltip={false} alt="" />}
+      media={<PersonAvatar name={person.fullName} size="lg" />}
       titleAside={<StatusBadge kind="employee" status={person.status} />}
       help={joinLine(person.joinDate, today)}
     >

@@ -11,6 +11,7 @@ import { COMMON_TEXT, EXIT_TEXT, firstName, messageText } from "@/components/peo
 import { DataList } from "@/components/ui/data-list";
 import { PersonCell } from "@/components/ui/person";
 import { Page } from "@/components/ui/page";
+import { PEOPLE_CRUMB, readFrom, rootCrumb, trail, withFrom } from "@/components/ui/crumbs";
 import { Notice } from "@/components/ui/notice";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getProfile, listManagerChoices } from "@/lib/data/people";
@@ -70,12 +71,14 @@ export default async function ExitEmployeePage({
   const choices = moveGate?.ok
     ? (await listManagerChoices(moveGate.grant)).filter((choice) => !leaving.has(choice.id))
     : [];
-  const moved = (await searchParams).notice === "moved" && exit.ok;
+  const query = await searchParams;
+  const from = readFrom(query.from);
+  const moved = query.notice === "moved" && exit.ok;
 
   return (
     <Page
       title={EXIT_TEXT.title(person.fullName)}
-      back={{ label: COMMON_TEXT.backToProfile(first), href: profileHref }}
+      breadcrumbs={trail(rootCrumb(from, PEOPLE_CRUMB), { label: person.fullName, href: withFrom(profileHref, from) }, { label: "Exit" })}
       notice={<Notice text={moved ? EXIT_TEXT.moved(first) : undefined} tone="success" />}
       width="form"
     >

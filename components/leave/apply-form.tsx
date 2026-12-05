@@ -271,7 +271,7 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
       </FormLayout>
       {/* The preview and the warnings share one region that keeps its height, so picking dates moves
           nothing (006 Story 11 check 15). It is always on the page, so a screen reader hears them. */}
-      <div aria-live="polite" className="flex min-h-[7rem] flex-col gap-3">
+      <div aria-live="polite" className="flex min-h-[3rem] flex-col gap-3">
       <div className="contents">
         {count === null ? null : (
           <VStack gap={1}>

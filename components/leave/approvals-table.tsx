@@ -5,6 +5,7 @@ import type { DecisionState } from "@/app/(app)/approvals/actions";
 import { TickBox } from "@/components/leave/approval-batch";
 import { ApproveButton } from "@/components/leave/approve-button";
 import { ApproveNoteDialog, RejectDialog } from "@/components/leave/request-dialogs";
+import { withFrom } from "@/components/ui/crumbs";
 import { PersonCell } from "@/components/ui/person";
 import { RequestDates } from "@/components/leave/request-dates";
 import { APPROVALS_TEXT, LABELS, waitingCount } from "@/components/leave/text";
@@ -94,7 +95,7 @@ export function ApprovalsTable({
               return (
                 <HStack gap={2} vAlign="center">
                   {selectable ? <TickBox requestId={row.requestId} fullName={row.fullName} /> : null}
-                  <PersonCell name={row.fullName} href={`/people/${row.employeeId}`} size="xsm" />
+                  <PersonCell name={row.fullName} href={withFrom(`/people/${row.employeeId}`, "approvals")} />
                 </HStack>
               );
             case "manager":

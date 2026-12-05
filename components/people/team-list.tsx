@@ -5,6 +5,7 @@ import { COMMON_TEXT, MY_TEAM_TEXT } from "@/components/people/text";
 import { DataList } from "@/components/ui/data-list";
 import { DateText } from "@/components/ui/date-text";
 import { SectionCard } from "@/components/ui/section-card";
+import { withFrom } from "@/components/ui/crumbs";
 import { PersonCell } from "@/components/ui/person";
 import { companyToday } from "@/components/ui/today";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -51,7 +52,7 @@ export function TeamList({ rows }: { rows: TeamRow[] }) {
               return (
                 <PersonCell
                   name={row.fullName}
-                  href={`/people/${row.id}`}
+                  href={withFrom(`/people/${row.id}`, "my_team")}
                   detail={
                     row.today === "on_leave" ? MY_TEAM_TEXT.offNow : undefined
                   }
