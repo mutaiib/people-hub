@@ -1,4 +1,5 @@
 import { HStack } from "@astryxdesign/core/HStack";
+import { MoreRow } from "@/app/(app)/_home/more-row";
 import { HOME_TEXT, MY_TASKS_TEXT } from "@/components/home/text";
 import { pickSpan, splitTasks, SPAN_KEYS, type SpanKey } from "@/components/home/task-spans";
 import { taskHref } from "@/components/onboarding/text";
@@ -14,6 +15,9 @@ import { EmptyList } from "@/components/ui/states";
 import type { listMyTasks } from "@/lib/data/onboarding";
 
 type Task = Awaited<ReturnType<typeof listMyTasks>>[number];
+
+/** Each week shows at most this many tasks, then "+ N more", so the card has no tall empty space (006 review, 5 Dec). */
+const SHOWN = 3;
 
 /**
  * Home, "My tasks": the open tasks this person may mark done, behind one switch, This week | Next
@@ -44,6 +48,7 @@ export function MyTasksPart({ tasks, selected }: { tasks: Task[]; selected?: str
         }
       />
     ) : (
+      <>
       <DataList
         caption={MY_TASKS_TEXT.caption}
         columns={[
@@ -51,7 +56,7 @@ export function MyTasksPart({ tasks, selected }: { tasks: Task[]; selected?: str
           ...(allOwn ? [] : [{ key: "for", label: columns.for }]),
           { key: "due", label: columns.due },
         ]}
-        rows={rows}
+        rows={rows.slice(0, SHOWN)}
         rowKey={(task) => task.taskId}
         renderCell={(task, key) => {
           if (key === "task") {
@@ -70,6 +75,8 @@ export function MyTasksPart({ tasks, selected }: { tasks: Task[]; selected?: str
           );
         }}
       />
+      {rows.length > SHOWN ? <MoreRow href="/onboarding" count={rows.length - SHOWN} /> : null}
+      </>
     );
   };
   // Both weeks sit in one grid cell and the hidden one keeps its space, so the card is always as
