@@ -59,6 +59,7 @@ export type AskResult =
   | { status: "invalid"; text: string }
   | { status: "limited"; text: string }
   | { status: "unavailable" }
+  | { status: "out_of_credits"; text: string; next?: NextStep[] }   // owner, 5 Dec 2026 (§9b)
   | { status: "no_access" };
 
 cleanQuestion(raw: string): string                                                    // D4
@@ -691,10 +692,20 @@ getAssistantClient(): AssistantClient | null
 - `create` still sends one request and never tries again. Since D4 the loop decides whether to
   call `create` again (§7).
 
+- **Out of credits (owner, 5 Dec 2026).** When the AI account has no credits left, OpenAI answers
+  429 (or 402) with `error.code` (or `error.type`) `"insufficient_quota"` or
+  `"billing_not_active"`. For a 429 or a 402 only, `create` reads the body to look for those
+  codes, and then throws `AssistantOutOfCreditsError` (name `"AssistantOutOfCreditsError"`,
+  message "AI service is out of credits") instead of an `AssistantHttpError`. It holds nothing
+  from the body. A body that is not JSON, has another shape or can't be read gives the usual
+  `AssistantHttpError(429)`. `isOutOfCreditsBody(text)` is exported for its test. The loop names
+  this error `error`, so it is never tried again (§7).
+
 - Under `lib/assistant/`, this is the only file that contains `fetch(`, and in the app's code
   it is the only file that holds the text `api.openai.com` (§8, checks 3 and 4).
 - An `AssistantHttpError` holds the status and the wait the header asked for, and nothing else.
-  It never holds the key, the request or the reply's body. The error reply's body is not read.
+  It never holds the key, the request or the reply's body. The error reply's body is not read,
+  except a 429's or a 402's, for the out-of-credits code only (owner, 5 Dec 2026).
 - Nothing here is logged. The client imports nothing but `getAssistantKey` from `@/lib/config`.
 - There is no AI package. Do not install `openai` or any other one. Add no retry in this file.
 
@@ -1032,6 +1043,8 @@ The file starts with `"use server"` and exports this one function and nothing el
    `invalid` with the text for `empty` or `too_long`. From here on only `checked.question` is
    used.
 3. `client = getAssistantClient()`. Null → `unavailable`.
+   3b. (Owner, 5 Dec 2026) Out of credits less than five minutes ago (§9b) → `out_of_credits`, at
+   once: no limiter, no data grants, no AI call.
 4. `questionLimiter.tryTake(gate.user.id, Date.now())`. False → `limited` with its text.
 5. The three data grants, as `contracts/permissions.md` lists: `authorize('assistant.read_policy',
    { kind: 'none' })`, `authorize('assistant.read_holidays', { kind: 'none' })`,
@@ -1131,6 +1144,20 @@ question, and the live site (`npm start`) prints none.
   `runAssistant` was not called.
 - With `@/lib/auth/guard` mocked, the grants in this file are stand-in objects. That is allowed
   only here: `makeToolRunner` and `runAssistant` are mocked too, so nothing checks them.
+
+### 9b. Out of credits (owner, 5 Dec 2026)
+
+- The action gives `runAssistant` and `smallTalkChat` the client wrapped by `watchCredits`
+  (`lib/assistant/credits.ts`), which notes when an `AssistantOutOfCreditsError` passes through
+  and throws it on unchanged. The loop, the prompt, small talk and the tools don't change.
+- A question whose call ran out of credits → `{ status: "out_of_credits", text: outOfCreditsText,
+  next: ["my_leave"] }`, not `unavailable`, and one line `console.error("assistant out of
+  credits")`. That question was already counted by the limiter.
+- `creditsMemory` keeps the moment in memory for five minutes (`OUT_OF_CREDITS_HOLD_MS`), for the
+  whole app (one account), and a restart forgets it. Meanwhile a question gets `out_of_credits` at
+  step 3b, and small talk gets its fixed `smallTalkReply` without the AI or the small-talk count.
+  After five minutes the AI is tried again.
+- No key is still `unavailable`. Greetings and the other fixed replies work as before.
 
 ### 9a. Small talk (006 check 39, added 5 Dec 2026)
 

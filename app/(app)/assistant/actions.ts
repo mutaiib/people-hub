@@ -4,9 +4,10 @@
 // anyone can post to, so each asks the guard itself. Who is asking comes only from the guard, never
 // from the question. They redirect nowhere, revalidate nothing and write nothing.
 
-import { questionErrorText, fixedReplyText, HELP_EXAMPLES, HELP_REPLY, limitedText, sourceLine } from "@/components/assistant/text";
+import { questionErrorText, fixedReplyText, HELP_EXAMPLES, HELP_REPLY, limitedText, outOfCreditsText, sourceLine } from "@/components/assistant/text";
 import { formatTimeOfDay } from "@/components/ui/format";
 import { getAssistantClient } from "@/lib/assistant/client";
+import { creditsMemory, watchCredits } from "@/lib/assistant/credits";
 import { questionLimiter } from "@/lib/assistant/limit";
 import { runAssistant } from "@/lib/assistant/run";
 import { makeToolRunner } from "@/lib/assistant/tools";
@@ -14,11 +15,15 @@ import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { listEmployeeNames } from "@/lib/data/assistant";
 import { chatLimiter, smallTalkChat, TIRED_REPLY } from "@/lib/assistant/chat";
-import { checkQuestion, decideReply, nextSteps, smallTalk, smallTalkReply, type AskResult, type QuestionsLeft } from "@/lib/domain/assistant";
+import type { ChatResult } from "@/lib/domain/chat-result";
+import { checkQuestion, decideReply, nextSteps, smallTalk, smallTalkReply, type QuestionsLeft } from "@/lib/domain/assistant";
 import { todayInZone } from "@/lib/domain/dates";
 
+/** The AI account has run out of credits (owner, 5 Dec 2026; contracts/assistant.md §9b). */
+const OUT_OF_CREDITS = { status: "out_of_credits", text: outOfCreditsText, next: ["my_leave"] } as const satisfies ChatResult;
+
 /** One question from the signed-in person, answered only from their own sources. */
-export async function askAction(question: string): Promise<AskResult> {
+export async function askAction(question: string): Promise<ChatResult> {
   // Steps 1 and 5 call the guard, which sends a signed-out visitor to the sign-in page by
   // throwing. So no guard call sits inside the try below: that redirect must reach Next.js.
 
@@ -42,16 +47,23 @@ export async function askAction(question: string): Promise<AskResult> {
     const fallback = { status: "fixed" as const, text: smallTalkReply(talk, firstName) };
     const chatClient = getAssistantClient();
     if (chatClient === null) return fallback;
+    // Out of credits a moment ago: the friendly fixed line at once, without the AI (owner, 5 Dec 2026).
+    if (creditsMemory.isOut(Date.now())) return fallback;
     if (!chatLimiter.tryTake(gate.user.id, Date.now())) return { status: "fixed", text: TIRED_REPLY, isTired: true };
     const ownName = gate.user.fullName.trim().toLowerCase();
     const otherNames = (await listEmployeeNames(gate.grant)).filter((name) => name.trim().toLowerCase() !== ownName);
-    const line = await smallTalkChat(chatClient, checked.question, firstName, otherNames);
+    const watched = watchCredits(chatClient);
+    const line = await smallTalkChat(watched.client, checked.question, firstName, otherNames);
+    if (watched.ranOut()) noteOutOfCredits();
     return line === null ? fallback : { status: "fixed", text: line };
   }
 
   // 3. No key, no client: the rest of PeopleHub still works.
   const client = getAssistantClient();
   if (client === null) return { status: "unavailable" };
+
+  // 3b. Out of credits a moment ago: say so at once, without the AI or the hourly count.
+  if (creditsMemory.isOut(Date.now())) return OUT_OF_CREDITS;
 
   // 4. Twenty questions an hour for each person.
   if (!questionLimiter.tryTake(gate.user.id, Date.now())) {
@@ -73,8 +85,9 @@ export async function askAction(question: string): Promise<AskResult> {
   try {
     const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
     const runTool = makeToolRunner({ policy: policy.grant, holidays: holidays.grant, balances: balances.grant }, today);
+    const watched = watchCredits(client);
     const result = await runAssistant({
-      client,
+      client: watched.client,
       runTool,
       question: checked.question,
       today,
@@ -82,6 +95,10 @@ export async function askAction(question: string): Promise<AskResult> {
       sleep: (ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
       random: Math.random,
     });
+    if (watched.ranOut()) {
+      noteOutOfCredits();
+      return OUT_OF_CREDITS;
+    }
     if (result.outcome === "unavailable") return { status: "unavailable" };
 
     // 9. (D4) The checks on the answer. The names are read only for an answer with a source, after
@@ -139,4 +156,10 @@ function questionsLeftFor(userId: string): QuestionsLeft {
   const freesAt = left === 0 ? questionLimiter.freesAt(userId, now) : null;
   if (freesAt === null) return { left, againAt: null, waitMs: null };
   return { left, againAt: formatTimeOfDay(freesAt, getConfig().COMPANY_TIME_ZONE), waitMs: Math.max(0, freesAt - now) };
+}
+
+/** Remembers it for five minutes, with one log line that names nothing else. */
+function noteOutOfCredits(): void {
+  creditsMemory.noteOut(Date.now());
+  console.error("assistant out of credits");
 }

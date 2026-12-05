@@ -78,7 +78,9 @@ export function PetDogArt({ className }: { className?: string }) {
           <g className="pet-tongue">
             <path d="M48 60.5 C48 65 52 65 52 60.5 Z" fill={TONGUE} stroke={NAVY} strokeWidth="0.8" strokeLinejoin="round" />
           </g>
-          <path d="M45.5 59.5 Q47.8 62.5 50 59.5 Q52.2 62.5 54.5 59.5" fill="none" stroke={NAVY} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+          <path className="pet-mouth" d="M45.5 59.5 Q47.8 62.5 50 59.5 Q52.2 62.5 54.5 59.5" fill="none" stroke={NAVY} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+          {/* Sad (out of credits): a small frown in place of the "ω". */}
+          <path className="pet-frown" d="M46.4 62.6 Q50 59 53.6 62.6" fill="none" stroke={NAVY} strokeWidth="1.7" strokeLinecap="round" />
         </g>
 
         {/* Kept empty so the motion code finds them: this look drops no crumbs. */}

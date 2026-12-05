@@ -1,5 +1,7 @@
 "use client";
 
+import type { ChatResult } from "@/lib/domain/chat-result";
+
 import { InlineBanner } from "@/components/ui/banner";
 import { formatClockTime } from "@/components/ui/format";
 import { Button } from "@astryxdesign/core/Button";
@@ -30,7 +32,6 @@ import {
   unavailableText,
 } from "@/components/assistant/text";
 import {
-  type AskResult,
   checkQuestion,
   type NextStep,
   QUESTION_MAX,
@@ -72,7 +73,7 @@ export function AskPanel({
   onNavigate,
   frameClassName = "mx-auto flex h-[calc(100dvh-220px)] min-h-[420px] w-full max-w-[760px] flex-col",
 }: {
-  ask: (question: string) => Promise<AskResult>;
+  ask: (question: string) => Promise<ChatResult>;
   /** Reads how many questions are left this hour, for the line under the box (006 Story 12 check 3). */
   loadQuestionsLeft?: () => Promise<QuestionsLeft | null>;
   /** False while Biscuit's bubble is closed: the count is read again each time it opens. */
@@ -80,7 +81,7 @@ export function AskPanel({
   /** Told when an answer starts and stops loading (Biscuit listens, 006 check 39). */
   onBusyChange?: (isBusy: boolean) => void;
   /** Told what came back, so Biscuit can bob at an answer or look sorry at a problem. */
-  onResult?: (status: AskResult["status"]) => void;
+  onResult?: (status: ChatResult["status"]) => void;
   /** Biscuit's first line above the examples. */
   greeting?: string;
   /** In Biscuit's chat bubble: message styles, a word fade on answers and times on hover. */
@@ -175,6 +176,11 @@ export function AskPanel({
         break;
       case "limited":
         add({ reply: result.text });
+        startAgain();
+        break;
+      case "out_of_credits":
+        // Biscuit has run out of credits (owner, 5 Dec 2026): its reply, and it looks sad (pet.tsx).
+        add({ reply: result.text, next: result.next });
         startAgain();
         break;
       case "invalid":
@@ -403,9 +409,9 @@ function WordFade({ text }: { text: string }) {
 
 /** The action's reply. A thrown error, or no reply in time, counts as "unavailable". */
 function replyInTime(
-  ask: (question: string) => Promise<AskResult>,
+  ask: (question: string) => Promise<ChatResult>,
   question: string,
-): Promise<AskResult> {
+): Promise<ChatResult> {
   return new Promise((resolve) => {
     const unavailable = () => resolve({ status: "unavailable" });
     const timer = setTimeout(unavailable, GIVE_UP_MS);

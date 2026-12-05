@@ -129,6 +129,7 @@ A quiet line under the box, its height kept from the start so nothing moves when
 | `too_long` | "Your question is too long. Keep it under 500 characters." | The same place |
 | `limited` | "You have asked a lot of questions. Try again in a while, or ask the HR team." | As the reply to that question |
 | `unavailable` | "Biscuit isn't available right now. You can see your balances in My leave, or ask the HR team." | In an alert under the form, with the button "Try again" |
+| `out_of_credits` | "Biscuit has run out of credits for now ☹️ You can still see your balances in My leave, or ask the HR team." | As the reply to that question, with the My leave link under it; Biscuit looks sad (ears down, a small frown) until the next question or for a minute (owner, 5 Dec 2026) |
 | `no_access` | "You don't have access to this" | In the alert under the form |
 
 - "Try again" sends the text that is in the box again. The question stays in the box after
@@ -136,7 +137,7 @@ A quiet line under the box, its height kept from the start so nothing moves when
   reply the box is emptied and focus goes back to it.
 - The page checks `empty` and `too_long` before it sends, with `checkQuestion` from
   `lib/domain/assistant.ts`. The action checks again.
-- A question that ended in `unavailable` is not added to the list. A `limited` one is.
+- A question that ended in `unavailable` is not added to the list. A `limited` or `out_of_credits` one is.
 
 ### States
 
@@ -160,7 +161,7 @@ A quiet line under the box, its height kept from the start so nothing moves when
 - The action takes the question and nothing else. It takes no person, no year and no history.
 - It never redirects and never calls `revalidatePath`. It changes nothing.
 - The panel turns an `AskResult` into what shows: `answer` → the text and the source line;
-  `fixed` and `limited` → the text; `invalid` → the box's error; `unavailable` and a thrown error
+  `fixed`, `limited` and `out_of_credits` → the text; `invalid` → the box's error; `unavailable` and a thrown error
   → the `unavailable` message; `no_access` → its message.
 
 ## Text file
@@ -169,7 +170,7 @@ A quiet line under the box, its height kept from the start so nothing moves when
 `lib/assistant`) exports every string above: the heading, the two lines, the label, the hint, the
 button texts, the three examples, "This visit", "You asked:", "Looking that up…", "Asking…",
 `sourceName(key)`, `sourceLine(sources)`, `fixedReplyText(key, role)`, `questionErrorText(error)`,
-`limitedText`, `unavailableText`, "Try again", and the `error.tsx` line. "Try again" is not
+`limitedText`, `unavailableText`, `outOfCreditsText`, "Try again", and the `error.tsx` line. "Try again" is not
 typed again: it is `COMMON_TEXT.tryAgain` from `components/people/text.ts`, re-exported. The
 page's own "You don't have access to this" is `<NoAccess />`, as on every page. Its test checks
 `sourceLine` for one, two and three sources, `fixedReplyText` for every key and role, and that

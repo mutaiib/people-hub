@@ -9,7 +9,7 @@ import { Minus, X } from "lucide-react";
 import { askAction, questionsLeftAction } from "@/app/(app)/assistant/actions";
 import { AskPanel } from "@/components/assistant/ask-panel";
 import { ASSISTANT_TEXT, petChatHello, petGreeting, petHello } from "@/components/assistant/text";
-import type { AskResult } from "@/lib/domain/assistant";
+import type { ChatResult } from "@/lib/domain/chat-result";
 import { PetDogArt } from "@/components/shell/pet-art-dog";
 import { PetOrbArt } from "@/components/shell/pet-art-orb";
 import { isMotionOff, PET_POS_KEY, PET_HOME_EVENT, PET_POS_EVENT, subscribeMotion } from "@/components/shell/device-settings";
@@ -66,6 +66,8 @@ type Drag = {
 type PlaceMode = "spring" | "drag" | "jump";
 /** The window event that makes Biscuit tired (detail `{ isTired: false }` wakes it). */
 export const PET_TIRED_EVENT = "ph-pet-tired";
+/** How long Biscuit looks sad after the out-of-credits reply, unless a new question comes first. */
+const SAD_MS = 60_000;
 /** The chat bubble on a computer: 26 rem wide (CSS) and up to 38 rem tall, kept inside the screen. */
 const BUBBLE_MAX_PX = 608;
 const FRAME_MS = 1000 / 60;
@@ -466,7 +468,29 @@ export function Pet({ firstName }: { firstName: string }) {
     return () => window.clearTimeout(timer);
   }, [isStill, isHidden]);
 
-  const onBusyChange = useCallback((isBusy: boolean) => dispatch({ type: "busy", now: Date.now(), isBusy }), []);
+  // Sad (out of credits, owner 5 Dec 2026): ears down, a small frown, until the next question or a minute.
+  const sadTimer = useRef(0);
+  const setSad = useCallback((isSad: boolean) => {
+    const show = (sad: boolean) => {
+      for (const element of [orb.current, avatar.current]) {
+        if (!element) continue;
+        if (sad) element.dataset.sad = "true";
+        else delete element.dataset.sad;
+      }
+    };
+    window.clearTimeout(sadTimer.current);
+    show(isSad);
+    if (isSad) sadTimer.current = window.setTimeout(() => show(false), SAD_MS);
+  }, []);
+  useEffect(() => () => window.clearTimeout(sadTimer.current), []);
+
+  const onBusyChange = useCallback(
+    (isBusy: boolean) => {
+      if (isBusy) setSad(false);
+      dispatch({ type: "busy", now: Date.now(), isBusy });
+    },
+    [setSad],
+  );
 
   // The look changed on My profile: the new one pops in with a puff of grain.
   const shownLook = useRef(look);
@@ -478,7 +502,13 @@ export function Pet({ firstName }: { firstName: string }) {
 
   /** An answer: a happy bob (and a dot when the bubble is put away). A problem: a shake, ears down. */
   const onResult = useCallback(
-    (status: AskResult["status"]) => {
+    (status: ChatResult["status"]) => {
+      if (status === "out_of_credits") {
+        // No shake: just a sad look, and the dot if the bubble is put away.
+        setSad(true);
+        if (!isOpenRef.current) setHasNews(true);
+        return;
+      }
       const isAnswer = status === "answer" || status === "fixed";
       if (isAnswer) {
         flash(avatar.current, "bob", 700);
@@ -492,7 +522,7 @@ export function Pet({ firstName }: { firstName: string }) {
       flash(avatar.current, "sorry", 1_800);
       if (!isStill) flash(bubble.current, "shake", 500);
     },
-    [isStill],
+    [isStill, setSad],
   );
 
   /** Hover or keyboard focus: a little visual "Woof!" (never a sound), once per 3 seconds. */

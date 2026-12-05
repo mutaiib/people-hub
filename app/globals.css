@@ -1332,6 +1332,25 @@ form .astryx-field [data-variant="detached"][data-type] {
   .ph-pet-avatar[data-bob] .ph-pet-avatar-art { animation: ph-avatar-bob 650ms cubic-bezier(0.34, 1.56, 0.64, 1); }
 }
 
+/* Sad (out of credits, owner 5 Dec 2026): ears down, the head droops a little, the upper lids slant
+   down at the outside, and a small frown takes the place of the smile. No tongue, no wag. Gentle:
+   a pose, not a motion; it eases in only when motion is allowed. */
+.pet-frown { opacity: 0; }
+:is(.ph-pet, .ph-pet-avatar)[data-sad] .pet-frown { opacity: 1; }
+:is(.ph-pet, .ph-pet-avatar)[data-sad] :is(.pet-mouth, .pet-smile, .pet-tongue, .pet-tongue-tip) { opacity: 0 !important; }
+:is(.ph-pet, .ph-pet-avatar)[data-sad] .pet-ear-l { transform: rotate(20deg) translateY(2px) !important; animation: none !important; }
+:is(.ph-pet, .ph-pet-avatar)[data-sad] .pet-ear-r { transform: rotate(32deg) translateY(2.5px) !important; animation: none !important; }
+.ph-pet[data-sad] .pet-dog { animation: none !important; }
+.ph-pet[data-variant="dog"][data-sad] .pet-head, .ph-pet-avatar[data-variant="dog"][data-sad] .pet-head { transform: translateY(2px) rotate(4deg); animation: none; }
+.ph-pet[data-variant="orb"][data-sad] .pet-head, .ph-pet-avatar[data-variant="orb"][data-sad] .pet-head { transform: translateY(1.5px); }
+:is(.ph-pet, .ph-pet-avatar)[data-sad]:not([data-blink]) .pet-eye-l .pet-lid-up { transform-origin: 50% 50%; transform: translateY(30%) rotate(-14deg); }
+:is(.ph-pet, .ph-pet-avatar)[data-sad]:not([data-blink]) .pet-eye-r .pet-lid-up { transform-origin: 50% 50%; transform: translateY(30%) rotate(14deg); }
+@media (prefers-reduced-motion: no-preference) {
+  :is(.ph-pet, .ph-pet-avatar) .pet-frown { transition: opacity 300ms ease-out; }
+  :is(.ph-pet, .ph-pet-avatar)[data-sad] .pet-lid-up { transition: transform 480ms ease-out; }
+  .ph-pet-avatar[data-sad] .pet-head { transition: transform 480ms ease-out; }
+}
+
 /* Forms (check 39): one even rhythm for every form, on a page and in a dialog. About 6 px from a
    label to its input, and 24 px from one field to the next with the reserved error line inside it
    (18 px for the line, 6 px under it, so an error never touches the next label). Fields sit in short labelled groups, 28 px apart. The focus ring is navy.

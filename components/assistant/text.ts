@@ -135,6 +135,10 @@ export const limitedText = "You have asked a lot of questions. Try again in a wh
 export const unavailableText =
   "Biscuit isn't available right now. You can see your balances in My leave, or ask the HR team.";
 
+/** The AI account has run out of credits (owner, 5 Dec 2026). Shown as Biscuit's reply. */
+export const outOfCreditsText =
+  "Biscuit has run out of credits for now ☹️ You can still see your balances in My leave, or ask the HR team.";
+
 export const noAccessText = "You don't have access to this";
 
 /** The links under a reply, outside its text (006 Story 10 check 12). */

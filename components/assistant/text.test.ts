@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FixedKind } from "@/lib/domain/assistant";
 import type { Role } from "@/lib/types";
-import { fixedReplyText, HELP_EXAMPLES, HELP_REPLY, questionsLeftText, sourceLine, unavailableText } from "./text";
+import { fixedReplyText, HELP_EXAMPLES, HELP_REPLY, outOfCreditsText, questionsLeftText, sourceLine, unavailableText } from "./text";
 
 describe("sourceLine", () => {
   it("names one source", () => {
@@ -104,5 +104,14 @@ describe("questionsLeftText", () => {
 
   it("at zero with no time known, says only that none are left", () => {
     expect(questionsLeftText({ left: 0, againAt: null, waitMs: null })).toBe("No questions left this hour.");
+  });
+});
+
+describe("outOfCreditsText (owner, 5 Dec 2026)", () => {
+  it("is the owner's words, with the sad face", () => {
+    expect(outOfCreditsText).toBe(
+      "Biscuit has run out of credits for now \u2639\uFE0F You can still see your balances in My leave, or ask the HR team.",
+    );
+    expect(outOfCreditsText).toContain("☹️");
   });
 });
