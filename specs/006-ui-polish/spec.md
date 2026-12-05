@@ -274,7 +274,12 @@ earlier the same day.
     segmented switch is only for views and filters inside a section (Week | Month, For you | All
     waiting). Given an approval, then **Approve** is one button with its note attached: pressing it
     approves in one click, and its attached menu offers "Approve with a note". Given HR's Record
-    leave form, then its fields sit together with no large empty gap. (owner, 5 Dec 2026) (LV-1, LV-5, LV-7, DA-1; owner, 5 Dec 2026: "like My leave, we
+    leave form, then its fields sit together with no large empty gap. (owner, 5 Dec 2026)
+36. Given Priya exiting someone, then she picks why they are leaving (Resigned, Let go, Retired,
+    Contract ended, Other), may add a note, and sets the last working day (today by default; not in
+    the future, not before the join date). The profile then shows "Left on <date> · <why>", the
+    Activity log sentence names why, and an Exited person on People shows the same. Only HR sees
+    the note. (ER-1 red line of 5 Dec 2026) (LV-1, LV-5, LV-7, DA-1; owner, 5 Dec 2026: "like My leave, we
     can have a calendar view and a default one")
 
 ## Rules
