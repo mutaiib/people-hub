@@ -244,9 +244,10 @@ export function nextSteps(reply: Reply, role: "hr_admin" | "manager" | "employee
 }
 
 /**
- * Small talk (006 check 39, owner 5 Dec): a question that is only a greeting or a thank-you gets a
- * friendly fixed reply from PeopleHub itself, without asking the AI. Anything with more words than
- * a greeting goes to the AI as before.
+ * Small talk (006 check 39, owner 5 Dec): a question that is only a greeting, a thank-you or a
+ * bit of chat skips the assistant loop. The AI writes one friendly line with its own tiny prompt
+ * and no data (lib/assistant/chat.ts); the fixed line of smallTalkReply is the fallback. Anything
+ * with more words goes to the assistant as before.
  *
  * "help" (006 Story 12 check 1): a question that only asks what Biscuit can do ("what else can you
  * do?", "help", "what can I ask?") gets PeopleHub's own fixed reply with questions to tap. It never

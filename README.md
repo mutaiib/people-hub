@@ -158,7 +158,8 @@ weekday. It removes hidden characters from your question. It checks each answer 
 it, and holds back an answer with a number the sources didn't give, another employee's full name
 or a made-up request status. Every answer names its source, and PeopleHub writes that line, not
 the AI. If the sources don't cover your question, Biscuit says so, says what it can help with and
-points you to the HR team. Under a balance or leave answer, links open Apply for leave or My leave.
+points you to the HR team. Under an answer, links open Apply for leave and My leave. When you ask
+it to change something, it links to My leave instead (and to Approvals for a manager or HR).
 
 The AI service is OpenAI, with the model `gpt-4.1`. PeopleHub sends it your question, today's date
 and what the answer needs: the policy text, the holiday list or your own balance numbers. It never
