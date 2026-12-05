@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 import { askAction } from "@/app/(app)/assistant/actions";
 import { AskPanel } from "@/components/assistant/ask-panel";
 import { ASSISTANT_TEXT } from "@/components/assistant/text";
+import { Page } from "@/components/ui/page";
 import { NoAccess } from "@/components/no-access";
 import { authorize } from "@/lib/auth/guard";
+import { listPolicyDocuments } from "@/lib/data/assistant";
+import { SectionCard } from "@/components/ui/section-card";
+import { TextLink } from "@/components/ui/link";
+import { POLICY_TASK_TEXT } from "@/components/onboarding/text";
 import { SECTIONS } from "@/lib/domain/sections";
 
 // HR assistant: /assistant (contracts/routes.md). The page reads no data.
@@ -15,20 +17,36 @@ const section = SECTIONS.find(({ id }) => id === "assistant")!;
 
 export const metadata: Metadata = { title: section.label };
 
-export default async function AssistantPage() {
+export default async function AssistantPage({ searchParams }: { searchParams: Promise<{ topic?: string }> }) {
   const gate = await authorize("section.view", { kind: "section", section: "assistant" });
   if (!gate.ok) return <NoAccess />;
 
+  // The new hire's "Read the leave policy" task lands here with ?topic=leave_policy: the policy
+  // itself shows above the chat, read with the assistant's own policy grant (check 39 QA).
+  const { topic } = await searchParams;
+  const policyGate = topic === "leave_policy" ? await authorize("assistant.read_policy", { kind: "none" }) : null;
+  const policies = policyGate?.ok ? await listPolicyDocuments(policyGate.grant) : [];
+
   return (
-    <VStack gap={6} padding={6} maxWidth={560}>
-      <VStack gap={2}>
-        <Heading level={1}>{ASSISTANT_TEXT.heading}</Heading>
-        <Text as="p">{ASSISTANT_TEXT.intro}</Text>
-        <Text as="p" type="supporting">
-          {ASSISTANT_TEXT.secondLine}
-        </Text>
-      </VStack>
-      <AskPanel ask={askAction} />
-    </VStack>
+    <Page title={ASSISTANT_TEXT.heading} help={ASSISTANT_TEXT.intro}>
+      <div className="flex w-full flex-col gap-6">
+        {policies.length > 0 ? (
+          <SectionCard title={POLICY_TASK_TEXT.heading}>
+            <div className="flex max-w-[70ch] flex-col gap-4">
+              {policies.map((doc) => (
+                <section key={doc.title} className="flex flex-col gap-2">
+                  <h3 className="m-0 text-base font-semibold">{doc.title}</h3>
+                  <p className="m-0 whitespace-pre-line">{doc.text}</p>
+                </section>
+              ))}
+              <p className="m-0">
+                {POLICY_TASK_TEXT.doneLead} <TextLink href="/onboarding">{POLICY_TASK_TEXT.doneLink}</TextLink>
+              </p>
+            </div>
+          </SectionCard>
+        ) : null}
+        <AskPanel ask={askAction} />
+      </div>
+    </Page>
   );
 }

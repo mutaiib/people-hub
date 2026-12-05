@@ -13,6 +13,9 @@ Commands the owner runs from the repo root (FR-019, FR-020, SC-005).
 There is one database, the Supabase project `peoplehub-dev`. The laptop and the live site both use
 it, so every command here changes what the live site shows.
 
+Since 006 (Story 9, check 1), **Reset demo data** on the sign-in page loads the same sample
+company. It shares `loadCompany` in `lib/data/sample-data.ts` with the seed.
+
 ## Seed options
 
 | Option | Default | Meaning |
@@ -73,6 +76,7 @@ database to refuse it (FR-017):
 - a template task with a due date, and a checklist task without one.
 
 It also confirms that there are exactly nine tables and that none has a balance column (FR-016,
-FR-018). And it confirms the lockdown: row level security is on for all nine tables; `anon`,
-`authenticated` and `service_role` have no rights on any of them; and `anon` and `authenticated`
-have no rights on any sequence or function in `public`, now or by default later (Principle II).
+FR-018). And it confirms the lockdown (Principle II): row level security is on for all nine
+tables, and `anon`, `authenticated` and `service_role` have no rights on any table, sequence or
+function in `public`, now or by default later. 003 widened this check to functions and to
+`service_role`.

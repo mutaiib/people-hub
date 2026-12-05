@@ -1,17 +1,24 @@
 import "server-only";
 import { assertGrant, grantedEmployeeId, type Grant } from "@/lib/auth/guard";
+import { getConfig } from "@/lib/config";
+import { todayInZone } from "@/lib/domain/dates";
 import type { RawInput } from "@/lib/domain/employee-input";
+import { decideContactTask } from "@/lib/domain/onboarding";
+import type { OnboardingOwner } from "@/lib/types";
 import {
   decideAdd,
   decideEdit,
   decideExit,
+  decideMoveReports,
   decideOwnContact,
   type ContactColumns,
   type EmployeeRow,
+  type Promotion,
   type Refusal,
   type Snapshot,
 } from "@/lib/domain/people-decisions";
 import { countDirectReports, type Person } from "@/lib/domain/reporting";
+import type { LogEntry } from "@/lib/domain/change-log";
 import { saveChange, type WriteTx } from "./write";
 
 // The people changes (002 contracts/changes.md section 2; research.md section 4; data-model.md
@@ -20,8 +27,23 @@ import { saveChange, type WriteTx } from "./write";
 // decide function in lib/domain/people-decisions.ts, and writes what that returns. Every query
 // uses `tx`, never the shared client.
 
-/** What every people change returns (contracts/changes.md section 2). */
-export type ChangeResult = { ok: true; employeeId: string; changed: boolean } | Refusal;
+/**
+ * What every people change returns (contracts/changes.md section 2). `addedAs: "working"` only
+ * when Add employee added someone already working here, with no checklist (006 Story 10 check 8).
+ */
+export type ChangeResult =
+  | {
+      ok: true;
+      employeeId: string;
+      changed: boolean;
+      addedAs?: "working";
+      /**
+       * Set only when a contact save also did the person's own contact-details task (006 Story 10
+       * check 15): "done", or "all_done" when it was their last open task and they are now Active.
+       */
+      contactTask?: "done" | "all_done";
+    }
+  | Refusal;
 
 /** The database's unique index on lower(work_email): the backstop for a taken email. */
 const EMAIL_INDEX = "employees_work_email_lower_key";
@@ -88,6 +110,8 @@ async function loadEmployeeRow(tx: WriteTx, id: string): Promise<EmployeeRow | n
       status,
       join_date::text as join_date,
       exit_date::text as exit_date,
+      exit_reason,
+      exit_note,
       phone,
       emergency_contact,
       demo_login_order,
@@ -117,6 +141,24 @@ async function loadPeopleReportingTo(tx: WriteTx, id: string): Promise<Person[]>
   return [...rows];
 }
 
+/**
+ * Makes an Employee chosen as someone's manager a Manager (006 Story 10 check 9; ER-1 red line of
+ * 5 Dec 2026). Runs after the change it goes with, in the same transaction, under the people lock.
+ * The role check in the statement keeps it from touching anyone the rules did not name.
+ */
+async function promote(tx: WriteTx, promotion: Promotion): Promise<void> {
+  await tx`
+    update employees
+    set role = 'manager', updated_at = now()
+    where id = ${promotion.id} and role = 'employee'
+  `;
+}
+
+/** The log entries of a change, then its promotion's, if there is one. */
+function logsOf(log: LogEntry, promotion: Promotion | undefined): LogEntry | [LogEntry, LogEntry] {
+  return promotion ? [log, promotion.log] : log;
+}
+
 /** Whether a database error is the unique email index refusing a second copy of an email. */
 function isEmailTaken(error: unknown): boolean {
   if (typeof error !== "object" || error === null) return false;
@@ -138,10 +180,13 @@ export async function addEmployee(grant: Grant, input: RawInput): Promise<Change
     const snapshot = await loadSnapshot(tx);
 
     // 2. The rules decide: every field error, or exactly what to write.
-    const decision = decideAdd(input, snapshot, crypto.randomUUID());
+    // The company's date, for the 30-day question (006 Story 10 check 8). Read here so the action
+    // passes the form's fields and nothing else.
+    const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
+    const decision = decideAdd(input, snapshot, crypto.randomUUID(), today);
     if (!decision.ok) return { outcome: "refused", result: decision };
 
-    // 3. The employee, as Onboarding.
+    // 3. The employee, as Onboarding, or Active when already working here.
     const { employee, tasks, log } = decision;
     try {
       await tx`
@@ -185,8 +230,20 @@ export async function addEmployee(grant: Grant, input: RawInput): Promise<Change
       `;
     }
 
-    // 5. Saved: saveChange writes the log row with the same handle.
-    return { outcome: "saved", result: { ok: true, employeeId: employee.id, changed: true }, log };
+    // 5. An Employee chosen as manager becomes a Manager.
+    if (decision.promotion) await promote(tx, decision.promotion);
+
+    // 6. Saved: saveChange writes the log rows with the same handle.
+    return {
+      outcome: "saved",
+      result: {
+        ok: true,
+        employeeId: employee.id,
+        changed: true,
+        ...(employee.status === "active" && { addedAs: "working" as const }),
+      },
+      log: logsOf(log, decision.promotion),
+    };
   });
 }
 
@@ -230,20 +287,25 @@ export async function editEmployee(grant: Grant, input: RawInput): Promise<Chang
       throw error;
     }
 
-    // 4. Saved: saveChange writes the log row with the same handle.
-    return { outcome: "saved", result: { ok: true, employeeId: id, changed: true }, log };
+    // 4. An Employee chosen as the new manager becomes a Manager.
+    if (decision.promotion) await promote(tx, decision.promotion);
+
+    // 5. Saved: saveChange writes the log rows with the same handle.
+    return { outcome: "saved", result: { ok: true, employeeId: id, changed: true }, log: logsOf(log, decision.promotion) };
   });
 }
 
 /**
  * HR exits one employee (contracts/changes.md section 2 "exitEmployee"; research.md section 8;
- * FR-019 to FR-022). The person is the grant's target: there is no id parameter. `today` is the
- * company's date, from the caller (todayInZone with COMPANY_TIME_ZONE). One `update employees`
- * sets the status, the exit date and the cleared sign-in list fields, with one `employee.exit` log
- * row, together or not at all. No other table is touched: leave, allocations and checklist tasks
+ * FR-019 to FR-022; 006 Story 11 check 36). The person is the grant's target: there is no id
+ * parameter. `today` is the company's date, from the caller (todayInZone with COMPANY_TIME_ZONE).
+ * `input` is the exit form as plain text; only `exitReason`, `exitNote` and `lastDay` are read. One
+ * `update employees` sets the status, the exit date (the last working day), why, the note and the
+ * cleared sign-in list fields, with one `employee.exit` log row that carries why but never the
+ * note, together or not at all. No other table is touched: leave, allocations and checklist tasks
  * stay (FR-022). A refusal writes nothing.
  */
-export async function exitEmployee(grant: Grant, today: string): Promise<ChangeResult> {
+export async function exitEmployee(grant: Grant, today: string, input: RawInput): Promise<ChangeResult> {
   const id = grantedEmployeeId(grant, "employee.exit");
 
   return saveChange<ChangeResult>(grant, async (tx) => {
@@ -254,10 +316,14 @@ export async function exitEmployee(grant: Grant, today: string): Promise<ChangeR
       current === null ? 0 : countDirectReports(current.id, await loadPeopleReportingTo(tx, current.id));
 
     // 2. The rules decide: a refusal, or exactly which columns to set.
-    const decision = decideExit(current, reportCount, today);
+    const decision = decideExit(current, reportCount, today, {
+      exitReason: input.exitReason,
+      exitNote: input.exitNote,
+      lastDay: input.lastDay,
+    });
     if (!decision.ok) return { outcome: "refused", result: decision };
 
-    // 3. The four exit columns, named by the keys of `set`, and updated_at.
+    // 3. The six exit columns, named by the keys of `set`, and updated_at.
     const { set, log } = decision;
     await tx`
       update employees
@@ -271,11 +337,96 @@ export async function exitEmployee(grant: Grant, today: string): Promise<ChangeR
 }
 
 /**
+ * HR moves all of one person's direct reports to one new manager, so the person can then be exited
+ * (006 Story 10 check 7; ER-4 red line of 5 Dec 2026). The person is the grant's target: there is
+ * no id parameter. Only `managerId` is read from `input`. Under the people lock, one update sets the
+ * new manager on every report who has not exited, an Employee chosen becomes a Manager, and every
+ * one of them gets its own log row: together or not at all. A refusal writes nothing.
+ */
+export async function moveReports(grant: Grant, input: RawInput): Promise<ChangeResult> {
+  const id = grantedEmployeeId(grant, "employee.move_reports");
+
+  return saveChange<ChangeResult>(grant, async (tx) => {
+    // 1. Lock, then load the person and everyone.
+    await lockPeople(tx);
+    const current = await loadEmployeeRow(tx, id);
+    const { people } = await loadSnapshot(tx, false);
+
+    // 2. The rules decide: a refusal, or who moves.
+    const decision = decideMoveReports(current, { managerId: input.managerId }, people);
+    if (!decision.ok) return { outcome: "refused", result: decision };
+
+    // 3. Every report at once. The manager check in the statement keeps it to the people the rules
+    // named, who still report to this person under the lock.
+    const { managerId, moves, promotion } = decision;
+    await tx`
+      update employees
+      set manager_id = ${managerId}, updated_at = now()
+      where id in ${tx(moves.map((move) => move.id))} and manager_id = ${id}
+    `;
+
+    // 4. An Employee chosen as the new manager becomes a Manager.
+    if (promotion) await promote(tx, promotion);
+
+    // 5. Saved: one log row per person moved, then the promotion's.
+    const [first, ...rest] = [...moves.map((move) => move.log), ...(promotion ? [promotion.log] : [])];
+    return { outcome: "saved", result: { ok: true, employeeId: id, changed: true }, log: [first, ...rest] };
+  });
+}
+
+/**
  * The only columns an own-contact change may write, besides updated_at (data-model.md "employees:
  * what each change sets"). The update names its columns from this list, not from whatever keys
  * reach it.
  */
 const CONTACT_COLUMNS = ["phone", "emergency_contact"] as const satisfies readonly (keyof ContactColumns)[];
+
+type ChecklistKeyRow = { id: string; owner: OnboardingOwner; sortOrder: number; doneBy: string | null };
+
+/**
+ * Every task of the person's checklist, with the owner and place that give its template key, for
+ * the contact save (006 Story 10 check 15). Runs after the people lock, so it can't change before
+ * the save ends.
+ */
+async function loadChecklistKeys(tx: WriteTx, id: string): Promise<ChecklistKeyRow[]> {
+  const rows = await tx<ChecklistKeyRow[]>`
+    select
+      id,
+      owner,
+      sort_order as "sortOrder",
+      done_by as "doneBy"
+    from onboarding_tasks
+    where employee_id = ${id}
+  `;
+  return [...rows];
+}
+
+/**
+ * The contact-details task marked done by its new hire: the task, only if still open, and for the
+ * last open task the person, only if still Onboarding (as completeTask in onboarding-changes.ts).
+ */
+async function writeContactTaskDone(
+  tx: WriteTx,
+  id: string,
+  change: { taskId: string; set: { doneBy: string; doneAt: string }; becomesActive: boolean },
+): Promise<void> {
+  await tx`
+    update onboarding_tasks
+    set
+      done_by = ${change.set.doneBy},
+      done_at = ${change.set.doneAt}
+    where id = ${change.taskId} and done_by is null
+  `;
+  if (change.becomesActive) {
+    await tx`
+      update employees
+      set
+        status = 'active',
+        updated_at = now()
+      where id = ${id} and status = 'onboarding'
+    `;
+  }
+}
 
 /**
  * A person changes their own phone and emergency contact (contracts/changes.md section 2
@@ -286,7 +437,11 @@ const CONTACT_COLUMNS = ["phone", "emergency_contact"] as const satisfies readon
  * save that changes nothing writes nothing. `input` is the form's fields as plain text, keyed by
  * the field names; every key but `phone` and `emergencyContact` is ignored.
  */
-export async function editOwnContact(grant: Grant, input: RawInput): Promise<ChangeResult> {
+export async function editOwnContact(
+  grant: Grant,
+  input: RawInput,
+  now: string = new Date().toISOString(),
+): Promise<ChangeResult> {
   const id = grantedEmployeeId(grant, "employee.edit_own_contact");
 
   return saveChange<ChangeResult>(grant, async (tx) => {
@@ -302,21 +457,57 @@ export async function editOwnContact(grant: Grant, input: RawInput): Promise<Cha
     // 2. The rules decide: a refusal, nothing changed, or which of the two columns to set.
     const decision = decideOwnContact(current, input);
     if (!decision.ok) return { outcome: "refused", result: decision };
-    if (!decision.changed) {
+
+    // 3. An Onboarding person's own contact-details task is done by this save when both fields
+    // hold something afterwards (006 Story 10 check 15; OB-3). The same lock covers the checklist.
+    let contactTask: ReturnType<typeof decideContactTask> = null;
+    if (current.status === "onboarding") {
+      const contactAfter = {
+        phone: decision.changed && Object.hasOwn(decision.set, "phone") ? (decision.set.phone ?? null) : current.phone,
+        emergencyContact:
+          decision.changed && Object.hasOwn(decision.set, "emergency_contact")
+            ? (decision.set.emergency_contact ?? null)
+            : current.emergency_contact,
+      };
+      const tasks = await loadChecklistKeys(tx, id);
+      contactTask = decideContactTask(current, contactAfter, tasks, { doerId: grant.user.id, now });
+    }
+
+    if (!decision.changed && contactTask === null) {
       return { outcome: "no_change", result: { ok: true, employeeId: id, changed: false } };
     }
 
-    // 3. Only the changed contact columns, and updated_at. decideOwnContact never sets another
+    // 4. Only the changed contact columns, and updated_at. decideOwnContact never sets another
     // column; the column list comes from CONTACT_COLUMNS all the same.
-    const { set, log } = decision;
-    const columns = CONTACT_COLUMNS.filter((column) => Object.hasOwn(set, column));
-    await tx`
-      update employees
-      set ${tx(set, columns)}, updated_at = now()
-      where id = ${id}
-    `;
+    const logs: LogEntry[] = [];
+    if (decision.changed) {
+      const { set, log } = decision;
+      const columns = CONTACT_COLUMNS.filter((column) => Object.hasOwn(set, column));
+      await tx`
+        update employees
+        set ${tx(set, columns)}, updated_at = now()
+        where id = ${id}
+      `;
+      logs.push(log);
+    }
 
-    // 4. Saved: saveChange writes the log row with the same handle.
-    return { outcome: "saved", result: { ok: true, employeeId: id, changed: true }, log };
+    // 5. The task, and for the last open task the person's status, with the task's own log row.
+    if (contactTask !== null) {
+      await writeContactTaskDone(tx, id, contactTask);
+      logs.push(contactTask.log);
+    }
+
+    // 6. Saved: saveChange writes the log rows with the same handle, in order.
+    const [first, ...rest] = logs;
+    return {
+      outcome: "saved",
+      result: {
+        ok: true,
+        employeeId: id,
+        changed: true,
+        ...(contactTask !== null && { contactTask: contactTask.becomesActive ? "all_done" : "done" }),
+      },
+      log: rest.length === 0 ? first : [first, ...rest],
+    };
   });
 }

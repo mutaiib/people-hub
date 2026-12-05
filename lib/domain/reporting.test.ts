@@ -4,6 +4,7 @@ import {
   checkManager,
   checkRoleChange,
   countDirectReports,
+  managerToPromote,
   type Person,
 } from "@/lib/domain/reporting";
 
@@ -103,11 +104,8 @@ describe("checkManager", () => {
     });
   });
 
-  it("refuses a manager whose role is Employee", () => {
-    expect(checkManager("nina", "sara", company)).toEqual({
-      ok: false,
-      reason: "manager_not_allowed",
-    });
+  it("accepts a manager whose role is Employee: they become a Manager (006 Story 10, ER-1)", () => {
+    expect(checkManager("nina", "sara", company)).toEqual({ ok: true });
   });
 
   it("accepts a manager whose role is HR Admin", () => {
@@ -139,9 +137,18 @@ describe("checkManager", () => {
     expect(checkManager("sara", "sara", company)).toEqual({ ok: false, reason: "manager_self" });
   });
 
-  it("checks the manager's role before a loop", () => {
-    // Sara reports to Arjun, so Arjun → Sara would be a loop, but Sara can't be a manager at all.
+  it("refuses a loop through an Employee chosen as manager", () => {
+    // Sara reports to Arjun, so Arjun → Sara would be a loop, even though Sara could become a manager.
     expect(checkManager("arjun", "sara", company)).toEqual({
+      ok: false,
+      reason: "manager_loop",
+      chain: ["Sara Khan", "Arjun Mehta"],
+    });
+  });
+
+  it("checks Exited before a loop", () => {
+    const withExitedReport = [...company, person("omar", "Omar Ali", "arjun", "employee", "exited")];
+    expect(checkManager("arjun", "omar", withExitedReport)).toEqual({
       ok: false,
       reason: "manager_not_allowed",
     });
@@ -186,11 +193,8 @@ describe("checkManager", () => {
       expect(checkManager(null, null, company)).toEqual({ ok: true });
     });
 
-    it("still refuses a manager whose role is Employee", () => {
-      expect(checkManager(null, "sara", company)).toEqual({
-        ok: false,
-        reason: "manager_not_allowed",
-      });
+    it("accepts a manager whose role is Employee (006 Story 10)", () => {
+      expect(checkManager(null, "sara", company)).toEqual({ ok: true });
     });
 
     it("still refuses a manager who is Exited", () => {
@@ -206,6 +210,36 @@ describe("checkManager", () => {
         reason: "manager_required",
       });
     });
+  });
+});
+
+// 006 Story 10 check 9 (ER-1 red line of 5 Dec 2026): the manager list holds every active person.
+// Picking an Employee makes them a Manager in the same save.
+describe("managerToPromote", () => {
+  it("names an Employee chosen as manager", () => {
+    expect(managerToPromote("sara", company)).toEqual(company[2]);
+  });
+
+  it("names an Onboarding Employee too", () => {
+    expect(managerToPromote("nina", company)).toEqual(company[7]);
+  });
+
+  it.each([
+    ["a Manager", "arjun"],
+    ["an HR Admin", "priya"],
+    ["an Exited Manager", "ravi"],
+    ["nobody", "nobody"],
+  ])("names nobody for %s", (_what, id) => {
+    expect(managerToPromote(id, company)).toBeNull();
+  });
+
+  it("names nobody for No manager", () => {
+    expect(managerToPromote(null, company)).toBeNull();
+  });
+
+  it("names nobody for an Exited Employee", () => {
+    const withExited = [...company, person("omar", "Omar Ali", "arjun", "employee", "exited")];
+    expect(managerToPromote("omar", withExited)).toBeNull();
   });
 });
 

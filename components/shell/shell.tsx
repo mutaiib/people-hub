@@ -1,38 +1,83 @@
+import { HStack } from "@astryxdesign/core/HStack";
 import { AppShell } from "@astryxdesign/core/AppShell";
+import { Divider } from "@astryxdesign/core/Divider";
 import { SideNav, SideNavHeading } from "@astryxdesign/core/SideNav";
 import { VStack } from "@astryxdesign/core/VStack";
-import { Menu } from "@/components/shell/menu";
+import { TopLoader } from "@/components/shell/top-loader";
+import { BottomNav } from "@/components/shell/bottom-nav";
+import { Menu, type MenuGroup } from "@/components/shell/menu";
 import { PersonBadge } from "@/components/shell/person-badge";
-import { SwitchUserButton } from "@/components/shell/switch-user-button";
+import { Pet } from "@/components/shell/pet";
 import type { Section } from "@/lib/domain/sections";
+import type { SectionId } from "@/lib/types";
 import type { Role } from "@/lib/types";
 
 type Props = {
   fullName: string;
   role: Role;
+  /** The signed-in person's own profile. */
+  profileHref: string;
   sections: Section[];
   children: React.ReactNode;
 };
 
-/** The frame around every signed-in page: app name, menu, person and "Switch user". */
-export function Shell({ fullName, role, sections, children }: Props) {
+const TOP: SectionId[] = ["home"];
+// The assistant is reached from Biscuit, the pet at the bottom-right, not the menu (check 39).
+const YOU: SectionId[] = ["my_leave"];
+const TEAM: SectionId[] = ["approvals", "my_team", "people", "onboarding"];
+const ADMIN: SectionId[] = ["leave_settings", "activity_log"];
+
+/** The design's groups: Home, You, Team (Company for an employee), Admin. A group with no section is left out. */
+function groupSections(sections: Section[], role: Role): MenuGroup[] {
+  const pick = (ids: SectionId[]) =>
+    ids
+      .flatMap((id) => sections.filter((section) => section.id === id))
+      .map(({ id, label, href }) => ({ id, label, href }));
+  const groups: MenuGroup[] = [
+    { title: "", items: pick(TOP) },
+    { title: "You", items: pick(YOU) },
+    { title: role === "employee" ? "Company" : "Team", items: pick(TEAM) },
+    { title: "Admin", items: pick(ADMIN) },
+  ];
+  return groups.filter((group) => group.items.length > 0);
+}
+
+/** The frame around every signed-in page: app name, then the user card, then the menu. When the
+ * person may use the HR assistant, its pet sits at the bottom right of every page. */
+export function Shell({
+  fullName,
+  role,
+  profileHref,
+  sections,
+  children,
+}: Props) {
+  const hasPet = sections.some((section) => section.id === "assistant");
   return (
     <AppShell
       sideNav={
         <SideNav
-          header={<SideNavHeading heading="PeopleHub" />}
+          header={
+            <div className="ph-brand-band">
+              <SideNavHeading heading="PeopleHub" />
+            </div>
+          }
           footer={
-            <VStack gap={3} padding={2}>
-              <PersonBadge fullName={fullName} role={role} />
-              <SwitchUserButton />
+            <VStack gap={2}>
+              <Divider />
+              <HStack>
+                <PersonBadge fullName={fullName} role={role} profileHref={profileHref} />
+              </HStack>
             </VStack>
           }
         >
-          <Menu items={sections.map(({ id, label, href }) => ({ id, label, href }))} />
+          <Menu groups={groupSections(sections, role)} />
         </SideNav>
       }
     >
+      <TopLoader />
       {children}
+      <BottomNav sections={sections} role={role} />
+      {hasPet ? <Pet firstName={fullName.trim().split(/\s+/)[0] ?? ""} /> : null}
     </AppShell>
   );
 }

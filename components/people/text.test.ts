@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { directoryCount, formatDate, MESSAGE_KEYS, messageText, worksHere } from "./text";
+import { directoryHelp, exitLine, exitWhen, MESSAGE_KEYS, messageText, worksHere } from "./text";
 
 describe("messageText", () => {
   it("has text for every message key", () => {
-    // The 23 rows of the "Messages" table in contracts/routes.md.
-    expect(MESSAGE_KEYS).toHaveLength(23);
+    // The 23 rows of the "Messages" table in contracts/routes.md, the 5 of 006 Story 10
+    // (move all reports before an exit; new hire or already working here), and the 6 of the exit
+    // form (006 Story 11 check 36).
+    expect(MESSAGE_KEYS).toHaveLength(34);
 
     for (const key of MESSAGE_KEYS) {
       expect(messageText(key, { first: "Sara", last: "Arjun Rao", count: 2 }), key).not.toBe("");
@@ -17,6 +19,12 @@ describe("messageText", () => {
     );
     expect(messageText(key, { first: "Meera", count: 12 })).toBe(
       "12 people report to Meera. Give them a new manager first.",
+    );
+  });
+
+  it("names the person chosen and the person leaving when the choice is one of the reports (006 Story 10)", () => {
+    expect(messageText("move_to_report", { first: "Kabir Singh", last: "Arjun Mehta" })).toBe(
+      "Kabir Singh reports to Arjun now. Choose someone outside Arjun's team, or give Kabir a new manager first.",
     );
   });
 
@@ -39,39 +47,6 @@ describe("messageText takes full names and cuts the first name itself (B6)", () 
   });
 });
 
-describe("formatDate", () => {
-  it("writes the day, month name and year", () => {
-    expect(formatDate("2026-12-03")).toBe("3 December 2026");
-  });
-
-  // The join date field shows a refused value through this. A crafted post can send one that is not
-  // a real date; it must come back as typed, not throw (and lose the form) or show another date.
-  it.each(["2026-13-01", "2026-02-30", "tomorrow"])("gives back %s as it is when it is not a real date", (text) => {
-    expect(formatDate(text)).toBe(text);
-  });
-});
-
-// B8: formatDate asks the one date rule, lib/domain/dates.ts, what a real date is.
-describe("formatDate follows isCalendarDate", () => {
-  it("gives back a year below 100 as it is, as the date rule refuses it", () => {
-    expect(formatDate("0050-01-01")).toBe("0050-01-01");
-  });
-});
-
-// B12: with a search or filter the directory draws at most 50 rows, and the count line says when
-// there are more.
-describe("directoryCount", () => {
-  it.each([
-    [1, 1, "1 person"],
-    [42, 42, "42 people"],
-    [50, 50, "50 people"],
-    [50, 51, "Showing the first 50 of 51 people. Add more to your search to narrow it down."],
-    [50, 109, "Showing the first 50 of 109 people. Add more to your search to narrow it down."],
-  ])("(%i shown, %i match) → %s", (shown, total, text) => {
-    expect(directoryCount(shown, total)).toBe(text);
-  });
-});
-
 // B12: the line on the opening view.
 describe("worksHere", () => {
   it.each([
@@ -79,5 +54,39 @@ describe("worksHere", () => {
     [147, "147 people work here"],
   ])("%i → %s", (n, text) => {
     expect(worksHere(n)).toBe(text);
+  });
+});
+
+describe("directoryHelp", () => {
+  it.each([
+    [147, false, "147 people work here"],
+    [1, true, "1 person matches"],
+    [0, true, "0 people match"],
+    [40, true, "40 people match"],
+  ])("%i, filtered %s → %s", (n, filtered, text) => {
+    expect(directoryHelp(n, filtered)).toBe(text);
+  });
+});
+
+// 006 Story 11 check 36: "Left on <date> · <why>" on the profile and the People list.
+describe("exitLine", () => {
+  it("says the day and why", () => {
+    expect(exitWhen("2026-12-04", "let_go", "2026-12-05")).toBe("Fri 4 Dec · Let go");
+    expect(exitLine("2026-12-04", "contract_ended", "2026-12-05")).toBe("Left on Fri 4 Dec · Contract ended");
+  });
+
+  it("an exit saved before the reason was asked says the day only", () => {
+    expect(exitLine("2025-06-30", null, "2026-12-05")).toBe("Left on Mon 30 Jun 2025");
+  });
+
+  it.each([
+    ["exit_reason_required", "Choose why they are leaving"],
+    ["exit_note_required", "Add a note to say why"],
+    ["exit_note_too_long", "Note must be 500 characters or fewer"],
+    ["last_day_invalid", "Enter a real date"],
+    ["last_day_future", "Choose today or an earlier day"],
+    ["last_day_before_join", "Choose a day on or after their join date"],
+  ] as const)("%s reads: %s", (key, words) => {
+    expect(messageText(key)).toBe(words);
   });
 });

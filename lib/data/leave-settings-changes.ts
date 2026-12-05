@@ -7,13 +7,15 @@ import {
   decideEditHoliday,
   decideEditLeaveType,
   decideRemoveHoliday,
+  decideRestoreHoliday,
   decideSetAllocation,
+  type HolidayRemoval,
   type HolidayRow,
   type LeaveTypeRow,
   type SettingsRefusal,
 } from "@/lib/domain/leave-settings";
 import { UUID_PATTERN } from "@/lib/domain/sign-in";
-import { saveChange, type WriteTx } from "./write";
+import { saveChange, type WorkResult, type WriteTx } from "./write";
 
 // The leave settings changes: add and edit a leave type, "set days for everyone", and add, change
 // and remove a holiday (003 contracts/changes.md §2 "lib/data/leave-settings-changes.ts";
@@ -288,30 +290,81 @@ export async function addHoliday(grant: Grant, input: RawInput, today: string): 
   assertGrant(grant, "leave.configure");
 
   return saveChange<SettingsChangeResult>(grant, async (tx) => {
-    // 1. Lock, then load every holiday.
+    // 1. Lock, then 2.–4. the add.
     await lockLeave(tx);
-    const existing = await loadHolidays(tx);
+    return insertHoliday(tx, input, today);
+  });
+}
 
-    // 2. The rules decide: a refusal, or exactly the row to insert and its log entry.
-    const decision = decideAddHoliday(input, existing, crypto.randomUUID(), today);
-    if (!decision.ok) return { outcome: "refused", result: decision };
+/**
+ * The add, after the lock: load every holiday, let decideAddHoliday decide, insert the row and hand
+ * saveChange its `holiday.create` log entry. Used by addHoliday and restoreHoliday.
+ */
+async function insertHoliday(tx: WriteTx, input: RawInput, today: string): Promise<WorkResult<SettingsChangeResult>> {
+  const existing = await loadHolidays(tx);
 
-    // 3. The new holiday.
-    const { row, log } = decision;
-    try {
-      await tx`
-        insert into holidays (id, holiday_date, name)
-        values (${row.id}, ${row.holidayDate}, ${row.name})
-      `;
-    } catch (error) {
-      // Someone took the date after the rules looked. The failed insert ends the transaction;
-      // saveChange rolls it back.
-      if (isHolidayDateTaken(error)) return { outcome: "refused", result: HOLIDAY_DATE_TAKEN };
-      throw error;
-    }
+  // The rules decide: a refusal, or exactly the row to insert and its log entry.
+  const decision = decideAddHoliday(input, existing, crypto.randomUUID(), today);
+  if (!decision.ok) return { outcome: "refused", result: decision };
 
-    // 4. Saved: saveChange writes the log row with the same handle.
-    return { outcome: "saved", result: { ok: true, id: row.id, changed: true }, log };
+  // The new holiday.
+  const { row, log } = decision;
+  try {
+    await tx`
+      insert into holidays (id, holiday_date, name)
+      values (${row.id}, ${row.holidayDate}, ${row.name})
+    `;
+  } catch (error) {
+    // Someone took the date after the rules looked. The failed insert ends the transaction;
+    // saveChange rolls it back.
+    if (isHolidayDateTaken(error)) return { outcome: "refused", result: HOLIDAY_DATE_TAKEN };
+    throw error;
+  }
+
+  // Saved: saveChange writes the log row with the same handle.
+  return { outcome: "saved", result: { ok: true, id: row.id, changed: true }, log };
+}
+
+/**
+ * The person's newest `holiday.delete` log row for one date, or null. lib/data/leave.ts
+ * getHolidayRemoval runs the same read for the notice. The time is ISO, in UTC.
+ */
+async function loadHolidayRemoval(tx: WriteTx, actorId: string, holidayDate: string): Promise<HolidayRemoval | null> {
+  const rows = await tx<HolidayRemoval[]>`
+    select
+      actor_id as "actorId",
+      to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "at",
+      before
+    from activity_log
+    where action = 'holiday.delete' and entity_type = 'holiday'
+      and actor_id = ${actorId} and before ->> 'holiday_date' = ${holidayDate}
+    order by created_at desc, id desc
+    limit 1
+  `;
+  return rows[0] ?? null;
+}
+
+/**
+ * Undo after removing a holiday (006 spec R-2, Story 2 check 3). Only `holidayDate` comes from the
+ * caller: the date and name to add back come from this person's own recent `holiday.delete` log
+ * row (decideRestoreHoliday), read under the lock. Then the same add as addHoliday, with its
+ * `holiday.create` log row, together or not at all. No such removal: holiday_not_found, nothing
+ * written. `today` is the company's date and `now` the moment, from the caller.
+ */
+export async function restoreHoliday(
+  grant: Grant,
+  holidayDate: string,
+  today: string,
+  now: string,
+): Promise<SettingsChangeResult> {
+  assertGrant(grant, "leave.configure");
+
+  return saveChange<SettingsChangeResult>(grant, async (tx) => {
+    await lockLeave(tx);
+    const removal = await loadHolidayRemoval(tx, grant.user.id, holidayDate);
+    const restore = decideRestoreHoliday(removal, { actorId: grant.user.id, holidayDate, now });
+    if (restore === null) return { outcome: "refused", result: HOLIDAY_NOT_FOUND };
+    return insertHoliday(tx, restore, today);
   });
 }
 

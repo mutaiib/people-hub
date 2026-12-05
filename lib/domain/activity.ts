@@ -15,6 +15,9 @@ export const LOG_KINDS: readonly string[] = [
   "leave.approve",
   "leave.reject",
   "leave.cancel",
+  "leave.undo_approve",
+  "leave.end_early",
+  "leave.record",
   "leave_type.create",
   "leave_type.edit",
   "leave_allocation.set",
@@ -22,10 +25,14 @@ export const LOG_KINDS: readonly string[] = [
   "holiday.edit",
   "holiday.delete",
   "onboarding.complete_task",
+  "onboarding.undo_task",
+  "demo.reset",
 ];
 
 export type LogFilters = {
   actorId: string | null;
+  /** The person a change is about: their record, their leave requests, their checklist (006 Story 10). */
+  aboutId: string | null;
   kind: string | null;
   from: string | null;
   to: string | null;
@@ -69,18 +76,20 @@ function parsePage(text: string | null): number {
 }
 
 /**
- * The log filters from the address: actor (a UUID), kind (one of LOG_KINDS), from and to (real
+ * The log filters from the address: actor and about (UUIDs), kind (one of LOG_KINDS), from and to (real
  * calendar dates) and page (digits, 1 to 10000). Anything else is dropped: null, or page 1.
  * from after to is kept as it is; the list is then empty.
  */
 export function parseLogFilters(raw: Record<string, string | string[] | undefined>): LogFilters {
   const actor = firstText(raw.actor);
+  const about = firstText(raw.about);
   const kind = firstText(raw.kind);
   const from = firstText(raw.from);
   const to = firstText(raw.to);
 
   return {
     actorId: actor !== null && UUID_PATTERN.test(actor) ? actor : null,
+    aboutId: about !== null && UUID_PATTERN.test(about) ? about : null,
     kind: kind !== null && LOG_KINDS.includes(kind) ? kind : null,
     from: from !== null && isCalendarDate(from) ? from : null,
     to: to !== null && isCalendarDate(to) ? to : null,

@@ -1,51 +1,102 @@
-import { Badge } from "@astryxdesign/core/Badge";
 import { HStack } from "@astryxdesign/core/HStack";
-import { Link } from "@astryxdesign/core/Link";
-import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
-import { Text } from "@astryxdesign/core/Text";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
-import { MY_TASKS_TEXT } from "@/components/home/text";
-import { formatDate } from "@/components/leave/text";
-import type { Grant } from "@/lib/auth/guard";
-import { getConfig } from "@/lib/config";
-import { listMyTasks } from "@/lib/data/onboarding";
-import { todayInZone } from "@/lib/domain/dates";
+import { HOME_TEXT, MY_TASKS_TEXT } from "@/components/home/text";
+import { pickSpan, splitTasks, SPAN_KEYS, type SpanKey } from "@/components/home/task-spans";
+import { taskHref } from "@/components/onboarding/text";
+import { DataList } from "@/components/ui/data-list";
+import { DateText } from "@/components/ui/date-text";
+import { TextLink } from "@/components/ui/link";
+import { PersonCell } from "@/components/ui/person";
+import { SectionCard } from "@/components/ui/section-card";
+import { Switch } from "@/components/ui/switch";
+import { companyToday } from "@/components/ui/today";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { EmptyList } from "@/components/ui/states";
+import type { listMyTasks } from "@/lib/data/onboarding";
 
-/** Home, "My tasks": the open tasks this person may mark done. */
-export async function MyTasksPart({ grant }: { grant: Grant }) {
-  const tasks = await listMyTasks(grant, todayInZone(getConfig().COMPANY_TIME_ZONE, new Date()));
-  if (tasks.length === 0) return <Text as="p">{MY_TASKS_TEXT.empty}</Text>;
+type Task = Awaited<ReturnType<typeof listMyTasks>>[number];
 
-  const { columns } = MY_TASKS_TEXT;
+/**
+ * Home, "My tasks": the open tasks this person may mark done, behind one switch, This week | Next
+ * week (006 Story 11 check 38). A late task shows in This week with its Overdue badge. The count in
+ * the title is the tasks in the two views. The choice is in the address (`?tasks=`).
+ */
+export function MyTasksPart({ tasks, selected }: { tasks: Task[]; selected?: string }) {
+  const { columns, spans } = MY_TASKS_TEXT;
+  const today = companyToday();
+  const groups = splitTasks(tasks, today);
+  const total = groups.week.length + groups.next.length;
+  if (total === 0) return null;
+
+  // With nothing due this week, the card opens on Next week, where the tasks are (check 39).
+  const first: SpanKey = groups.week.length === 0 ? "next" : "week";
+  const shown = pickSpan(selected, first);
+  // The "For" column says who a task is for; a person's own tasks need no such word.
+  const allOwn = [...groups.week, ...groups.next].every((task) => task.own);
+
+  const listFor = (span: SpanKey) => {
+    const rows = groups[span];
+    return rows.length === 0 ? (
+      <EmptyList
+        title={
+          groups[span === "week" ? "next" : "week"].length > 0
+            ? `${MY_TASKS_TEXT.emptySpan[span]} · ${MY_TASKS_TEXT.elsewhere[span](groups[span === "week" ? "next" : "week"].length)}`
+            : MY_TASKS_TEXT.emptySpan[span]
+        }
+      />
+    ) : (
+      <DataList
+        caption={MY_TASKS_TEXT.caption}
+        columns={[
+          { key: "task", label: columns.task, isMain: true },
+          ...(allOwn ? [] : [{ key: "for", label: columns.for }]),
+          { key: "due", label: columns.due },
+        ]}
+        rows={rows}
+        rowKey={(task) => task.taskId}
+        renderCell={(task, key) => {
+          if (key === "task") {
+            return (
+              // A new hire's own contact and policy tasks open where they are done (006 Story 10).
+              <TextLink href={(task.own && taskHref(task)) || `/onboarding/${task.employeeId}`}>{task.title}</TextLink>
+            );
+          }
+          if (key === "for") return task.own ? MY_TASKS_TEXT.you : <PersonCell name={task.hireName} />;
+          // A late task says so once, with its badge.
+          return (
+            <HStack gap={2} vAlign="center" wrap="wrap">
+              <DateText start={task.dueDate} today={today} relative={task.overdue ? "none" : "due"} inline />
+              {task.overdue ? <StatusBadge kind="task" status="overdue" /> : null}
+            </HStack>
+          );
+        }}
+      />
+    );
+  };
+  // Both weeks sit in one grid cell and the hidden one keeps its space, so the card is always as
+  // tall as the longer week and switching moves nothing below it (check 15, QA of check 39).
+  const list = (
+    <div className="grid">
+      {SPAN_KEYS.map((span) => (
+        <div key={span} className={`[grid-area:1/1] ${span === shown ? "" : "invisible"}`} aria-hidden={span !== shown} inert={span !== shown}>
+          {listFor(span)}
+        </div>
+      ))}
+    </div>
+  );
+
+  const choices = SPAN_KEYS.map((key) => ({ value: key, label: spans[key] }));
 
   return (
-    <Table hasHover>
-      <VisuallyHidden as="caption">{MY_TASKS_TEXT.caption}</VisuallyHidden>
-      <TableHeader>
-        <TableRow>
-          <TableHeaderCell>{columns.task}</TableHeaderCell>
-          <TableHeaderCell>{columns.for}</TableHeaderCell>
-          <TableHeaderCell>{columns.due}</TableHeaderCell>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {tasks.map((task) => (
-          <TableRow key={task.taskId}>
-            <TableCell>
-              <Link href={`/onboarding/${task.employeeId}`} hasUnderline>
-                {task.title}
-              </Link>
-            </TableCell>
-            <TableCell>{task.own ? MY_TASKS_TEXT.you : task.hireName}</TableCell>
-            <TableCell>
-              <HStack gap={2} vAlign="center" wrap="wrap">
-                <Text>{formatDate(task.dueDate)}</Text>
-                {task.overdue ? <Badge variant="warning" label={MY_TASKS_TEXT.overdueBadge} /> : null}
-              </HStack>
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+    <SectionCard
+      title={HOME_TEXT.headings.myTasks}
+      count={total}
+      href="/onboarding"
+      linkLabel={HOME_TEXT.openOnboarding}
+      tools={
+        <Switch label={HOME_TEXT.headings.myTasks} param="tasks" defaultValue={first} value={shown} choices={choices} size="sm" />
+      }
+    >
+      {list}
+    </SectionCard>
   );
 }

@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 import { describeEntry } from "@/components/activity/describe";
 import { LogFilters } from "@/components/activity/log-filters";
 import { LogTable } from "@/components/activity/log-table";
 import { ACTIVITY_TEXT } from "@/components/activity/text";
+import { Page } from "@/components/ui/page";
 import { NoAccess } from "@/components/no-access";
 import { authorize } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
-import { listActivity, listLogActors } from "@/lib/data/activity";
+import { listActivity, listLogActors, listLogPeople } from "@/lib/data/activity";
 import { parseLogFilters } from "@/lib/domain/activity";
 import { SECTIONS } from "@/lib/domain/sections";
 
@@ -31,24 +29,22 @@ export default async function ActivityLogPage({
 
   const filters = parseLogFilters(await searchParams);
   const timeZone = getConfig().COMPANY_TIME_ZONE;
-  const [log, actors] = await Promise.all([
+  const [log, actors, people] = await Promise.all([
     listActivity(logGate.grant, filters, timeZone),
     listLogActors(logGate.grant),
+    listLogPeople(logGate.grant),
   ]);
   const entries = log.rows.map((row) => describeEntry(row, log.names, timeZone));
 
   return (
-    <VStack gap={4} padding={6}>
-      <VStack gap={2}>
-        <Heading level={1}>{ACTIVITY_TEXT.title}</Heading>
-        <Text as="p">{ACTIVITY_TEXT.intro}</Text>
-      </VStack>
+    <Page title={ACTIVITY_TEXT.title} help={ACTIVITY_TEXT.help}>
       <LogFilters
-        key={[filters.actorId, filters.kind, filters.from, filters.to].join(" ")}
+        key={[filters.actorId, filters.aboutId, filters.kind, filters.from, filters.to].join(" ")}
         actors={actors}
+        people={people}
         filters={filters}
       />
       <LogTable entries={entries} page={filters.page} hasOlder={log.hasOlder} filters={filters} />
-    </VStack>
+    </Page>
   );
 }

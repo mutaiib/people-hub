@@ -75,6 +75,28 @@ describe("validateCompany", () => {
     expect(problems.length).toBeGreaterThan(0);
   });
 
+  // 006 Story 11 check 36: every exit says why.
+  it.each([
+    ["an Exited person with no reason", (e: EmployeeRow) => { e.exit_reason = null; }],
+    ["an unknown reason", (e: EmployeeRow) => { (e as { exit_reason: string }).exit_reason = "fired"; }],
+    ["other with no note", (e: EmployeeRow) => { e.exit_reason = "other"; e.exit_note = null; }],
+    ["a note over 500 characters", (e: EmployeeRow) => { e.exit_note = "a".repeat(501); }],
+  ])("finds %s", (_name, breakIt) => {
+    const problems = problemsAfter((company) => {
+      breakIt(company.employees.find((e) => e.status === "exited")!);
+    });
+    expect(problems.length).toBeGreaterThan(0);
+  });
+
+  it("finds a reason or a note on someone who has not exited", () => {
+    const problems = problemsAfter((company) => {
+      const someone = company.employees.find((e) => e.status === "active")!;
+      someone.exit_reason = "resigned";
+      someone.exit_note = "Not really";
+    });
+    expect(problems.length).toBeGreaterThan(0);
+  });
+
   it("finds fewer than 12 reports for Meera", () => {
     const problems = problemsAfter((company) => {
       const meera = person(company, "Meera Iyer");
@@ -116,6 +138,62 @@ describe("validateCompany", () => {
       allocation.days = 0;
     });
     expect(problems.length).toBeGreaterThan(0);
+  });
+
+  // 006 Story 11 check 20 (T135): the richer sample data still passes the domain rules.
+  it("finds a request that starts before the person joined", () => {
+    const problems = problemsAfter((company) => {
+      const request = approvedPaidRequest(company);
+      const requester = company.employees.find((e) => e.id === request.employee_id)!;
+      requester.join_date = "2026-12-31";
+    });
+    expect(problems.some((p) => /before .* joined/.test(p))).toBe(true);
+  });
+
+  it("finds a request decided by someone who is not its approver", () => {
+    const problems = problemsAfter((company) => {
+      const request = approvedPaidRequest(company);
+      const { manager } = ordinaryReport(company);
+      request.decided_by = manager.id === request.decided_by ? person(company, "Meera Iyer").id : manager.id;
+    });
+    expect(problems.some((p) => /not its approver/.test(p))).toBe(true);
+  });
+
+  it("finds a late joiner's leave above the days given for the months left", () => {
+    const problems = problemsAfter((company) => {
+      const request = approvedPaidRequest(company);
+      const requester = company.employees.find((e) => e.id === request.employee_id)!;
+      // One day a year is enough for any one-day request, but joining in July cuts it to half a day.
+      requester.join_date = `${request.start_date.slice(0, 4)}-07-01`;
+      company.leave_allocations
+        .filter((a) => a.employee_id === request.employee_id && a.leave_type_id === request.leave_type_id)
+        .forEach((a) => (a.days = 1));
+    });
+    expect(problems.some((p) => /above the allowance/.test(p))).toBe(true);
+  });
+
+  it("finds a waiting request that names a decider", () => {
+    const problems = problemsAfter((company) => {
+      const request = company.leave_requests.find((r) => r.status === "pending")!;
+      request.decided_by = person(company, "Priya Nair").id;
+    });
+    expect(problems.some((p) => /waiting/.test(p))).toBe(true);
+  });
+
+  it("finds a log row of a kind the log does not know, or a reset row", () => {
+    for (const action of ["leave.teleport", "demo.reset"]) {
+      const problems = problemsAfter((company) => {
+        company.activity_log[0].action = action;
+      });
+      expect(problems.some((p) => p.includes(action)), action).toBe(true);
+    }
+  });
+
+  it("finds a log row whose actor is nobody", () => {
+    const problems = problemsAfter((company) => {
+      company.activity_log[0].actor_id = "00000000-0000-4000-8000-000000000000";
+    });
+    expect(problems.some((p) => /actor/.test(p))).toBe(true);
   });
 
   it.each(["salary", "aadhaar_number", "pan_number", "passport_number"])(

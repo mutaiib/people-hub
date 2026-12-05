@@ -1,16 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Heading } from "@astryxdesign/core/Heading";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
-import { BalanceCards } from "@/components/leave/balance-cards";
-import { RequestTable } from "@/components/leave/request-table";
-import { BALANCE_TEXT, MY_LEAVE_NOTICES, MY_LEAVE_TEXT } from "@/components/leave/text";
-import { YearSwitch } from "@/components/leave/year-switch";
+import { MY_LEAVE_NOTICES, MY_LEAVE_TEXT } from "@/components/leave/text";
 import { NoAccess } from "@/components/no-access";
+import { BalancesSection } from "@/components/leave/balances-section";
+import { RequestsView } from "@/components/leave/requests-view";
+import { calendarMonth } from "@/components/ui/calendar-nav";
+import { CalendarTab } from "@/app/(app)/my-leave/calendar-tab";
+import { Notice } from "@/components/ui/notice";
+import { Page } from "@/components/ui/page";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
 import { getLeaveOverview } from "@/lib/data/leave";
@@ -25,9 +24,11 @@ const section = SECTIONS.find(({ id }) => id === "my_leave")!;
 
 export const metadata: Metadata = { title: section.label };
 
-/** The notice to show: one of the two known values, or nothing. */
-function readNotice(value: string | string[] | undefined): string | undefined {
-  return value === "applied" || value === "cancelled" ? MY_LEAVE_NOTICES[value] : undefined;
+/** The notice to show: one of the known values, or nothing. "Sent" names who decides (006 T073). */
+function readNotice(value: string | string[] | undefined, approverName: string | null): string | undefined {
+  if (value === "applied") return MY_LEAVE_NOTICES.applied(approverName);
+  if (value === "ended") return MY_LEAVE_NOTICES.ended;
+  return value === "cancelled" ? MY_LEAVE_NOTICES.cancelled : undefined;
 }
 
 export default async function MyLeavePage({
@@ -47,40 +48,40 @@ export default async function MyLeavePage({
 
   const query = await searchParams;
   const today = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
-  const { year, thisYear, nextYear } = parseYear(query.year, today);
-  const { cards, requests } = await getLeaveOverview(viewGate.grant, year);
-  const notice = readNotice(query.notice);
-
+  // The balances read the year asked for; the calendar shows the month in the address.
+  const month = calendarMonth(query.month, today);
+  const { thisYear, nextYear, year } = parseYear(query.year, today);
+  const { cards, requests, approverName } = await getLeaveOverview(viewGate.grant, year);
+  // Managers and HR may see the team's month; the guard decides, never the address.
+  const teamGate = await authorize("leave.list_off_week", { kind: "none" });
+  const notice = readNotice(query.notice, approverName);
   return (
-    <VStack gap={6} padding={6}>
-      {/* Always on the page, so a screen reader hears a notice that arrives without a new page. */}
-      <VisuallyHidden as="div" role="status">
-        {notice}
-      </VisuallyHidden>
-      <VStack gap={3}>
-        {notice ? <Banner status="success" title={notice} /> : null}
-        <Heading level={1}>{MY_LEAVE_TEXT.title}</Heading>
-        {applyGate.ok ? (
-          <HStack>
-            <Button label={MY_LEAVE_TEXT.applyButton} href="/my-leave/apply" variant="primary" />
-          </HStack>
-        ) : null}
-      </VStack>
-      <VStack gap={3}>
-        <Heading level={2}>{BALANCE_TEXT.heading(year)}</Heading>
-        <YearSwitch basePath="/my-leave" year={year} thisYear={thisYear} nextYear={nextYear} />
-        <BalanceCards cards={cards} />
-      </VStack>
-      <VStack gap={3}>
-        <Heading level={2}>{MY_LEAVE_TEXT.requestsHeading}</Heading>
-        <RequestTable
+    <Page
+      title={MY_LEAVE_TEXT.title}
+      notice={<Notice tone="success" text={notice} />}
+      action={applyGate.ok ? <Button label={MY_LEAVE_TEXT.applyButton} href="/my-leave/apply" variant="primary" size="sm" /> : undefined}
+    >
+      <VStack gap={8}>
+        <BalancesSection cards={cards} year={year} thisYear={thisYear} nextYear={nextYear} />
+        <RequestsView
+          path="/my-leave"
+          query={query}
+          calendar={
+            <CalendarTab
+              teamGrant={teamGate.ok ? teamGate.grant : null}
+              who={query.who === "team" ? "team" : "mine"}
+              month={month}
+              today={today}
+              query={query}
+              requests={requests}
+            />
+          }
           requests={requests}
-          caption={MY_LEAVE_TEXT.caption}
-          emptyText={MY_LEAVE_TEXT.noRequests}
-          showCancel
           today={today}
+          waitingFor={{ approverName }}
+          showCancel
         />
       </VStack>
-    </VStack>
+    </Page>
   );
 }

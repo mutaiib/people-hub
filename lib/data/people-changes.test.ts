@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGrant, authorize, employeeTarget } from "@/lib/auth/guard";
-import { addEmployee, editEmployee, editOwnContact, exitEmployee } from "@/lib/data/people-changes";
+import { addEmployee, editEmployee, editOwnContact, exitEmployee, moveReports } from "@/lib/data/people-changes";
 import { can } from "@/lib/domain/permissions";
 import type { EmployeeRow } from "@/lib/domain/people-decisions";
 import type { FakeHelper } from "@/tests/helpers/fake-tx";
@@ -45,6 +45,10 @@ vi.mock("@/lib/data/employees", () => ({
 
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 
+// addEmployee reads the company's date itself, for the 30-day question (006 Story 10 check 8).
+// The settings are a stand-in and the clock is fixed below, so no test depends on the real date.
+vi.mock("@/lib/config", () => ({ getConfig: () => ({ COMPANY_TIME_ZONE: "Asia/Kolkata" }) }));
+
 // can() is the real one. It is wrapped only so one test can make authorize() issue an
 // employee.edit grant for a target that is not an employee, which the real can() never allows.
 vi.mock("@/lib/domain/permissions", async (importOriginal) => {
@@ -72,6 +76,7 @@ const priya: CurrentUser = {
   role: "hr_admin",
   status: "active",
   managerId: null,
+  directReportCount: 0,
 };
 
 // The rows the change function's own reads get back, as the queries name their columns.
@@ -131,6 +136,12 @@ function helperIn(values: unknown[]): { rows: Record<string, unknown>[]; columns
 beforeEach(() => {
   vi.clearAllMocks();
   fake.reset();
+  // 5 December 2026 in Asia/Kolkata. The good input's join date is after it.
+  vi.useFakeTimers({ now: new Date("2026-12-05T06:00:00Z"), toFake: ["Date"] });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("addEmployee", () => {
@@ -304,6 +315,8 @@ const RAVI_ROW: EmployeeRow = {
   status: "active",
   join_date: "2025-04-01",
   exit_date: null,
+  exit_reason: null,
+  exit_note: null,
   phone: "+91 98765 43210",
   emergency_contact: null,
   demo_login_order: null,
@@ -322,6 +335,8 @@ const MEERA_ROW: EmployeeRow = {
   status: "active",
   join_date: "2024-01-15",
   exit_date: null,
+  exit_reason: null,
+  exit_note: null,
   phone: null,
   emergency_contact: null,
   demo_login_order: 2,
@@ -580,10 +595,247 @@ describe("editEmployee", () => {
 });
 
 // ---------------------------------------------------------------------------------------------
+// An Employee chosen as manager becomes a Manager in the same transaction (006 Story 10 check 9;
+// ER-1 red line of 5 Dec 2026).
+
+/** The update that makes an Employee a Manager. */
+const PROMOTE = "update employees set role = 'manager'";
+
+describe("an Employee chosen as manager (006 Story 10)", () => {
+  it("addEmployee: the new person, then the manager's role, then two log rows, in one transaction", async () => {
+    const grant = await priyasGrant();
+    fake.queueRows("from employees", EDIT_PEOPLE_ROWS);
+    fake.queueRows("from departments", DEPARTMENT_ROWS);
+    fake.queueRows("from onboarding_tasks", TEMPLATE_ROWS);
+
+    const result = await addEmployee(grant, { ...goodInput, managerId: RAVI_ID });
+
+    expect(result).toMatchObject({ ok: true, changed: true });
+    if (!result.ok) throw new Error("unreachable");
+    const promotes = fake.queriesWith(PROMOTE);
+    expect(promotes).toHaveLength(1);
+    expect(promotes[0].text).toBe(
+      "update employees set role = 'manager', updated_at = now() where id = $1 and role = 'employee'",
+    );
+    expect(promotes[0].values).toEqual([RAVI_ID]);
+
+    const logInserts = fake.queriesWith(LOG_INSERT);
+    expect(logInserts.map((q) => q.values.slice(0, 4))).toEqual([
+      [PRIYA_ID, "employee.create", "employee", result.employeeId],
+      [PRIYA_ID, "employee.edit", "employee", RAVI_ID],
+    ]);
+    expect(logInserts[1].values.slice(4)).toEqual([{ json: { role: "employee" } }, { json: { role: "manager" } }]);
+
+    const handle = fake.transactions[0].handle;
+    expect(fake.transactions).toHaveLength(1);
+    expect(fake.queries.every((q) => q.handle === handle)).toBe(true);
+    expect(fake.transactions[0].state).toBe("committed");
+  });
+
+  it("addEmployee with a Manager as manager: no role update, one log row", async () => {
+    const grant = await priyasGrant();
+    queueSnapshot();
+
+    await addEmployee(grant, goodInput);
+
+    expect(fake.queriesWith(PROMOTE)).toHaveLength(0);
+    expect(fake.queriesWith(LOG_INSERT)).toHaveLength(1);
+  });
+
+  it("editEmployee: a loop through an Employee chosen as manager is still refused, and nothing is written", async () => {
+    const grant = await priyasGrantFor(MEERA_ROW);
+    queueEdit(MEERA_ROW);
+
+    // Meera (a Manager) moves under Ravi, who is an Employee and does not report to her line.
+    const result = await editEmployee(grant, { ...formFor(MEERA_ROW), managerId: RAVI_ID });
+
+    // Ravi reports to Meera, so this is a loop: refused, nothing written.
+    expect(result).toMatchObject({ ok: false, fieldErrors: { managerId: "manager_loop" } });
+    expect(fake.queriesWith(PROMOTE)).toHaveLength(0);
+    expect(fake.queriesWith(LOG_INSERT)).toHaveLength(0);
+  });
+
+  it("editEmployee: an Employee from another line as manager is made a Manager, with its own log row", async () => {
+    const OMAR_ID = "3c3c3c3c-3333-4333-8333-333333333333";
+    const grant = await priyasGrantFor(RAVI_ROW);
+    fake.queueRows(CURRENT_ROW, [RAVI_ROW]);
+    fake.queueRows("from employees", [
+      ...EDIT_PEOPLE_ROWS,
+      { id: OMAR_ID, managerId: PRIYA_ID, role: "employee", status: "active", fullName: "Omar Ali", workEmail: "omar@example.com" },
+    ]);
+    fake.queueRows("from departments", DEPARTMENT_ROWS);
+
+    const result = await editEmployee(grant, { ...formFor(RAVI_ROW), managerId: OMAR_ID });
+
+    expect(result).toEqual({ ok: true, employeeId: RAVI_ID, changed: true });
+    const order = fake.queries.map((q) => q.text);
+    const [update] = fake.queriesWith("update employees set $1");
+    const [promote] = fake.queriesWith(PROMOTE);
+    expect(promote.values).toEqual([OMAR_ID]);
+    expect(order.indexOf(update.text)).toBeLessThan(order.indexOf(promote.text));
+    const logInserts = fake.queriesWith(LOG_INSERT);
+    expect(logInserts.map((q) => q.values.slice(0, 4))).toEqual([
+      [PRIYA_ID, "employee.edit", "employee", RAVI_ID],
+      [PRIYA_ID, "employee.edit", "employee", OMAR_ID],
+    ]);
+    expect(fake.transactions[0].state).toBe("committed");
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// addEmployee with a join date more than 30 days ago (006 Story 10 check 8; OB-1 red line of
+// 5 Dec 2026): HR chooses new hire or already working here.
+
+describe("addEmployee: new hire or already working here", () => {
+  const longAgo = { ...goodInput, joinDate: "2022-04-01" };
+
+  it("no choice: refused with start_as_required, nothing written", async () => {
+    const grant = await priyasGrant();
+    queueSnapshot();
+
+    const result = await addEmployee(grant, longAgo);
+
+    expect(result).toEqual({ ok: false, fieldErrors: { startAs: "start_as_required" } });
+    expect(writes()).toEqual([]);
+    expect(fake.transactions[0].state).toBe("rolled_back");
+  });
+
+  it("already working here: inserted as Active, no checklist, one log row, and the result says so", async () => {
+    const grant = await priyasGrant();
+    queueSnapshot();
+
+    const result = await addEmployee(grant, { ...longAgo, startAs: "working" });
+
+    expect(result).toEqual({ ok: true, employeeId: expect.stringMatching(UUID), changed: true, addedAs: "working" });
+    const [insert] = fake.queriesWith(EMPLOYEE_INSERT);
+    expect(insert.values[7]).toBe("active");
+    expect(insert.values[8]).toBe("2022-04-01");
+    expect(fake.queriesWith(CHECKLIST_INSERT)).toHaveLength(0);
+    const logInserts = fake.queriesWith(LOG_INSERT);
+    expect(logInserts).toHaveLength(1);
+    expect(logInserts[0].values[5]).toEqual({ json: expect.objectContaining({ status: "active", checklist_tasks: 0 }) });
+    expect(fake.transactions[0].state).toBe("committed");
+  });
+
+  it("new hire: Onboarding with the checklist", async () => {
+    const grant = await priyasGrant();
+    queueSnapshot();
+
+    const result = await addEmployee(grant, { ...longAgo, startAs: "new_hire" });
+
+    expect(result).toEqual({ ok: true, employeeId: expect.stringMatching(UUID), changed: true });
+    expect(fake.queriesWith(EMPLOYEE_INSERT)[0].values[7]).toBe("onboarding");
+    expect(fake.queriesWith(CHECKLIST_INSERT)).toHaveLength(1);
+  });
+
+  it("the date is the company's today: 30 days before 5 December asks nothing", async () => {
+    const grant = await priyasGrant();
+    queueSnapshot();
+
+    const result = await addEmployee(grant, { ...goodInput, joinDate: "2026-11-05" });
+
+    expect(result).toMatchObject({ ok: true });
+    expect(fake.queriesWith(EMPLOYEE_INSERT)[0].values[7]).toBe("onboarding");
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// moveReports (006 Story 10 check 7; ER-4 red line of 5 Dec 2026): all of a person's direct
+// reports move to one new manager, each with its own log row, in one transaction.
+
+const KAVYA_ID = "4d4d4d4d-4444-4444-8444-444444444444";
+
+/** Meera's team for the move: Ravi (Employee) and Kavya (Employee), and Lee, who has exited. */
+const MOVE_PEOPLE_ROWS = [
+  ...EDIT_PEOPLE_ROWS,
+  { id: KAVYA_ID, managerId: MEERA_ID, role: "employee", status: "onboarding", fullName: "Kavya Rao", workEmail: "kavya@example.com" },
+  { id: "5e5e5e5e-5555-4555-8555-555555555555", managerId: MEERA_ID, role: "employee", status: "exited", fullName: "Lee Wong", workEmail: "lee@example.com" },
+];
+
+function queueMove(current: EmployeeRow | null, people: unknown[] = MOVE_PEOPLE_ROWS) {
+  fake.queueRows(CURRENT_ROW, current === null ? [] : [current]);
+  fake.queueRows("from employees", people);
+  fake.queueRows("from departments", DEPARTMENT_ROWS);
+}
+
+const MOVE = "update employees set manager_id =";
+
+describe("moveReports", () => {
+  it("a grant for another action throws before any query", async () => {
+    const grant = await priyasGrantFor(MEERA_ROW, "employee.exit");
+
+    await expect(moveReports(grant, { managerId: PRIYA_ID })).rejects.toThrow(
+      'A grant for "employee.exit" was used where only [employee.move_reports] is allowed.',
+    );
+    expect(fake.queries).toHaveLength(0);
+  });
+
+  it("a good move: the lock, one update of the reports who have not exited, one log row each, through one handle", async () => {
+    const grant = await priyasGrantFor(MEERA_ROW, "employee.move_reports");
+    queueMove(MEERA_ROW);
+
+    const result = await moveReports(grant, { managerId: PRIYA_ID });
+
+    expect(result).toEqual({ ok: true, employeeId: MEERA_ID, changed: true });
+    expect(fake.queries[0].text).toBe("select pg_advisory_xact_lock(7002)");
+
+    const moves = fake.queriesWith(MOVE);
+    expect(moves).toHaveLength(1);
+    expect(moves[0].text).toBe(
+      "update employees set manager_id = $1, updated_at = now() where id in $2 and manager_id = $3",
+    );
+    expect(moves[0].values[0]).toBe(PRIYA_ID);
+    expect((moves[0].values[1] as FakeHelper).helper.first).toEqual([RAVI_ID, KAVYA_ID]);
+    expect(moves[0].values[2]).toBe(MEERA_ID);
+    expect(fake.queriesWith(PROMOTE)).toHaveLength(0);
+
+    const logInserts = fake.queriesWith(LOG_INSERT);
+    expect(logInserts.map((q) => q.values)).toEqual([
+      [PRIYA_ID, "employee.edit", "employee", RAVI_ID, { json: { manager_id: MEERA_ID } }, { json: { manager_id: PRIYA_ID } }],
+      [PRIYA_ID, "employee.edit", "employee", KAVYA_ID, { json: { manager_id: MEERA_ID } }, { json: { manager_id: PRIYA_ID } }],
+    ]);
+
+    const handle = fake.transactions[0].handle;
+    expect(fake.transactions).toHaveLength(1);
+    expect(fake.queries.every((q) => q.handle === handle)).toBe(true);
+    expect(fake.transactions[0].state).toBe("committed");
+  });
+
+  it("an Employee chosen as the new manager becomes a Manager, with a third log row", async () => {
+    const OMAR_ID = "3c3c3c3c-3333-4333-8333-333333333333";
+    const grant = await priyasGrantFor(MEERA_ROW, "employee.move_reports");
+    queueMove(MEERA_ROW, [
+      ...MOVE_PEOPLE_ROWS,
+      { id: OMAR_ID, managerId: PRIYA_ID, role: "employee", status: "active", fullName: "Omar Ali", workEmail: "omar@example.com" },
+    ]);
+
+    await moveReports(grant, { managerId: OMAR_ID });
+
+    expect(fake.queriesWith(PROMOTE).map((q) => q.values)).toEqual([[OMAR_ID]]);
+    expect(fake.queriesWith(LOG_INSERT).map((q) => q.values[3])).toEqual([RAVI_ID, KAVYA_ID, OMAR_ID]);
+    expect(fake.transactions[0].state).toBe("committed");
+  });
+
+  it("a refusal (one of the reports chosen) writes nothing and rolls back", async () => {
+    const grant = await priyasGrantFor(MEERA_ROW, "employee.move_reports");
+    queueMove(MEERA_ROW);
+
+    const result = await moveReports(grant, { managerId: RAVI_ID });
+
+    expect(result).toMatchObject({ ok: false, fieldErrors: { managerId: "move_to_report" } });
+    expect(writes()).toEqual([]);
+    expect(fake.transactions[0].state).toBe("rolled_back");
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
 // exitEmployee
 
 /** The company's date, passed in by the caller. Not today, so the test shows the clock is not read. */
 const EXIT_DAY = "2027-03-15";
+
+/** The exit form as HR sent it (006 Story 11 check 36): why, a note, and the last working day. */
+const EXIT_FORM = { exitReason: "resigned", exitNote: "Leaving for a startup", lastDay: "2027-03-12" };
 
 /** The query that loads everyone whose manager is the person being exited, Exited people included. */
 const REPORTS = "where manager_id =";
@@ -606,7 +858,7 @@ describe("exitEmployee", () => {
   it("a grant for another action throws before any query", async () => {
     const grant = await priyasGrantFor(MEERA_ROW, "employee.edit");
 
-    await expect(exitEmployee(grant, EXIT_DAY)).rejects.toThrow(
+    await expect(exitEmployee(grant, EXIT_DAY, EXIT_FORM)).rejects.toThrow(
       'A grant for "employee.edit" was used where only [employee.exit] is allowed.',
     );
 
@@ -624,7 +876,7 @@ describe("exitEmployee", () => {
     if (!result.ok) throw new Error("authorize() should have made the grant");
     expect(() => assertGrant(result.grant, "employee.exit")).not.toThrow();
 
-    await expect(exitEmployee(result.grant, EXIT_DAY)).rejects.toThrow(
+    await expect(exitEmployee(result.grant, EXIT_DAY, EXIT_FORM)).rejects.toThrow(
       'A grant for a "none" target was used where an employee is needed.',
     );
 
@@ -640,7 +892,7 @@ describe("exitEmployee", () => {
     const grant = await priyasGrantFor(MEERA_ROW, "employee.exit");
     queueExit(current, reports);
 
-    await exitEmployee(grant, EXIT_DAY);
+    await exitEmployee(grant, EXIT_DAY, EXIT_FORM);
 
     expect(fake.transactions).toHaveLength(1);
     const [first] = fake.queries;
@@ -656,7 +908,7 @@ describe("exitEmployee", () => {
     const grant = await priyasGrantFor(row, "employee.exit");
     queueExit(row);
 
-    const result = await exitEmployee(grant, EXIT_DAY);
+    const result = await exitEmployee(grant, EXIT_DAY, EXIT_FORM);
 
     expect(result).toEqual({ ok: true, employeeId: row.id, changed: true });
     const handle = fake.transactions[0].handle;
@@ -670,6 +922,8 @@ describe("exitEmployee", () => {
     expect(fake.queries.indexOf(loads[0])).toBe(1);
     expect(loads[0].text).toContain("join_date::text as join_date");
     expect(loads[0].text).toContain("exit_date::text as exit_date");
+    expect(loads[0].text).toContain("exit_reason");
+    expect(loads[0].text).toContain("exit_note");
 
     // Their reports: after the lock, through the transaction, by the same id.
     const reports = fake.queriesWith(REPORTS);
@@ -689,7 +943,7 @@ describe("exitEmployee", () => {
     const grant = await priyasGrantFor(MEERA_ROW, "employee.exit");
     queueExit(MEERA_ROW);
 
-    await exitEmployee(grant, EXIT_DAY);
+    await exitEmployee(grant, EXIT_DAY, EXIT_FORM);
 
     const [reports] = fake.queriesWith(REPORTS);
     expect(reports.text).toContain("from employees where manager_id = $1");
@@ -725,7 +979,7 @@ describe("exitEmployee", () => {
       const grant = await priyasGrantFor(MEERA_ROW, "employee.exit");
       queueExit(current, reports);
 
-      const result = await exitEmployee(grant, EXIT_DAY);
+      const result = await exitEmployee(grant, EXIT_DAY, EXIT_FORM);
 
       expect(result).toEqual(expected);
       expect(writes()).toEqual([]);
@@ -734,11 +988,28 @@ describe("exitEmployee", () => {
     },
   );
 
+  it.each([
+    ["no reason", { lastDay: "2027-03-12" }, { exitReason: "exit_reason_required" }],
+    ["a day after today", { exitReason: "retired", lastDay: "2027-03-16" }, { lastDay: "last_day_future" }],
+    // Meera joined on 2024-01-15.
+    ["a day before the join date", { exitReason: "retired", lastDay: "2024-01-14" }, { lastDay: "last_day_before_join" }],
+  ])("a form refusal (%s) runs no update and no log insert, rolls back, and returns the field error", async (_name, input, fieldErrors) => {
+    const grant = await priyasGrantFor(MEERA_ROW, "employee.exit");
+    queueExit(MEERA_ROW);
+
+    const result = await exitEmployee(grant, EXIT_DAY, input);
+
+    expect(result).toEqual({ ok: false, fieldErrors });
+    expect(writes()).toEqual([]);
+    expect(fake.queriesWith(LOG_INSERT)).toHaveLength(0);
+    expect(fake.transactions[0].state).toBe("rolled_back");
+  });
+
   it("the only report row loaded is Exited: the exit is saved (B3)", async () => {
     const grant = await priyasGrantFor(MEERA_ROW, "employee.exit");
     queueExit(MEERA_ROW, [EXITED_REPORT]);
 
-    const result = await exitEmployee(grant, EXIT_DAY);
+    const result = await exitEmployee(grant, EXIT_DAY, EXIT_FORM);
 
     expect(result).toEqual({ ok: true, employeeId: MEERA_ID, changed: true });
     expect(fake.queriesWith(EMPLOYEE_UPDATE)).toHaveLength(1);
@@ -746,15 +1017,16 @@ describe("exitEmployee", () => {
     expect(fake.transactions[0].state).toBe("committed");
   });
 
-  it("a good exit: one update employees that sets the four exit columns and updated_at, then one log insert, and no other table", async () => {
+  it("a good exit: one update employees that sets the six exit columns and updated_at, then one log insert, and no other table", async () => {
     const grant = await priyasGrantFor(MEERA_ROW, "employee.exit");
     queueExit(MEERA_ROW);
 
-    const result = await exitEmployee(grant, EXIT_DAY);
+    const result = await exitEmployee(grant, EXIT_DAY, EXIT_FORM);
 
     expect(result).toEqual({ ok: true, employeeId: MEERA_ID, changed: true });
 
-    // One update: the helper gets the four exit columns, and the statement adds updated_at.
+    // One update: the helper gets the six exit columns, and the statement adds updated_at. The
+    // exit date is the last working day HR chose, not the day of the save.
     const updates = fake.queriesWith(EMPLOYEE_UPDATE);
     expect(updates).toHaveLength(1);
     const [update] = updates;
@@ -762,24 +1034,38 @@ describe("exitEmployee", () => {
     const helper = update.values[0] as FakeHelper;
     expect(helper.helper.first).toEqual({
       status: "exited",
-      exit_date: EXIT_DAY,
+      exit_date: "2027-03-12",
+      exit_reason: "resigned",
+      exit_note: "Leaving for a startup",
       demo_login_order: null,
       demo_login_note: null,
     });
-    expect(helper.helper.rest.flat()).toEqual(["status", "exit_date", "demo_login_order", "demo_login_note"]);
+    expect(helper.helper.rest.flat()).toEqual([
+      "status",
+      "exit_date",
+      "exit_reason",
+      "exit_note",
+      "demo_login_order",
+      "demo_login_note",
+    ]);
     expect(update.values[1]).toBe(MEERA_ID);
 
-    // Exactly one log row. Meera is on the sign-in list, so the cleared fields are in it.
+    // Exactly one log row, in the same transaction. Meera is on the sign-in list, so the cleared
+    // fields are in it. It carries the reason, never the note.
     const logInserts = fake.queriesWith(LOG_INSERT);
     expect(logInserts).toHaveLength(1);
+    expect(logInserts[0].handle).toBe(fake.transactions[0].handle);
+    expect(update.handle).toBe(fake.transactions[0].handle);
+    expect(fake.transactions[0].state).toBe("committed");
     expect(logInserts[0].values).toEqual([
       PRIYA_ID,
       "employee.exit",
       "employee",
       MEERA_ID,
-      { json: { status: "active", exit_date: null, demo_login_order: 2, demo_login_note: "Manager" } },
-      { json: { status: "exited", exit_date: EXIT_DAY, demo_login_order: null, demo_login_note: null } },
+      { json: { status: "active", exit_date: null, exit_reason: null, demo_login_order: 2, demo_login_note: "Manager" } },
+      { json: { status: "exited", exit_date: "2027-03-12", exit_reason: "resigned", demo_login_order: null, demo_login_note: null } },
     ]);
+    expect(JSON.stringify(logInserts[0].values)).not.toContain("Leaving for a startup");
 
     // The only writes are the update and the log row. No other table is read or written: leave
     // requests, allocations and checklist tasks stay as they are (FR-022).
@@ -818,7 +1104,7 @@ describe("exitEmployee", () => {
 
 /** Who the signed-in person is, as the session lookup returns them, for one stored row. */
 function userFor(row: EmployeeRow): CurrentUser {
-  return { id: row.id, fullName: row.full_name, role: row.role, status: row.status, managerId: row.manager_id };
+  return { id: row.id, fullName: row.full_name, role: row.role, status: row.status, managerId: row.manager_id, directReportCount: 0 };
 }
 
 /** The signed-in person's grant for an action on their own record. */
@@ -850,6 +1136,8 @@ const PRIYA_ROW: EmployeeRow = {
   status: "active",
   join_date: "2023-06-01",
   exit_date: null,
+  exit_reason: null,
+  exit_note: null,
   phone: "+91 98000 00001",
   emergency_contact: "Raj Nair, +91 98000 00002",
   demo_login_order: 1,
@@ -1087,5 +1375,146 @@ describe("editOwnContact", () => {
     ).rejects.toMatchObject({ code: "23514", constraint_name: "employees_phone_length" });
     expect(fake.queriesWith(LOG_INSERT)).toHaveLength(0);
     expect(fake.transactions[0].state).toBe("rolled_back");
+  });
+});
+
+// 006 Story 10 check 15 (OB-3 red line of 5 Dec 2026): a new hire who saves their own phone and
+// emergency contact completes their own open contact-details task in the same transaction, with
+// its own log row. The task is found by its template key (owner new_hire, place 6), never by title.
+describe("editOwnContact: the new hire's contact-details task", () => {
+  const ASHA_ID = "4c5d6e7f-8a9b-4c0d-9e1f-2a3b4c5d6e7f";
+  const NOW = "2026-12-05T06:00:00.000Z";
+  const CHECKLIST_READ = "from onboarding_tasks where employee_id = $1";
+  const TASK_UPDATE = "update onboarding_tasks";
+
+  /** Asha, onboarding, with no contact details yet. */
+  const ASHA_ROW: EmployeeRow = {
+    ...RAVI_ROW,
+    id: ASHA_ID,
+    full_name: "Asha Rao",
+    work_email: "asha@example.com",
+    status: "onboarding",
+    join_date: "2026-12-01",
+    phone: null,
+    emergency_contact: null,
+  };
+  const FILLED = { phone: "+91 90000 11111", emergencyContact: "Anil Rao, +91 90000 22222" };
+
+  /** Asha's 8 tasks, as the read names its columns; `done` are done by someone. */
+  function checklist(done: number[] = []) {
+    const owners = ["hr", "it", "it", "manager", "new_hire", "new_hire", "manager", "hr"];
+    return owners.map((owner, i) => ({
+      id: `00000000-0000-4000-8000-00000000000${i + 1}`,
+      owner,
+      sortOrder: i + 1,
+      doneBy: done.includes(i + 1) ? PRIYA_ID : null,
+    }));
+  }
+  const CONTACT_TASK_ID = "00000000-0000-4000-8000-000000000006";
+
+  it("both fields saved: the contact update, the task done by Asha now, and two log rows, in one transaction", async () => {
+    const grant = await ownGrant(ASHA_ROW);
+    fake.queueRows(CURRENT_ROW, [ASHA_ROW]);
+    fake.queueRows(CHECKLIST_READ, checklist([1, 2]));
+
+    const result = await editOwnContact(grant, FILLED, NOW);
+
+    expect(result).toEqual({ ok: true, employeeId: ASHA_ID, changed: true, contactTask: "done" });
+    const [checklistRead] = fake.queriesWith(CHECKLIST_READ);
+    expect(checklistRead.values).toEqual([ASHA_ID]);
+    const [taskUpdate] = fake.queriesWith(TASK_UPDATE);
+    expect(taskUpdate.values).toEqual([ASHA_ID, NOW, CONTACT_TASK_ID]);
+    expect(taskUpdate.text).toContain("done_by is null");
+    const logs = fake.queriesWith(LOG_INSERT);
+    expect(logs.map((q) => q.values.slice(0, 4))).toEqual([
+      [ASHA_ID, "employee.edit_own_contact", "employee", ASHA_ID],
+      [ASHA_ID, "onboarding.complete_task", "onboarding_task", CONTACT_TASK_ID],
+    ]);
+    expect(logs[1].values.slice(4)).toEqual([
+      { json: { done_by: null, done_at: null } },
+      { json: { done_by: ASHA_ID, done_at: NOW } },
+    ]);
+    // No status change: other tasks are open.
+    expect(fake.queriesWith(EMPLOYEE_UPDATE)).toHaveLength(1);
+    expect(fake.transactions).toHaveLength(1);
+    expect(fake.queries.every((q) => q.handle === fake.transactions[0].handle)).toBe(true);
+    expect(fake.transactions[0].state).toBe("committed");
+    // The lock first, then Asha, then her checklist.
+    expect(fake.queries.slice(0, 3).map((q) => q.text)).toEqual([
+      "select pg_advisory_xact_lock(7002)",
+      fake.queriesWith(CURRENT_ROW)[0].text,
+      checklistRead.text,
+    ]);
+  });
+
+  it("the last open task: Asha becomes Active in the same transaction, and the log says so", async () => {
+    const grant = await ownGrant(ASHA_ROW);
+    fake.queueRows(CURRENT_ROW, [ASHA_ROW]);
+    fake.queueRows(CHECKLIST_READ, checklist([1, 2, 3, 4, 5, 7, 8]));
+
+    const result = await editOwnContact(grant, FILLED, NOW);
+
+    expect(result).toEqual({ ok: true, employeeId: ASHA_ID, changed: true, contactTask: "all_done" });
+    const updates = fake.queriesWith(EMPLOYEE_UPDATE);
+    expect(updates).toHaveLength(2);
+    expect(updates[1].text).toContain("status = 'active'");
+    expect(updates[1].text).toContain("status = 'onboarding'");
+    expect(updates[1].values).toEqual([ASHA_ID]);
+    const logs = fake.queriesWith(LOG_INSERT);
+    expect(logs[1].values.slice(4)).toEqual([
+      { json: { done_by: null, done_at: null, employee_status: "onboarding" } },
+      { json: { done_by: ASHA_ID, done_at: NOW, employee_status: "active" } },
+    ]);
+  });
+
+  it("both already filled and nothing changed: Save still completes the open task, with its one log row", async () => {
+    const grant = await ownGrant({ ...ASHA_ROW, phone: FILLED.phone, emergency_contact: FILLED.emergencyContact });
+    fake.queueRows(CURRENT_ROW, [{ ...ASHA_ROW, phone: FILLED.phone, emergency_contact: FILLED.emergencyContact }]);
+    fake.queueRows(CHECKLIST_READ, checklist());
+
+    const result = await editOwnContact(grant, FILLED, NOW);
+
+    expect(result).toEqual({ ok: true, employeeId: ASHA_ID, changed: true, contactTask: "done" });
+    expect(fake.queriesWith(EMPLOYEE_UPDATE)).toHaveLength(0);
+    expect(fake.queriesWith(TASK_UPDATE)).toHaveLength(1);
+    expect(fake.queriesWith(LOG_INSERT).map((q) => q.values[1])).toEqual(["onboarding.complete_task"]);
+    expect(fake.transactions[0].state).toBe("committed");
+  });
+
+  it.each([
+    ["only the phone", { ...FILLED, emergencyContact: "" }, checklist()],
+    ["the contact task already done", FILLED, checklist([6])],
+    ["no contact task on the checklist", FILLED, checklist().filter((t) => t.sortOrder !== 6)],
+  ])("%s: the contact saves, the checklist does not change", async (_what, input, tasks) => {
+    const grant = await ownGrant(ASHA_ROW);
+    fake.queueRows(CURRENT_ROW, [ASHA_ROW]);
+    fake.queueRows(CHECKLIST_READ, tasks);
+
+    const result = await editOwnContact(grant, input, NOW);
+
+    expect(result).toEqual({ ok: true, employeeId: ASHA_ID, changed: true });
+    expect(fake.queriesWith(TASK_UPDATE)).toHaveLength(0);
+    expect(fake.queriesWith(LOG_INSERT).map((q) => q.values[1])).toEqual(["employee.edit_own_contact"]);
+  });
+
+  it("an Active person: their checklist is not read at all", async () => {
+    const grant = await ownGrant(RAVI_ROW);
+    fake.queueRows(CURRENT_ROW, [RAVI_ROW]);
+
+    await editOwnContact(grant, { phone: "+91 90000 11111", emergencyContact: "Anita Kumar" }, NOW);
+
+    expect(fake.queriesWith(CHECKLIST_READ)).toHaveLength(0);
+    expect(fake.queriesWith(TASK_UPDATE)).toHaveLength(0);
+  });
+
+  it("a refused input: nothing about the checklist is read or written", async () => {
+    const grant = await ownGrant(ASHA_ROW);
+    fake.queueRows(CURRENT_ROW, [ASHA_ROW]);
+
+    const result = await editOwnContact(grant, { ...FILLED, phone: "1".repeat(31) }, NOW);
+
+    expect(result).toMatchObject({ ok: false });
+    expect(fake.queriesWith(CHECKLIST_READ)).toHaveLength(0);
+    expect(writes()).toEqual([]);
   });
 });

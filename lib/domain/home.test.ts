@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { headcount, offThisWeek, weekOf } from "@/lib/domain/home";
-import type { EmployeeStatus, LeaveRequestStatus } from "@/lib/types";
+import { offThisWeek, weekOf } from "@/lib/domain/home";
+import type { LeaveRequestStatus } from "@/lib/types";
 
-// The rules behind Home: the dates of "this week", who is off this week, and the headcount
+// The rules behind Home: the dates of "this week" and who is off this week
 // (contracts/changes.md section 1, "home.ts"; spec FR-025, FR-026, FR-044, FR-045; DA-1).
 // 30 November 2026 is a Monday; 6 December 2026 is a Sunday.
 
@@ -123,88 +123,5 @@ describe("offThisWeek (week of 30 November 2026)", () => {
     const result = offThisWeek(rows, WEEK);
     expect(rows).toEqual(copy);
     expect(result).not.toBe(rows);
-  });
-});
-
-type Count = { departmentId: string; status: EmployeeStatus; count: number };
-
-describe("headcount", () => {
-  it("orders 5, 12 and 5 people as 12 first, then the two fives by name, with total 22 and largest 12", () => {
-    const departments = [
-      { id: "d-sales", name: "Sales" },
-      { id: "d-eng", name: "Engineering" },
-      { id: "d-fin", name: "Finance" },
-    ];
-    const counts: Count[] = [
-      { departmentId: "d-sales", status: "active", count: 5 },
-      { departmentId: "d-eng", status: "active", count: 12 },
-      { departmentId: "d-fin", status: "active", count: 5 },
-    ];
-    expect(headcount(departments, counts)).toEqual({
-      total: 22,
-      largest: 12,
-      rows: [
-        { departmentId: "d-eng", name: "Engineering", count: 12 },
-        { departmentId: "d-fin", name: "Finance", count: 5 },
-        { departmentId: "d-sales", name: "Sales", count: 5 },
-      ],
-    });
-  });
-
-  it("leaves out Exited people: 3 Active, 1 Onboarding and 2 Exited gives 4", () => {
-    const departments = [{ id: "d-ops", name: "Operations" }];
-    const counts: Count[] = [
-      { departmentId: "d-ops", status: "active", count: 3 },
-      { departmentId: "d-ops", status: "onboarding", count: 1 },
-      { departmentId: "d-ops", status: "exited", count: 2 },
-    ];
-    expect(headcount(departments, counts)).toEqual({
-      total: 4,
-      largest: 4,
-      rows: [{ departmentId: "d-ops", name: "Operations", count: 4 }],
-    });
-  });
-
-  it("lists a department with nobody in it, with 0", () => {
-    const departments = [
-      { id: "d-ops", name: "Operations" },
-      { id: "d-legal", name: "Legal" },
-    ];
-    const counts: Count[] = [{ departmentId: "d-ops", status: "active", count: 2 }];
-    expect(headcount(departments, counts)).toEqual({
-      total: 2,
-      largest: 2,
-      rows: [
-        { departmentId: "d-ops", name: "Operations", count: 2 },
-        { departmentId: "d-legal", name: "Legal", count: 0 },
-      ],
-    });
-  });
-
-  it("gives 0 to a department with only Exited people", () => {
-    const departments = [{ id: "d-legal", name: "Legal" }];
-    const counts: Count[] = [{ departmentId: "d-legal", status: "exited", count: 3 }];
-    expect(headcount(departments, counts)).toEqual({
-      total: 0,
-      largest: 0,
-      rows: [{ departmentId: "d-legal", name: "Legal", count: 0 }],
-    });
-  });
-
-  it("ignores counts for a department id that is not in the list", () => {
-    const departments = [{ id: "d-ops", name: "Operations" }];
-    const counts: Count[] = [
-      { departmentId: "d-ops", status: "active", count: 2 },
-      { departmentId: "d-unknown", status: "active", count: 40 },
-    ];
-    expect(headcount(departments, counts)).toEqual({
-      total: 2,
-      largest: 2,
-      rows: [{ departmentId: "d-ops", name: "Operations", count: 2 }],
-    });
-  });
-
-  it("gives total 0, largest 0 and no rows when there are no departments", () => {
-    expect(headcount([], [])).toEqual({ total: 0, largest: 0, rows: [] });
   });
 });

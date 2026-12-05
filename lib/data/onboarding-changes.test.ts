@@ -7,7 +7,7 @@ import {
   onboardingTaskTarget,
   type Grant,
 } from "@/lib/auth/guard";
-import { completeTask } from "@/lib/data/onboarding-changes";
+import { completeTask, undoTask } from "@/lib/data/onboarding-changes";
 import { can } from "@/lib/domain/permissions";
 import type { FakeHandle } from "@/tests/helpers/fake-tx";
 import type { Action, CurrentUser, EmployeeStatus, OnboardingOwner } from "@/lib/types";
@@ -111,6 +111,7 @@ const priya: CurrentUser = {
   role: "hr_admin",
   status: "active",
   managerId: null,
+  directReportCount: 0,
 };
 
 const arjun: CurrentUser = {
@@ -119,6 +120,7 @@ const arjun: CurrentUser = {
   role: "manager",
   status: "active",
   managerId: PRIYA_ID,
+  directReportCount: 0,
 };
 
 const kabir: CurrentUser = {
@@ -127,6 +129,7 @@ const kabir: CurrentUser = {
   role: "employee",
   status: "onboarding",
   managerId: ARJUN_ID,
+  directReportCount: 0,
 };
 
 const LOCK = "pg_advisory_xact_lock";
@@ -668,5 +671,178 @@ describe("completeTask: what it reads, writes and logs", () => {
 
     expect(fake.queriesWith(TASK_INSERT)).toHaveLength(0);
     expect(fake.queries.some((q) => /insert\s+into\s+onboarding_tasks/i.test(q.text))).toBe(false);
+  });
+});
+
+// undoTask(grant): the person who marked a task done takes it back, straight after (006 Story 10
+// check 16; OB-3 red line of 5 Dec 2026). Under the people lock it reads the task, the new hire and
+// the latest log row about the new hire's checklist, then reopens the task, puts a person the mark
+// made Active back to Onboarding, and writes one onboarding.undo_task row, all in one transaction.
+// The grant is the onboarding.complete_task one: whoever may mark a task may ask to take their own
+// mark back; decideUndoTask then lets only the person who marked it.
+describe("undoTask", () => {
+  const LATEST_READ = "from activity_log";
+  const DONE_AT = "2026-12-04T09:30:00.000Z";
+
+  /** Kabir's HR task, done by `doneBy`, as the read names its columns. */
+  function doneTaskRow(doneBy: string | null = PRIYA_ID, extra: Record<string, unknown> = {}) {
+    return { id: HR_TASK_ID, employeeId: KABIR_ID, owner: "hr", sortOrder: 1, doneBy, doneAt: doneBy ? DONE_AT : null, ...extra };
+  }
+
+  /** The latest log row about Kabir's checklist: by default, Priya's mark of the HR task. */
+  function latestRow(extra: Record<string, unknown> = {}) {
+    return {
+      action: "onboarding.complete_task",
+      entityId: HR_TASK_ID,
+      actorId: PRIYA_ID,
+      after: { done_by: PRIYA_ID, done_at: DONE_AT },
+      ...extra,
+    };
+  }
+
+  function queueUndo({ task = doneTaskRow() as unknown, hire = hireRow() as unknown, latest = [latestRow()] as unknown[] } = {}) {
+    fake.queueRows(TASK_READ, [task]);
+    fake.queueRows(HIRE_READ, [hire]);
+    fake.queueRows(LATEST_READ, latest);
+  }
+
+  it("a grant for another action throws before any query", async () => {
+    mocks.readSessionEmployeeId.mockResolvedValue(priya.id);
+    mocks.getSessionUser.mockResolvedValue(priya);
+    const result = await authorize("onboarding.list", { kind: "none" });
+    if (!result.ok) throw new Error("Priya should be allowed onboarding.list");
+    queueUndo();
+
+    await expect(undoTask(result.grant)).rejects.toThrow(
+      'A grant for "onboarding.list" was used where only [onboarding.complete_task] is allowed.',
+    );
+    expect(fake.queries).toHaveLength(0);
+    expect(fake.transactions).toHaveLength(0);
+  });
+
+  it("reopens the task: lock, task, new hire, latest change, one update, one log row, one handle, in order", async () => {
+    const { grant } = await priyasHrGrant();
+    queueUndo();
+
+    const result = await undoTask(grant);
+
+    expect(result).toEqual({ ok: true, backToOnboarding: false });
+    expect(fake.transactions).toHaveLength(1);
+    const handle = fake.transactions[0].handle;
+    expect(fake.queries.every((q) => q.handle === handle)).toBe(true);
+    expect(fake.transactions[0].state).toBe("committed");
+
+    const [lock, taskRead, hireRead, latestRead, update, logInsert, ...rest] = fake.queries;
+    expect(rest).toEqual([]);
+    expect(lock.text).toBe("select pg_advisory_xact_lock(7002)");
+    expect(taskRead.values).toEqual([HR_TASK_ID]);
+    expect(taskRead.text).toContain("employee_id is not null");
+    expect(hireRead.values).toEqual([KABIR_ID]);
+    // The latest change to Kabir's checklist: the newest log row about any of his tasks.
+    expect(latestRead.text).toContain(LATEST_READ);
+    expect(latestRead.text).toContain("entity_type = 'onboarding_task'");
+    expect(latestRead.text).toContain("order by id desc");
+    expect(latestRead.text).toContain("limit 1");
+    expect(latestRead.values).toEqual([KABIR_ID]);
+    // Only this task, only while it is still Priya's mark.
+    expect(update.text).toBe(
+      "update onboarding_tasks set done_by = null, done_at = null where id = $1 and done_by = $2",
+    );
+    expect(update.values).toEqual([HR_TASK_ID, PRIYA_ID]);
+    expect(logInsert.values).toEqual([
+      PRIYA_ID,
+      "onboarding.undo_task",
+      "onboarding_task",
+      HR_TASK_ID,
+      { json: { done_by: PRIYA_ID, done_at: DONE_AT } },
+      { json: { done_by: null, done_at: null } },
+    ]);
+    expect(fake.queriesWith(HIRE_UPDATE)).toHaveLength(0);
+  });
+
+  it("a done_at read as a Date is logged as ISO text", async () => {
+    const { grant } = await priyasHrGrant();
+    queueUndo({ task: doneTaskRow(PRIYA_ID, { doneAt: new Date(DONE_AT) }) });
+
+    await undoTask(grant);
+
+    const [logInsert] = fake.queriesWith(LOG_INSERT);
+    expect(logInsert.values[4]).toEqual({ json: { done_by: PRIYA_ID, done_at: DONE_AT } });
+  });
+
+  it("the mark had made Kabir Active: he is Onboarding again, in the same transaction, and the log says so", async () => {
+    const { grant } = await priyasHrGrant();
+    queueUndo({
+      hire: hireRow("active"),
+      latest: [latestRow({ after: { done_by: PRIYA_ID, done_at: DONE_AT, employee_status: "active" } })],
+    });
+
+    const result = await undoTask(grant);
+
+    expect(result).toEqual({ ok: true, backToOnboarding: true });
+    const [statusUpdate] = fake.queriesWith(HIRE_UPDATE);
+    expect(statusUpdate.text).toContain("status = 'onboarding'");
+    expect(statusUpdate.text).toContain("status = 'active'");
+    expect(statusUpdate.values).toEqual([KABIR_ID]);
+    const [logInsert] = fake.queriesWith(LOG_INSERT);
+    expect(logInsert.values.slice(4)).toEqual([
+      { json: { done_by: PRIYA_ID, done_at: DONE_AT, employee_status: "active" } },
+      { json: { done_by: null, done_at: null, employee_status: "onboarding" } },
+    ]);
+    expect(writes().map((q) => q.text.split(" ").slice(0, 3).join(" "))).toEqual([
+      "update onboarding_tasks set",
+      "update employees set",
+      "insert into activity_log",
+    ]);
+    expect(fake.transactions[0].state).toBe("committed");
+  });
+
+  it.each([
+    ["someone else marked it", { task: doneTaskRow(ARJUN_ID), latest: [latestRow({ actorId: ARJUN_ID })] }, "not_your_mark"],
+    ["another task was marked since", { latest: [latestRow({ entityId: IT_TASK_ID })] }, "checklist_changed"],
+    ["nothing in the log about the checklist", { latest: [] }, "checklist_changed"],
+    ["the task is open", { task: doneTaskRow(null) }, "task_not_done"],
+  ])("a refusal (%s) writes nothing and rolls back", async (_what, queued, formError) => {
+    const { grant } = await priyasHrGrant();
+    queueUndo(queued);
+
+    const result = await undoTask(grant);
+
+    expect(result).toEqual({ ok: false, formError });
+    expect(writes()).toEqual([]);
+    expect(fake.transactions[0].state).toBe("rolled_back");
+  });
+
+  it("an unknown task: task_not_found, nothing more read, no write", async () => {
+    const { grant } = await priyasHrGrant();
+    fake.queueRows(TASK_READ, []);
+
+    const result = await undoTask(grant);
+
+    expect(result).toEqual({ ok: false, formError: "task_not_found" });
+    expect(fake.queries.map((q) => q.text)).toEqual([
+      "select pg_advisory_xact_lock(7002)",
+      fake.queriesWith(TASK_READ)[0].text,
+    ]);
+  });
+});
+
+// Mark as done on the new hire's contact-details task is refused: saving the contact form does it
+// (006 Story 10 check 15). The task read gives the owner and the place the rule reads.
+describe("completeTask: the contact-details task", () => {
+  it("is refused as contact_task, with no write", async () => {
+    const { grant } = await taskGrant(kabir, NEW_HIRE_TASK_ID, "new_hire");
+    queueCompletion({
+      task: { id: NEW_HIRE_TASK_ID, employeeId: KABIR_ID, doneBy: null, owner: "new_hire", sortOrder: 6 },
+      hireTasks: [{ id: NEW_HIRE_TASK_ID, doneBy: null }],
+    });
+
+    const result = await completeTask(grant, NOW);
+
+    expect(result).toEqual({ ok: false, formError: "contact_task" });
+    expect(writes()).toEqual([]);
+    const [taskRead] = fake.queriesWith(TASK_READ);
+    expect(taskRead.text).toContain("owner");
+    expect(taskRead.text).toContain("sort_order");
   });
 });

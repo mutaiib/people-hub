@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LOG_KINDS } from "@/lib/domain/activity";
-import { fieldLabel, formatDateTime, logKindLabel, previousText } from "./text";
+import { fieldLabel, logKindLabel, previousText } from "./text";
 
 describe("logKindLabel", () => {
   it("has a label for every kind of change", () => {
@@ -21,16 +21,6 @@ describe("fieldLabel", () => {
 
   it("makes a label from an unknown key", () => {
     expect(fieldLabel("some_new_key")).toBe("Some new key");
-  });
-});
-
-describe("formatDateTime", () => {
-  it("writes the moment in the time zone passed in, on a 24-hour clock", () => {
-    expect(formatDateTime("2026-12-04T20:00:00.000Z", "Asia/Kolkata")).toBe("5 December 2026, 01:30");
-  });
-
-  it("writes midnight as 00:00", () => {
-    expect(formatDateTime("2026-12-04T00:00:00.000Z", "UTC")).toBe("4 December 2026, 00:00");
   });
 });
 

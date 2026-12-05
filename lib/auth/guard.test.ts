@@ -7,6 +7,7 @@ import {
   filterDecidable,
   filterNewHires,
   filterOffWeek,
+  filterLeaveViewable,
   getCurrentUser,
   grantedEmployeeId,
   grantedLeaveRequestId,
@@ -102,6 +103,7 @@ const priya: CurrentUser = {
   role: "hr_admin",
   status: "active",
   managerId: null,
+  directReportCount: 0,
 };
 const sara: CurrentUser = {
   id: "c3e5a7b9-2d4f-4b6c-8d8e-3f5a7b9c1d33",
@@ -109,6 +111,7 @@ const sara: CurrentUser = {
   role: "employee",
   status: "active",
   managerId: ARJUN_ID,
+  directReportCount: 0,
 };
 const kabir: CurrentUser = {
   id: "e4f6b8d0-3e5a-4c7d-a9f1-4a6b8c0d2e44",
@@ -116,6 +119,7 @@ const kabir: CurrentUser = {
   role: "employee",
   status: "onboarding",
   managerId: ARJUN_ID,
+  directReportCount: 0,
 };
 // An Exited person whose cookie is still valid (FR-012).
 const exited: CurrentUser = {
@@ -124,6 +128,7 @@ const exited: CurrentUser = {
   role: "employee",
   status: "exited",
   managerId: ARJUN_ID,
+  directReportCount: 0,
 };
 // A valid id with no employee behind it.
 const UNKNOWN_ID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c66";
@@ -552,6 +557,7 @@ const arjun: CurrentUser = {
   role: "manager",
   status: "active",
   managerId: priya.id,
+  directReportCount: 0,
 };
 
 /** Someone who reports to Sara, so a report's report for Arjun. */
@@ -1262,6 +1268,22 @@ const allPersonRows = [
   reportsReportPersonRow,
   sarasPersonRow,
 ];
+
+// filterLeaveViewable(): whose leave a person may already see (006 Story 10 check 4, "Also off
+// then" under an approval row). leave.view decides each row.
+describe("filterLeaveViewable", () => {
+  it("as Priya (HR Admin), keeps every row", () => {
+    expect(filterLeaveViewable(priya, allPersonRows)).toEqual(allPersonRows);
+  });
+
+  it("as Arjun (Manager), keeps his direct reports and his own row, and drops the rest", () => {
+    expect(filterLeaveViewable(arjun, allPersonRows)).toEqual([kabirsRow, arjunsOwnRow, sarasPersonRow]);
+  });
+
+  it("as Sara (Employee), keeps only her own row", () => {
+    expect(filterLeaveViewable(sara, allPersonRows)).toEqual([sarasPersonRow]);
+  });
+});
 
 // filterNewHires(): who is in the Onboarding list. onboarding.view decides each row.
 describe("filterNewHires", () => {

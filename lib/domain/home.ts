@@ -1,10 +1,10 @@
-// The rules behind Home: the dates of "this week", who is off this week, and the headcount
+// The rules behind Home: the dates of "this week" and who is off this week
 // (contracts/changes.md section 1, "home.ts"; spec FR-025, FR-026; DA-1).
 // Pure: no database, clock, time zone or network. Dates are YYYY-MM-DD text, which sorts in date
 // order, so they are compared as text.
 
 import { addDays } from "@/lib/domain/dates";
-import type { EmployeeStatus, LeaveRequestStatus } from "@/lib/types";
+import type { LeaveRequestStatus } from "@/lib/types";
 
 export type Week = { start: string; end: string };
 
@@ -38,37 +38,4 @@ export function offThisWeek<
     .sort(
       (a, b) => compareText(a.startDate, b.startDate) || compareText(a.fullName, b.fullName),
     );
-}
-
-export type HeadcountRow = { departmentId: string; name: string; count: number };
-export type Headcount = { total: number; largest: number; rows: HeadcountRow[] };
-
-/**
- * One row per department with its number of people who are not Exited (0 when it has none),
- * ordered by count high to low, then name. Counts for an unknown department are ignored.
- */
-export function headcount(
-  departments: { id: string; name: string }[],
-  counts: { departmentId: string; status: EmployeeStatus; count: number }[],
-): Headcount {
-  const byDepartment = new Map<string, number>();
-  for (const row of counts) {
-    if (row.status !== "exited") {
-      byDepartment.set(row.departmentId, (byDepartment.get(row.departmentId) ?? 0) + row.count);
-    }
-  }
-
-  const rows: HeadcountRow[] = departments
-    .map((department) => ({
-      departmentId: department.id,
-      name: department.name,
-      count: byDepartment.get(department.id) ?? 0,
-    }))
-    .sort((a, b) => b.count - a.count || compareText(a.name, b.name));
-
-  return {
-    total: rows.reduce((sum, row) => sum + row.count, 0),
-    largest: rows.length === 0 ? 0 : rows[0].count,
-    rows,
-  };
 }

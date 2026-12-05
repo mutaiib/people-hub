@@ -2,10 +2,11 @@
 // specs/004-onboarding/contracts/routes.md. "Try again" and "Page not found" are COMMON_TEXT in
 // components/people/text.ts.
 
-import { LABELS, firstName, formatDate } from "@/components/leave/text";
-import { COMMON_TEXT, STATUS_LABELS } from "@/components/people/text";
-import type { OnboardingMessageKey } from "@/lib/domain/onboarding";
-import type { EmployeeStatus, OnboardingOwner } from "@/lib/types";
+import { LABELS, firstName } from "@/components/leave/text";
+import { formatDate } from "@/components/ui/format";
+import { COMMON_TEXT } from "@/components/people/text";
+import { templateTaskKey, type OnboardingMessageKey, type TemplateTaskKey } from "@/lib/domain/onboarding";
+import type { OnboardingOwner } from "@/lib/types";
 
 const OWNER_LABELS: Record<OnboardingOwner, string> = {
   hr: "HR",
@@ -18,42 +19,94 @@ export function ownerLabel(owner: OnboardingOwner): string {
   return OWNER_LABELS[owner];
 }
 
-export function employeeStatusLabel(status: EmployeeStatus): string {
-  return STATUS_LABELS[status];
-}
-
-export function percentText(n: number): string {
-  return `${n}%`;
-}
-
 export function doneOfText(done: number, total: number): string {
   return `${done} of ${total} done`;
 }
 
-export function overdueText(n: number): string {
-  return n === 0 ? "None" : `${n} overdue`;
-}
-
-export function nextTaskText(task: { title: string; owner: OnboardingOwner; dueDate: string } | null): string {
-  if (task === null) return "No tasks left";
-  return `${task.title} (${ownerLabel(task.owner)}, due ${formatDate(task.dueDate)})`;
-}
-
-/** "63%, 5 of 8 done", with ", <n> overdue" when above 0. A checklist with no tasks: "No tasks". */
-export function progressLine(progress: { percent: number | null; done: number; total: number; overdue: number }): string {
-  if (progress.percent === null) return ONBOARDING_TEXT.noTasks;
-  const line = `${percentText(progress.percent)}, ${doneOfText(progress.done, progress.total)}`;
-  return progress.overdue > 0 ? `${line}, ${overdueText(progress.overdue)}` : line;
-}
-
-export function doneByText(fullName: string, isoDate: string): string {
-  return `Done by ${fullName} on ${formatDate(isoDate)}`;
+/** The friendly line beside the checklist ring: "3 steps to go", "All done! Welcome aboard." */
+export function stepsLeftText(done: number, total: number): string {
+  const left = Math.max(total - done, 0);
+  if (left === 0) return "All done! Welcome aboard.";
+  return left === 1 ? "1 step to go" : `${left} steps to go`;
 }
 
 /** Both dates are YYYY-MM-DD. */
 export function joinLine(joinDate: string, today: string): string {
   return `${joinDate > today ? "Joins" : "Joined"} on ${formatDate(joinDate)}`;
 }
+
+/**
+ * Who must act on a stalled checklist (006 Story 10 check 10; OB-2): the new hire and the manager
+ * by name, HR and IT by team. A manager task with no manager is HR's (004 Q2). Null when nobody is
+ * late.
+ */
+export function waitingText(
+  owners: readonly OnboardingOwner[],
+  people: { hireName: string; managerName: string | null },
+): string | null {
+  const list = waitingWho(owners, people);
+  return list === null ? null : `Waiting for ${list}`;
+}
+
+/** The who part alone: "Kabir Das, Arjun Mehta and IT". Null when nobody is late. */
+export function waitingWho(
+  owners: readonly OnboardingOwner[],
+  { hireName, managerName }: { hireName: string; managerName: string | null },
+): string | null {
+  const names = owners.map((owner) => {
+    if (owner === "new_hire") return hireName;
+    if (owner === "manager") return managerName ?? OWNER_LABELS.hr;
+    return OWNER_LABELS[owner];
+  });
+  const unique = [...new Set(names)];
+  if (unique.length === 0) return null;
+  return unique.length === 1 ? unique[0] : `${unique.slice(0, -1).join(", ")} and ${unique.at(-1)}`;
+}
+
+/** The "Waiting on" column on one line: "Kabir Das · Add contact details" (who, then the late task). */
+export function waitingOnLine(
+  owners: readonly OnboardingOwner[],
+  taskTitle: string | null,
+  people: { hireName: string; managerName: string | null },
+): string | null {
+  const who = waitingWho(owners, people);
+  if (who === null) return null;
+  return taskTitle ? `${who} \u00b7 ${taskTitle}` : who;
+}
+
+/** "Waiting for Kabir Das: Add contact details": who must act, and on which late task. */
+export function lateLine(
+  owners: readonly OnboardingOwner[],
+  taskTitle: string | null,
+  people: { hireName: string; managerName: string | null },
+): string | null {
+  const who = waitingText(owners, people);
+  if (who === null) return null;
+  return taskTitle ? `${who}: ${taskTitle}` : who;
+}
+
+/**
+ * Where a new hire does one of their own tasks (006 Story 10 checks 10 and 17; ER-3): the contact
+ * task on My profile, where the contact form is, the policy task in the HR assistant, which answers
+ * from the policy. Found by the template key (owner and place), never by title; any other task has
+ * no link.
+ */
+const TASK_LINKS: Record<TemplateTaskKey, string> = {
+  contact_details: "/my-profile?edit=contact",
+  leave_policy: "/assistant?topic=leave_policy",
+};
+
+export function taskHref(task: { owner: OnboardingOwner; sortOrder: number }): string | undefined {
+  const key = templateTaskKey(task);
+  return key === null ? undefined : TASK_LINKS[key];
+}
+
+/** The leave policy shown above the HR assistant when the new hire opens their policy task. */
+export const POLICY_TASK_TEXT = {
+  heading: "Leave policy",
+  doneLead: "Read it? Ask Biscuit below if anything is unclear, then",
+  doneLink: "mark the task done on your checklist",
+};
 
 /** Browser tab titles (the root layout adds " · PeopleHub"). They are also the headings. */
 export const TAB_TITLES = {
@@ -63,6 +116,8 @@ export const TAB_TITLES = {
 
 /** Onboarding: /onboarding */
 export const ONBOARDING_TEXT = {
+  /** The hire in their own row's "Waiting on": the row already names them. */
+  theHire: "New hire",
   title: "Onboarding",
   myChecklistHeading: "My checklist",
   newHiresHeading: "New hires",
@@ -70,33 +125,54 @@ export const ONBOARDING_TEXT = {
   columns: {
     newHire: "New hire",
     manager: "Manager",
-    joinDate: "Join date",
+    startDate: "Start date",
     progress: "Progress",
-    overdue: "Overdue",
+    overdue: "Status",
+    waitingOn: "Waiting on",
     nextTask: "Next task",
   },
   noManager: COMMON_TEXT.noManager,
   noTasks: "No tasks",
-  emptyHr: "Nobody is onboarding right now.",
-  emptyManager: "Nobody on your team is onboarding right now.",
-  loadError: "We can't load onboarding.",
+  onTrack: "On track",
+  showLabel: "Hires shown",
+  showAll: "All",
+  showOverdue: "Overdue",
+  pagesLabel: "Pages of new hires",
+  newer: "Newer",
+  older: "Older",
+  emptyOverdue: "Nobody is overdue.",
+  emptyHr: "Nobody is onboarding.",
+  emptyManager: "Nobody on your team is onboarding.",
 };
 
 /** One person's checklist: /onboarding/[id] */
 export const CHECKLIST_TEXT = {
+  /** Names the progress bar for a screen reader; its value reads "5 of 8 done". */
+  progressLabel: "Checklist progress",
   backToOnboarding: "Back to Onboarding",
   backToHome: "Back to Home",
   exitedLine: (fullName: string) => `${firstName(fullName)} has left the company. Their checklist can't change.`,
   finishedLine: (fullName: string) => `${firstName(fullName)} has finished onboarding.`,
-  columns: { task: "Task", owner: "Owner", due: "Due", status: "Status" },
+  columns: { task: "Task", owner: "Owner", due: "Due", status: "Status", doneBy: "Done by" },
   actions: LABELS.actions,
   overdueBadge: "Overdue",
   toDo: "To do",
+  doneBadge: "Done",
   markDone: "Mark as done",
-  markDoneLabel: (title: string) => `Mark ${title} as done`,
-  noTasksOnboarding: "This checklist has no tasks.",
+  /** In place of Mark as done on the new hire's own contact-details task (006 Story 10 check 15). */
+  addContact: "Add your contact details",
+  markDoneLabel: (title: string) => `Mark '${title}' as done`,
+  /** The highlight above the steps: the next task (check 39). */
+  next: "Next",
+  /** The Next card's button when the task is done somewhere else in the app. */
+  goToTask: "Go to task",
+  /** The fold that holds the done tasks: "Done · 5". */
+  doneFold: (count: number) => `Done · ${count}`,
+  /** The ring's middle: "5 of 8". */
+  ringCount: (done: number, total: number) => `${done} of ${total}`,
+  dueOn: (date: string) => `Due ${date}`,
+  noTasksOnboarding: "No tasks yet.",
   noChecklist: (fullName: string) => `${firstName(fullName)} has no onboarding checklist.`,
-  loadError: "We can't load this checklist.",
 };
 
 /** The one addition to the profile. */
@@ -108,6 +184,11 @@ export const ONBOARDING_LINK_TEXT = {
 export const NOTICE_TEXT = {
   done: () => "Task marked as done.",
   all_done: (fullName: string) => `All tasks are done. ${firstName(fullName)} is now Active.`,
+  added: (fullName: string) => `${fullName} is added. Here is their onboarding checklist.`,
+  // Undo after Mark as done (006 Story 10 check 16).
+  undone: () => "Task reopened.",
+  undone_onboarding: (fullName: string) => `Task reopened. ${firstName(fullName)} is Onboarding again.`,
+  undo: "Undo",
 };
 
 type MessageDetails = { fullName?: string };
@@ -118,6 +199,10 @@ const MESSAGES: Record<OnboardingMessageKey, (d: MessageDetails) => string> = {
   hire_exited: (d) => `${nameOr(d)} has left the company. Their checklist can't change.`,
   hire_not_onboarding: (d) => `${nameOr(d)} is not onboarding. Their checklist can't change.`,
   no_access: () => "You don't have access to this",
+  contact_task: () => "This task is done by saving a phone number and emergency contact on My profile.",
+  task_not_done: () => "This task is not done, so there is nothing to undo.",
+  not_your_mark: () => "Only the person who marked this task done can undo it.",
+  checklist_changed: () => "The checklist has changed since this task was marked done, so it can't be undone.",
 };
 
 /** The first name, or "This person" when the refusal carries no name. */

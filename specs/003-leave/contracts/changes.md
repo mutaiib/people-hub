@@ -4,13 +4,20 @@ The pure leave rules, how each change is saved, and what each read returns. Cove
 FR-043 and FR-049 to FR-054. Table details are in `data-model.md`. Screen words are in
 `contracts/routes.md`.
 
+**Changed in 006** (`specs/006-ui-polish/spec.md`): leave across New Year is saved as one request
+per year (Story 10, check 18); a late joiner gets days only for the months left (Story 9, check 4);
+HR records and cancels leave for someone, approvals can be undone or carry a note, leave that has
+started can end early, and several requests can be approved at once (Story 10, checks 1, 6, 13, 14;
+Story 11, check 3). The code comments name the 006 tasks. Rules below that those checks replace
+no longer hold.
+
 Everything in `specs/002-people/contracts/changes.md` still holds, as built: `saveChange`,
 `WriteTx` and `WorkResult` (`lib/data/write.ts`); the `saved` / `no_change` / `refused` results;
 `LogEntry` and `diffFields` (`lib/domain/change-log.ts`; `diffFields` compares plain values
 only); `isCalendarDate` and `addDays` (`lib/domain/dates.ts`; `addDays` throws on text that is
 not a real date); `grantedEmployeeId` and `employeeTarget`; and the two coverage tests.
-`saveChange` calls `assertGrant(grant, grant.action)` before it opens the transaction (002
-amendment B4), so a grant that `authorize()` did not make never reaches `work`.
+`saveChange` calls `assertGrant(grant, grant.action)` before it opens the transaction, so a grant
+that `authorize()` did not make never reaches `work`.
 
 All dates are `YYYY-MM-DD` text. All day counts are numbers in steps of 0.5.
 
@@ -191,7 +198,7 @@ what a message needs. A refusal from `decideApply` always carries `details.thisY
 2. The leave type is not in the snapshot, or not active → `leaveTypeId: 'leave_type_not_available'`.
 3. `findOverlap` against `snapshot.requests` → `startDate: 'overlap'`, with `details.start` and
    `details.end` of the other request. `details` does not say whether that request is a half
-   day (amendment C2): any shared date blocks, half day or not.
+   day: any shared date blocks, half day or not.
 4. `countWorkingDays` is 0 → `startDate: 'no_working_days'`.
 5. `allocatedDays` for the request's year (own allocation for that type and year, else the type's
    days). If not null: `balance` for that type and year. If the days needed are more than
@@ -205,10 +212,10 @@ Steps 3 to 5 stop at the first refusal.
 
 1. `request` null → `formError: 'not_found'`.
 2. `request.status` is not `pending` → `formError: 'not_pending'`.
-3. `requester` null → `formError: 'not_found'`, with no `details` (amendment C2: there is no
+3. `requester` null → `formError: 'not_found'`, with no `details` (there is no
    name for the "has exited" message; every request points at an employee row and no employee
    is ever deleted, so this is a guard). `requester.status` is `exited` →
-   `formError: 'requester_exited'`, with `details.firstName`. (C3) After amendment C3 only an
+   `formError: 'requester_exited'`, with `details.firstName`. Only an
    HR Admin reaches this refusal, or a Manager whose report exits between the guard and the
    save; the guard refuses a Manager before that (`contracts/permissions.md`, "Exited people").
    The step and its tests do not change.
@@ -223,7 +230,7 @@ Steps 3 to 5 stop at the first refusal.
 The request's own days are in `pending` while it waits, so step 5 uses `used`, not `available`.
 A request with 0 working days (a holiday was added) can be approved.
 
-**The request's leave type at step 5 (amendment C2).** A switched-off type is checked like any
+**The request's leave type at step 5.** A switched-off type is checked like any
 other: requests already made can still be approved (spec, Edge Cases, "Leave type switched
 off"), and the race test approves a request of a switched-off type (`quickstart.md` section 3).
 If the type is not in the snapshot at all, there is no limit to check and step 5 passes. No
@@ -257,17 +264,17 @@ Sick 10, Unpaid no limit, one inactive type; two holidays; `today = '2026-12-04'
   (allocation lowered) → `over_balance` for a half day; `employeeId` in `raw` is ignored.
 - `decideApprove`: null → `not_found`; an approved, rejected and cancelled request →
   `not_pending`; requester Exited → `requester_exited`; requester null → `not_found` with no
-  `details` (amendment C2); decider is the requester → `no_access`;
+  `details`; decider is the requester → `no_access`;
   a pending request that fits → `set` with `approved`, the decider and `now`; used 16, allocated
   18, request 2 → ok (exactly the allocation); used 16.5, allocated 18, request 2 →
-  `approve_over_balance` with `available` 1.5 and `needed` 2 (amendment C2: one request can't
+  `approve_over_balance` with `available` 1.5 and `needed` 2 (one request can't
   need 2.5 days, because a half day is one date); **two pending requests of 2 days with 3 days left: approve the
   first with the snapshot as it is → ok; approve the second with a snapshot where the first is
   now approved → `approve_over_balance`**; a no-limit type → ok whatever is used; an allocation
   lowered after the request was made → refused; a holiday removed after the request was made, so
   it needs one more day than is left → refused; the log holds `status`, `decided_by` and
   `decided_at` before and after.
-- `decideReject`: `not_found` (also for a null requester, amendment C2), `not_pending`,
+- `decideReject`: `not_found` (also for a null requester), `not_pending`,
   `requester_exited`, `no_access` as above; no
   comment → `comment_required` and no `set`; a comment → `set` with `rejected`, the decider,
   `now` and the trimmed comment; a request over the balance can still be rejected.
@@ -302,7 +309,7 @@ decideRemoveHoliday(current: HolidayRow | null)
 `{ id, holidayDate, name }`. `SettingsRefusal` = `{ ok: false; fieldErrors; formError? }`. Field
 rules and message keys are in `data-model.md`.
 
-**Form field names (amendment C1).** `raw` is the form's fields as plain text. Its keys are the
+**Form field names.** `raw` is the form's fields as plain text. Its keys are the
 keys of each check's `value`, and a field error is keyed by the same name:
 
 | Form | Keys of `raw` | Raw values |
@@ -314,7 +321,7 @@ keys of each check's `value`, and a field error is keyed by the same name:
 The apply form's keys are `LeaveField` (above), and the reject form's one key is `comment`.
 `contracts/routes.md` ("Form field names") gives the same list beside the labels.
 
-**Order (amendment C1).** Each decide function runs its input check first and refuses with those
+**Order.** Each decide function runs its input check first and refuses with those
 field errors. Only a form that passes is checked against the loaded rows (`type_name_taken`,
 `alloc_type_required` for an unknown type, `holiday_date_taken`). So a "taken" message never shows
 beside another field error. `decideApply` works the same way (steps 1 and 2).
@@ -358,7 +365,7 @@ beside another field error. `decideApply` works the same way (steps 1 and 2).
 - `decideEditLeaveType`: null → `type_not_found`; nothing changed → `changed: false`; days 18 →
   21 → `set` holds only `daysPerYear` and the log only `days_per_year`; days to empty → null; own
   name kept → ok; another type's name → `type_name_taken`; active off → `set` holds only
-  `isActive`; `code` and `sort_order` in `raw` are ignored. (Amendment C1: `set` is keyed like
+  `isActive`; `code` and `sort_order` in `raw` are ignored. (`set` is keyed like
   `LeaveTypeRow`; the log is keyed by column names, as `data-model.md` says.)
 - Allocation input: no type; year 2026 and 2027 → ok; 2025, 2028, `abc` → `alloc_year_invalid`;
   days empty → `alloc_days_required`; `20`, `0`, `20.5` → ok; `20.25` → `alloc_days_invalid`.
@@ -382,7 +389,7 @@ what that returns. A refusal returns `refused`; "nothing changed" returns `no_ch
 
 **One query at a time.** Inside `work`, every query on `tx` is awaited before the next one
 starts: `await` the lock, then each read, then each write, in turn. No `Promise.all`, no array of
-queries, no query left un-awaited (research 6; 002 parking lot). The helper that loads the
+queries, no query left un-awaited (research 6). The helper that loads the
 snapshot awaits its four reads one after the other, as `loadSnapshot` in
 `lib/data/people-changes.ts` does.
 
@@ -431,7 +438,7 @@ Steps, the same for all four:
 `now` and `today` come from the caller: `new Date().toISOString()` and
 `todayInZone(COMPANY_TIME_ZONE, new Date())`.
 
-**Which holiday years (amendment C1).** The private helper is
+**Which holiday years.** The private helper is
 `loadSnapshot(tx, employeeId, firstYear)`. It reads the holiday dates of `firstYear` and of the
 year after.
 
@@ -444,12 +451,12 @@ year after.
 passed (spec, Edge Cases), so it may be decided in a later year. Its days must still be counted
 with its own year's holidays (spec FR-041).
 
-**A request that is not there (amendment C1).** If `approveLeave` or `rejectLeave` finds no row
+**A request that is not there.** If `approveLeave` or `rejectLeave` finds no row
 for the grant's request, it reads nothing more. It calls the decide function with `null` for the
 request and the requester and, for approve, an empty snapshot. The function refuses with
 `not_found` at step 1.
 
-**An update that changes no row (amendment C1).** The condition `status = <the status that was
+**An update that changes no row.** The condition `status = <the status that was
 read>` is a backstop. Every leave change holds lock 7003 from before its read to its commit, so
 the status can't change in between. No function checks the number of rows changed.
 
@@ -468,8 +475,8 @@ transaction in `tests/helpers/fake-tx.ts`; grants as "Grants in tests" above):
   request; a refusal runs no `update` and writes no log row; a save runs one `update
   leave_requests` and exactly one `activity_log` insert. For `approveLeave` and `rejectLeave`,
   `decided_by` is `grant.user.id`. `cancelLeave` writes `status` only and leaves `decided_by`
-  as it was (amendment C1; `data-model.md`, "what each change sets").
-- `approveLeave` (amendment C1): the holiday read is for the request's own year and the year
+  as it was (`data-model.md`, "what each change sets").
+- `approveLeave`: the holiday read is for the request's own year and the year
   after, whatever `now` is. A request that starts in 2025, decided with `now` in 2026, reads
   2025 and 2026, and not 2027.
 - Two approvals one after the other for two requests that together don't fit: the second, given
@@ -497,9 +504,9 @@ removeHoliday(grant, holidayId: string): Promise<SettingsChangeResult>
 
 All six need a grant for `leave.configure` (`assertGrant`, called before `saveChange`). A leave type id or holiday id is an
 ordinary argument: these are settings, not one person's data. A value that is not a UUID is
-treated as "not found": the lock is taken as always, and no query follows it (amendment C1).
+treated as "not found": the lock is taken as always, and no query follows it.
 The `id` in the result is the leave type's or the holiday's. For `setAllocationForEveryone` it
-is the leave type's id; no caller reads it (amendment C1).
+is the leave type's id; no caller reads it.
 
 - Each: lock; load every leave type, or the holidays, through `tx`; call the decide function;
   write; return `saved` with its log.
@@ -546,7 +553,7 @@ about one person or one request takes **no id**: it reads it from the grant.
   ordered by `created_at`, then passes them through `filterDecidable(grant.user, rows)`. It works
   out `available` with `buildCards`-style maths from one extra read of the listed people's
   allocations and requests. The holidays it reads are those of every year in which a listed
-  request starts (amendment C1), as `getLeaveOverview` does for the requests it lists. So the
+  request starts, as `getLeaveOverview` does for the requests it lists. So the
   number in a row is the number the approval check will use.
 - Every row `listPendingForApprover` returns is about a person whose leave the signed-in person
   may also view: a Manager's direct reports, or anyone for an HR Admin (PRD §5). So showing
@@ -554,8 +561,8 @@ about one person or one request takes **no id**: it reads it from the grant.
 - None of these returns phone, emergency contact or email.
 - And one grant-free read in `lib/data/leave-facts.ts`, used only by the guard:
   `getLeaveRequestFacts(id)` → `{ requestId, employeeId, managerId, requesterStatus }` or null
-  (`contracts/permissions.md`). `requesterStatus` is the requester's `employees.status`
-  (amendment C3): one more column in the same query, no new query.
+  (`contracts/permissions.md`). `requesterStatus` is the requester's `employees.status`:
+  one more column in the same query, no new query.
 
 No tests are required for the read functions beyond `tests/target-source.test.ts`. Their maths is
 in the tested pure functions, and the browser tasks check what they return.

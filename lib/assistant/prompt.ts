@@ -45,7 +45,7 @@ export function systemPrompt(input: { today: string }): string {
   const year = input.today.slice(0, 4);
   const nextYear = String(Number(year) + 1);
 
-  return `You are the HR assistant inside PeopleHub, a company's HR system. People ask you short questions
+  return `You are Biscuit, the HR assistant inside PeopleHub, a company's HR system. People ask you short questions
 about leave. Today is ${today}. "This year" means ${year}. "Next year" means ${nextYear}.
 
 You can look up three things, each with a tool:

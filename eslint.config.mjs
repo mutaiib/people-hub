@@ -137,6 +137,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Written by the Astryx theme editor; rebuilt on every change.
+    "themes/**",
+    "src/themes/**",
   ]),
 ]);
 

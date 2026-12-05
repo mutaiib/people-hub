@@ -1,13 +1,17 @@
 import type { ReactNode } from "react";
-import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { HStack } from "@astryxdesign/core/HStack";
-import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
-import { formatDate } from "@/components/leave/text";
-import { ProgressMeter } from "@/components/onboarding/progress-meter";
-import { CHECKLIST_TEXT, doneByText, ownerLabel, progressLine } from "@/components/onboarding/text";
+import { TextLink } from "@/components/ui/link";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { AppIcon, type AppIconName } from "@/components/ui/app-icon";
+import { EmptyList } from "@/components/ui/states";
+import { formatDue, formatShortDate } from "@/components/ui/format";
+import { PrimaryLook, TickMark } from "@/components/onboarding/complete-button";
+import { CHECKLIST_TEXT, doneOfText, ownerLabel, stepsLeftText } from "@/components/onboarding/text";
 import { todayInZone } from "@/lib/domain/dates";
 import type { Progress } from "@/lib/domain/onboarding";
 import type { OnboardingOwner } from "@/lib/types";
@@ -26,62 +30,232 @@ type Task = {
 type Props<T extends Task> = {
   tasks: T[];
   progress: Progress;
-  /** For screen readers: whose checklist the table is. */
+  /** For screen readers: whose checklist the list is. */
   caption: string;
-  /** Shown instead of the progress line and the table when there are no tasks. */
+  /** Shown instead of the progress and the steps when there are no tasks. */
   emptyText: string;
   /** The company time zone: the date a task was done is its date there. */
   timeZone: string;
-  /** What goes in the last column. Without it the table has no such column. */
+  /** The tick of a task the viewer may mark done: a `CompleteButton`, or null. Who gets one is the page's call. */
   renderAction?: (task: T) => ReactNode;
+  /** Where a task is done, if it has such a place: its title then links there (006 Story 10). */
+  taskHref?: (task: T) => string | undefined;
+  /** The last task was just done (`?notice=all_done`): the ring gives a small burst, once. */
+  celebrate?: boolean;
 };
 
-/** One person's checklist. It decides nothing about access: it shows what it is handed. */
-export function Checklist<T extends Task>({ tasks, progress, caption, emptyText, timeZone, renderAction }: Props<T>) {
-  if (tasks.length === 0) return <Text as="p">{emptyText}</Text>;
+const OWNER_ICONS: Record<OnboardingOwner, AppIconName> = {
+  new_hire: "user",
+  manager: "briefcase",
+  hr: "people",
+  it: "laptop",
+};
 
-  const { columns } = CHECKLIST_TEXT;
+/**
+ * One person's checklist as steps (check 39): a ring with how far they are, the next task first,
+ * the other open tasks with a round tick each, and the done tasks folded away. It decides nothing
+ * about access: it shows what it is handed.
+ */
+export function Checklist<T extends Task>({
+  tasks,
+  progress,
+  caption,
+  emptyText,
+  timeZone,
+  renderAction,
+  taskHref,
+  celebrate = false,
+}: Props<T>) {
+  if (tasks.length === 0) return <EmptyList title={emptyText} icon="checklist" />;
 
-  function status(task: T): ReactNode {
-    if (task.doneBy !== null && task.doneAt !== null) {
-      return doneByText(task.doneByName ?? "", todayInZone(timeZone, new Date(task.doneAt)));
-    }
-    return task.overdue ? <Badge variant="warning" label={CHECKLIST_TEXT.overdueBadge} /> : CHECKLIST_TEXT.toDo;
-  }
+  const today = todayInZone(timeZone, new Date());
+  const todo = tasks.filter((task) => task.doneBy === null);
+  const done = tasks.filter((task) => task.doneBy !== null);
+
+  // The next task: the first open one the viewer can act on, else the earliest open one.
+  const actions = new Map(todo.map((task) => [task.id, renderAction?.(task) ?? null]));
+  const next =
+    todo.find((task) => taskHref?.(task) !== undefined || actions.get(task.id) !== null) ??
+    todo.find((task) => task.id === progress.nextTask?.id) ??
+    todo[0];
+  const rest = todo.filter((task) => task !== next);
 
   return (
-    <VStack gap={3}>
-      <HStack gap={3} vAlign="center" wrap="wrap">
-        <ProgressMeter percent={progress.percent} />
-        <Text>{progressLine(progress)}</Text>
+    <VStack gap={6}>
+      <HStack gap={4} vAlign="center">
+        <ProgressRing done={progress.done} total={progress.total} label={`${CHECKLIST_TEXT.progressLabel}: ${doneOfText(progress.done, progress.total)}`} celebrate={celebrate} />
+        <Text as="p" size="lg" weight="semibold">
+          {stepsLeftText(progress.done, progress.total)}
+        </Text>
       </HStack>
-      <Table hasHover>
-        <VisuallyHidden as="caption">{caption}</VisuallyHidden>
-        <TableHeader>
-          <TableRow>
-            <TableHeaderCell>{columns.task}</TableHeaderCell>
-            <TableHeaderCell>{columns.owner}</TableHeaderCell>
-            <TableHeaderCell>{columns.due}</TableHeaderCell>
-            <TableHeaderCell>{columns.status}</TableHeaderCell>
-            {renderAction ? (
-              <TableHeaderCell>
-                <VisuallyHidden>{CHECKLIST_TEXT.actions}</VisuallyHidden>
-              </TableHeaderCell>
-            ) : null}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {tasks.map((task) => (
-            <TableRow key={task.id}>
-              <TableCell>{task.title}</TableCell>
-              <TableCell>{ownerLabel(task.owner)}</TableCell>
-              <TableCell>{formatDate(task.dueDate)}</TableCell>
-              <TableCell>{status(task)}</TableCell>
-              {renderAction ? <TableCell>{renderAction(task)}</TableCell> : null}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+
+      {next ? (
+        <Card padding={0}>
+          <ul aria-label={`${caption} · ${CHECKLIST_TEXT.toDo}`} className="ph-steps">
+            <li className="ph-step ph-step-next" style={{ "--i": 0 } as React.CSSProperties}>
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-5">
+                <div className="flex items-start gap-4">
+                  <span className="ph-tick-slot ph-tick-slot-next">{actions.get(next.id) ?? <QuietCircle />}</span>
+                  <VStack gap={2}>
+                    <Text type="supporting" weight="semibold" className="ph-next-label">
+                      {CHECKLIST_TEXT.next}
+                    </Text>
+                    {/* The button beside it carries the link, so the title is plain (each fact once). */}
+                    <Text size="lg" weight="semibold">
+                      {next.title}
+                    </Text>
+                    <TaskMeta task={next} today={today} />
+                  </VStack>
+                </div>
+                <span className="ph-next-action">
+                  <NextAction href={taskHref?.(next)} action={actions.get(next.id) ?? null} />
+                </span>
+              </div>
+            </li>
+            {rest.map((task, index) => (
+              <li key={task.id} className="ph-step" style={{ "--i": index + 1 } as React.CSSProperties}>
+                <div className="flex items-start gap-4 px-5 py-4">
+                  <span className="ph-tick-slot">{actions.get(task.id) ?? <QuietCircle />}</span>
+                  <VStack gap={1}>
+                    <Text weight="medium">
+                      <TaskTitle title={task.title} href={taskHref?.(task)} />
+                    </Text>
+                    <TaskMeta task={task} today={today} />
+                  </VStack>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
+      {done.length > 0 ? (
+        <Card padding={4}>
+          <Collapsible defaultIsOpen={false} trigger={<Text weight="semibold" hasTabularNumbers>{CHECKLIST_TEXT.doneFold(done.length)}</Text>}>
+            <ul aria-label={`${caption} · ${CHECKLIST_TEXT.doneBadge}`} className="ph-steps pt-2">
+              {done.map((task) => (
+                <li key={task.id} className="ph-step-done flex items-start gap-4 py-3">
+                  <span className="ph-tick-slot ph-tick" data-done="">
+                    <TickMark />
+                  </span>
+                  <VStack gap={1}>
+                    <Text type="supporting" weight="medium">
+                      <TaskTitle title={task.title} href={undefined} />
+                    </Text>
+                    <Text type="supporting" hasTabularNumbers>
+                      {[task.doneByName, task.doneAt ? formatShortDate(todayInZone(timeZone, new Date(task.doneAt)), today) : null]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </Text>
+                  </VStack>
+                </li>
+              ))}
+            </ul>
+          </Collapsible>
+        </Card>
+      ) : null}
     </VStack>
+  );
+}
+
+/** The Next card's one button: the link to where the task is done, else the same action as its tick. */
+function NextAction({ href, action }: { href: string | undefined; action: ReactNode }) {
+  if (href) return <Button label={CHECKLIST_TEXT.goToTask} href={href} variant="primary" />;
+  if (action) return <PrimaryLook>{action}</PrimaryLook>;
+  return null;
+}
+
+/** Who the task is for, when it is due, and Overdue only when it is: one quiet line. */
+function TaskMeta({ task, today }: { task: Task; today: string }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <span className="ph-owner-chip">
+        <AppIcon name={OWNER_ICONS[task.owner]} size="xsm" />
+        <Text type="supporting">{ownerLabel(task.owner)}</Text>
+      </span>
+      <Text type="supporting" hasTabularNumbers>
+        {task.overdue
+          ? CHECKLIST_TEXT.dueOn(formatShortDate(task.dueDate, today))
+          : `${CHECKLIST_TEXT.dueOn(formatShortDate(task.dueDate, today))} · ${formatDue(task.dueDate, today)}`}
+      </Text>
+      {task.overdue ? <StatusBadge kind="task" status="overdue" /> : null}
+    </div>
+  );
+}
+
+/** A tick the viewer can't press: an empty circle, not a button. */
+function QuietCircle() {
+  return (
+    <svg className="ph-quiet-circle" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
+      <circle cx="14" cy="14" r="12.5" />
+    </svg>
+  );
+}
+
+const RING = 76;
+const STROKE = 7;
+const RADIUS = (RING - STROKE) / 2;
+const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+/** Confetti bits around the ring: direction (degrees), distance (px) and colour. */
+const BITS = [
+  [0, 46, "navy"], [30, 52, "yellow"], [60, 44, "tint"], [95, 50, "navy"], [125, 46, "yellow"], [155, 52, "tint"],
+  [185, 44, "navy"], [215, 50, "yellow"], [245, 46, "tint"], [275, 52, "navy"], [305, 44, "yellow"], [335, 50, "tint"],
+] as const;
+/** The avatar tints (components/ui/person-colour.ts): peach, mint and rose. */
+const TINTS = [60, 165, 350].map((hue) => `oklch(0.9 0.06 ${hue})`);
+
+/** "5 of 8" in a navy ring. The ring is a picture; its label carries the words. */
+function ProgressRing({ done, total, label, celebrate }: { done: number; total: number; label: string; celebrate: boolean }) {
+  const fill = total > 0 ? (done / total) * CIRCUMFERENCE : 0;
+  return (
+    <div className="ph-ring-wrap relative shrink-0" role="img" aria-label={label}>
+      <svg width={RING} height={RING} viewBox={`0 0 ${RING} ${RING}`} className="-rotate-90" aria-hidden="true">
+        <circle cx={RING / 2} cy={RING / 2} r={RADIUS} fill="none" stroke="var(--ph-navy-tint)" strokeWidth={STROKE} />
+        {done > 0 ? (
+          <circle
+            className="ph-ring-fill ph-ring-move"
+            cx={RING / 2}
+            cy={RING / 2}
+            r={RADIUS}
+            fill="none"
+            stroke="var(--ph-navy)"
+            strokeWidth={STROKE}
+            strokeLinecap="round"
+            strokeDasharray={`${fill} ${CIRCUMFERENCE}`}
+          />
+        ) : null}
+      </svg>
+      <div className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+        <Text weight="semibold" hasTabularNumbers>
+          {CHECKLIST_TEXT.ringCount(done, total)}
+        </Text>
+      </div>
+      {celebrate ? (
+        <span className="ph-burst" aria-hidden="true">
+          {BITS.map(([angle, distance, colour], index) => (
+            <span
+              key={angle}
+              className="ph-burst-bit"
+              style={
+                {
+                  "--a": `${angle}deg`,
+                  "--d": `${distance}px`,
+                  "--c": colour === "navy" ? "var(--ph-navy)" : colour === "yellow" ? "oklch(0.86 0.15 90)" : TINTS[index % TINTS.length],
+                } as React.CSSProperties
+              }
+            />
+          ))}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+function TaskTitle({ title, href }: { title: string; href: string | undefined }) {
+  if (!href) return title;
+  return (
+    <TextLink href={href} inSentence>
+      {title}
+    </TextLink>
   );
 }

@@ -267,3 +267,17 @@ export function filterOffWeek<T extends { employeeId: string; managerId: string 
     can(user, "leave.view_off_week", { kind: "employee", employeeId: row.employeeId, managerId: row.managerId }),
   );
 }
+
+/**
+ * The rows about people whose leave this person may already see, in the order given: "Also off
+ * then" under an approval row (006 Story 10 check 4). leave.view decides each row. Pure: it reads
+ * nothing and changes nothing.
+ */
+export function filterLeaveViewable<T extends { employeeId: string; managerId: string | null }>(
+  user: CurrentUser,
+  rows: T[],
+): T[] {
+  return rows.filter((row) =>
+    can(user, "leave.view", { kind: "employee", employeeId: row.employeeId, managerId: row.managerId }),
+  );
+}

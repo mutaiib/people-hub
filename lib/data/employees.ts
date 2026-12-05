@@ -1,5 +1,6 @@
 import "server-only";
 import { sql } from "./db";
+import { arrangeSignInList } from "@/lib/domain/sign-in";
 import type { CurrentUser, EmployeeStatus, Role } from "@/lib/types";
 
 // Every other data function takes a grant from the guard (research.md section 3).
@@ -23,37 +24,78 @@ type DemoUser = {
   role: Role;
   status: EmployeeStatus;
   demoLoginNote: string | null;
+  /** Added by HR in the app, not seeded: shown under its own heading (006 Story 8 check 7). */
+  addedInApp: boolean;
 };
 
-/** The people on the sign-in list, in their set order. Exited people never appear. */
+type SignInRow = Omit<DemoUser, "addedInApp"> & { demoLoginOrder: number | null; addedAt: string | null };
+
+/**
+ * The people on the sign-in list: the seeded people in their set order, then the people added in
+ * the app, newest first (PRD §5 sign-in, line added 5 Dec 2026). A person was added in the app when
+ * their add wrote an `employee.create` row to the activity log; the seed writes no log rows.
+ * Exited people never appear.
+ */
 export async function listDemoUsers(): Promise<DemoUser[]> {
-  return sql<DemoUser[]>`
+  const rows = await sql<SignInRow[]>`
+    with added as (
+      select
+        entity_id,
+        min(created_at) as added_at
+      from activity_log
+      where action = 'employee.create'
+        and entity_type = 'employee'
+      group by entity_id
+    )
     select
-      id,
-      full_name as "fullName",
-      role,
-      status,
-      demo_login_note as "demoLoginNote"
-    from employees
-    where demo_login_order is not null
-      and status <> 'exited'
-    order by demo_login_order
+      e.id,
+      e.full_name as "fullName",
+      e.role,
+      e.status,
+      e.demo_login_note as "demoLoginNote",
+      e.demo_login_order as "demoLoginOrder",
+      to_char(added.added_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "addedAt"
+    from employees e
+    left join added on added.entity_id = e.id::text
+    where e.status <> 'exited'
+      and (e.demo_login_order is not null or added.added_at is not null)
   `;
+  return arrangeSignInList(rows).map((row) => ({
+    id: row.id,
+    fullName: row.fullName,
+    role: row.role,
+    status: row.status,
+    demoLoginNote: row.demoLoginNote,
+    addedInApp: row.addedInApp,
+  }));
 }
 
-/** The person with this id, or null if there is none. The caller decides what an Exited person may do. */
+/**
+ * The person with this id, or null if there is none. The caller decides what an Exited person may do.
+ * directReportCount counts the people who report to them and have not exited (B3), the same people
+ * the profile lists (006 Story 8).
+ */
 export async function getSessionUser(id: string): Promise<CurrentUser | null> {
-  const rows = await sql<CurrentUser[]>`
+  const rows = await sql<(Omit<CurrentUser, "directReportCount"> & { directReportCount: number | string })[]>`
     select
-      id,
-      full_name as "fullName",
-      role,
-      status,
-      manager_id as "managerId"
-    from employees
-    where id = ${id}
+      e.id,
+      e.full_name as "fullName",
+      e.role,
+      e.status,
+      e.manager_id as "managerId",
+      (
+        select count(*)::int
+        from employees r
+        where r.manager_id = e.id
+          and r.status <> 'exited'
+      ) as "directReportCount"
+    from employees e
+    where e.id = ${id}
   `;
-  return rows[0] ?? null;
+  const row = rows[0];
+  if (!row) return null;
+  // The driver may give a count as text; the rule needs a number.
+  return { ...row, directReportCount: Number(row.directReportCount) };
 }
 
 type EmployeeFacts = { id: string; managerId: string | null; status: EmployeeStatus };

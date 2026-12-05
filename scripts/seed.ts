@@ -8,7 +8,8 @@ import { parseArgs } from "node:util";
 import postgres from "postgres";
 import { connectionSecurity } from "@/lib/data/connection-security";
 import { todayInZone } from "@/lib/domain/dates";
-import { generateCompany, TABLES, type Company } from "@/lib/seed/generate";
+import { countRows, loadCompany } from "@/lib/data/sample-data";
+import { generateCompany, SEED_SIZE, SEED_TIME_ZONE, TABLES, type Company } from "@/lib/seed/generate";
 import { validateCompany } from "@/lib/seed/validate";
 
 // Exit codes (contracts/seed.md).
@@ -29,14 +30,14 @@ class Stop extends Error {
 function readOptions() {
   const { values } = parseArgs({
     options: {
-      size: { type: "string", default: "150" },
+      size: { type: "string", default: String(SEED_SIZE) },
       today: { type: "string" },
       "dry-run": { type: "boolean", default: false },
     },
   });
 
   if (!/^[1-9]\d*$/.test(values.size)) throw new Error("--size must be a whole number.");
-  const today = values.today ?? todayInZone("Asia/Kolkata", new Date());
+  const today = values.today ?? todayInZone(SEED_TIME_ZONE, new Date());
   const moment = new Date(`${today}T00:00:00Z`);
   if (Number.isNaN(moment.getTime()) || moment.toISOString().slice(0, 10) !== today) {
     throw new Error("--today must be a date written as YYYY-MM-DD.");
@@ -122,33 +123,8 @@ function buildCompany(size: number, today: string): Company {
 /** Replaces everything in one transaction: if anything fails, the database keeps what it had. */
 async function load(sql: postgres.Sql, company: Company): Promise<[string, number][]> {
   return sql.begin(async (tx) => {
-    await tx`truncate ${tx(TABLES.map((table) => `public.${table}`))} restart identity cascade`;
-
-    await tx`insert into departments ${tx(company.departments)}`;
-
-    await tx`insert into employees ${tx(company.employees.map((e) => ({ ...e, manager_id: null })))}`;
-    const managers = company.employees
-      .filter((e) => e.manager_id !== null)
-      .map((e) => [e.id, e.manager_id!]);
-    await tx`
-      update employees set manager_id = link.manager_id::uuid
-      from (values ${tx(managers)}) as link (id, manager_id)
-      where employees.id = link.id::uuid`;
-
-    await tx`insert into leave_types ${tx(company.leave_types)}`;
-    await tx`insert into leave_allocations ${tx(company.leave_allocations)}`;
-    await tx`insert into leave_requests ${tx(company.leave_requests)}`;
-    await tx`insert into holidays ${tx(company.holidays)}`;
-    await tx`insert into onboarding_tasks ${tx(company.onboarding_tasks)}`;
-    await tx`insert into policy_documents ${tx(company.policy_documents)}`;
-    // The activity log starts empty.
-
-    const rows: [string, number][] = [];
-    for (const table of TABLES) {
-      const [{ count }] = await tx<{ count: number }[]>`select count(*)::int as count from ${tx(table)}`;
-      rows.push([table, count]);
-    }
-    return rows;
+    await loadCompany(tx, company);
+    return countRows(tx);
   });
 }
 

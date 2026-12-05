@@ -3,8 +3,8 @@
 // already hold are imported from them.
 
 import { APPROVALS_TEXT, LABELS } from "@/components/leave/text";
-import { COMMON_TEXT, formatDate, peopleCount } from "@/components/people/text";
-import { todayInZone } from "@/lib/domain/dates";
+import { VOCAB } from "@/components/ui/text";
+import { COMMON_TEXT, peopleCount } from "@/components/people/text";
 
 const KIND_LABELS: Record<string, string> = {
   "employee.create": "Added an employee",
@@ -15,6 +15,9 @@ const KIND_LABELS: Record<string, string> = {
   "leave.approve": "Approved leave",
   "leave.reject": "Rejected leave",
   "leave.cancel": "Cancelled leave",
+  "leave.undo_approve": "Undid an approval",
+  "leave.end_early": "Ended leave early",
+  "leave.record": "Recorded leave for someone",
   "leave_type.create": "Added a leave type",
   "leave_type.edit": "Edited a leave type",
   "leave_allocation.set": "Set days for everyone",
@@ -22,6 +25,8 @@ const KIND_LABELS: Record<string, string> = {
   "holiday.edit": "Changed a holiday",
   "holiday.delete": "Removed a holiday",
   "onboarding.complete_task": "Completed an onboarding task",
+  "onboarding.undo_task": "Undid an onboarding task",
+  "demo.reset": "Reset the demo data (sign-in page)",
 };
 
 export function logKindLabel(action: string): string {
@@ -34,11 +39,12 @@ const FIELD_LABELS: Record<string, string> = {
   job_title: "Job title",
   department_id: "Department",
   manager_id: "Manager",
-  role: "Role",
+  role: "Access",
   status: "Status",
   employee_status: "Status",
   join_date: "Join date",
   exit_date: "Exit date",
+  exit_reason: "Why they left",
   phone: "Phone",
   emergency_contact: "Emergency contact",
   checklist_tasks: "Checklist tasks",
@@ -71,6 +77,13 @@ export const HIDDEN_KEYS: ReadonlySet<string> = new Set([
   "sort_order",
   "demo_login_order",
   "demo_login_note",
+  // Only HR sees an exit note, and the log never records it (006 Story 11 check 36). Hidden all the same.
+  "exit_note",
+  // The system fills these in when someone decides or completes: the sentence already says who.
+  "decided_by",
+  "decided_at",
+  "done_by",
+  "done_at",
 ]);
 
 /** An unknown key reads as itself: "some_new_key" → "Some new key". */
@@ -106,20 +119,8 @@ export const ABOUT_TEXT = {
   noHoliday: "A holiday",
   noTask: "An onboarding task",
   other: "Another record",
+  sampleData: "All sample data",
 };
-
-/** "4 December 2026, 14:05": the moment in `timeZone`, on a 24-hour clock. */
-export function formatDateTime(iso: string, timeZone: string): string {
-  const moment = new Date(iso);
-  const time = new Intl.DateTimeFormat("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    timeZone,
-  }).format(moment);
-  // The date and the time are joined here: Intl puts "at" or "," between them by version.
-  return `${formatDate(todayInZone(timeZone, moment))}, ${time}`;
-}
 
 /** The old values of "Set days for everyone": how many people had each. `none` is no row. */
 export function previousText(previous: Record<string, unknown>): string {
@@ -133,23 +134,33 @@ export function previousText(previous: Record<string, unknown>): string {
 
 export const ACTIVITY_TEXT = {
   title: "Activity log",
-  intro: "Every change made in PeopleHub, newest first.",
+  help: "Every change made in PeopleHub, newest first.",
   filterLegend: "Filter the log",
-  actor: "Who did it",
-  anyone: "Anyone",
+  changes: "Changes",
+  actorLabel: "Who did it",
+  aboutLabel: "About this person",
+  anyone: VOCAB.choose("a person"),
+  // Who a change is about (006 Story 10 check 11; DA-2).
+  anybody: VOCAB.choose("a person"),
   kind: "Kind of change",
-  anyChange: "Any change",
+  anyChange: VOCAB.choose("a kind"),
+  filtersButton: "Filters",
+  filtersDone: "Show results",
+  filtersSheet: "Filter the log",
+  details: "Show details",
+  aboutDetail: "About",
+  detailsFor: (sentence: string) => `Details: ${sentence}`,
   from: "From",
   to: "To",
   apply: "Apply filters",
   clear: "Clear filters",
   caption: "Activity",
-  columns: { when: "When", who: "Who", what: "What", about: "About", changes: "Changes" },
+  columns: { when: "When", what: "What happened" },
   changedTo: "changed to",
   newer: "Newer",
   older: "Older",
   page: (n: number) => `Page ${n}`,
-  empty: "No activity yet. Changes will show here as people make them.",
-  noMatch: "No activity matches these filters",
+  empty: "No activity yet.",
+  noMatch: "No matching activity",
   loadError: "We can't load the activity log.",
 };

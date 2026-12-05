@@ -15,7 +15,8 @@ built after phase 3; phase 4 adds six, ending with `home.view_company`).
 | `assistant.read_policy` | none | Yes | Yes | Yes | AI-2; spec FR-036 "reads the leave policy for me" |
 | `assistant.read_holidays` | none | Yes | Yes | Yes | AI-2; spec FR-036 "reads the holiday list for me" |
 
-They go in `ACTIONS` in this order, right before `activity_log.view`. That makes 27 actions.
+They go in `ACTIONS` in this order, right before `activity_log.view`. That made 27 actions in
+phase 5; later modules added more (`lib/types.ts` holds the list).
 
 - Each rule checks the target kind first: a target that is not `none` → **no**.
 - A user whose status is `exited` → **no**, by 001's first check. An `onboarding` user → yes.

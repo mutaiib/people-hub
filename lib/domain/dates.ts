@@ -1,6 +1,12 @@
 // Calendar dates in the company time zone (research.md sections 6 and 7, FR-021).
 // Pure: the caller passes the moment; the clock is never read here.
 
+/**
+ * The company's time zone when COMPANY_TIME_ZONE is not set (lib/config.ts). Browser code can't read
+ * the server's settings, so the shared date helpers show dates against this zone by default.
+ */
+export const DEFAULT_COMPANY_TIME_ZONE = "Asia/Kolkata";
+
 /** The calendar date at `now` in `zone` (an IANA name such as "Asia/Kolkata"), as YYYY-MM-DD. */
 export function todayInZone(zone: string, now: Date): string {
   const parts = new Intl.DateTimeFormat("en-US", {

@@ -76,8 +76,10 @@ Terms: **self** means `target.employeeId === user.id`. **Direct report** means
   person is recorded as reporting to them.
 - Permission says *who may try*. Whether the action is valid right now (for example, "cancel only
   before the start date") is a leave rule for phase 3.
-- Phase 2 will add actions for the directory and for editing your own contact details (ER-2, ER-3)
-  through its own spec.
+- Later modules add actions in their own `contracts/permissions.md`: the directory and your own
+  contact details (002), and more in 003 to 006.
+- Changed in 006 (Story 10, check 9): choosing an Employee as someone's manager makes them a
+  Manager. The role still decides.
 
 ## Required tests (FR-015)
 

@@ -13,6 +13,7 @@ const priya: CurrentUser = {
   role: "hr_admin",
   status: "active",
   managerId: null,
+  directReportCount: 0,
 };
 const arjun: CurrentUser = {
   id: ARJUN_ID,
@@ -20,6 +21,8 @@ const arjun: CurrentUser = {
   role: "manager",
   status: "active",
   managerId: null,
+  // Sara and Kabir report to Arjun.
+  directReportCount: 2,
 };
 const sara: CurrentUser = {
   id: "c3e5a7b9-2d4f-4b6c-8d8e-3f5a7b9c1d33",
@@ -27,6 +30,7 @@ const sara: CurrentUser = {
   role: "employee",
   status: "active",
   managerId: ARJUN_ID,
+  directReportCount: 0,
 };
 const kabir: CurrentUser = {
   id: "e4f6b8d0-3e5a-4c7d-a9f1-4a6b8c0d2e44",
@@ -34,6 +38,7 @@ const kabir: CurrentUser = {
   role: "employee",
   status: "onboarding",
   managerId: ARJUN_ID,
+  directReportCount: 0,
 };
 
 const cases: [string, CurrentUser, SectionId[]][] = [
@@ -42,12 +47,27 @@ const cases: [string, CurrentUser, SectionId[]][] = [
     priya,
     ["home", "people", "my_leave", "approvals", "leave_settings", "onboarding", "activity_log", "assistant"],
   ],
-  ["Arjun", arjun, ["home", "people", "my_leave", "approvals", "onboarding", "assistant"]],
+  ["Arjun", arjun, ["home", "people", "my_team", "my_leave", "approvals", "onboarding", "assistant"]],
+  // 006 Story 8: My team only for a person with at least one direct report.
+  ["Arjun with no reports", { ...arjun, directReportCount: 0 }, ["home", "people", "my_leave", "approvals", "onboarding", "assistant"]],
+  [
+    "Priya with one report",
+    { ...priya, directReportCount: 1 },
+    ["home", "people", "my_team", "my_leave", "approvals", "leave_settings", "onboarding", "activity_log", "assistant"],
+  ],
+  ["Sara with reports left from old data", { ...sara, directReportCount: 1 }, ["home", "people", "my_leave", "assistant"]],
   ["Sara", sara, ["home", "people", "my_leave", "assistant"]],
   ["Kabir", kabir, ["home", "people", "my_leave", "onboarding", "assistant"]],
 ];
 
 describe("visibleSections", () => {
+  it("labels My team and puts it right after People (006 Story 8)", () => {
+    const ids = visibleSections(arjun).map((section) => section.id);
+    const myTeam = visibleSections(arjun).find((section) => section.id === "my_team");
+    expect(myTeam).toEqual({ id: "my_team", label: "My team", href: "/my-team" });
+    expect(ids.indexOf("my_team")).toBe(ids.indexOf("people") + 1);
+  });
+
   it.each(cases)("gives %s their sections in contract order", (_name, person, expected) => {
     expect(visibleSections(person).map((section) => section.id)).toEqual(expected);
   });

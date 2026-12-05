@@ -11,18 +11,11 @@ The AI is OpenAI's Chat Completions API, called over plain HTTP with `fetch` (re
 is no AI package. The request and reply types are written by hand in `lib/assistant/client.ts`
 (§6), and hold only the fields this contract uses.
 
-**Synced 2026-12-04** with phases 1 to 3 as built and phase 4 as planned
-(`delivery/sync-check-planner.md`). What changed: grants in tests are real (§3, §4); the card's
-field names and the sample leave type names (§3); the holiday query follows `listHolidays` (§4);
-how long a tool can take (§7); the surface test reads comments (§8); no guard call sits inside a
-try (§9). No tool, limit, prompt word or reply rule changed.
-
 **Amended 2026-12-04, D2**: the prompt text and its new test file (§5). Nothing else: §1 to §4 and
 §6 to §9 read as before.
 
-**Amended 2026-12-04, D3 and D4** (`delivery/d2-evidence.md`, last section;
-`delivery/d4-brief.md`; `delivery/d3-d4-planner.md`). D3: the model is `gpt-4.1` (§7). D4, scope
-the owner added:
+**Amended 2026-12-04, D3 and D4.** D3: the model is `gpt-4.1` (§7). D4, scope the owner
+added:
 
 - the question is cleaned before anything else (§1, `cleanQuestion`);
 - `get_holidays` works out dates, so the AI never chooses a year or a weekday (§3, §10);
@@ -453,7 +446,7 @@ gives the rows, `queries` holds each query's text and values. Every grant is a r
 
 ## 5. The prompt and the reply shape: `lib/assistant/prompt.ts`
 
-**Amended 2026-12-04, D2** (`delivery/d2-evidence.md`, `delivery/d2-planner.md`). The first real
+**Amended 2026-12-04, D2.** The first real
 answers showed two faults: the AI chose `answer` whenever a tool gave it something to say, and it
 read a date with no year as this year. The prompt text below is new in three ways: the kind is
 decided first, from a numbered list, before any tool is called; the fixed kinds call no tool;
@@ -461,8 +454,7 @@ the rule for a date with no year names both years. `systemPrompt` gets one more 
 `<next_year>`. `FINAL_SCHEMA`, the tools, the limits, the loop, `buildReply` and the fixed
 replies are unchanged.
 
-**Amended 2026-12-04, D3 and D4** (`delivery/d2-evidence.md`, last section;
-`delivery/d4-brief.md`). With D2's text neither model worked out "the next time a date comes"
+**Amended 2026-12-04, D3 and D4.** With D2's text neither model worked out "the next time a date comes"
 every time: in December 2026 `gpt-4.1` read "26 January" as 2026 on one run and 2027 on the
 next, and "15 August" as 2026. D3 planned a sentence of year ranges, worked out by the server
 and put in the prompt. D4 goes further and that sentence was never built: `get_holidays` now
@@ -494,7 +486,7 @@ never a sample person and never the word "employee": that word is a role value, 
 `lib/assistant/run.test.ts` checks that no request holds the asker's role.
 
 ```text
-You are the HR assistant inside PeopleHub, a company's HR system. People ask you short questions
+You are Biscuit, the HR assistant inside PeopleHub, a company's HR system. People ask you short questions
 about leave. Today is <today>. "This year" means <year>. "Next year" means <next_year>.
 
 You can look up three things, each with a tool:
@@ -718,7 +710,7 @@ the test key is a made-up word such as `test-key`.
 
 **Amended 2026-12-04, D3**: `MODEL` is `gpt-4.1`. It was `gpt-4.1-mini`, which chose the wrong
 kind of reply for three of the eight check questions and once made up a fact
-(`delivery/d2-evidence.md`; research 1). The request body and the limits are unchanged.
+(research 1). The request body and the limits are unchanged.
 
 **Amended 2026-12-04, D4**: the loop retries a call to the AI that may pass on a second try,
 and tries once more after a broken reply ("Retries" below). `RunInput` gains `sleep` and
@@ -1055,8 +1047,7 @@ The file starts with `"use server"` and exports this one function and nothing el
 
 The action redirects nowhere, revalidates nothing and writes nothing.
 
-**No guard call sits inside the try** (changed in the sync check; it was "steps 5 to 9"). As
-built, every `authorize()` and `employeeTarget()` starts with `requireUser()`, which sends a
+**No guard call sits inside the try.** As built, every `authorize()` and `employeeTarget()` starts with `requireUser()`, which sends a
 visitor with no valid sign-in to `/sign-in` by throwing. `getCurrentUser` is wrapped in React's
 `cache`, but nothing promises that a server action shares it between calls, so each of the four
 guard calls in steps 1 and 5 may read the session again. A try around step 5 would turn that
@@ -1127,6 +1118,19 @@ question, and the live site (`npm start`) prints none.
   `runAssistant` was not called.
 - With `@/lib/auth/guard` mocked, the grants in this file are stand-in objects. That is allowed
   only here: `makeToolRunner` and `runAssistant` are mocked too, so nothing checks them.
+
+### 9a. Small talk (006 check 39, added 5 Dec 2026)
+
+After step 2, a message that is only small talk (`smallTalk` in `lib/domain/assistant.ts`: a
+greeting, a thank-you, or chat such as "how are you") does not go to the assistant loop:
+
+- It goes to the AI with `CHAT_PROMPT` (`lib/assistant/chat.ts`): no tools, no data, only the
+  message and the asker's first name. The reply is one short line, checked by `checkChatReply` (no
+  digits, no other employee's name, at most 220 characters).
+- Each person gets 5 such lines every 10 minutes (`chatLimiter`), counted per person, not per IP.
+  After that the reply is `TIRED_REPLY`.
+- No key, a failed call or a held-back line gives the fixed `smallTalkReply` instead.
+- Small talk does not count against the 20 questions an hour.
 
 ## 10. The date rules: `lib/domain/assistant-dates.ts` (D4)
 

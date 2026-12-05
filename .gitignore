@@ -31,3 +31,16 @@ supabase/.branches/
 # OS and editor
 .DS_Store
 *.log
+.vitest/
+
+# Process notes: kept on disk, not in git
+specs/*/delivery/
+.delivery/
+.impeccable/
+.claude/agents/
+.claude/skills/impeccable/
+
+# Theme editor preview sheets (local only)
+themes/peoplehub/preview.html
+themes/peoplehub/sheet*.html
+themes/peoplehub/sheet-*.png

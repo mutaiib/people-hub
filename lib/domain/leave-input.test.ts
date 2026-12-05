@@ -128,9 +128,15 @@ describe("checkLeaveInput: end before start", () => {
 });
 
 describe("checkLeaveInput: the calendar year", () => {
-  it("2026-12-30 to 2027-01-04 → crosses_year on the end date", () => {
-    expect(errorsFor(dates("2026-12-30", "2027-01-04"))).toEqual({
-      endDate: "crosses_year",
+  // 006 Story 10 check 18 (LV-2 red line of 5 Dec 2026; T083): leave across New Year is allowed,
+  // and saved as one request per year. Both years must be this year or next.
+  it("2026-12-30 to 2027-01-04 → accepted: it is sent as two requests", () => {
+    expect(checkLeaveInput(dates("2026-12-30", "2027-01-04"), TODAY).ok).toBe(true);
+  });
+
+  it("2027-12-30 to 2028-01-04 → year_not_allowed on the end date (2028 is not this year or next)", () => {
+    expect(errorsFor(dates("2027-12-30", "2028-01-04"))).toEqual({
+      endDate: "year_not_allowed",
     });
   });
 
@@ -230,7 +236,6 @@ describe("checkLeaveInput: every field error at once", () => {
     ).toEqual({
       leaveTypeId: "leave_type_required",
       startDate: "year_not_allowed",
-      endDate: "crosses_year",
       halfDay: "half_day_two_dates",
       reason: "reason_too_long",
     });

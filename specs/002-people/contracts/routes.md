@@ -7,6 +7,9 @@ shell, "You don't have access to this", "Page not found", "Something went wrong"
 
 Words in `<angle brackets>` are filled in. `<first name>` is the first word of the full name.
 
+006 changes some of these screens: the directory's views, the manager field, the exit screen,
+and the contact page, which moves to My profile. See "Changed later, in 006" in `../spec.md`.
+
 ## Addresses
 
 | Address | What it is | Who may open it | Guard calls, in order |
@@ -284,7 +287,7 @@ The change functions return these keys (`contracts/changes.md`). Show these word
 | `manager_required` | Manager | "Choose a manager, or choose \"No manager\"" |
 | `manager_self` | Manager | "A person can't be their own manager" |
 | `manager_loop` | Manager | "This would create a reporting loop: <chosen manager's full name> already reports up to <employee's full name>" |
-| `manager_not_allowed` | Manager | "Choose someone who is a manager or an HR admin and has not exited" |
+| `manager_not_allowed` | Manager | "Choose someone who has not exited" (since 006, Story 10, check 9; it was "Choose someone who is a manager or an HR admin and has not exited") |
 | `role_required` | Role | "Choose a role" |
 | `role_has_reports` | Role | "1 person reports to <first name>. Give them a new manager first." or "<n> people report to <first name>. Give them a new manager first." |
 | `join_date_required` | Join date | "Enter a join date" |

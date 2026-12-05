@@ -1,74 +1,120 @@
-import { Button } from "@astryxdesign/core/Button";
+import { ActionDialog } from "@/components/ui/action-dialog";
+import { addHolidayAction, editHolidayAction, removeHolidayAction } from "@/app/(app)/leave-settings/actions";
+import { HolidayForm } from "@/components/leave/holiday-form";
+import { KeepScroll } from "@/components/leave/keep-scroll";
+import { RemoveHolidayForm } from "@/components/leave/remove-holiday-form";
+import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
-import { Link } from "@astryxdesign/core/Link";
-import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
-import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
-import { LABELS, SETTINGS_TEXT, formatDateWithWeekday } from "@/components/leave/text";
-import { YearSwitch } from "@/components/leave/year-switch";
+import { HOLIDAY_FORM_TEXT, REMOVE_HOLIDAY_TEXT, SETTINGS_TEXT } from "@/components/leave/settings-text";
+import { DataList } from "@/components/ui/data-list";
+import { formatDateWithWeekday } from "@/components/ui/format";
+
+type Holiday = { id: string; holidayDate: string; name: string };
 
 type Props = {
-  holidays: { id: string; holidayDate: string; name: string }[];
-  year: number;
+  /** Every holiday of this year and next, soonest first. */
+  holidays: Holiday[];
   thisYear: number;
-  nextYear: number;
+  today: string;
 };
 
-/** The "Holidays in <year>" part of Leave settings. */
-export function HolidaysTable({ holidays, year, thisYear, nextYear }: Props) {
-  const { holidayColumns: columns } = SETTINGS_TEXT;
+function isWeekend(isoDate: string): boolean {
+  const day = new Date(`${isoDate}T00:00:00Z`).getUTCDay();
+  return day === 0 || day === 6;
+}
+
+/**
+ * The holidays as one list grouped by year: a heading, then that year's holidays (006 Story 11 check
+ * 38). A past holiday and one on a weekend carry a word. Add, Edit and Remove open dialogs.
+ */
+export function HolidaysTable({ holidays, thisYear, today }: Props) {
+  const years = [...new Set(holidays.map((h) => Number(h.holidayDate.slice(0, 4))))];
 
   return (
-    <VStack gap={3}>
-      <Heading level={2}>{SETTINGS_TEXT.holidaysHeading(year)}</Heading>
-      <YearSwitch basePath="/leave-settings" year={year} thisYear={thisYear} nextYear={nextYear} />
-      <HStack>
-        <Button label={SETTINGS_TEXT.addHolidayButton} href="/leave-settings/holidays/new" />
+    <VStack gap={6}>
+      <KeepScroll />
+      <HStack hAlign="end">
+        <ActionDialog title={HOLIDAY_FORM_TEXT.addTitle} trigger={{ label: SETTINGS_TEXT.addHolidayButton, variant: "primary" }}>
+          <HolidayForm mode="add" action={addHolidayAction} thisYear={thisYear} />
+        </ActionDialog>
       </HStack>
-      {holidays.length === 0 ? (
-        <Text as="p">{SETTINGS_TEXT.noHolidays(year)}</Text>
-      ) : (
-        <Table hasHover>
-          <VisuallyHidden as="caption">{SETTINGS_TEXT.holidaysCaption(year)}</VisuallyHidden>
-          <TableHeader>
-            <TableRow>
-              <TableHeaderCell>{columns.date}</TableHeaderCell>
-              <TableHeaderCell>{columns.name}</TableHeaderCell>
-              <TableHeaderCell>
-                <VisuallyHidden>{LABELS.actions}</VisuallyHidden>
-              </TableHeaderCell>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {holidays.map((holiday) => (
-              <TableRow key={holiday.id}>
-                <TableCell>{formatDateWithWeekday(holiday.holidayDate)}</TableCell>
-                <TableCell>{holiday.name}</TableCell>
-                <TableCell>
-                  <HStack gap={3} wrap="wrap">
-                    <Link
-                      href={`/leave-settings/holidays/${holiday.id}/edit`}
-                      label={SETTINGS_TEXT.editLabel(holiday.name)}
-                      hasUnderline
-                    >
-                      {SETTINGS_TEXT.edit}
-                    </Link>
-                    <Link
-                      href={`/leave-settings/holidays/${holiday.id}/remove`}
-                      label={SETTINGS_TEXT.removeLabel(holiday.name)}
-                      hasUnderline
-                    >
-                      {SETTINGS_TEXT.remove}
-                    </Link>
-                  </HStack>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+      {years.length === 0 ? (
+        <Text as="p" type="supporting">
+          {SETTINGS_TEXT.noHolidays}
+        </Text>
+      ) : null}
+      {years.map((year) => {
+        const ofYear = holidays.filter((h) => h.holidayDate.startsWith(`${year}-`));
+        const coming = ofYear.filter((h) => h.holidayDate >= today);
+        const past = ofYear.filter((h) => h.holidayDate < today);
+        return (
+          <VStack gap={3} key={year}>
+            <Heading level={2}>{year}</Heading>
+            {coming.length > 0 ? <HolidayList year={year} rows={coming} thisYear={thisYear} today={today} /> : null}
+            {coming.length === 0 && past.length > 0 ? (
+              <Text as="p" type="supporting">
+                {SETTINGS_TEXT.noComingHolidays(year)}
+              </Text>
+            ) : null}
+            {past.length > 0 ? (
+              <Collapsible defaultIsOpen={false} trigger={<Text weight="semibold">{SETTINGS_TEXT.pastHolidays(past.length)}</Text>}>
+                <VStack gap={3} paddingBlockStart={3}>
+                  <HolidayList year={year} rows={past} thisYear={thisYear} today={today} />
+                </VStack>
+              </Collapsible>
+            ) : null}
+          </VStack>
+        );
+      })}
     </VStack>
+  );
+}
+
+/** One table of holidays: date, name with its words, and Edit and Remove. */
+function HolidayList({ year, rows, thisYear, today }: { year: number; rows: Holiday[]; thisYear: number; today: string }) {
+  const { holidayColumns: columns } = SETTINGS_TEXT;
+  return (
+    <DataList
+      inCard
+      caption={SETTINGS_TEXT.holidaysCaption(year)}
+      columns={[
+        // Fixed widths, so this year's table and the next line up column for column.
+        { key: "date", label: columns.date, isMain: true, width: "14rem" },
+        { key: "name", label: columns.name },
+      ]}
+      actionWidth="10rem"
+      rows={rows}
+      rowKey={(holiday) => holiday.id}
+      renderCell={(holiday, key) => {
+        if (key === "date") return formatDateWithWeekday(holiday.holidayDate);
+        const words = [holiday.holidayDate < today ? SETTINGS_TEXT.past : null, isWeekend(holiday.holidayDate) ? SETTINGS_TEXT.weekend : null].filter(
+          (word): word is string => word !== null,
+        );
+        return (
+          <>
+            {holiday.name}
+            {words.length > 0 ? <Text type="supporting">{` · ${words.join(" · ")}`}</Text> : null}
+          </>
+        );
+      }}
+      rowAction={(holiday) => (
+        <HStack gap={2}>
+          <ActionDialog title={HOLIDAY_FORM_TEXT.editTitle(holiday.name)} trigger={{ label: SETTINGS_TEXT.edit, variant: "ghost", size: "sm" }}>
+            <HolidayForm
+              mode="edit"
+              action={editHolidayAction.bind(null, holiday.id)}
+              initial={{ holidayDate: holiday.holidayDate, name: holiday.name }}
+              thisYear={thisYear}
+            />
+          </ActionDialog>
+          <ActionDialog title={REMOVE_HOLIDAY_TEXT.title(holiday.name)} trigger={{ label: SETTINGS_TEXT.remove, variant: "ghost", size: "sm" }}>
+            <RemoveHolidayForm action={removeHolidayAction.bind(null, holiday.id)} holidayDate={holiday.holidayDate} />
+          </ActionDialog>
+        </HStack>
+      )}
+    />
   );
 }

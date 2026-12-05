@@ -1,7 +1,15 @@
 import "server-only";
+import { cache } from "react";
 import { sql } from "./db";
 import { assertGrant, filterCompletable, filterNewHires, grantedEmployeeId, type Grant } from "@/lib/auth/guard";
-import { isOverdue, progress, sortOpenTasks, type ChecklistRow, type Progress } from "@/lib/domain/onboarding";
+import {
+  isOverdue,
+  progress,
+  sortOpenTasks,
+  waitingOn,
+  type ChecklistRow,
+  type Progress,
+} from "@/lib/domain/onboarding";
 import type { EmployeeStatus, OnboardingOwner } from "@/lib/types";
 
 // The onboarding reads (004 contracts/changes.md section 3; data-model.md, "What each screen
@@ -49,6 +57,8 @@ type NewHire = {
   managerName: string | null;
   joinDate: string;
   progress: Progress;
+  /** The owners of the overdue tasks: who must act (006 Story 10 check 10; OB-2). */
+  waitingOn: OnboardingOwner[];
 };
 
 /**
@@ -89,13 +99,10 @@ export async function listNewHires(grant: Grant, today: string): Promise<NewHire
     where employee_id in ${sql(kept.map((person) => person.employeeId))}
   `;
 
-  return kept.map((person) => ({
-    ...person,
-    progress: progress(
-      tasks.filter((task) => task.employeeId === person.employeeId).map(toChecklistRow),
-      today,
-    ),
-  }));
+  return kept.map((person) => {
+    const own = tasks.filter((task) => task.employeeId === person.employeeId).map(toChecklistRow);
+    return { ...person, progress: progress(own, today), waitingOn: waitingOn(own, today) };
+  });
 }
 
 type CheckedPerson = {
@@ -119,7 +126,15 @@ type Checklist = { person: CheckedPerson; tasks: ChecklistTask[]; progress: Prog
 
 /** The granted person's checklist in its set order, on `today`. Null if there is no such person. */
 export async function getChecklist(grant: Grant, today: string): Promise<Checklist | null> {
-  const id = grantedEmployeeId(grant, "onboarding.view");
+  return loadChecklist(grantedEmployeeId(grant, "onboarding.view"), today);
+}
+
+/**
+ * The checklist read itself, once per page render: the tab title and the page body both need it,
+ * so React cache() shares one read between them. Only getChecklist calls it, after checking the
+ * grant.
+ */
+const loadChecklist = cache(async (id: string, today: string): Promise<Checklist | null> => {
   const [people, rows] = await Promise.all([
     sql<CheckedPerson[]>`
       select
@@ -161,6 +176,28 @@ export async function getChecklist(grant: Grant, today: string): Promise<Checkli
   }));
 
   return { person, tasks, progress: progress(tasks, today) };
+});
+
+/** A new hire's own progress for Home: tasks done, tasks in all, and their own next task's title. */
+export type MyChecklistProgress = { done: number; total: number; nextTitle: string | null };
+
+/**
+ * The asker's own checklist progress, for a new hire's Home (006 Story 11 check 10; OB-3, DA-1):
+ * "5 of 8 done", counting every task, and the title of the next open task they do themselves
+ * (owner new_hire; earliest due, then set order), or null when none of theirs is open. The grant
+ * must be onboarding.view on the asker's own record: anyone else's checklist throws before any
+ * query, even one the guard allows. Null when the asker has no checklist.
+ */
+export async function getMyChecklistProgress(grant: Grant, today: string): Promise<MyChecklistProgress | null> {
+  const id = grantedEmployeeId(grant, "onboarding.view");
+  if (id !== grant.user.id) throw new Error("getMyChecklistProgress reads only the asker's own checklist.");
+  const checklist = await loadChecklist(id, today);
+  if (!checklist || checklist.tasks.length === 0) return null;
+  const own = progress(
+    checklist.tasks.filter((task) => task.owner === "new_hire"),
+    today,
+  );
+  return { done: checklist.progress.done, total: checklist.progress.total, nextTitle: own.nextTask?.title ?? null };
 }
 
 type OpenTaskRow = {

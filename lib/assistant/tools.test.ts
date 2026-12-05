@@ -73,6 +73,7 @@ const priya: CurrentUser = {
   role: "hr_admin",
   status: "active",
   managerId: null,
+  directReportCount: 0,
 };
 
 const vikram: CurrentUser = {
@@ -81,6 +82,7 @@ const vikram: CurrentUser = {
   role: "manager",
   status: "active",
   managerId: priya.id,
+  directReportCount: 0,
 };
 
 const sara: CurrentUser = {
@@ -89,6 +91,7 @@ const sara: CurrentUser = {
   role: "employee",
   status: "active",
   managerId: vikram.id,
+  directReportCount: 0,
 };
 
 /** Someone the question may name. Never signed in here. */
@@ -177,7 +180,17 @@ function contentOf(outcome: ToolOutcome): unknown {
 }
 
 function card(name: string, allocated: number | null, used: number, pending: number, available: number | null): Card {
-  return { leaveTypeId: `type-of-${name}`, name, allocated, used, pending, available };
+  // The breakdown (006 T057) is on the card too; the tool must not pass it on.
+  return {
+    leaveTypeId: `type-of-${name}`,
+    name,
+    allocated,
+    used,
+    pending,
+    available,
+    given: { days: allocated, why: "company_default", yearlyDays: allocated, monthsLeft: null },
+    requests: [{ id: "breakdown-request-id", startDate: "2026-11-16", endDate: "2026-11-18", halfDay: false, status: "approved", days: 3 }],
+  };
 }
 
 /** One of the asker's own leave requests, as getLeaveOverview gives it. */
@@ -207,7 +220,7 @@ beforeEach(() => {
   mocks.listHolidaysOfYear.mockReset();
   mocks.listHolidaysOfYear.mockResolvedValue([]);
   mocks.getLeaveOverview.mockReset();
-  mocks.getLeaveOverview.mockResolvedValue({ cards: [], requests: [] });
+  mocks.getLeaveOverview.mockResolvedValue({ cards: [], requests: [], approverName: null });
   signInAs(sara);
 });
 
@@ -470,6 +483,7 @@ describe("get_my_leave_balances", () => {
     mocks.getLeaveOverview.mockResolvedValue({
       cards: [card("Annual", 18, 3, 2, 13), card("Sick", 12, 0, 0, 12), card("Unpaid", null, 1, 0, null)],
       requests: [],
+      approverName: null,
     });
 
     const outcome = await run(await ownGrants(sara), "get_my_leave_balances", { year: "this_year" });
@@ -486,7 +500,7 @@ describe("get_my_leave_balances", () => {
   });
 
   it("writes null for a card with no yearly limit", async () => {
-    mocks.getLeaveOverview.mockResolvedValue({ cards: [card("Unpaid", null, 2, 0, null)], requests: [] });
+    mocks.getLeaveOverview.mockResolvedValue({ cards: [card("Unpaid", null, 2, 0, null)], requests: [], approverName: null });
 
     const outcome = await run(await ownGrants(sara), "get_my_leave_balances", { year: "this_year" });
 
@@ -498,7 +512,7 @@ describe("get_my_leave_balances", () => {
   });
 
   it("passes a negative available through unchanged", async () => {
-    mocks.getLeaveOverview.mockResolvedValue({ cards: [card("Casual", 6, 7.5, 0, -1.5)], requests: [] });
+    mocks.getLeaveOverview.mockResolvedValue({ cards: [card("Casual", 6, 7.5, 0, -1.5)], requests: [], approverName: null });
 
     const outcome = await run(await ownGrants(sara), "get_my_leave_balances", { year: "this_year" });
 
@@ -509,7 +523,7 @@ describe("get_my_leave_balances", () => {
   });
 
   it("puts no request field in the content", async () => {
-    mocks.getLeaveOverview.mockResolvedValue({ cards: [card("Annual", 18, 3, 0, 15)], requests: [REQUEST] });
+    mocks.getLeaveOverview.mockResolvedValue({ cards: [card("Annual", 18, 3, 0, 15)], requests: [REQUEST], approverName: "Plover Manager" });
 
     const outcome = await run(await ownGrants(sara), "get_my_leave_balances", { year: "this_year" });
 
@@ -528,6 +542,10 @@ describe("get_my_leave_balances", () => {
       REQUEST.decisionComment,
       "requests",
       "workingDays",
+      // The card's breakdown (006 T057): the request list stays out. So does who decides (006 T073).
+      "Plover Manager",
+      "breakdown-request-id",
+      "given",
       sara.id,
       sara.fullName,
     ]) {
