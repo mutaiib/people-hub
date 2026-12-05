@@ -2,12 +2,12 @@
 
 import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { AppIcon, type AppIconName } from "@/components/ui/app-icon";
+import { type AppIconName } from "@/components/ui/app-icon";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import { VStack } from "@astryxdesign/core/VStack";
-import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
+import { EmptyArt, type EmptyArtName } from "@/components/ui/empty-art";
 import { UI_TEXT } from "@/components/ui/text";
 
 type Shape = "list" | "form" | "detail" | "switch-list" | "cards-list" | "home";
@@ -109,26 +109,30 @@ type EmptyProps = {
   icon?: AppIconName;
 };
 
-/** A list with nothing in it: a small icon and one short line in one row, at most one link. */
+const ART: Partial<Record<AppIconName, EmptyArtName>> = {
+  calendar: "calendar",
+  checklist: "checklist",
+  people: "people",
+  team: "people",
+  noResults: "people",
+  clock: "activity",
+  history: "activity",
+  inbox: "inbox",
+  calendarCheck: "sun",
+};
+
+/** A list with nothing in it: small grainy art above one short line, at most one link. The block keeps one height. */
 export function EmptyList({ title, action, icon = "inbox" }: EmptyProps) {
   return (
-    <HStack gap={2} vAlign="center" hAlign="center" padding={3} wrap="wrap">
-      <AppIcon name={icon} color="secondary" />
+    <VStack gap={2} hAlign="center" vAlign="center" padding={4} className="min-h-[180px] text-center">
+      <EmptyArt name={ART[icon] ?? "inbox"} />
       <Text type="supporting">{title}</Text>
       {action}
-    </HStack>
+    </VStack>
   );
 }
 
 /** A search or filter that finds nothing: one line and a way out. */
 export function NoResults({ title, action, icon = "noResults" }: EmptyProps) {
-  return (
-    <EmptyState
-      title={title}
-      icon={<AppIcon name={icon} size="md" color="secondary" />}
-      actions={action}
-      headingLevel={2}
-      isCompact
-    />
-  );
+  return <EmptyList title={title} action={action} icon={icon} />;
 }
