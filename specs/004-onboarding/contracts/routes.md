@@ -6,7 +6,9 @@ text word for word. Everything in the route contracts of 001, 002 and 003 still 
 no-store`, how forms show errors, and the labels in 003's "Labels used on every screen".
 
 Module 006 changed Home, the checklist and the Activity log screens. The spec's "Changed later, in
-006" lists what changed. Where this contract and 006 differ, 006 holds.
+006" lists what changed. Where this contract and 006 differ, 006 holds. In particular, the new hire's own "Read the
+leave policy" task, wherever it shows (Home and My checklist), opens the policy in a dialog
+instead of a page (006 Story 12 check 40); no address opens it.
 
 Words in `<angle brackets>` are filled in. `<first name>` is the first word of the full name.
 

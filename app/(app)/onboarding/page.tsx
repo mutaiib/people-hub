@@ -5,6 +5,8 @@ import { one, readNotice } from "@/app/(app)/onboarding/checklist-notice";
 import { offersReopen, templateTaskKey } from "@/lib/domain/onboarding";
 import { NoAccess } from "@/components/no-access";
 import { Checklist } from "@/components/onboarding/checklist";
+import { taskOpener, type TaskPlaces } from "@/components/onboarding/task-opener";
+import { readTaskPlaces } from "@/app/(app)/onboarding/task-places";
 import { CompleteButton } from "@/components/onboarding/complete-button";
 import { ReopenButton } from "@/components/onboarding/reopen-button";
 import { NewHiresTable } from "@/components/onboarding/new-hires-table";
@@ -49,6 +51,8 @@ export default async function OnboardingPage({
   let completable = new Set<string>();
   // Their own done marks with a quiet "Reopen" (006 Story 12 check 17).
   let reopenable = new Set<string>();
+  // What their own policy and contact tasks need to open in place (Story 12 check 40).
+  let places: TaskPlaces | null = null;
   if (user.status === "onboarding") {
     const target = await employeeTarget(user.id);
     if (!target) notFound();
@@ -56,6 +60,7 @@ export default async function OnboardingPage({
     if (!viewGate.ok) return <NoAccess />;
     own = (await getChecklist(viewGate.grant, today)) ?? undefined;
     if (!own) notFound();
+    places = await readTaskPlaces(own.tasks, user.id);
     if (own.person.status === "onboarding") {
       completable = new Set(filterCompletable(viewGate.user, own.tasks).map((task) => task.taskId));
     }
@@ -120,6 +125,15 @@ export default async function OnboardingPage({
             celebrate={one(params.notice) === "all_done"}
             people={{ newHire: own.person.fullName, manager: own.person.managerName, isOwn: true }}
             taskHref={(task) => taskHref(task)}
+            renderOpener={(task, variant) =>
+              task.doneBy === null
+                ? taskOpener(task, places, {
+                    variant,
+                    label: variant === "primary" ? CHECKLIST_TEXT.goToTask : task.title,
+                    canComplete: completable.has(task.taskId),
+                  })
+                : null
+            }
             renderDoneAction={(task) =>
               reopenable.has(task.taskId) ? <ReopenButton action={reopenTaskAction} taskId={task.taskId} title={task.title} /> : null
             }

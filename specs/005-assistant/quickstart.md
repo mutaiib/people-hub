@@ -143,7 +143,7 @@ every other page (`contracts/routes.md`). The checks below are the chat's.
 - [ ] Use the page with the keyboard only: Tab reaches each question to try, the box and send;
       a screen reader reads the new reply.
 - [ ] (developer, once) Put a temporary `throw new Error("check")` at the top of the page
-      function, after the guard call. The screen shows "We can't load Biscuit." and "Try again",
+      function, after the guard call. The screen shows "We can't load the HR assistant." and "Try again",
       not "Something went wrong". Remove the throw; `git status` shows the file unchanged.
 
 ### The limit (FR-033)

@@ -6,13 +6,12 @@ import type { Role } from "@/lib/types";
 
 export const ASSISTANT_TEXT = {
   heading: "HR assistant",
-  intro: "Biscuit answers from your leave, holidays and the leave policy. It sees only your own data.",
   boxLabel: "Your question",
   examplesHeading: "Try asking",
   lookingUp: "Looking that up…",
-  loadError: "We can't load Biscuit.",
-  /** The pet, Biscuit (006 check 39): its button, its chat bubble's title, its hover bubbles. */
-  petLabel: "Ask Biscuit",
+  /** The error page can't know the look, so it names no one (006 Story 12 check 37). */
+  loadError: "We can't load the HR assistant.",
+  /** The pet's name for every look but Orange, and with the pet off (006 Story 12 check 37). */
   petName: "Biscuit",
   /** Shown only, never read out or played. */
   petWoof: "Woof!",
@@ -27,7 +26,8 @@ export const ASSISTANT_TEXT = {
   /** My profile's "This device" card. */
   deviceTitle: "This device",
   deviceHelp: "These settings are kept in this browser only.",
-  petLookLabel: "Biscuit",
+  /** The look picker's heading names no pet: it offers both names (006 Story 12 check 37). */
+  petLookLabel: "Pet",
   petLookPup: "Pup",
   petLookCorgi: "Corgi",
   petLookOrb: "Orb",
@@ -43,12 +43,16 @@ export const ASSISTANT_TEXT = {
   playHelp: "Turns off moving effects on this device.",
   playOn: "On",
   playOff: "Off",
-  petHome: "Put Biscuit back in the corner",
-  petHomeOff: "Biscuit is off.",
-  petHomeAlready: "Biscuit is already in the corner.",
 };
 
-/** Biscuit's first line in its chat bubble. */
+/**
+ * The line under the HR assistant page's heading, in the look's name: "Orange answers…", or
+ * "Biscuit answers…" (006 Story 12 check 37).
+ */
+export function assistantIntro(name: string): string {
+  return `${name} answers from your leave, holidays and the leave policy. It sees only your own data.`;
+}
+
 /** The pet's chat box, in the chosen look's name (006 Story 12 check 37). */
 export function petPlaceholder(name: string = ASSISTANT_TEXT.petName): string {
   return `Ask ${name} about your leave…`;
@@ -164,12 +168,16 @@ export function questionErrorText(error: "empty" | "too_long"): string {
 
 export const limitedText = "You have asked a lot of questions. Try again in a while, or ask the HR team.";
 
+/** 005 FR-028. The server can't know the look, so it names no one (006 Story 12 check 37). */
 export const unavailableText =
-  "Biscuit isn't available right now. You can see your balances in My leave, or ask the HR team.";
+  "The HR assistant isn't available right now. You can see your balances in My leave, or ask the HR team.";
 
-/** The AI account has run out of credits (owner, 5 Dec 2026). Shown as Biscuit's reply. */
+/**
+ * The AI account has run out of credits (owner, 5 Dec 2026). Shown as the pet's own reply, so it
+ * speaks for itself and names no one: the server can't know the look (006 Story 12 check 37).
+ */
 export const outOfCreditsText =
-  "Biscuit has run out of credits for now ☹️ You can still see your balances in My leave, or ask the HR team.";
+  "I've run out of credits for now ☹️ You can still see your balances in My leave, or ask the HR team.";
 
 export const noAccessText = "You don't have access to this";
 

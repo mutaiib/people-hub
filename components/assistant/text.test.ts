@@ -63,7 +63,7 @@ describe("fixedReplyText", () => {
 describe("unavailableText", () => {
   it("is the sentence in spec FR-028", () => {
     expect(unavailableText).toBe(
-      "Biscuit isn't available right now. You can see your balances in My leave, or ask the HR team.",
+      "The HR assistant isn't available right now. You can see your balances in My leave, or ask the HR team.",
     );
   });
 });
@@ -108,9 +108,9 @@ describe("questionsLeftText", () => {
 });
 
 describe("outOfCreditsText (owner, 5 Dec 2026)", () => {
-  it("is the owner's words, with the sad face", () => {
+  it("is the owner's words in the pet's own voice, with the sad face, naming no one", () => {
     expect(outOfCreditsText).toBe(
-      "Biscuit has run out of credits for now \u2639\uFE0F You can still see your balances in My leave, or ask the HR team.",
+      "I've run out of credits for now \u2639\uFE0F You can still see your balances in My leave, or ask the HR team.",
     );
     expect(outOfCreditsText).toContain("☹️");
   });

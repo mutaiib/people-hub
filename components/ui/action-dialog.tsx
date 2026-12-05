@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { usePathname, useSearchParams } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
 import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { Link } from "@astryxdesign/core/Link";
 
 const CloseContext = createContext<(() => void) | null>(null);
 
@@ -16,7 +17,14 @@ type Props = {
   /** The visible title, also the dialog's spoken name: "Reject this request". */
   title: string;
   /** The button on the page that opens the dialog. Leave it out when something else opens it (`isOpen` + `onOpenChange`). */
-  trigger?: { label: string; variant?: "primary" | "secondary" | "destructive" | "ghost"; size?: "sm" | "md"; /** A longer name for a screen reader, such as "Reject Sara's request". */ accessibleName?: string };
+  trigger?: {
+    label: string;
+    /** "link" draws it as a standalone text link (a task's title in a list), still a button. */
+    variant?: "primary" | "secondary" | "destructive" | "ghost" | "link";
+    size?: "sm" | "md";
+    /** A longer name for a screen reader, such as "Reject Sara's request". */
+    accessibleName?: string;
+  };
   /** The form of the action. It stays mounted only while the dialog is open, so it starts empty each time. */
   children: React.ReactNode;
   /** Opened from outside, for example from a split button's menu. Give both, and no `trigger`. */
@@ -69,7 +77,14 @@ export function ActionDialog({ title, trigger, children, isOpen: controlledOpen,
   const close = () => setIsOpen(false);
   return (
     <>
-      {trigger ? (
+      {trigger?.variant === "link" ? (
+        // A button that looks like the one text link (TextLink): it opens, it does not go anywhere.
+        <span className="ph-link">
+          <Link isStandalone label={trigger.accessibleName} onClick={() => setIsOpen(true)}>
+            {trigger.label}
+          </Link>
+        </span>
+      ) : trigger ? (
         <Button label={trigger.label} aria-label={trigger.accessibleName} variant={trigger.variant ?? "secondary"} size={trigger.size} onClick={() => setIsOpen(true)} />
       ) : null}
       <Dialog
