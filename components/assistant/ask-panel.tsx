@@ -206,7 +206,7 @@ export function AskPanel({
                 <ChatComposerInput
                   handleRef={box}
                   label={ASSISTANT_TEXT.boxLabel}
-                  placeholder={ASSISTANT_TEXT.boxLabel}
+                  placeholder={isBubble ? ASSISTANT_TEXT.petPlaceholder : ASSISTANT_TEXT.boxLabel}
                   value={question}
                   onChange={(value) =>
                     setQuestion(value.slice(0, QUESTION_MAX))

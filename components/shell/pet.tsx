@@ -8,12 +8,13 @@ import { IconButton } from "@astryxdesign/core/IconButton";
 import { Minus, X } from "lucide-react";
 import { askAction } from "@/app/(app)/assistant/actions";
 import { AskPanel } from "@/components/assistant/ask-panel";
-import { ASSISTANT_TEXT, petChatHello, petGreeting } from "@/components/assistant/text";
+import { ASSISTANT_TEXT, petChatHello, petGreeting, petHello } from "@/components/assistant/text";
 import type { AskResult } from "@/lib/domain/assistant";
 import { PetDogArt } from "@/components/shell/pet-art-dog";
 import { PetOrbArt } from "@/components/shell/pet-art-orb";
 import { type PetLook, readLook, subscribeLook } from "@/components/shell/pet-look";
 import { clampOffset, HOME, nudgeOffset, type PetBounds, type PetOffset, readOffset, snapOffset } from "@/components/shell/pet-place";
+import { DRAG_PER_FRAME, FOLLOW_PER_FRAME, followShare, isSettled, type PetPose, REST_POSE, springStep } from "@/components/shell/pet-motion";
 import { blinkDelay, initialPetState, isSuccessMessage, lookToward, nextPetDeadline, petReducer } from "@/components/shell/pet-mood";
 
 // Biscuit, the pet (006 check 39), at the bottom right of every page. Two versions for the owner to
@@ -61,10 +62,18 @@ type Drag = {
 };
 
 /** The screen the pet may use: below the phone's top bar and inside the edges. */
+/** How the pet goes to a new place: a spring, a close follow while dragged, or at once. */
+type PlaceMode = "spring" | "drag" | "jump";
+/** The window event that makes Biscuit tired (detail `{ isTired: false }` wakes it). */
+export const PET_TIRED_EVENT = "ph-pet-tired";
+/** The chat bubble on a computer: 26 rem wide (CSS) and up to 38 rem tall, kept inside the screen. */
+const BUBBLE_MAX_PX = 608;
+const FRAME_MS = 1000 / 60;
+
 function boundsFor(spot: HTMLElement, offset: PetOffset): PetBounds {
   const box = spot.getBoundingClientRect();
   const isPhone = window.innerWidth < 768;
-  return { homeLeft: box.left - offset.dx, homeTop: box.top - offset.dy, minLeft: 16, minTop: isPhone ? 64 : 16 };
+  return { homeLeft: box.left - offset.dx, homeTop: box.top - offset.dy, minLeft: 12, minTop: isPhone ? 64 : 12 };
 }
 
 /** Inside this many px the pet leans toward the pointer, up to PULL_MAX px. */
@@ -121,6 +130,8 @@ export function Pet({ firstName }: { firstName: string }) {
   const orb = useRef<HTMLButtonElement>(null);
   const bubble = useRef<HTMLDialogElement>(null);
   const lastWoof = useRef(0);
+  const woofCount = useRef(0);
+  const [saysWoof, setSaysWoof] = useState(false);
   const hoverTimer = useRef(0);
   const holdTimer = useRef(0);
   const lastPointer = useRef("mouse");
@@ -129,18 +140,129 @@ export function Pet({ firstName }: { firstName: string }) {
   const drag = useRef<Drag | null>(null);
   const skipClick = useRef(false);
   const pendingOpen = useRef(0);
+  // The one motion loop (components/shell/pet-motion.ts): where each part is now, where it is going.
+  const pose = useRef<PetPose>({ ...REST_POSE });
+  const goal = useRef<PetPose>({ ...REST_POSE });
+  const motion = useRef({ frame: 0, last: 0, speedScale: 0, speedX: 0, speedY: 0, tilt: 0, tiltLag: 0, stretch: 1, travel: 0, isPressed: false, placeMode: "spring" as PlaceMode });
+  const stillRef = useRef(true);
+  const tickRef = useRef<(time: number) => void>(() => {});
+  useLayoutEffect(() => {
+    stillRef.current = isStill;
+  }, [isStill]);
 
-  /** Puts the pet at an offset from home. `settle` springs it there; otherwise it jumps. */
-  const place = useCallback((next: PetOffset, settle: boolean) => {
+  /** Writes the pose to the page: CSS variables on the pet, the place on its spot. No rounding. */
+  const paint = useCallback(() => {
+    const dog = orb.current;
     const element = spot.current;
-    offset.current = next;
-    if (!element) return;
-    if (settle) {
-      element.dataset.settle = "true";
-      window.setTimeout(() => delete element.dataset.settle, 600);
+    const now = pose.current;
+    const m = motion.current;
+    if (dog) {
+      dog.style.setProperty("--pet-turn", `${now.turn.toFixed(3)}deg`);
+      dog.style.setProperty("--pet-shift-x", `${now.shiftX.toFixed(3)}px`);
+      dog.style.setProperty("--pet-shift-y", `${now.shiftY.toFixed(3)}px`);
+      dog.style.setProperty("--pet-eye-x", `${now.eyeX.toFixed(3)}px`);
+      dog.style.setProperty("--pet-eye-y", `${now.eyeY.toFixed(3)}px`);
+      dog.style.setProperty("--pet-pull-x", `${now.pullX.toFixed(3)}px`);
+      dog.style.setProperty("--pet-pull-y", `${now.pullY.toFixed(3)}px`);
+      dog.style.setProperty("--pet-scale", now.scale.toFixed(4));
     }
-    element.style.transform = next.dx === 0 && next.dy === 0 ? "" : `translate3d(${next.dx}px, ${next.dy}px, 0)`;
+    if (element) {
+      element.style.transform = `translate3d(${now.dx.toFixed(3)}px, ${now.dy.toFixed(3)}px, 0)`;
+      element.style.setProperty("--pet-tilt", `${m.tilt.toFixed(3)}deg`);
+      element.style.setProperty("--pet-tilt-lag", `${m.tiltLag.toFixed(3)}deg`);
+      element.style.setProperty("--pet-stretch", m.stretch.toFixed(4));
+      element.style.setProperty("--pet-travel", `${m.travel.toFixed(4)}rad`);
+      element.style.setProperty("--pet-trail-x", `${(-m.speedX * 0.012).toFixed(3)}px`);
+      element.style.setProperty("--pet-trail-y", `${(-m.speedY * 0.012).toFixed(3)}px`);
+    }
   }, []);
+
+  /** One frame: every value glides (or springs) toward its goal; the loop stops once all are still. */
+  const tick = useCallback(
+    (time: number) => {
+      const m = motion.current;
+      const ms = m.last ? Math.min(64, time - m.last) : FRAME_MS;
+      m.last = time;
+      const now = pose.current;
+      const want = goal.current;
+      const dog = orb.current;
+      want.scale = drag.current?.isMoving ? 1.08 : m.isPressed ? 0.92 : dog?.dataset.hover ? 1.05 : 1;
+      const share = followShare(ms, FOLLOW_PER_FRAME);
+      for (const key of ["turn", "shiftX", "shiftY", "eyeX", "eyeY", "pullX", "pullY"] as const) {
+        now[key] += (want[key] - now[key]) * share;
+      }
+      const squish = springStep(now.scale, m.speedScale, want.scale, ms, 400, 25);
+      now.scale = squish.value;
+      m.speedScale = squish.velocity;
+      const fromX = now.dx;
+      const fromY = now.dy;
+      if (m.placeMode === "drag") {
+        const keep = followShare(ms, DRAG_PER_FRAME);
+        now.dx += (want.dx - now.dx) * keep;
+        now.dy += (want.dy - now.dy) * keep;
+      } else {
+        const x = springStep(now.dx, m.speedX, want.dx, ms, 300, 30);
+        const y = springStep(now.dy, m.speedY, want.dy, ms, 300, 30);
+        now.dx = x.value;
+        now.dy = y.value;
+      }
+      // Speed in px per second, from the move this frame: it tilts and stretches the pet.
+      m.speedX = ms > 0 ? ((now.dx - fromX) / ms) * 1000 : 0;
+      m.speedY = ms > 0 ? ((now.dy - fromY) / ms) * 1000 : 0;
+      const limit = (value: number, max: number) => Math.max(-max, Math.min(max, value));
+      const lean = followShare(ms, 0.2);
+      m.tilt += (limit(m.speedX * 0.012, 12) - m.tilt) * lean;
+      m.tiltLag += (m.tilt - m.tiltLag) * followShare(ms, 0.08);
+      const fast = Math.min(1, Math.hypot(m.speedX, m.speedY) / 2000);
+      m.stretch += (1 + fast * 0.22 - m.stretch) * lean;
+      if (fast > 0.05) m.travel = Math.atan2(m.speedY, m.speedX);
+      paint();
+      const resting = isSettled(now, want, { scale: m.speedScale, dx: m.speedX, dy: m.speedY }) && Math.abs(m.tilt) < 0.01 && Math.abs(m.stretch - 1) < 0.001;
+      if (resting) {
+        Object.assign(now, want);
+        m.tilt = 0;
+        m.tiltLag = 0;
+        m.stretch = 1;
+        paint();
+        m.frame = 0;
+        m.last = 0;
+        return;
+      }
+      m.frame = requestAnimationFrame(tickRef.current);
+    },
+    [paint],
+  );
+  useLayoutEffect(() => {
+    tickRef.current = tick;
+  }, [tick]);
+
+  /** Starts the loop if it is not running. Under reduced motion, every part jumps to its goal. */
+  const kick = useCallback(() => {
+    const m = motion.current;
+    if (stillRef.current) {
+      Object.assign(pose.current, goal.current, { scale: 1 });
+      paint();
+      return;
+    }
+    if (!m.frame) m.frame = requestAnimationFrame(tickRef.current);
+  }, [paint]);
+
+  /** Puts the pet at an offset from home: a spring there, a close follow while dragged, or a jump. */
+  const place = useCallback(
+    (next: PetOffset, mode: PlaceMode) => {
+      offset.current = next;
+      goal.current.dx = next.dx;
+      goal.current.dy = next.dy;
+      motion.current.placeMode = mode;
+      if (mode === "jump") {
+        pose.current.dx = next.dx;
+        pose.current.dy = next.dy;
+        paint();
+      }
+      kick();
+    },
+    [kick, paint],
+  );
 
   const save = useCallback((next: PetOffset) => {
     try {
@@ -164,9 +286,9 @@ export function Pet({ firstName }: { firstName: string }) {
     } catch {
       saved = null;
     }
-    const fit = (want: PetOffset) => clampOffset(want, boundsFor(element, offset.current));
-    place(fit(readOffset(saved)), false);
-    const onResize = () => place(fit(offset.current), false);
+    const fit = (want: PetOffset) => clampOffset(want, boundsFor(element, pose.current));
+    place(fit(readOffset(saved)), "jump");
+    const onResize = () => place(fit(offset.current), "jump");
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, [place]);
@@ -245,22 +367,27 @@ export function Pet({ firstName }: { firstName: string }) {
     const follow = () => {
       frame = 0;
       if (!pointer) return;
-      const box = dog.getBoundingClientRect();
+      // Measured on the spot, which the lean never moves, so the lean cannot feed back into itself.
+      const box = (spot.current ?? dog).getBoundingClientRect();
       const dx = pointer.x - (box.left + box.width / 2);
       const dy = pointer.y - (box.top + box.height / 2);
       const look = lookToward(dx, dy);
-      dog.style.setProperty("--pet-turn", `${look.turn}deg`);
-      dog.style.setProperty("--pet-shift-x", `${look.shiftX}px`);
-      dog.style.setProperty("--pet-shift-y", `${look.shiftY}px`);
-      dog.style.setProperty("--pet-eye-x", `${look.eyeX}px`);
-      dog.style.setProperty("--pet-eye-y", `${look.eyeY}px`);
+      const want = goal.current;
+      want.turn = look.turn;
+      want.shiftX = look.shiftX;
+      want.shiftY = look.shiftY;
+      if (!drag.current?.isMoving) {
+        want.eyeX = look.eyeX;
+        want.eyeY = look.eyeY;
+      }
       const distance = Math.hypot(dx, dy);
       if (distance < NEAR_PX) dog.dataset.near = "true";
       else delete dog.dataset.near;
       // A small magnetic pull toward a close pointer (none while it is being dragged).
       const pull = distance < PULL_PX && !drag.current?.isMoving ? PULL_MAX / PULL_PX : 0;
-      dog.style.setProperty("--pet-pull-x", `${Math.round(dx * pull * 10) / 10}px`);
-      dog.style.setProperty("--pet-pull-y", `${Math.round(dy * pull * 10) / 10}px`);
+      want.pullX = dx * pull;
+      want.pullY = dy * pull;
+      kick();
       if (last && pointer.t > last.t) {
         const speed = Math.hypot(pointer.x - last.x, pointer.y - last.y) / (pointer.t - last.t);
         if (speed > FAST && !dog.dataset.twitch) flash(dog, "twitch", 320);
@@ -294,8 +421,9 @@ export function Pet({ firstName }: { firstName: string }) {
           dispatch({ type: "message", now: Date.now(), isSuccess: isSuccessMessage(text) });
           if (PROBLEM_WORDS.test(text)) flash(dog, "worry", 2_000);
           // A glance toward the message, at the bottom right.
-          dog.style.setProperty("--pet-eye-x", "2px");
-          dog.style.setProperty("--pet-eye-y", "1.5px");
+          goal.current.eyeX = 2;
+          goal.current.eyeY = 1.5;
+          kick();
           return;
         }
       }
@@ -312,7 +440,7 @@ export function Pet({ firstName }: { firstName: string }) {
       window.removeEventListener("pointerover", onOver);
       window.removeEventListener("keydown", onKey);
     };
-  }, [isStill, isHidden]);
+  }, [isStill, isHidden, kick]);
 
   // One timer for the next change the mood makes by itself (nap, end of a wag or hop).
   useEffect(() => {
@@ -370,6 +498,10 @@ export function Pet({ firstName }: { firstName: string }) {
     const now = Date.now();
     if (now - lastWoof.current < WOOF_GAP_MS || isOpen) return;
     lastWoof.current = now;
+    // The pup takes turns: "Hi {name}!", then "Woof!"; the orb always says hi by name.
+    const saysHi = variant === "orb" || !firstName || woofCount.current % 2 === 0;
+    setSaysWoof(!saysHi);
+    woofCount.current += 1;
     flash(orb.current, "woof", WOOF_MS);
   }
 
@@ -415,12 +547,14 @@ export function Pet({ firstName }: { firstName: string }) {
   function onPointerDown(event: React.PointerEvent<HTMLButtonElement>) {
     lastPointer.current = event.pointerType;
     if (event.button !== 0 || !spot.current) return;
+    motion.current.isPressed = true;
+    kick();
     drag.current = {
       id: event.pointerId,
       x0: event.clientX,
       y0: event.clientY,
       from: offset.current,
-      bounds: boundsFor(spot.current, offset.current),
+      bounds: boundsFor(spot.current, pose.current),
       isMoving: false,
       lastX: event.clientX,
       lastY: event.clientY,
@@ -451,28 +585,25 @@ export function Pet({ firstName }: { firstName: string }) {
       endHover();
       element.dataset.drag = "true";
     }
-    place(clampOffset({ dx: now.from.dx + moveX, dy: now.from.dy + moveY }, now.bounds), false);
+    place(clampOffset({ dx: now.from.dx + moveX, dy: now.from.dy + moveY }, now.bounds), "drag");
     const ms = Math.max(1, event.timeStamp - now.lastT);
     const vx = (event.clientX - now.lastX) / ms;
     const vy = (event.clientY - now.lastY) / ms;
     now.lastX = event.clientX;
     now.lastY = event.clientY;
     now.lastT = event.timeStamp;
+    // The eyes look where it is going; the loop turns its speed into tilt and stretch.
     const limit = (value: number, max: number) => Math.max(-max, Math.min(max, value));
-    const speed = Math.min(1, Math.hypot(vx, vy) / 2);
-    element.style.setProperty("--pet-tilt", `${limit(vx * 10, 12).toFixed(1)}deg`);
-    element.style.setProperty("--pet-stretch", (1 + speed * 0.22).toFixed(3));
-    element.style.setProperty("--pet-travel", `${Math.atan2(vy, vx).toFixed(3)}rad`);
-    element.style.setProperty("--pet-trail-x", `${limit(-vx * 14, 18).toFixed(1)}px`);
-    element.style.setProperty("--pet-trail-y", `${limit(-vy * 14, 18).toFixed(1)}px`);
-    dog.style.setProperty("--pet-eye-x", `${limit(vx * 3, 2.5).toFixed(2)}px`);
-    dog.style.setProperty("--pet-eye-y", `${limit(vy * 3, 2).toFixed(2)}px`);
+    goal.current.eyeX = limit(vx * 3, 2.5);
+    goal.current.eyeY = limit(vy * 3, 2);
   }
 
   /** A drop: snap to the nearest side or corner with a spring, land, puff and shake. */
   function onPointerEnd(event: React.PointerEvent<HTMLButtonElement>) {
     const now = drag.current;
     drag.current = null;
+    motion.current.isPressed = false;
+    kick();
     if (event.pointerType === "touch") {
       window.clearTimeout(holdTimer.current);
       const dog = orb.current;
@@ -484,7 +615,6 @@ export function Pet({ firstName }: { firstName: string }) {
     if (!now?.isMoving || !element) return;
     skipClick.current = true;
     delete element.dataset.drag;
-    for (const name of ["--pet-tilt", "--pet-stretch", "--pet-travel", "--pet-trail-x", "--pet-trail-y"]) element.style.removeProperty(name);
     // A throw: the pet carries on a little in the direction it was moving before it snaps.
     const ms = Math.max(1, event.timeStamp - now.lastT);
     const fling = ms < 80 ? 120 : 0;
@@ -492,7 +622,7 @@ export function Pet({ firstName }: { firstName: string }) {
     const vy = (event.clientY - now.lastY) / ms;
     const thrown = { dx: offset.current.dx + vx * fling, dy: offset.current.dy + vy * fling };
     const snapped = snapOffset(thrown, now.bounds);
-    place(snapped, !isStill);
+    place(snapped, isStill ? "jump" : "spring");
     save(snapped);
     if (!isStill) window.setTimeout(() => flash(orb.current, "land", 700), 380);
   }
@@ -503,13 +633,13 @@ export function Pet({ firstName }: { firstName: string }) {
     const next = nudgeOffset(offset.current, event.key, boundsFor(spot.current, offset.current));
     if (!next) return;
     event.preventDefault();
-    place(next, !isStill);
+    place(next, isStill ? "jump" : "spring");
     save(next);
   }
 
   /** Home with a happy hop. */
   function goHome() {
-    place(HOME, !isStill);
+    place(HOME, isStill ? "jump" : "spring");
     save(HOME);
     if (!isStill) window.setTimeout(() => flash(orb.current, "tap", 500), 300);
   }
@@ -547,7 +677,7 @@ export function Pet({ firstName }: { firstName: string }) {
     dialog.style.top = isTop ? `${box.bottom + 16}px` : "auto";
     dialog.style.bottom = isTop ? "auto" : `${window.innerHeight - box.top + 16}px`;
     const room = isTop ? window.innerHeight - box.bottom - 32 : box.top - 32;
-    dialog.style.height = `${Math.max(320, Math.min(520, room))}px`;
+    dialog.style.height = `${Math.max(320, Math.min(BUBBLE_MAX_PX, room))}px`;
   }
 
   function open() {
@@ -583,6 +713,36 @@ export function Pet({ firstName }: { firstName: string }) {
     setIsClosing(true);
     window.setTimeout(finish, mode === "minimise" ? MINIMISE_MS : CLOSE_MS);
   }, [isStill]);
+
+  // Tired (after the small-talk limit): the chat sends a "ph-pet-tired" event; the pup lies down and
+  // the orb's leaf droops until the next real question.
+  useEffect(() => {
+    const onTired = (event: Event) => {
+      const dog = orb.current;
+      if (!dog) return;
+      const isTired = (event as CustomEvent<{ isTired?: boolean }>).detail?.isTired !== false;
+      if (isTired) dog.dataset.tired = "true";
+      else delete dog.dataset.tired;
+    };
+    window.addEventListener(PET_TIRED_EVENT, onTired);
+    return () => window.removeEventListener(PET_TIRED_EVENT, onTired);
+  }, []);
+
+  // A click outside the bubble (and outside Biscuit) closes it, like a popover; the chat is kept.
+  // The modal dialog's backdrop takes those clicks, so they arrive on the dialog itself.
+  useEffect(() => {
+    const dialog = bubble.current;
+    if (!dialog) return;
+    const onClickOutside = (event: MouseEvent) => {
+      if (event.target !== dialog || !isOpenRef.current) return;
+      const inside = (box: DOMRect | undefined) =>
+        Boolean(box) && event.clientX >= box!.left && event.clientX <= box!.right && event.clientY >= box!.top && event.clientY <= box!.bottom;
+      if (inside(dialog.getBoundingClientRect()) || inside(spot.current?.getBoundingClientRect())) return;
+      close("close");
+    };
+    dialog.addEventListener("click", onClickOutside);
+    return () => dialog.removeEventListener("click", onClickOutside);
+  }, [close]);
 
   /** On a phone the sheet's handle swipes down to minimise. */
   function onSheetDown(event: React.PointerEvent<HTMLElement>) {
@@ -665,7 +825,7 @@ export function Pet({ firstName }: { firstName: string }) {
             <PetDogArt className="ph-pet-art" />
           )}
           <span className="ph-pet-woof" aria-hidden="true">
-            {variant === "orb" ? ASSISTANT_TEXT.petHi : ASSISTANT_TEXT.petWoof}
+            {saysWoof ? ASSISTANT_TEXT.petWoof : petHello(firstName)}
           </span>
           <span className="ph-pet-puff" aria-hidden="true">
             <span />

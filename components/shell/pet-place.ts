@@ -23,8 +23,8 @@ export function clampOffset(offset: PetOffset, bounds: PetBounds): PetOffset {
   const minDx = Math.min(0, bounds.minLeft - bounds.homeLeft);
   const minDy = Math.min(0, bounds.minTop - bounds.homeTop);
   return {
-    dx: Math.round(Math.max(minDx, Math.min(0, offset.dx))),
-    dy: Math.round(Math.max(minDy, Math.min(0, offset.dy))),
+    dx: Math.max(minDx, Math.min(0, offset.dx)),
+    dy: Math.max(minDy, Math.min(0, offset.dy)),
   };
 }
 

@@ -8,6 +8,8 @@ export const ASSISTANT_TEXT = {
   heading: "Biscuit",
   intro: "Biscuit answers about your leave, holidays and the leave policy. It sees only your own data.",
   boxLabel: "Your question",
+  /** The placeholder in Biscuit's chat bubble. */
+  petPlaceholder: "Ask Biscuit about your leave…",
   examplesHeading: "Try asking",
   lookingUp: "Looking that up…",
   loadError: "We can't load Biscuit.",
@@ -113,3 +115,8 @@ export const NEXT_STEP_LINKS: Record<NextStep, { label: string; open: string; hr
 
 /** Names the group of links for a screen reader. */
 export const NEXT_STEPS_LABEL = "Next steps";
+
+/** Biscuit's hello on hover: "Hi Meera!", or "Hi!" when the name is not known. */
+export function petHello(firstName: string): string {
+  return firstName ? `Hi ${firstName}!` : "Hi!";
+}
