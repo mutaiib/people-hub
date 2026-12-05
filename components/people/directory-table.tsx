@@ -1,10 +1,11 @@
-import { Link } from "@astryxdesign/core/Link";
+import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
 import { DataList } from "@/components/ui/data-list";
 import { PersonCell } from "@/components/ui/person";
+import { TextLink } from "@/components/ui/link";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { NoResults } from "@/components/ui/states";
-import { COMMON_TEXT, DIRECTORY_TEXT, directoryCount } from "@/components/people/text";
+import { COMMON_TEXT, DIRECTORY_TEXT } from "@/components/people/text";
 import type { EmployeeStatus } from "@/lib/types";
 
 type Row = {
@@ -17,16 +18,20 @@ type Row = {
   managerName: string | null;
 };
 
-export function DirectoryTable({ rows, total, fetched }: { rows: Row[]; total: number; fetched: number }) {
+type Props = {
+  rows: Row[];
+  /** What was searched, so an empty answer can repeat it. */
+  searched: string | null;
+  /** A department filter is on: its name is the same on every row, so the column is left out. */
+  hasDepartmentFilter: boolean;
+};
+
+export function DirectoryTable({ rows, searched, hasDepartmentFilter }: Props) {
   if (rows.length === 0) {
     return (
       <NoResults
-        title={DIRECTORY_TEXT.noResults}
-        action={
-          <Link href="/people" isStandalone hasUnderline>
-            {DIRECTORY_TEXT.clearSearch}
-          </Link>
-        }
+        title={searched ? DIRECTORY_TEXT.noMatch(searched) : DIRECTORY_TEXT.noMatchFilters}
+        action={<Button label={searched ? DIRECTORY_TEXT.clearSearch : DIRECTORY_TEXT.clearFilters} href="/people" variant="secondary" />}
       />
     );
   }
@@ -34,14 +39,13 @@ export function DirectoryTable({ rows, total, fetched }: { rows: Row[]; total: n
   const { columns } = DIRECTORY_TEXT;
 
   return (
-    <>
-      <DataList
+    <DataList
         inCard
         caption={DIRECTORY_TEXT.caption}
         columns={[
           { key: "name", label: columns.name, isMain: true },
           { key: "jobTitle", label: columns.jobTitle },
-          { key: "department", label: columns.department },
+          ...(hasDepartmentFilter ? [] : [{ key: "department", label: columns.department }]),
           { key: "manager", label: columns.manager },
           { key: "status", label: columns.status },
         ]}
@@ -57,9 +61,7 @@ export function DirectoryTable({ rows, total, fetched }: { rows: Row[]; total: n
               return row.departmentName;
             case "manager":
               return row.managerId ? (
-                <Link href={`/people/${row.managerId}`} hasUnderline>
-                  {row.managerName}
-                </Link>
+                <TextLink href={`/people/${row.managerId}`}>{row.managerName}</TextLink>
               ) : (
                 <Text type="supporting">{COMMON_TEXT.noManager}</Text>
               );
@@ -67,12 +69,6 @@ export function DirectoryTable({ rows, total, fetched }: { rows: Row[]; total: n
               return <StatusBadge kind="employee" status={row.status} />;
           }
         }}
-      />
-      {total > fetched ? (
-        <Text as="p" type="supporting">
-          {directoryCount(fetched, total)}
-        </Text>
-      ) : null}
-    </>
+    />
   );
 }

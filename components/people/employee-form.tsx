@@ -1,8 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useState } from "react";
 import type { FormState } from "@/app/(app)/people/actions";
-import { InlineBanner } from "@/components/ui/banner";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { Grid } from "@astryxdesign/core/Grid";
 import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
@@ -16,11 +15,11 @@ import {
   FORM_TEXT,
   messageText,
 } from "@/components/people/text";
-import { FormActions } from "@/components/ui/form";
+import { ErrorSummary, FormActions, useRequiredCheck, type Problem } from "@/components/ui/form";
 import { DateField } from "@/components/ui/date-field";
 import { PersonPicker } from "@/components/ui/person-picker";
 import { isCalendarDate } from "@/lib/domain/dates";
-import { NO_MANAGER, type FieldName } from "@/lib/domain/employee-input";
+import { NO_MANAGER, type FieldName, type MessageKey } from "@/lib/domain/employee-input";
 import { asksNewHireOrWorking } from "@/lib/domain/onboarding";
 import type { Role } from "@/lib/types";
 
@@ -54,13 +53,16 @@ export function EmployeeForm({
   });
 
   const attempt = useAttempt(state);
+  // The browser checks the empty required fields first, in the server's own words (the server checks again).
+  const { errors, onSubmit } = useRequiredCheck(REQUIRED);
 
   return (
-    <form action={formAction} noValidate>
+    <form action={formAction} onSubmit={onSubmit} noValidate>
       <VStack gap={3} maxWidth={720}>
-        <ErrorSummary state={state} />
+        <FormErrors state={state} clientErrors={errors} />
         <Fields
           key={attempt}
+          clientErrors={errors}
           mode={mode}
           state={state}
           departments={departments}
@@ -90,48 +92,61 @@ export function useAttempt(state: FormState): number {
   return attempt;
 }
 
-/** The messages above a form. Focus moves here each time the action answers with errors. */
-export function ErrorSummary({ state }: { state: FormState }) {
-  const hasFieldErrors = Object.keys(state.fieldErrors).length > 0;
-  const hasErrors = hasFieldErrors || state.formError !== undefined;
+/** The labels a problem starts with in the summary: "Manager: choose a manager". */
+const SUMMARY_LABELS: Partial<Record<FieldName, string>> = {
+  fullName: FIELD_TEXT.fullName,
+  workEmail: FIELD_TEXT.workEmail,
+  jobTitle: FIELD_TEXT.jobTitle,
+  departmentId: FIELD_TEXT.department,
+  managerId: FIELD_TEXT.manager,
+  role: FIELD_TEXT.role,
+  joinDate: FIELD_TEXT.joinDate,
+  startAs: ADD_TEXT.startAs.label,
+  phone: FIELD_TEXT.phone,
+  emergencyContact: FIELD_TEXT.emergencyContact,
+};
 
-  const summary = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (hasErrors) summary.current?.focus();
-  }, [state, hasErrors]);
-
-  if (!hasErrors) return null;
-  return (
-    <div ref={summary} tabIndex={-1}>
-      <VStack gap={2}>
-        {hasFieldErrors ? (
-          <InlineBanner status="error" role="alert" title={FORM_TEXT.checkFields} />
-        ) : null}
-        {state.formError ? (
-          <InlineBanner
-            status="error"
-            role="alert"
-            title={messageText(state.formError, state.names?.[state.formError])}
-          />
-        ) : null}
-      </VStack>
-    </div>
-  );
+/** The messages above a form: each field problem is a link that moves focus to its field. */
+export function FormErrors({ state, clientErrors = {} }: { state: FormState; clientErrors?: Record<string, string> }) {
+  const found = Object.keys(clientErrors).length > 0;
+  const fields: [string, string][] = found
+    ? Object.entries(clientErrors)
+    : Object.entries(state.fieldErrors).map(([field, key]) => [field, messageText(key as MessageKey, state.names?.[key as MessageKey])]);
+  const problems: Problem[] = fields.map(([field, message]) => ({
+    message: `${SUMMARY_LABELS[field as FieldName] ?? field}: ${message}`,
+    fieldId: field,
+  }));
+  if (!found && state.formError) problems.push(messageText(state.formError, state.names?.[state.formError]));
+  return <ErrorSummary messages={problems} title={fields.length > 0 ? FORM_TEXT.checkFields : undefined} answer={found ? clientErrors : state} />;
 }
+
+/** The fields that must not be empty, with the server's words for each. */
+const REQUIRED: Record<string, string> = {
+  fullName: messageText("name_required"),
+  workEmail: messageText("email_required"),
+  jobTitle: messageText("job_title_required"),
+  departmentId: messageText("department_required"),
+  managerId: messageText("manager_required"),
+  role: messageText("role_required"),
+  joinDate: messageText("join_date_required"),
+};
 
 type FieldsProps = Pick<Props, "mode" | "departments" | "managers" | "today"> & {
   state: FormState;
+  /** The messages of the browser's own required check, by field. */
+  clientErrors: Record<string, string>;
   /** The manager the form opened with. Keeping them changes no one's role. */
   initialManagerId: string;
 };
 
-function Fields({ mode, state, departments, managers, initialManagerId, today }: FieldsProps) {
+function Fields({ mode, state, clientErrors, departments, managers, initialManagerId, today }: FieldsProps) {
   const [values, setValues] = useState<Values>(state.values);
 
   const value = (field: FieldName) => values[field] ?? "";
   const set = (field: FieldName) => (next: string) =>
     setValues((current) => ({ ...current, [field]: next }));
   const status = (field: FieldName) => {
+    if (clientErrors[field]) return { type: "error" as const, message: clientErrors[field] };
     const key = state.fieldErrors[field];
     return key
       ? {
@@ -180,6 +195,7 @@ function Fields({ mode, state, departments, managers, initialManagerId, today }:
           label={FIELD_TEXT.manager}
           description={promoted ? FIELD_TEXT.promotionNote(promoted.fullName) : undefined}
           htmlName={"managerId" satisfies FieldName}
+      placeholder={FIELD_TEXT.chooseManager}
           leading={[
             { value: "", label: FIELD_TEXT.chooseManager },
             { value: NO_MANAGER, label: FIELD_TEXT.noManagerOption },

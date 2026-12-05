@@ -28,7 +28,6 @@ const NOT_YET: string[] = [
  */
 const SWITCH_NOT_YET: string[] = [
   "components/leave/year-switch.tsx",
-  "components/people/directory-filters.tsx",
 ];
 
 /**

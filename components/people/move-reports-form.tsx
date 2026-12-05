@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import type { FormState } from "@/app/(app)/people/actions";
 import { VStack } from "@astryxdesign/core/VStack";
-import { ErrorSummary, useAttempt } from "@/components/people/employee-form";
+import { FormErrors, useAttempt } from "@/components/people/employee-form";
 import { COMMON_TEXT, EXIT_TEXT, FIELD_TEXT, messageText } from "@/components/people/text";
 import { FormActions } from "@/components/ui/form";
 import { PersonPicker } from "@/components/ui/person-picker";
@@ -30,7 +30,7 @@ export function MoveReportsForm({ action, choices, count, cancelHref }: Props) {
   return (
     <form action={formAction} noValidate>
       <VStack gap={3} maxWidth={560}>
-        <ErrorSummary state={state} />
+        <FormErrors state={state} />
         <ManagerField key={attempt} state={state} choices={choices} />
         <FormActions
           submitLabel={EXIT_TEXT.moveSubmit(count)}
@@ -54,6 +54,7 @@ function ManagerField({ state, choices }: Pick<Props, "choices"> & { state: Form
       label={EXIT_TEXT.moveLabel}
       description={picked?.role === "employee" ? FIELD_TEXT.promotionNote(picked.fullName) : EXIT_TEXT.moveHelp}
       htmlName={"managerId" satisfies FieldName}
+      placeholder={FIELD_TEXT.chooseManager}
       leading={[{ value: "", label: FIELD_TEXT.chooseManager }]}
       people={choices.map(({ id, fullName, jobTitle }) => ({ id, label: FIELD_TEXT.managerOption(fullName, jobTitle) }))}
       value={managerId}

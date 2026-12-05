@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import type { FormState } from "@/app/(app)/people/actions";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { ErrorSummary } from "@/components/people/employee-form";
+import { FormErrors } from "@/components/people/employee-form";
 import { FormActions } from "@/components/ui/form";
 import { COMMON_TEXT, EXIT_TEXT } from "@/components/people/text";
 
@@ -25,7 +25,7 @@ export function ExitConfirm({ action, first, cancelHref }: Props) {
   if (state.formError === "exit_has_reports" || state.formError === "already_exited") {
     return (
       <VStack gap={3} maxWidth={560}>
-        <ErrorSummary state={state} />
+        <FormErrors state={state} />
       </VStack>
     );
   }
@@ -33,7 +33,7 @@ export function ExitConfirm({ action, first, cancelHref }: Props) {
   return (
     <form action={formAction}>
       <VStack gap={3} maxWidth={560}>
-        <ErrorSummary state={state} />
+        <FormErrors state={state} />
         <Text as="p">{EXIT_TEXT.explanation(first)}</Text>
         <FormActions
           submitLabel={EXIT_TEXT.submit}

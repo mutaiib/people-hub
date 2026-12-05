@@ -15,7 +15,7 @@ export type TeamRow = {
   jobTitle: string;
   today: "working" | "on_leave";
   /** Their next approved leave, or null (006 Story 10 check 1). */
-  nextLeave: { startDate: string; endDate: string; halfDay: boolean } | null;
+  nextLeave: { startDate: string; endDate: string; halfDay: boolean; waiting: boolean } | null;
 };
 
 const TODAY = {
@@ -63,6 +63,7 @@ export function TeamList({ rows }: { rows: TeamRow[] }) {
                   end={row.nextLeave.endDate}
                   halfDay={row.nextLeave.halfDay}
                   today={companyToday()}
+                  note={row.nextLeave.waiting ? MY_TEAM_TEXT.waiting : undefined}
                 />
               ) : (
                 <Text type="supporting">{MY_TEAM_TEXT.noNextLeave}</Text>

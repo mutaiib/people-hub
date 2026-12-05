@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Link } from "@astryxdesign/core/Link";
+import { TextLink } from "@/components/ui/link";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { editOwnContactAction } from "@/app/(app)/people/actions";
 import { NoAccess } from "@/components/no-access";
 import { ContactForm } from "@/components/people/contact-form";
 import { COMMON_TEXT, MY_PROFILE_TEXT, PROFILE_TEXT, noticeText, firstName } from "@/components/people/text";
 import { formatDate } from "@/components/ui/format";
+import { companyToday } from "@/components/ui/today";
+import { VOCAB } from "@/components/ui/text";
 import { Notice } from "@/components/ui/notice";
 import { Page } from "@/components/ui/page";
 import { PersonAvatar } from "@/components/ui/person";
@@ -19,7 +21,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 // My profile: /my-profile (006 Story 10 check 17; ER-3). The signed-in person's own details, and
 // their phone and emergency contact to edit right here. The menu's My profile link and the new
-// hire's contact task open it. The save is the contact page's action, with the same guard
+// hire's contact task open it. The old contact page is gone (check 18). The save has the same guard
 // (employee.edit_own_contact, self only); for a new hire it also does the contact task (check 15).
 
 export const metadata: Metadata = { title: MY_PROFILE_TEXT.title };
@@ -56,18 +58,14 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Se
         <SectionCard title={MY_PROFILE_TEXT.detailsHeading}>
           <MetadataList>
             <MetadataListItem label={MY_PROFILE_TEXT.name}>{person.fullName}</MetadataListItem>
-            <MetadataListItem label={MY_PROFILE_TEXT.jobTitle}>{person.jobTitle}</MetadataListItem>
-            <MetadataListItem label={PROFILE_TEXT.department}>{person.departmentName}</MetadataListItem>
             <MetadataListItem label={PROFILE_TEXT.manager}>
               {person.managerId ? (
-                <Link href={`/people/${person.managerId}`} isStandalone>
-                  {person.managerName}
-                </Link>
+                <TextLink href={`/people/${person.managerId}`}>{person.managerName}</TextLink>
               ) : (
                 COMMON_TEXT.noManager
               )}
             </MetadataListItem>
-            <MetadataListItem label={PROFILE_TEXT.joinDate}>{formatDate(person.joinDate)}</MetadataListItem>
+            <MetadataListItem label={VOCAB.joined(person.joinDate, companyToday())}>{formatDate(person.joinDate)}</MetadataListItem>
           </MetadataList>
         </SectionCard>
 

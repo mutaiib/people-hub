@@ -5,7 +5,7 @@ import type { FormState } from "@/app/(app)/people/actions";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
-import { ErrorSummary, useAttempt } from "@/components/people/employee-form";
+import { FormErrors, useAttempt } from "@/components/people/employee-form";
 import { FormActions } from "@/components/ui/form";
 import { COMMON_TEXT, FIELD_TEXT, messageText } from "@/components/people/text";
 
@@ -29,7 +29,7 @@ export function ContactForm({ action, initial, cancelHref, submitLabel = COMMON_
     <form action={formAction} noValidate>
       {from ? <input type="hidden" name="from" value={from} /> : null}
       <VStack gap={3} maxWidth={560}>
-        <ErrorSummary state={state} />
+        <FormErrors state={state} />
         <Fields key={attempt} state={state} />
         <FormActions
           submitLabel={submitLabel}
