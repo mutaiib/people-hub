@@ -37,30 +37,49 @@ export function toLook(value: string | null): PetLook | null {
   return PET_LOOKS.find((look) => look.value === value)?.value ?? null;
 }
 
+/** Kept for this page when storage is blocked, so a pick still works until the page is left. */
+let keptInMemory: PetLook | null = null;
+
+/**
+ * Mirrors the pick on <html> (data-pet-look), as the early script in the root layout does before
+ * the first paint, so the default look never flashes before a kept one (globals.css).
+ */
+function markRoot(look: PetLook) {
+  if (typeof document === "undefined") return;
+  document.documentElement.dataset.petLook = look;
+}
+
 /** The kept choice, else the default. Only My profile changes it; no page address does. */
 export function readLook(): PetLook {
   try {
     return toLook(window.localStorage.getItem(PET_LOOK_KEY)) ?? DEFAULT_LOOK;
   } catch {
-    // Storage can be blocked; the pet is the default look.
-    return DEFAULT_LOOK;
+    // Storage can be blocked: what this page last picked, else the default look.
+    return keptInMemory ?? DEFAULT_LOOK;
   }
 }
 
 export function saveLook(look: PetLook) {
+  keptInMemory = look;
   try {
     window.localStorage.setItem(PET_LOOK_KEY, look);
   } catch {
-    // Storage can be blocked; the pet still changes on this page.
+    // Storage can be blocked; the pet still changes on this page (keptInMemory).
   }
+  markRoot(look);
   window.dispatchEvent(new CustomEvent(PET_LOOK_EVENT, { detail: look }));
 }
 
 export function subscribeLook(onChange: () => void) {
+  // Another tab changed it: follow on this page, <html> flag included.
+  const onStorage = () => {
+    markRoot(readLook());
+    onChange();
+  };
   window.addEventListener(PET_LOOK_EVENT, onChange);
-  window.addEventListener("storage", onChange);
+  window.addEventListener("storage", onStorage);
   return () => {
     window.removeEventListener(PET_LOOK_EVENT, onChange);
-    window.removeEventListener("storage", onChange);
+    window.removeEventListener("storage", onStorage);
   };
 }

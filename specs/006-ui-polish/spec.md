@@ -564,8 +564,9 @@ earlier the same day.
       bubble ("Hi Sara! I'm Orange…"), the pet's button ("Ask Orange"), the chat header, the name
       on its messages, its box ("Ask Orange about your leave…"), the zzz and This device's
       buttons. The HR assistant page and Biscuit's fixed and AI replies keep the name Biscuit.
-    - On a computer the page keeps room below its last row for the look's full height, and a
-      message (toast) stops short of the pet's corner, so neither hides behind the other.
+    - The page keeps room below its last row for the tallest look, whatever the pick (Off too, so
+      a pick never moves the page), and on a computer a message (toast) stops short of the pet's
+      corner, so neither hides behind the other.
     - Nothing moves with reduced motion or "Play animations" off, and no move shifts the page.
 38. Biscuit can nap out of the way (owner, 5 Dec 2026). Given the pet, then a double click or double
     tap sends it to sleep off-screen: its eyes close and it sinks below the bottom edge. Only a small
@@ -574,8 +575,9 @@ earlier the same day.
     with the keyboard; it brings the pet back to the same spot with a little stretch. This device
     has the same move as a button, "Let him nap" or "Wake him". The nap is kept on this device, like
     the look. A double click no longer sends the pet to the corner; "Put Biscuit back in the
-    corner" on This device still does. With reduced motion or "Play animations" off, the pet simply
-    goes and comes back.
+    corner" on This device still does, and the zzz follows. While it naps nothing of it moves, and a
+    napping pet never shows while a page loads. With storage blocked the nap works until the page
+    is left. With reduced motion or "Play animations" off, the pet simply goes and comes back.
 39. Biscuit's chat lines up (owner, 6 Dec 2026): the name, each reply, its source line, its links and
     the questions to tap share one left edge, and the asker's messages end where the box ends.
     Questions to tap are one column of buttons of equal width with their words at the left, under a

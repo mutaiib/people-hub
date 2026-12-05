@@ -51,4 +51,30 @@ describe("the pet napping off-screen", () => {
     vi.stubGlobal("window", { localStorage: { getItem: () => { throw new Error("blocked"); } } });
     expect(readAway()).toBe(false);
   });
+  it("still naps and wakes on this page when storage is blocked", () => {
+    const blocked = () => {
+      throw new Error("blocked");
+    };
+    const events: Event[] = [];
+    vi.stubGlobal("window", {
+      localStorage: { getItem: blocked, setItem: blocked, removeItem: blocked },
+      dispatchEvent: (event: Event) => events.push(event),
+    });
+    vi.stubGlobal("CustomEvent", Event);
+    saveAway(true);
+    expect(readAway()).toBe(true);
+    saveAway(false);
+    expect(readAway()).toBe(false);
+    expect(events).toHaveLength(2);
+  });
+  it("marks <html> while napping, so a reload never shows the pet first", () => {
+    const store = stubStorage(null);
+    const root = { dataset: {} as Record<string, string> };
+    vi.stubGlobal("document", { documentElement: root });
+    saveAway(true);
+    expect(root.dataset.petAway).toBe("1");
+    saveAway(false);
+    expect(root.dataset.petAway).toBeUndefined();
+    expect(store.stored()).toBeNull();
+  });
 });

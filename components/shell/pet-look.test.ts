@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import robots from "@/app/robots";
-import { DEFAULT_LOOK, PET_LOOK_KEY, PET_LOOKS, petNameFor, readLook, toLook } from "@/components/shell/pet-look";
+import { DEFAULT_LOOK, PET_LOOK_KEY, PET_LOOKS, petNameFor, readLook, saveLook, toLook } from "@/components/shell/pet-look";
 
 function stubWindow(stored: string | null, search: string) {
   vi.stubGlobal("window", {
@@ -56,6 +56,20 @@ describe("Biscuit's look", () => {
     expect(petNameFor("orange")).toBe("Orange");
     expect(petNameFor("pup")).toBe("Biscuit");
     expect(petNameFor("mochi")).toBe("Biscuit");
+  });
+  it("keeps a pick on this page when storage is blocked, and marks <html>", () => {
+    const blocked = () => {
+      throw new Error("blocked");
+    };
+    const root = { dataset: {} as Record<string, string> };
+    vi.stubGlobal("window", { location: { pathname: "/", search: "" }, localStorage: { getItem: blocked, setItem: blocked }, dispatchEvent: vi.fn() });
+    vi.stubGlobal("CustomEvent", Event);
+    vi.stubGlobal("document", { documentElement: root });
+    saveLook("mochi");
+    expect(readLook()).toBe("mochi");
+    expect(root.dataset.petLook).toBe("mochi");
+    saveLook("orange");
+    expect(readLook()).toBe("orange");
   });
   it("is Orange when storage is blocked", () => {
     vi.stubGlobal("window", { location: { pathname: "/", search: "" }, localStorage: { getItem: () => { throw new Error("blocked"); } } });
