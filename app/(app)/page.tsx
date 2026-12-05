@@ -10,11 +10,14 @@ import { FiguresPart } from "@/app/(app)/_home/figures-part";
 import { PartBoundary } from "@/components/home/part-boundary";
 import { ChangesPart } from "@/app/(app)/_home/changes-part";
 import { BalancesPart } from "@/app/(app)/_home/balances-part";
-import { HeadcountPart } from "@/app/(app)/_home/headcount-part";
+import { NextLeavePart } from "@/app/(app)/_home/next-leave-part";
+import { WelcomePart } from "@/app/(app)/_home/welcome-part";
+import { loadMyChecklistProgress } from "@/app/(app)/_home/reads";
 import { MyTasksPart } from "@/app/(app)/_home/my-tasks-part";
 import { OffWeekPart } from "@/app/(app)/_home/off-week-part";
 import { OnboardingPart } from "@/app/(app)/_home/onboarding-part";
 import { RequestsPart } from "@/app/(app)/_home/requests-part";
+import { taskHref } from "@/components/onboarding/text";
 import { Part } from "@/components/home/part";
 import { HOME_TEXT, MY_TASKS_TEXT, weekLine } from "@/components/home/text";
 import { weekOf } from "@/lib/domain/home";
@@ -66,6 +69,14 @@ export default async function HomePage({
     company.ok ? authorize("onboarding.list", { kind: "none" }) : null,
   ]);
 
+  const searchQuery = await searchParams;
+  const todayIso = todayInZone(getConfig().COMPANY_TIME_ZONE, new Date());
+
+  // A new hire's welcome: their own checklist progress (check 10).
+  const isNewHire = user.status === "onboarding";
+  const ownChecklist = isNewHire && target ? await authorize("onboarding.view", target) : null;
+  const progress = ownChecklist?.ok ? await loadMyChecklistProgress(ownChecklist.grant, todayIso) : null;
+
   const myTasks = tasks.ok
     ? await listMyTasks(
         tasks.grant,
@@ -93,8 +104,8 @@ export default async function HomePage({
   } else if (!approvals.ok && firstTask) {
     action = (
       <Button
-        label={MY_TASKS_TEXT.firstTask}
-        href={`/onboarding/${firstTask.employeeId}`}
+        label={MY_TASKS_TEXT.openTask(firstTask.title)}
+        href={(firstTask.own && taskHref(firstTask)) || `/onboarding/${firstTask.employeeId}`}
         variant="primary"
       />
     );
@@ -109,7 +120,7 @@ export default async function HomePage({
   }
 
   // Approved (with its dates and Undo), or an undo's answer (006 Story 10 check 1).
-  const notice = (await approvalNotice(await searchParams, "home")) ?? (
+  const notice = (await approvalNotice(searchQuery, "home")) ?? (
     <Notice tone="success" />
   );
   const { headings } = HOME_TEXT;
@@ -120,7 +131,8 @@ export default async function HomePage({
   const myLeave = leave?.ok ? (
     <Part
       heading={headings.balances}
-      seeAll={{ label: HOME_TEXT.open, href: "/my-leave" }}
+      href="/my-leave"
+      linkLabel={HOME_TEXT.openMyLeave}
     >
       <BalancesPart grant={leave.grant} />
     </Part>
@@ -136,12 +148,11 @@ export default async function HomePage({
       {company.ok ? (
         <PartBoundary>
           <FiguresPart
-              today={todayInZone(getConfig().COMPANY_TIME_ZONE, new Date())}
+              today={todayIso}
               grants={{
                 approvals: approvals.ok ? approvals.grant : null,
                 onboarding: onboarding?.ok ? onboarding.grant : null,
                 offWeek: offWeek.ok ? offWeek.grant : null,
-                company: company.grant,
               }}
             />
         </PartBoundary>
@@ -157,9 +168,19 @@ export default async function HomePage({
               />
             </Part>
           ) : null}
+          {progress ? (
+            <Part heading={headings.welcome} isSelfFramed>
+              <WelcomePart firstName={user.fullName.split(" ")[0]} progress={progress} />
+            </Part>
+          ) : null}
           {tasks.ok ? (
             <Part heading={headings.myTasks} isSelfFramed>
-              <MyTasksPart tasks={myTasks ?? []} />
+              <MyTasksPart tasks={myTasks ?? []} selected={typeof searchQuery.tasks === "string" ? searchQuery.tasks : undefined} />
+            </Part>
+          ) : null}
+          {leave?.ok ? (
+            <Part heading={headings.nextLeave} isSelfFramed mayHide>
+              <NextLeavePart grant={leave.grant} />
             </Part>
           ) : null}
           {leave?.ok ? (
@@ -193,11 +214,6 @@ export default async function HomePage({
                 heading={headings.offWeek}
                 aside={weekLine(week.start, week.end)}
               />
-            </Part>
-          ) : null}
-          {company.ok ? (
-            <Part heading={headings.headcount}>
-              <HeadcountPart grant={company.grant} />
             </Part>
           ) : null}
           {/* Without the company cards, my leave balances fill this column instead. */}

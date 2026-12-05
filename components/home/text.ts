@@ -24,16 +24,21 @@ export function weekLine(start: string, end: string): string {
 export const HOME_TEXT = {
   headings: {
     approvals: "Waiting for your approval",
+    welcome: "Welcome",
     myTasks: "My tasks",
     balances: "My leave",
     requests: "My requests",
     offWeek: "Off this week",
-    headcount: "Headcount",
+    nextLeave: "My next leave",
     onboarding: "Onboarding",
     changes: "What's changed",
   },
+  /** Still read by approvals-part (group B) until it moves to the arrow. */
   seeAll: "See all",
-  open: "Open",
+  /** Names where a card's arrow goes: "Open My leave". */
+  openPage: (page: string) => `Open ${page}`,
+  openMyLeave: "Open My leave",
+  openOnboarding: "Open Onboarding",
   partError: "Something went wrong",
 };
 
@@ -45,10 +50,7 @@ export const FIGURES_TEXT = {
   overdueNote: (n: number) => (n === 0 ? "All on track" : `${n} overdue`),
   offWeek: "Off this week",
   offNote: "Approved leave",
-  headcount: "Headcount",
-  departmentsNote: (n: number) => (n === 1 ? "1 department" : `${n} departments`),
-  overdueBanner: (n: number) => (n === 1 ? "1 new hire has overdue tasks" : `${n} new hires have overdue tasks`),
-  seeOnboarding: "See onboarding",
+  withManagers: (n: number) => `${n} with managers`,
 };
 
 export const HOME_APPROVALS_TEXT = {
@@ -62,9 +64,10 @@ export const MY_TASKS_TEXT = {
   caption: "My tasks",
   empty: "No tasks for you",
   emptySpan: "Nothing due",
-  spans: { overdue: "Overdue", week: "This week", next: "Next week", month: "Next month" },
+  spans: { overdue: "Overdue", week: "This week", next: "Next week", month: "Month", later: "Later" },
   emptyWhy: "",
-  firstTask: "Open my first task",
+  /** The main button of a new hire's Home: names the task it opens. */
+  openTask: (title: string) => `Open: ${title}`,
 };
 
 export const HOME_LEAVE_TEXT = {
@@ -80,16 +83,22 @@ export const OFF_WEEK_TEXT = {
     dates: APPROVALS_TEXT.columns.dates,
   },
   caption: "Off this week",
+  stripLabel: "Off this week",
   emptyManager: "Nobody's off this week",
   emptyHr: "Nobody's off this week",
   emptyWhy: "",
 };
 
-export const HEADCOUNT_TEXT = {
-  people: "people",
-  caption: "Headcount by department",
-  columns: { department: "Department", people: "People" },
-  empty: "No departments yet",
+/** A new hire's welcome on Home (006 Story 11 check 10). */
+export const WELCOME_TEXT = {
+  heading: (firstName: string) => `Welcome, ${firstName}`,
+  progress: (done: number, total: number) => `Your first weeks: ${done} of ${total} done`,
+  next: (title: string) => `Next: ${title}`,
+  barLabel: "Your checklist",
+};
+
+export const NEXT_LEAVE_TEXT = {
+  label: "Your leave, next six weeks",
 };
 
 export const HOME_ONBOARDING_TEXT = {

@@ -118,7 +118,7 @@ export async function setAllocationAction(_previous: SettingsFormState, formData
 
 /** The settings page showing the year of this holiday date, with a notice if there is one. */
 function holidaysAddress(holidayDate: string, notice?: "holiday_added" | "holiday_saved" | "holiday_removed"): string {
-  const year = `/leave-settings?year=${yearOf(holidayDate.trim())}`;
+  const year = `/leave-settings?tab=holidays&year=${yearOf(holidayDate.trim())}`;
   return notice ? `${year}&notice=${notice}` : year;
 }
 
@@ -181,12 +181,12 @@ export async function removeHolidayAction(holidayId: string, _previous: RemoveHo
  */
 export async function undoRemoveHolidayAction(formData: FormData): Promise<void> {
   const gate = await authorize("leave.configure", { kind: "none" });
-  if (!gate.ok) return redirect("/leave-settings?notice=holiday_restore_refused");
+  if (!gate.ok) return redirect("/leave-settings?tab=holidays&notice=holiday_restore_refused");
   const { holidayDate } = readFields(formData, ["holidayDate"]);
   const date = holidayDate?.trim() ?? "";
   const result = await restoreHoliday(gate.grant, date, companyToday(), new Date().toISOString());
   // A refused undo may hold a date that is not real: then the page shows this year.
-  const address = isCalendarDate(date) ? `${holidaysAddress(date)}&` : "/leave-settings?";
+  const address = isCalendarDate(date) ? `${holidaysAddress(date)}&` : "/leave-settings?tab=holidays&";
   if (!result.ok) return redirect(`${address}notice=holiday_restore_refused`);
 
   revalidatePath("/", "layout");

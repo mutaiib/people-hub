@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Notice } from "@/components/ui/notice";
 import { Page } from "@/components/ui/page";
-import { SettingsTabs } from "@/app/(app)/leave-settings/settings-tabs";
+import { Switch } from "@/components/ui/switch";
+import { VStack } from "@astryxdesign/core/VStack";
 import { HolidaysTable } from "@/components/leave/holidays-table";
 import { LeaveTypesTable } from "@/components/leave/leave-types-table";
 import { SETTINGS_NOTICES, SETTINGS_TEXT } from "@/components/leave/settings-text";
@@ -44,6 +45,9 @@ export default async function LeaveSettingsPage({
     listLeaveTypes(configureGate.grant),
     listHolidays(configureGate.grant, year),
   ]);
+  // The tab is in the address. A holiday notice also means the holidays list.
+  const tab =
+    query.tab === "holidays" || (typeof query.notice === "string" && query.notice.startsWith("holiday")) ? "holidays" : "types";
   const notice = readNotice(query.notice);
   // Undo after removing a holiday (006 spec R-2): only when this HR user's own recent removal of
   // that date is in the log. The address gives just the date to look for; the action checks again.
@@ -67,14 +71,26 @@ export default async function LeaveSettingsPage({
         />
       }
     >
-      <SettingsTabs
-        // A year in the address, or a holiday notice, means the holidays list.
-        initial={query.year !== undefined || (typeof query.notice === "string" && query.notice.startsWith("holiday")) ? "holidays" : "types"}
-        typesLabel={`${SETTINGS_TEXT.typesHeading} · ${types.length}`}
-        holidaysLabel={`Holidays · ${holidays.length}`}
-        types={<LeaveTypesTable types={types} />}
-        holidays={<HolidaysTable holidays={holidays} year={year} thisYear={thisYear} nextYear={nextYear} />}
-      />
+      <VStack gap={4}>
+        {/* Both counts sit in the switch, so the tabs keep their place whichever list is shown. */}
+        <div>
+          <Switch
+            label={SETTINGS_TEXT.title}
+            param="tab"
+            defaultValue="types"
+            value={tab}
+            choices={[
+              { value: "types", label: SETTINGS_TEXT.typesHeading, count: types.length },
+              { value: "holidays", label: SETTINGS_TEXT.holidaysTab, count: holidays.length },
+            ]}
+          />
+        </div>
+        {tab === "types" ? (
+          <LeaveTypesTable types={types} />
+        ) : (
+          <HolidaysTable holidays={holidays} year={year} thisYear={thisYear} nextYear={nextYear} today={today} />
+        )}
+      </VStack>
     </Page>
   );
 }

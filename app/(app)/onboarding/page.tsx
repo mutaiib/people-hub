@@ -6,10 +6,8 @@ import { Checklist } from "@/components/onboarding/checklist";
 import { CompleteButton } from "@/components/onboarding/complete-button";
 import { NewHiresTable } from "@/components/onboarding/new-hires-table";
 import { CHECKLIST_TEXT, ONBOARDING_TEXT, TAB_TITLES } from "@/components/onboarding/text";
-import { FIGURES_TEXT } from "@/components/home/text";
 import { Heading } from "@astryxdesign/core/Heading";
 import { VStack } from "@astryxdesign/core/VStack";
-import { InlineBanner } from "@/components/ui/banner";
 import { Page } from "@/components/ui/page";
 import { authorize, employeeTarget, filterCompletable } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
@@ -57,8 +55,6 @@ export default async function OnboardingPage() {
     );
   }
 
-  const overdueCount = newHires?.filter((row) => row.progress.overdue > 0).length ?? 0;
-
   return (
     <Page
       title={ONBOARDING_TEXT.title}
@@ -68,12 +64,6 @@ export default async function OnboardingPage() {
           : undefined
       }
     >
-      {overdueCount > 0 ? (
-        <InlineBanner
-          status="warning"
-          title={FIGURES_TEXT.overdueBanner(overdueCount)}
-        />
-      ) : null}
       {own ? (
         <VStack gap={3}>
           <Heading level={2}>{ONBOARDING_TEXT.myChecklistHeading}</Heading>

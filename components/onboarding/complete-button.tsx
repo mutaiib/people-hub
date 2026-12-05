@@ -1,10 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import type { CompleteState } from "@/app/(app)/onboarding/actions";
-import { InlineBanner } from "@/components/ui/banner";
 import { Button } from "@astryxdesign/core/Button";
-import { VStack } from "@astryxdesign/core/VStack";
+import { useToast } from "@astryxdesign/core/Toast";
 import { CHECKLIST_TEXT, messageText } from "@/components/onboarding/text";
 
 type Props = {
@@ -13,20 +12,26 @@ type Props = {
   title: string;
 };
 
-/** "Mark as done" for one task. It posts at once; a refusal shows under the button. */
+/**
+ * "Mark as done" for one task. It posts at once and keeps its label and width while it sends. A
+ * refusal shows as a toast, so nothing in the row moves.
+ */
 export function CompleteButton({ action, title }: Props) {
   const [state, formAction, isPending] = useActionState(action, {});
+  const showToast = useToast();
+
+  useEffect(() => {
+    if (!state.formError) return;
+    return showToast({ body: messageText(state.formError, state.details), uniqueID: `complete-${title}-${state.formError}` });
+    // One toast for each answer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
 
   return (
     <form action={formAction}>
-      <VStack gap={2}>
-        <Button label={CHECKLIST_TEXT.markDoneLabel(title)} type="submit" size="sm" isLoading={isPending}>
-          {isPending ? CHECKLIST_TEXT.saving : CHECKLIST_TEXT.markDone}
-        </Button>
-        {state.formError ? (
-          <InlineBanner status="error" role="alert" title={messageText(state.formError, state.details)} />
-        ) : null}
-      </VStack>
+      <Button label={CHECKLIST_TEXT.markDoneLabel(title)} type="submit" size="sm" isLoading={isPending}>
+        {CHECKLIST_TEXT.markDone}
+      </Button>
     </form>
   );
 }

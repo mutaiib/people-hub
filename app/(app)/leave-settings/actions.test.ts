@@ -57,7 +57,7 @@ describe("removeHolidayAction", () => {
 
     expect(mocks.authorize).toHaveBeenCalledWith("leave.configure", { kind: "none" });
     expect(mocks.removeHoliday).toHaveBeenCalledTimes(1);
-    expect(mocks.redirect).toHaveBeenCalledWith("/leave-settings?year=2026&notice=holiday_removed&date=2026-01-26");
+    expect(mocks.redirect).toHaveBeenCalledWith("/leave-settings?tab=holidays&year=2026&notice=holiday_removed&date=2026-01-26");
   });
 
   it("returns a refusal without a redirect", async () => {
@@ -78,7 +78,7 @@ describe("undoRemoveHolidayAction", () => {
     expect(mocks.restoreHoliday.mock.calls[0].slice(0, 3)).toEqual([GRANT, "2026-01-26", expect.any(String)]);
     expect(mocks.restoreHoliday.mock.calls[0][3]).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(mocks.addHoliday).not.toHaveBeenCalled();
-    expect(mocks.redirect).toHaveBeenCalledWith("/leave-settings?year=2026&notice=holiday_restored");
+    expect(mocks.redirect).toHaveBeenCalledWith("/leave-settings?tab=holidays&year=2026&notice=holiday_restored");
   });
 
   it("restores nothing when the guard refuses", async () => {
@@ -86,12 +86,12 @@ describe("undoRemoveHolidayAction", () => {
     await undoRemoveHolidayAction(form({ holidayDate: "2026-01-26" }));
     expect(mocks.restoreHoliday).not.toHaveBeenCalled();
     expect(mocks.addHoliday).not.toHaveBeenCalled();
-    expect(mocks.redirect).toHaveBeenCalledWith("/leave-settings?notice=holiday_restore_refused");
+    expect(mocks.redirect).toHaveBeenCalledWith("/leave-settings?tab=holidays&notice=holiday_restore_refused");
   });
 
   it("lands with a plain notice when there is nothing to restore (no removal of hers for that date)", async () => {
     mocks.restoreHoliday.mockResolvedValue({ ok: false, fieldErrors: {}, formError: "holiday_not_found" });
     await undoRemoveHolidayAction(form({ holidayDate: "2026-01-26" }));
-    expect(mocks.redirect).toHaveBeenCalledWith("/leave-settings?year=2026&notice=holiday_restore_refused");
+    expect(mocks.redirect).toHaveBeenCalledWith("/leave-settings?tab=holidays&year=2026&notice=holiday_restore_refused");
   });
 });

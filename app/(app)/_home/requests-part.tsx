@@ -16,7 +16,7 @@ export async function RequestsPart({ grant }: { grant: Grant }) {
   if (requests.length === 0) return null;
 
   return (
-    <SectionCard title={HOME_TEXT.headings.requests} seeAll={{ label: HOME_TEXT.seeAll, href: "/my-leave" }}>
+    <SectionCard title={HOME_TEXT.headings.requests} href="/my-leave" linkLabel={HOME_TEXT.openMyLeave}>
       <RequestTable
         requests={requests.slice(0, SHOWN)}
         caption={HOME_LEAVE_TEXT.caption}

@@ -4,7 +4,8 @@ import { SectionCard } from "@/components/ui/section-card";
 
 type PartProps = {
   heading: string;
-  seeAll?: { label: string; href: string };
+  href?: string;
+  linkLabel?: string;
   aside?: string;
   /** The part draws its own card, so its title can carry a count it reads itself. */
   isSelfFramed?: boolean;
@@ -18,7 +19,8 @@ type PartProps = {
 /** One part of Home, as a card. It loads, and fails, by itself. */
 export function Part({
   heading,
-  seeAll,
+  href,
+  linkLabel,
   aside,
   isSelfFramed = false,
   id,
@@ -34,7 +36,7 @@ export function Part({
   }
   return (
     <section aria-label={heading} id={id}>
-      <SectionCard title={heading} seeAll={seeAll} aside={aside}>
+      <SectionCard title={heading} href={href} linkLabel={linkLabel} aside={aside}>
         <PartBoundary>{children}</PartBoundary>
       </SectionCard>
     </section>
