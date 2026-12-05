@@ -69,7 +69,7 @@ export function HolidaysTable({ holidays, year, thisYear, nextYear, today, view,
         </ActionDialog>
       </HStack>
       {view === "calendar" ? (
-        <LeaveCalendar month={month} days={holidayDays(holidays, month)} today={today} nav={nav} hasKey={false} />
+        <LeaveCalendar month={month} days={holidayDays(holidays, month)} today={today} nav={nav} />
       ) : holidays.length === 0 ? (
         <EmptyList title={SETTINGS_TEXT.noHolidays(year)} icon="calendar" />
       ) : (

@@ -21,13 +21,17 @@ export type CalendarNav = { previous?: string; current?: string; next?: string }
 /** Six weeks always, so the calendar keeps its height from one month to the next. */
 const WEEKS = 6;
 
+const CHIP = "block min-w-0 truncate rounded-sm px-1 text-sm leading-4";
+
 /**
- * The one month calendar of leave (Story 11 checks 22 and 33): a Monday-first grid, always six weeks
- * tall. Each day shows its number; approved days are filled and waiting days dashed, with the key in
- * words; weekends are dimmed, holidays named, today outlined, and a full day ends in "+N more". Each
- * day's tip says the date and everything on it, on hover, focus and tap; a day with something on it
- * is a tab stop named by those words. Previous and Next change the month in the address in place.
- * It reads nothing: the page gives it the days it already has.
+ * The one month calendar of leave (Story 11 checks 22, 33 and 37): a Monday-first grid, always six
+ * weeks tall. Cells are light with thin borders, weekends tinted, today ringed. Leave fills its cell
+ * as a labelled chip ("Casual · waiting" dashed, "Casual" solid), or as avatars with "+N" on a
+ * calendar of people, which keeps a small key because faces carry no words. Holidays are named.
+ * Rows are about 72 px at 1440 and 44 px at 390; on a phone a chip is a bar and the words are in the
+ * day's tip. Each day's tip says the date and everything on it, on hover, focus and tap; a day with
+ * something on it is a tab stop named by those words. Previous and Next change the month in the
+ * address in place. It reads nothing: the page gives it the days it already has.
  */
 export function LeaveCalendar({
   month,
@@ -37,24 +41,22 @@ export function LeaveCalendar({
   hasAvatars = false,
   perDay = 2,
   aside,
-  hasKey = true,
 }: {
   month: { key: string; start: string; end: string };
   days: CalendarDay[];
   today: string;
   nav: CalendarNav;
-  /** Entries are people: each shows as an initials avatar. Otherwise each shows its short label. */
+  /** Entries are people: each shows as an initials avatar. Otherwise each shows its short label as a chip. */
   hasAvatars?: boolean;
-  /** Entries a day shows before "+N more". */
+  /** Entries a day shows before "+N". */
   perDay?: number;
   /** A short line after the month's name that keeps its place, such as "Nobody is off this month." */
   aside?: string;
-  /** The approved and waiting key. Leave it out for a calendar of holidays only. */
-  hasKey?: boolean;
 }) {
   const byDate = new Map(days.map((day) => [day.date, day]));
   const first = weekOf(month.start).start;
   const cells = Array.from({ length: WEEKS * 7 }, (_, i) => addDays(first, i));
+  const shownEach = hasAvatars ? perDay : Math.min(perDay, 2);
 
   return (
     <CalendarShell title={CALENDAR_TEXT.title(month.key)} aside={aside} nav={nav}>
@@ -68,29 +70,33 @@ export function LeaveCalendar({
           {cells.map((date) => {
             const inMonth = date >= month.start && date <= month.end;
             const day = inMonth ? byDate.get(date) : undefined;
-            const cellClass = "flex h-[4.5rem] min-w-0 flex-col gap-0.5 overflow-hidden rounded-md p-1 md:h-24";
+            const cellClass = "flex h-11 min-w-0 flex-col gap-0.5 overflow-hidden rounded-md border border-[var(--color-border)] p-1 md:h-[72px]";
             if (!day) return <div key={date} aria-hidden="true" className={`${cellClass} opacity-0`} />;
             const entries = day.entries;
+            const extra = entries.length - shownEach;
             return (
               <DayTip
                 key={date}
                 lines={dayLines(date, today, day)}
                 isFocusable={entries.length > 0 || day.holiday !== null}
-                className={`${cellClass} ${day.weekend ? "bg-[var(--color-border)]" : "bg-[color-mix(in_srgb,var(--color-border)_45%,transparent)]"} ${date === today ? TODAY_RING : ""}`}
+                className={`${cellClass} ${day.weekend ? "bg-[color-mix(in_srgb,var(--color-border)_35%,var(--color-background-card))]" : "bg-[var(--color-background-card)]"} ${date === today ? TODAY_RING : ""}`}
               >
-                <Text type="supporting" hasTabularNumbers weight={date === today ? "semibold" : undefined}>
-                  {Number(date.slice(8))}
-                </Text>
+                <span className="flex min-w-0 items-baseline gap-1 leading-4">
+                  <Text type="supporting" hasTabularNumbers weight={date === today ? "semibold" : undefined}>
+                    {Number(date.slice(8))}
+                  </Text>
+                </span>
                 {day.holiday ? (
-                  <span className="min-w-0 truncate">
-                    <Text type="supporting">{day.holiday}</Text>
+                  // A named holiday is a grey chip: a bar on a phone, the name from tablet width up.
+                  <span className={`${CHIP} h-2 bg-[var(--color-border)] md:h-5`}>
+                    <span className="hidden md:inline">{day.holiday}</span>
                   </span>
                 ) : null}
                 {entries.length > 0 ? (
                   hasAvatars ? (
-                    <div className="flex flex-wrap gap-0.5">
-                      {entries.slice(0, perDay).map((e, i) => (
-                        // A phone's cell has room for one avatar; the rest are counted below.
+                    <div className="flex min-w-0 items-center gap-0.5">
+                      {entries.slice(0, shownEach).map((e, i) => (
+                        // A phone's cell has room for one avatar; the rest are counted.
                         <span key={e.id} className={`${i > 0 ? "hidden md:inline-flex" : "inline-flex"} rounded-full p-0.5 ${e.waiting ? OUTLINED : FILLED}`}>
                           <span className="inline-flex rounded-full bg-[var(--color-background-card)]">
                             <span className="md:hidden">
@@ -102,33 +108,37 @@ export function LeaveCalendar({
                           </span>
                         </span>
                       ))}
+                      {entries.length > 1 ? (
+                        <Text type="supporting" hasTabularNumbers>
+                          <span className="md:hidden">+{entries.length - 1}</span>
+                          {extra > 0 ? <span className="hidden md:inline">+{extra}</span> : null}
+                        </Text>
+                      ) : null}
                     </div>
                   ) : (
                     <div className="flex min-w-0 flex-col gap-0.5">
-                      {entries.slice(0, perDay).map((e) => (
-                        // A bar on a phone; the short label in it from tablet width up.
-                        <span
-                          key={e.id}
-                          className={`block h-2 min-w-0 truncate rounded-sm px-1 text-sm leading-5 md:h-5 ${e.waiting ? OUTLINED : `${FILLED} text-[var(--color-on-accent)]`}`}
-                        >
-                          <span className="hidden md:inline">{`${e.halfDay ? "½ " : ""}${e.short ?? e.label}`}</span>
-                        </span>
-                      ))}
+                      {entries.slice(0, shownEach).map((e) => {
+                        const words = `${e.halfDay ? "½ " : ""}${e.short ?? e.label}${e.waiting ? " · waiting" : ""}`;
+                        return (
+                          // A bar on a phone; the words in it from tablet width up. Waiting is dashed, approved solid.
+                          <span key={e.id} className={`${CHIP} h-2 md:h-5 ${e.waiting ? OUTLINED : `${FILLED} text-[var(--color-on-accent)]`}`}>
+                            <span className="hidden md:inline">{words}</span>
+                          </span>
+                        );
+                      })}
+                      {extra > 0 ? (
+                        <Text type="supporting" hasTabularNumbers>
+                          +{extra}
+                        </Text>
+                      ) : null}
                     </div>
                   )
-                ) : null}
-                {/* With avatars a phone shows one and counts the rest; elsewhere the first `perDay` show. */}
-                {(hasAvatars ? entries.length > 1 : entries.length > perDay) ? (
-                  <Text type="supporting" hasTabularNumbers>
-                    <span className="md:hidden">+{entries.length - (hasAvatars ? 1 : perDay)}</span>
-                    {entries.length > perDay ? <span className="hidden md:inline">{CALENDAR_TEXT.more(entries.length - perDay)}</span> : null}
-                  </Text>
                 ) : null}
               </DayTip>
             );
           })}
         </div>
-        {hasKey ? <StripKey showToday /> : null}
+        {hasAvatars ? <StripKey showToday={false} /> : null}
       </VStack>
     </CalendarShell>
   );

@@ -105,7 +105,7 @@ export const PROFILE_TEXT = {
   phone: "Phone",
   emergencyContact: "Emergency contact",
   directReports: "Direct reports",
-  noReports: "No direct reports",
+  noReports: "None",
 };
 
 export const NOTICES = ["added", "saved", "exited", "contact_saved", "contact_task_done", "contact_all_done", "contact_unchanged"] as const;

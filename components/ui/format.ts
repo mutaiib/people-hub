@@ -131,8 +131,3 @@ export function formatWeekday(isoDate: string): string {
   return WEEKDAY_SHORT.format(new Date(`${isoDate}T00:00:00Z`));
 }
 
-/** "Jan" for a YYYY-MM-DD date: the month labels of a year strip. */
-export function formatMonthShort(isoDate: string): string {
-  if (!isCalendarDate(isoDate)) return isoDate;
-  return MONTH_SHORT.format(new Date(`${isoDate}T00:00:00Z`));
-}

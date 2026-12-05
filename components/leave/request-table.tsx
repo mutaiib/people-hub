@@ -62,7 +62,6 @@ export function RequestTable(props: Props) {
         { key: "leaveType", label: columns.leaveType, isMain: true },
         { key: "dates", label: columns.dates },
         { key: "status", label: columns.status },
-        { key: "decision", label: columns.decision },
       ]}
       rows={requests}
       rowKey={(request) => request.id}
@@ -86,12 +85,8 @@ export function RequestTable(props: Props) {
                 note={formatDays(request.workingDays)}
               />
             );
-          case "status":
-            return <StatusBadge kind="request" status={request.status} />;
           default:
-            return request.status === "pending" && waitingFor
-              ? REQUEST_TABLE_TEXT.waitingFor(waitingFor.approverName)
-              : decisionText(request);
+            return <StatusAndDecision request={request} waitingFor={waitingFor} />;
         }
       }}
       rowAction={
@@ -113,12 +108,26 @@ export function RequestTable(props: Props) {
   );
 }
 
-// A Cancelled request that names a decider was approved first: a rejected one can't be cancelled.
-function decisionText({ status, decidedByName, decisionComment }: Row): string {
-  if (!decidedByName || status === "pending") return "";
-  if (status === "rejected") return REQUEST_TABLE_TEXT.rejectedBy(decidedByName, decisionComment ?? "");
-  // An approval note (006 Story 10 check 14) shows as a rejection comment does.
-  return REQUEST_TABLE_TEXT.approvedBy(decidedByName, status === "approved" ? decisionComment : null);
+/**
+ * One column for a request's status and who decides it (006 Story 11 check 37): the badge, then
+ * "for Vikram Rao" (under a Waiting badge) or "by Vikram Rao" in grey, then the decision note when there is one.
+ * A Cancelled request that names a decider was approved first, so it says "Approved by".
+ */
+function StatusAndDecision({ request, waitingFor }: { request: Row; waitingFor: Props["waitingFor"] }) {
+  const { status, decidedByName, decisionComment } = request;
+  let who = "";
+  if (status === "pending") who = waitingFor ? REQUEST_TABLE_TEXT.waitingFor(waitingFor.approverName) : "";
+  else if (decidedByName) who = status === "cancelled" ? REQUEST_TABLE_TEXT.approvedBy(decidedByName) : REQUEST_TABLE_TEXT.by(decidedByName);
+  const note = status === "pending" ? null : decisionComment;
+  return (
+    <VStack gap={1}>
+      <span>
+        <StatusBadge kind="request" status={status} compact={status === "pending" && who !== ""} />
+      </span>
+      {who ? <Text type="supporting">{who}</Text> : null}
+      {note ? <Text type="supporting">{note}</Text> : null}
+    </VStack>
+  );
 }
 
 /** Whether the link shows. The cancel page and its action ask the guard and the rule again. */
