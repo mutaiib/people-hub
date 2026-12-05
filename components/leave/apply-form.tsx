@@ -4,7 +4,6 @@ import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import type { ApplyFormState } from "@/app/(app)/my-leave/actions";
 import { InlineBanner } from "@/components/ui/banner";
 import { FormActions } from "@/components/ui/form";
-import { Button } from "@astryxdesign/core/Button";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { Selector } from "@astryxdesign/core/Selector";
@@ -305,16 +304,17 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
       </div>
       </div>
       <FormLayout>
-        {sameDay ? (
+        <div className="min-h-[3.5rem]">
           <CheckboxInput
             label={APPLY_TEXT.halfDay}
             description={APPLY_TEXT.halfDayHelp}
             htmlName={"halfDay" satisfies LeaveField}
             value={halfDay}
             onChange={(checked) => set("halfDay")(checked ? "on" : "")}
+            isDisabled={!sameDay}
             status={status("halfDay")}
           />
-        ) : null}
+        </div>
         <TextArea
           label={record?.reason ?? APPLY_TEXT.reason}
           description={record?.reasonHelp}
@@ -325,39 +325,14 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
           status={status("reason")}
         />
       </FormLayout>
-      {blockedReason ? (
-        <BlockedActions
-          submitLabel={record?.submit ?? APPLY_TEXT.submit}
-          cancelLabel={APPLY_TEXT.cancel}
-          cancelHref={cancelHref}
-          reason={blockedReason}
-        />
-      ) : (
-        <FormActions
-          submitLabel={record?.submit ?? APPLY_TEXT.submit}
-          pendingLabel={record ? PENDING_TEXT.record : PENDING_TEXT.send}
-          cancelLabel={APPLY_TEXT.cancel}
-          cancelHref={cancelHref}
-        />
-      )}
-    </VStack>
-  );
-}
-
-/**
- * The button row while Send is off, in the same order and place as `FormActions`, with the reason
- * beside it. Send is off only for what the server refuses (days short, or an overlap).
- */
-function BlockedActions({ submitLabel, cancelLabel, cancelHref, reason }: { submitLabel: string; cancelLabel: string; cancelHref: string; reason: string }) {
-  return (
-    <VStack gap={2}>
-      <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-3 [&>*]:w-full md:[&>*]:w-auto">
-        <Button type="submit" label={submitLabel} variant="primary" isDisabled aria-describedby="send-blocked" />
-        <Button label={cancelLabel} href={cancelHref} variant="secondary" />
-      </div>
-      <Text as="p" type="supporting" id="send-blocked">
-        {reason}
-      </Text>
+      <FormActions
+        submitLabel={record?.submit ?? APPLY_TEXT.submit}
+        pendingLabel={record ? PENDING_TEXT.record : PENDING_TEXT.send}
+        cancelLabel={APPLY_TEXT.cancel}
+        cancelHref={cancelHref}
+        isDisabled={!!blockedReason}
+        reason={blockedReason ?? undefined}
+      />
     </VStack>
   );
 }
