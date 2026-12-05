@@ -546,7 +546,8 @@ earlier the same day.
     reply or centred under "Try asking"; none looks picked until it has focus. A reply keeps the same
     space to what follows it as one message to the next. Messages start under the header and fade
     softly as they scroll under it, so none looks cut off. On a phone the header's line under the
-    name fits on one line ("Your leave, holidays and policy").
+    name fits on one line ("Your leave, holidays and policy"). A message's time sits at the end of
+    its last line: on hover with a mouse, always on a touch screen.
 
 Throughout Story 12: prevent the mistake rather than refuse it. An action that commits several
 things, or is hard to undo, asks first or offers Undo, and a disabled button says why, next to it.
