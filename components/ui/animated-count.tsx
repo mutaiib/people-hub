@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { isMotionOff } from "@/components/shell/device-settings";
 
 /**
  * A number in tabular figures with a fixed minimum width. When the value changes the new number
@@ -24,6 +25,6 @@ export function AnimatedCount({ value, minWidth = "2ch", className = "" }: { val
 /** Plays the same fade and rise on text a component draws for us (Astryx's pager text). */
 export function playCountIn(element: Element | null) {
   if (!element || typeof element.animate !== "function") return;
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (isMotionOff()) return;
   element.animate([{ opacity: 0, transform: "translateY(3px)" }, { opacity: 1, transform: "none" }], { duration: 150, easing: "ease-out" });
 }

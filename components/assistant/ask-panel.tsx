@@ -83,7 +83,7 @@ export function AskPanel({
   // The question being answered: shown as the asker's bubble straight away.
   const [asked, setAsked] = useState<string | null>(null);
   const box = useRef<ChatComposerInputHandle>(null);
-  const botName = isBubble ? ASSISTANT_TEXT.petName : ASSISTANT_TEXT.heading;
+  const botName = ASSISTANT_TEXT.petName;
   const lastSent = useRef("");
 
   async function send(text: string = question) {

@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import { isMotionOff } from "@/components/shell/device-settings";
 
 const SHOW_AFTER_MS = 120;
 const SAFETY_MS = 10_000;
@@ -27,7 +28,7 @@ function Line() {
     let safetyTimer: number | undefined;
     let endTimer: number | undefined;
     let settleTimer: number | undefined;
-    const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduced = () => isMotionOff();
 
     /** Sit over the main area only: the menu is left alone. */
     const place = () => {

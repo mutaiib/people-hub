@@ -5,8 +5,8 @@ import type { FixedKind, NextStep, SourceKey } from "@/lib/domain/assistant";
 import type { Role } from "@/lib/types";
 
 export const ASSISTANT_TEXT = {
-  heading: "Biscuit",
-  intro: "Biscuit answers about your leave, holidays and the leave policy. It sees only your own data.",
+  heading: "HR assistant",
+  intro: "Biscuit answers from your leave, holidays and the leave policy. It sees only your own data.",
   boxLabel: "Your question",
   /** The placeholder in Biscuit's chat bubble. */
   petPlaceholder: "Ask Biscuit about your leave…",
@@ -24,11 +24,22 @@ export const ASSISTANT_TEXT = {
   minimiseLabel: "Minimise",
   /** The line under Biscuit's name in its chat bubble. */
   petAbout: "Answers from your leave, holidays and policy",
-  /** My profile's Biscuit card. */
-  petLookHelp: "Choose how Biscuit looks. Saved on this device.",
-  petLookLabel: "Biscuit's look",
+  /** The menu item that appears when Biscuit is off on this device. */
+  navLabel: "HR assistant",
+  /** My profile's "This device" card. */
+  deviceTitle: "This device",
+  deviceHelp: "These settings are kept in this browser only.",
+  petLookLabel: "Biscuit",
   petLookPup: "Pup",
   petLookOrb: "Orb",
+  petLookOff: "Off",
+  playLabel: "Play animations",
+  playHelp: "Turns off moving effects on this device.",
+  playOn: "On",
+  playOff: "Off",
+  petHome: "Put Biscuit back in the corner",
+  petHomeOff: "Biscuit is off.",
+  petHomeAlready: "Biscuit is already in the corner.",
 };
 
 /** Biscuit's first line in its chat bubble. */

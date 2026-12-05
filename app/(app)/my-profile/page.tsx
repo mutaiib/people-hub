@@ -100,6 +100,8 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Se
       </SectionCard>
       {/* Biscuit's look, Pup or Orb, kept on this device (check 39). */}
       <PetLookSetting />
+      {/* Room under the last card, so Biscuit in the corner never covers its button (Story 12). */}
+      <div aria-hidden="true" className="h-24 md:h-16" />
     </Page>
   );
 }

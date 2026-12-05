@@ -7,7 +7,7 @@ import { TopLoader } from "@/components/shell/top-loader";
 import { BottomNav } from "@/components/shell/bottom-nav";
 import { Menu, type MenuGroup } from "@/components/shell/menu";
 import { PersonBadge } from "@/components/shell/person-badge";
-import { Pet } from "@/components/shell/pet";
+import { PetGate } from "@/components/shell/pet-gate";
 import type { Section } from "@/lib/domain/sections";
 import type { SectionId } from "@/lib/types";
 import type { Role } from "@/lib/types";
@@ -22,7 +22,8 @@ type Props = {
 };
 
 const TOP: SectionId[] = ["home"];
-// The assistant is reached from Biscuit, the pet at the bottom-right, not the menu (check 39).
+// The assistant is reached from Biscuit, the pet at the bottom-right. With Biscuit off on this
+// device (My profile), the menu gets an HR assistant item instead (Story 12 check 4).
 const YOU: SectionId[] = ["my_leave"];
 const TEAM: SectionId[] = ["approvals", "my_team", "people", "onboarding"];
 const ADMIN: SectionId[] = ["leave_settings", "activity_log"];
@@ -70,14 +71,14 @@ export function Shell({
             </VStack>
           }
         >
-          <Menu groups={groupSections(sections, role)} />
+          <Menu groups={groupSections(sections, role)} assistant={sections.find((section) => section.id === "assistant")} />
         </SideNav>
       }
     >
       <TopLoader />
       {children}
       <BottomNav sections={sections} role={role} />
-      {hasPet ? <Pet firstName={fullName.trim().split(/\s+/)[0] ?? ""} /> : null}
+      {hasPet ? <PetGate firstName={fullName.trim().split(/\s+/)[0] ?? ""} /> : null}
     </AppShell>
   );
 }

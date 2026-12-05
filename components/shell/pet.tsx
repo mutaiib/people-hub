@@ -12,6 +12,7 @@ import { ASSISTANT_TEXT, petChatHello, petGreeting, petHello } from "@/component
 import type { AskResult } from "@/lib/domain/assistant";
 import { PetDogArt } from "@/components/shell/pet-art-dog";
 import { PetOrbArt } from "@/components/shell/pet-art-orb";
+import { isMotionOff, PET_POS_KEY, PET_HOME_EVENT, PET_POS_EVENT, subscribeMotion } from "@/components/shell/device-settings";
 import { type PetLook, readLook, subscribeLook } from "@/components/shell/pet-look";
 import { clampOffset, HOME, nudgeOffset, type PetBounds, type PetOffset, readOffset, snapOffset } from "@/components/shell/pet-place";
 import { DRAG_PER_FRAME, FOLLOW_PER_FRAME, followShare, isSettled, type PetPose, REST_POSE, springStep } from "@/components/shell/pet-motion";
@@ -26,7 +27,6 @@ import { blinkDelay, initialPetState, isSuccessMessage, lookToward, nextPetDeadl
 // the chat lasts while the person stays on the page. Its action asks the guard itself, as the
 // /assistant page's does.
 
-const REDUCED = "(prefers-reduced-motion: reduce)";
 const GREETED_KEY = "ph-pet-greeted";
 const GREETING_MS = 4_000;
 /** The bubble's closing spring; with reduced motion it closes at once. */
@@ -35,7 +35,7 @@ const CLOSE_MS = 180;
 const NEAR_PX = 200;
 /** A pointer faster than this (px per ms) twitches the ears. */
 const FAST = 2.2;
-const POSITION_KEY = "ph-pet-pos";
+const POSITION_KEY = PET_POS_KEY;
 /** A press that moves this far is a drag, not a click. */
 const DRAG_PX = 6;
 /** A single click waits this long for a second one (a double click sends the pet home). */
@@ -90,12 +90,6 @@ const MINIMISE_MS = 280;
 /** How often a steady pointer or key counts as activity again (the head follows every frame). */
 const ACTIVITY_EVERY_MS = 1_000;
 
-function subscribeReduced(onChange: () => void) {
-  const query = window.matchMedia(REDUCED);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
-
 function subscribeHidden(onChange: () => void) {
   document.addEventListener("visibilitychange", onChange);
   return () => document.removeEventListener("visibilitychange", onChange);
@@ -123,7 +117,7 @@ export function Pet({ firstName }: { firstName: string }) {
   const avatar = useRef<HTMLSpanElement>(null);
   const sheetDrag = useRef<{ id: number; y0: number } | null>(null);
   // On the server and under reduced motion the pet is still.
-  const isStill = useSyncExternalStore(subscribeReduced, () => window.matchMedia(REDUCED).matches, () => true);
+  const isStill = useSyncExternalStore(subscribeMotion, isMotionOff, () => true);
   const isHidden = useSyncExternalStore(subscribeHidden, () => document.hidden, () => false);
   const look = useSyncExternalStore(subscribeLook, readLook, (): PetLook => "pup");
   const variant = look === "orb" ? "orb" : "dog";
@@ -270,6 +264,7 @@ export function Pet({ firstName }: { firstName: string }) {
     } catch {
       // Storage can be blocked; the pet then starts at home next time.
     }
+    window.dispatchEvent(new Event(PET_POS_EVENT));
   }, []);
   const moodRef = useRef(state.mood);
   useEffect(() => {
@@ -291,6 +286,13 @@ export function Pet({ firstName }: { firstName: string }) {
     const onResize = () => place(fit(offset.current), "jump");
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
+  }, [place]);
+
+  // "Put Biscuit back in the corner" on My profile: the place is already cleared; go home now.
+  useEffect(() => {
+    const onHome = () => place(HOME, stillRef.current ? "jump" : "spring");
+    window.addEventListener(PET_HOME_EVENT, onHome);
+    return () => window.removeEventListener(PET_HOME_EVENT, onHome);
   }, [place]);
 
   // Now and then, while nothing else is going on: a yawn or a sneeze.
