@@ -1,3 +1,4 @@
+import { AnimatedCount } from "@/components/ui/animated-count";
 import { Card } from "@astryxdesign/core/Card";
 import { HStack } from "@astryxdesign/core/HStack";
 import { SeeAllLink } from "@/components/ui/see-all-link";
@@ -33,7 +34,7 @@ export function SectionCard({ title, count, href, linkLabel, aside, tools, child
               {count !== undefined ? (
                 <Text as="span" type="supporting" hasTabularNumbers>
                   {" · "}
-                  {count}
+                  <AnimatedCount value={count} />
                 </Text>
               ) : null}
             </Text>

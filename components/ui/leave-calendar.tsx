@@ -7,6 +7,7 @@ import { FILLED, OUTLINED, StripKey, TODAY_RING } from "@/components/ui/leave-st
 import { PersonAvatar } from "@/components/ui/person";
 import { RovingGrid } from "@/components/ui/roving-grid";
 import { CALENDAR_TEXT } from "@/components/ui/text";
+import type { CalendarBase } from "@/components/ui/calendar-nav";
 import { addDays } from "@/lib/domain/dates";
 import { weekOf } from "@/lib/domain/home";
 
@@ -17,7 +18,7 @@ import { weekOf } from "@/lib/domain/home";
 export type CalendarEntry = { id: string; label: string; short?: string; waiting: boolean; halfDay: boolean };
 export type CalendarDay = { date: string; weekend: boolean; holiday: string | null; entries: CalendarEntry[] };
 /** Where Previous, This month and Next go: an address each, or none when that month can't be shown. */
-export type CalendarNav = { previous?: string; current?: string; next?: string };
+export type CalendarNav = { previous?: string; current?: string; next?: string; base?: CalendarBase };
 
 /** Six weeks tall always, so the calendar keeps its height from one month to the next. */
 const WEEKS = 6;
@@ -65,10 +66,14 @@ export function LeaveCalendar({
   const cells = Array.from({ length: weeks * 7 }, (_, i) => addDays(first, i));
   // The one tab stop: today when it is in this month, else the first day.
   const stop = today >= month.start && today <= month.end ? today : month.start;
+  // The month's count, worked out from the days given: days off on a calendar of one person, people on a calendar of people.
+  const inMonth = days.filter((day) => day.date >= month.start && day.date <= month.end && day.entries.length > 0);
+  const count = hasAvatars ? new Set(inMonth.flatMap((day) => day.entries.map((e) => e.id))).size : inMonth.length;
+  const countText = count > 0 ? (hasAvatars ? CALENDAR_TEXT.peopleOff(count) : CALENDAR_TEXT.daysOff(count)) : undefined;
   const shownEach = hasAvatars ? perDay : Math.min(perDay, 2);
 
   return (
-    <CalendarShell title={CALENDAR_TEXT.title(month.key)} aside={aside} nav={nav}>
+    <CalendarShell title={CALENDAR_TEXT.title(month.key)} aside={aside ?? countText} nav={nav} month={month.key}>
       <VStack gap={3}>
         <RovingGrid className="grid grid-cols-7 gap-1">
           {CALENDAR_TEXT.weekdays.map((name) => (
