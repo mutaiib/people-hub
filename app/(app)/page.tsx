@@ -12,6 +12,8 @@ import { OnboardingPart } from "@/app/(app)/_home/onboarding-part";
 import { taskHref } from "@/components/onboarding/text";
 import { Part } from "@/components/home/part";
 import { HOME_TEXT, MY_TASKS_TEXT } from "@/components/home/text";
+import { MyRequestsPart } from "@/app/(app)/_home/my-requests-part";
+import { HolidaysPart } from "@/app/(app)/_home/holidays-part";
 import { WhosOffPart } from "@/app/(app)/_home/whos-off-part";
 import { DIRECTORY_TEXT, firstName } from "@/components/people/text";
 import { MY_LEAVE_NOTICES, MY_LEAVE_TEXT } from "@/components/leave/text";
@@ -177,6 +179,11 @@ export default async function HomePage({
             </Part>
           ) : null}
           {offWeek.ok ? null : leaveCard("days", "order-4")}
+          {offWeek.ok || !leave?.ok ? null : (
+            <Part heading={headings.yourRequests} isSelfFramed className="order-5 lg:order-none">
+              <MyRequestsPart grant={leave.grant} today={today} canApply={applyGate?.ok === true} />
+            </Part>
+          )}
         </div>
         <div className="contents lg:flex lg:flex-col lg:gap-6">
           {onboarding?.ok ? (
@@ -184,7 +191,12 @@ export default async function HomePage({
               <OnboardingPart grant={onboarding.grant} today={today} />
             </Part>
           ) : null}
-          {offWeek.ok ? leaveCard("both", "order-4") : leaveCard("calendar", "order-5")}
+          {offWeek.ok ? leaveCard("both", "order-4") : leaveCard("calendar", "order-6")}
+          {offWeek.ok || !applyGate?.ok ? null : (
+            <Part heading={headings.holidays} isSelfFramed className="order-7 lg:order-none">
+              <HolidaysPart grant={applyGate.grant} today={today} />
+            </Part>
+          )}
         </div>
       </div>
     </Page>

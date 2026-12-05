@@ -10,6 +10,8 @@ export const HOME_TEXT = {
     leaveMonth: "Your leave this month",
     whosOff: "Who's off",
     onboarding: "Onboarding",
+    yourRequests: "Your requests",
+    holidays: "Coming holidays",
   },
   notEnoughDays: "Not enough days",
   waitWithManagers: (n: number) => `None for you. ${n} ${n === 1 ? "waits" : "wait"} with managers.`,
@@ -51,4 +53,13 @@ export const WELCOME_TEXT = {
   progress: (done: number, total: number) => `Your first weeks: ${done} of ${total} done`,
   next: (title: string) => `Next: ${title}`,
   barLabel: "Your checklist",
+};
+
+/** Home's "Your requests" and "Coming holidays" cards for people without Who's off (006 Story 11 check 39). */
+export const EMPLOYEE_HOME_TEXT = {
+  noRequests: "No leave booked yet",
+  apply: "Apply for leave",
+  openRequests: "Open My leave",
+  openHolidays: "Open the leave calendar",
+  noHolidays: "No coming holidays",
 };
