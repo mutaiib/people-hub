@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import type { ApplyFormState } from "@/app/(app)/my-leave/actions";
 import { InlineBanner } from "@/components/ui/banner";
 import { FormActions } from "@/components/ui/form";
+import { Button } from "@astryxdesign/core/Button";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { Selector } from "@astryxdesign/core/Selector";
@@ -20,7 +21,8 @@ import {
 import type { AvailableByYear } from "@/components/leave/available-by-year";
 import { DateField } from "@/components/ui/date-field";
 import { FORM_TEXT } from "@/components/people/text";
-import { isCalendarDate } from "@/lib/domain/dates";
+import { addDays, isCalendarDate } from "@/lib/domain/dates";
+import type { DateMarks } from "@/components/ui/date-field";
 import { countWorkingDays, yearOf } from "@/lib/domain/leave-days";
 import type { LeaveField, LeaveMessageKey } from "@/lib/domain/leave-input";
 import { findOverlap } from "@/lib/domain/leave-overlap";
@@ -76,11 +78,6 @@ export function ApplyForm({
           holidays={holidays}
           thisYear={thisYear}
           record={record}
-        />
-        <FormActions
-          submitLabel={record?.submit ?? APPLY_TEXT.submit}
-          pendingLabel={record ? PENDING_TEXT.record : PENDING_TEXT.send}
-          cancelLabel={APPLY_TEXT.cancel}
           cancelHref={cancelHref}
         />
       </VStack>
@@ -134,11 +131,11 @@ export function LeaveErrorSummary({ state }: { state: ErrorState }) {
   );
 }
 
-type FieldsProps = Pick<Props, "leaveTypes" | "available" | "taken" | "holidays" | "thisYear" | "record"> & {
+type FieldsProps = Pick<Props, "leaveTypes" | "available" | "taken" | "holidays" | "thisYear" | "record" | "cancelHref"> & {
   state: ApplyFormState;
 };
 
-function Fields({ state, leaveTypes, available, taken, holidays, thisYear, record }: FieldsProps) {
+function Fields({ state, leaveTypes, available, taken, holidays, thisYear, record, cancelHref }: FieldsProps) {
   const [values, setValues] = useState(state.values);
 
   const value = (field: LeaveField) => values[field] ?? "";
@@ -219,6 +216,17 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
       })
     : undefined;
   const short = shortPart !== undefined;
+  // Send is off for the same two cases the server refuses (006 Story 11 checks 9 and 17).
+  const blockedReason = overlap ? APPLY_TEXT.blockedOverlap : short ? APPLY_TEXT.blockedShort : null;
+  // The calendar marks weekends, holidays and days the person already has leave on.
+  const marks = useMemo<DateMarks>(
+    () => ({
+      weekends: true,
+      holidays: Object.fromEntries(holidays.map(({ date, name }) => [date, name])),
+      booked: bookedDays(taken),
+    }),
+    [holidays, taken],
+  );
   const skipped =
     count === null ? [] : holidays.filter(({ date }) => date >= start && date <= value("endDate") && isWeekday(date));
 
@@ -247,6 +255,7 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
           onChange={changeStart}
           min={`${thisYear}-01-01`}
           max={`${thisYear + 1}-12-31`}
+          marks={marks}
           status={status("startDate")}
         />
         <DateField
@@ -257,17 +266,19 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
           onChange={changeEnd}
           min={value("startDate") || `${thisYear}-01-01`}
           max={`${thisYear + 1}-12-31`}
+          marks={marks}
           status={status("endDate")}
         />
       </FormLayout>
-      {/* Always on the page, so a screen reader hears the count when it first appears. `contents`
-          keeps an empty region from taking a gap in the stack. */}
-      <div aria-live="polite" className="contents">
+      {/* The preview and the warnings share one region that keeps its height, so picking dates moves
+          nothing (006 Story 11 check 15). It is always on the page, so a screen reader hears them. */}
+      <div aria-live="polite" className="flex min-h-[7rem] flex-col gap-3">
+      <div className="contents">
         {count === null ? null : (
           <VStack gap={1}>
             <Text as="p">{workingDaysLine(count)}</Text>
             {crosses ? <Text as="p">{APPLY_TEXT.splitNote(parts)}</Text> : null}
-            {chosen && left !== null && count > 0 && !short && !crosses ? (
+            {chosen && left !== null && count > 0 && !short && !crosses && !overlap ? (
               <Text as="p">{APPLY_TEXT.leftAfter(chosen.name, left - count, year, record?.first)}</Text>
             ) : null}
             {skipped.length > 0 ? (
@@ -278,8 +289,8 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
           </VStack>
         )}
       </div>
-      {/* Warnings before Send, also announced when they appear. */}
-      <div aria-live="polite" className="contents">
+      {/* Warnings before Send. */}
+      <div className="contents">
         {short || overlap ? (
           <VStack gap={2}>
             {shortPart && chosen ? (
@@ -291,6 +302,7 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
             {overlap ? <InlineBanner status="warning" title={APPLY_TEXT.overlapWarning(overlap.startDate, overlap.endDate, record?.first)} /> : null}
           </VStack>
         ) : null}
+      </div>
       </div>
       <FormLayout>
         {sameDay ? (
@@ -313,8 +325,51 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
           status={status("reason")}
         />
       </FormLayout>
+      {blockedReason ? (
+        <BlockedActions
+          submitLabel={record?.submit ?? APPLY_TEXT.submit}
+          cancelLabel={APPLY_TEXT.cancel}
+          cancelHref={cancelHref}
+          reason={blockedReason}
+        />
+      ) : (
+        <FormActions
+          submitLabel={record?.submit ?? APPLY_TEXT.submit}
+          pendingLabel={record ? PENDING_TEXT.record : PENDING_TEXT.send}
+          cancelLabel={APPLY_TEXT.cancel}
+          cancelHref={cancelHref}
+        />
+      )}
     </VStack>
   );
+}
+
+/**
+ * The button row while Send is off, in the same order and place as `FormActions`, with the reason
+ * beside it. Send is off only for what the server refuses (days short, or an overlap).
+ */
+function BlockedActions({ submitLabel, cancelLabel, cancelHref, reason }: { submitLabel: string; cancelLabel: string; cancelHref: string; reason: string }) {
+  return (
+    <VStack gap={2}>
+      <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-3 [&>*]:w-full md:[&>*]:w-auto">
+        <Button type="submit" label={submitLabel} variant="primary" isDisabled aria-describedby="send-blocked" />
+        <Button label={cancelLabel} href={cancelHref} variant="secondary" />
+      </div>
+      <Text as="p" type="supporting" id="send-blocked">
+        {reason}
+      </Text>
+    </VStack>
+  );
+}
+
+/** Every day the person already has leave on, by date, for the calendar's marks. */
+function bookedDays(taken: { startDate: string; endDate: string }[]): Record<string, string> {
+  const days: Record<string, string> = {};
+  for (const { startDate, endDate } of taken) {
+    // A span of more than a year is not marked: the form only offers two years.
+    for (let day = startDate, n = 0; day <= endDate && n < 400; day = addDays(day, 1), n++) days[day] = APPLY_TEXT.bookedMark;
+  }
+  return days;
 }
 
 /** Saturday and Sunday are never counted, so a holiday on one is not named. */

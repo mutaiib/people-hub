@@ -1,20 +1,22 @@
 import type { Metadata } from "next";
 import { approveLeaveAction } from "@/app/(app)/approvals/actions";
 import { approvalNotice } from "@/app/(app)/approvals/approval-notice";
-import { ApprovalsSwitch } from "@/components/leave/approvals-switch";
+import { ApprovalBatch, ApproveSelectedBar } from "@/components/leave/approval-batch";
 import { ApprovalsTable } from "@/components/leave/approvals-table";
 import {
   allWaitingCount,
   APPROVALS_TEXT,
   HR_APPROVALS_TEXT,
+  SELECTED_NOTICE_TEXT,
   waitingCount,
 } from "@/components/leave/text";
 import { NoAccess } from "@/components/no-access";
 import { Notice } from "@/components/ui/notice";
+import { Switch } from "@/components/ui/switch";
 import { Page } from "@/components/ui/page";
 import { authorize } from "@/lib/auth/guard";
 import { listPendingForApprover } from "@/lib/data/leave";
-import { readApprovalView } from "@/lib/domain/approval-list";
+import { narrowApprovalList, pendingCounts, readApprovalView } from "@/lib/domain/approval-list";
 import { SECTIONS } from "@/lib/domain/sections";
 
 // Approvals: /approvals (contracts/routes.md, "Approvals"). HR sees the requests that are hers to
@@ -38,14 +40,18 @@ export default async function ApprovalsPage({
   const isHr = listGate.user.role === "hr_admin";
   // Only HR has a second list; for anyone else "all" would be the same list.
   const view = isHr ? readApprovalView(params.show) : "mine";
-  const rows = await listPendingForApprover(listGate.grant, view);
+  // One read; the list and the counts in the switch both come from it (006 Story 11 check 15).
+  const everything = await listPendingForApprover(listGate.grant, "all");
+  const rows = narrowApprovalList(listGate.user.id, everything, view);
+  const counts = pendingCounts(everything, listGate.user);
   // Approved (with its dates and Undo), rejected, or an undo's answer (006 Story 10 check 1).
-  const notice = (await approvalNotice(params, "approvals")) ?? <Notice tone="success" />;
+  const notice = (await approvalNotice(params, "approvals", { selected: SELECTED_NOTICE_TEXT })) ?? <Notice tone="success" />;
   const all = view === "all";
   const table = (
     <ApprovalsTable
       rows={rows.map((row) => ({ ...row, approve: approveLeaveAction.bind(null, row.requestId) }))}
       showManager={isHr}
+      selectable
       text={{
         caption: all ? HR_APPROVALS_TEXT.allCaption : APPROVALS_TEXT.caption,
         count: all ? allWaitingCount : waitingCount,
@@ -54,21 +60,31 @@ export default async function ApprovalsPage({
     />
   );
 
+  // The help line always shows, so the list filling or emptying moves nothing.
+  const help = rows.length > 0 ? (all ? allWaitingCount : waitingCount)(rows.length) : "";
+
   return (
-    <Page
-      title={APPROVALS_TEXT.title}
-      help={rows.length > 0 ? (all ? allWaitingCount : waitingCount)(rows.length) : undefined}
-      notice={notice}
-    >
-      {isHr ? (
-        <div>
-          <ApprovalsSwitch
-            value={view}
-            labels={{ mine: HR_APPROVALS_TEXT.forYou, all: HR_APPROVALS_TEXT.allWaiting, name: HR_APPROVALS_TEXT.switchLabel }}
-          />
+    <Page title={APPROVALS_TEXT.title} help={help} notice={notice}>
+      <ApprovalBatch ids={rows.map((row) => row.requestId)}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {isHr ? (
+            <Switch
+              label={HR_APPROVALS_TEXT.switchLabel}
+              param="show"
+              defaultValue="mine"
+              value={view}
+              choices={[
+                { value: "mine", label: HR_APPROVALS_TEXT.forYou, count: counts.mine },
+                { value: "all", label: HR_APPROVALS_TEXT.allWaiting, count: counts.all },
+              ]}
+            />
+          ) : (
+            <span />
+          )}
+          <ApproveSelectedBar show={all ? "all" : undefined} />
         </div>
-      ) : null}
-      {table}
+        {table}
+      </ApprovalBatch>
     </Page>
   );
 }

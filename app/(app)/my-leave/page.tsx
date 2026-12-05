@@ -5,11 +5,13 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Heading } from "@astryxdesign/core/Heading";
 import { VStack } from "@astryxdesign/core/VStack";
 import { BalanceCards } from "@/components/leave/balance-cards";
-import { RequestTable } from "@/components/leave/request-table";
-import { BALANCE_TEXT, MY_LEAVE_NOTICES, MY_LEAVE_TEXT } from "@/components/leave/text";
-import { YearSwitch } from "@/components/leave/year-switch";
+import { RequestGroups } from "@/components/leave/request-groups";
+import { BALANCE_TEXT, MY_LEAVE_NOTICES, MY_LEAVE_TEXT, YEAR_TEXT } from "@/components/leave/text";
 import { NoAccess } from "@/components/no-access";
+import { LeaveMeterKey } from "@/components/ui/leave-meter";
+import { LeaveStrip, type StripRow } from "@/components/ui/leave-strip";
 import { Notice } from "@/components/ui/notice";
+import { Switch } from "@/components/ui/switch";
 import { Page } from "@/components/ui/page";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
 import { getConfig } from "@/lib/config";
@@ -52,6 +54,12 @@ export default async function MyLeavePage({
   const { year, thisYear, nextYear } = parseYear(query.year, today);
   const { cards, requests, approverName } = await getLeaveOverview(viewGate.grant, year);
   const notice = readNotice(query.notice, approverName);
+  // The person's own approved and waiting requests, from the rows the page already reads.
+  const stripRows: StripRow[] = requests.flatMap((r) =>
+    r.status === "approved" || r.status === "pending"
+      ? [{ id: r.id, start: r.startDate, end: r.endDate, halfDay: r.halfDay, status: r.status === "approved" ? ("approved" as const) : ("waiting" as const) }]
+      : [],
+  );
 
   return (
     <Page
@@ -59,24 +67,29 @@ export default async function MyLeavePage({
       notice={<Notice tone="success" text={notice} />}
       action={applyGate.ok ? <Button label={MY_LEAVE_TEXT.applyButton} href="/my-leave/apply" variant="primary" size="sm" /> : undefined}
     >
-      <VStack gap={3}>
-        <HStack hAlign="between" vAlign="center" wrap="wrap" gap={3}>
+      <VStack gap={8}>
+        <VStack gap={4}>
+          <HStack hAlign="between" vAlign="center" wrap="wrap" gap={3}>
+            <Heading level={2}>{YEAR_TEXT.stripLabel(year)}</Heading>
+            <Switch
+              label={YEAR_TEXT.switchLabel}
+              param="year"
+              defaultValue={String(thisYear)}
+              value={String(year)}
+              choices={[
+                { value: String(thisYear), label: String(thisYear) },
+                { value: String(nextYear), label: String(nextYear) },
+              ]}
+            />
+          </HStack>
+          <LeaveStrip mode="year" from={`${year}-01-01`} today={today} rows={stripRows} label={YEAR_TEXT.stripLabel(year)} />
+        </VStack>
+        <VStack gap={4}>
           <Heading level={2}>{BALANCE_TEXT.heading(year)}</Heading>
-          <YearSwitch basePath="/my-leave" year={year} thisYear={thisYear} nextYear={nextYear} />
-        </HStack>
-        <BalanceCards cards={cards} />
-      </VStack>
-      <VStack gap={3}>
-        <Heading level={2}>{MY_LEAVE_TEXT.requestsHeading}</Heading>
-          <RequestTable
-            inCard
-            requests={requests}
-            caption={MY_LEAVE_TEXT.caption}
-            emptyText={MY_LEAVE_TEXT.noRequests}
-            waitingFor={{ approverName }}
-            showCancel
-            today={today}
-          />
+          <BalanceCards cards={cards} />
+          <LeaveMeterKey />
+        </VStack>
+        <RequestGroups requests={requests} today={today} waitingFor={{ approverName }} showCancel />
       </VStack>
     </Page>
   );

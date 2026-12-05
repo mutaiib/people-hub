@@ -2,7 +2,9 @@
 // "Page not found" and "Try again" are COMMON_TEXT in components/people/text.ts. "Something went
 // wrong" is written by app/(app)/error.tsx, which the leave form pages render.
 
+import type { SelectedNoticeText } from "@/app/(app)/approvals/approval-notice";
 import { COMMON_TEXT, firstName } from "@/components/people/text";
+import { VOCAB } from "@/components/ui/text";
 import { formatDate, formatDays, formatNumber, formatRequestDates } from "@/components/ui/format";
 import type { LeaveRefusal } from "@/lib/domain/leave-decisions";
 import type { LeaveMessageKey } from "@/lib/domain/leave-input";
@@ -71,15 +73,18 @@ export const BALANCE_TEXT = {
   allocated: "Allocated",
   used: "Used",
   pending: "Pending",
-  available: "Available",
+  available: "Days left",
   noTypes: "There are no leave types yet.",
   // How a card's number is worked out (006 Story 9 check 6, LV-1; contracts/balances.md §2).
-  givenDefault: "Company days for the year.",
-  givenNoLimit: "No yearly limit.",
+  givenDefault: "Days given for the year, minus each booking, equals the days left.",
+  givenNoLimit: "There is no yearly limit, so no days are counted down.",
   givenJoined: (yearlyDays: string, monthsLeft: number, days: string) =>
-    `Joined this year: ${yearlyDays} × ${monthsLeft} of 12 months, rounded down to a half day = ${days}.`,
-  requestsUsing: (count: number) => (count === 1 ? "1 request uses days" : `${count} requests use days`),
-  noRequestsUsing: "No request uses days yet.",
+    `Joined this year: ${yearlyDays} × ${monthsLeft} of 12 months, rounded down to a half day, gives ${days}. Days given, minus each booking, equals the days left.`,
+  bookedHeading: "Days booked from this balance",
+  nothingBooked: "Nothing booked yet.",
+  /** A booking's status, in the words used for a request everywhere (006 Story 11 check 25). */
+  bookingStatus: (status: "pending" | "approved", endDate: string, today: string) =>
+    status === "pending" ? "waiting for approval" : endDate < today ? "taken" : "approved",
 };
 
 export const PENDING_TEXT = {
@@ -117,6 +122,19 @@ export const MY_LEAVE_TEXT = {
   loadError: "We can't load your leave.",
 };
 
+/** My leave and a person's leave: the requests in three groups (006 Story 11 check 24). */
+export const REQUEST_GROUP_TEXT = {
+  coming: { heading: "Coming", empty: "No leave coming up." },
+  waiting: { heading: "Waiting", empty: "Nothing waiting for a decision." },
+  past: { heading: "Past", empty: "No past leave this year." },
+};
+
+/** The year switch on My leave and a person's leave. */
+export const YEAR_TEXT = {
+  switchLabel: "Year shown",
+  stripLabel: (year: number) => `Leave in ${year}`,
+};
+
 export const MY_LEAVE_NOTICES = {
   /** Says who will decide (006 Story 10 check 2). No manager: HR decides. */
   applied: (approverName: string | null) => `Request sent to ${approverName ?? "HR"}.`,
@@ -131,8 +149,8 @@ export const APPLY_TEXT = {
   title: "Apply for leave",
   leaveType: "Leave type",
   chooseType: "Choose a leave type",
-  typeOption: (name: string, available: number | null) =>
-    available === null ? `${name} (no limit)` : `${name} (${formatDays(available)} available)`,
+  typeOption: (name: string, left: number | null) =>
+    left === null ? `${name} (no limit)` : `${name} (${VOCAB.daysLeft(left)})`,
   typeHelp: (year: number) => `Days left in ${year}`,
   startDate: "Start date",
   endDate: "End date",
@@ -157,10 +175,15 @@ export const APPLY_TEXT = {
     `${first ? `${first} will` : "You'll"} have ${formatDays(left)} of ${typeName} left in ${year}.`,
   /** Warnings before Send. The server still makes the final check. */
   shortWarning: (typeName: string, available: number, year: number, needed: number, first?: string) =>
-    `Not enough days: ${first ? `${first} has` : "you have"} ${formatDays(available)} of ${typeName} left in ${year}, and this needs ${formatDays(needed)}.`,
+    `${first ? `${first} has` : "You have"} ${formatDays(available)} left of ${typeName} leave in ${year}. This asks for ${formatDays(needed)}.`,
   overlapWarning: (start: string, end: string, first?: string) =>
     `${first ? `${first} already has` : "You already have"} leave on ${formatRequestDates(start, end, false)}. Choose other dates.`,
   submit: "Send request",
+  /** Beside Send while it is off (006 Story 11 checks 9 and 17). */
+  blockedOverlap: "Send is off: these dates overlap leave you already have.",
+  blockedShort: "Send is off: you don't have enough days left.",
+  /** A day on the calendar that already holds the person's leave. */
+  bookedMark: "your leave",
   cancel: COMMON_TEXT.cancel,
   noTypes: "There are no leave types to choose from. Ask HR.",
 };
@@ -197,7 +220,7 @@ export const END_TEXT = {
 
 /** /approvals/[id]/approve: approve with an optional note (006 Story 10 check 14; LV-5). */
 export const APPROVE_NOTE_TEXT = {
-  link: "Add a note",
+  link: "Approve with note",
   linkLabel: (fullName: string) => `Approve ${fullName}'s request with a note`,
   title: (first: string) => `Approve ${first}'s request`,
   note: (first: string) => `Note for ${first}`,
@@ -214,9 +237,13 @@ export const APPROVALS_TEXT = {
     leaveType: "Leave type",
     dates: "Dates",
     days: "Days",
-    available: "Available",
+    available: "Days left after",
     reason: "Reason",
   },
+  /** Under a row's meter (006 Story 11 check 2): "16 days left after". */
+  leftAfter: (left: number) => `${VOCAB.daysLeft(left)} after`,
+  /** For a screen reader: the meter says what is left after this request. */
+  leftAfterMeter: (typeName: string) => `${typeName} after this request`,
   approve: "Approve",
   reject: "Reject",
   approveLabel: (fullName: string) => `Approve ${fullName}'s request`,
@@ -258,12 +285,35 @@ export const APPROVALS_NOTICES = {
   undone: "Approval undone. The request is waiting again.",
 };
 
+/** The notice after Approve selected (006 Story 11 check 3). A request left waiting is named with its reason. */
+export const SELECTED_NOTICE_TEXT: SelectedNoticeText = {
+  approved: (n) => (n === 1 ? "1 request approved." : `${n} requests approved.`),
+  notApproved: (fullName, dates, reason) => `Not approved: ${fullName}, ${dates}. ${reason}`,
+  reasons: {
+    approve_over_balance: "Not enough days left.",
+    not_pending: "It was already decided.",
+    requester_exited: "They no longer work here.",
+    failed: "Something went wrong. Try again.",
+  },
+  tooMany: (max) => `Too many ticked. Tick up to ${max} at a time.`,
+  noneChosen: "Tick the requests you want to approve.",
+};
+
+/** The batch button and the tick boxes of Approvals. */
+export const SELECT_TEXT = {
+  approveSelected: "Approve selected",
+  pendingLabel: "Approving…",
+  tickLabel: (fullName: string) => `Tick ${fullName}'s request`,
+  /** Beside the batch button: how many are ticked. */
+  ticked: (n: number) => (n === 0 ? "None ticked" : `${n} ticked`),
+};
+
 /** "Also off then" under an approval row (006 Story 10 check 4). */
 export function alsoOffText(people: { fullName: string; startDate: string; endDate: string; halfDay: boolean; status: "pending" | "approved" }[]): string {
   const each = people.map(
     (p) => `${p.fullName} (${formatRequestDates(p.startDate, p.endDate, p.halfDay)}${p.status === "pending" ? ", waiting" : ""})`,
   );
-  return `Also off then: ${each.join("; ")}`;
+  return `Also off: ${each.join("; ")}`;
 }
 
 /** /approvals/[id]/reject */
@@ -332,7 +382,7 @@ const MESSAGES: Record<LeaveMessageKey, (d: MessageDetails) => string> = {
       ? `Your dates in ${d.year} have no working days. Each year's part needs at least one.`
       : "These dates have no working days. Choose other dates.",
   over_balance: (d) =>
-    `You have ${formatNumber(d.available ?? 0)} ${d.typeName} ${d.available === 1 ? "day" : "days"} available${d.year ? ` in ${d.year}` : ""}. This ${d.year ? "part" : "request"} needs ${formatNumber(d.needed ?? 0)}.`,
+    `You have ${formatNumber(d.available ?? 0)} ${d.typeName} ${d.available === 1 ? "day" : "days"} left${d.year ? ` in ${d.year}` : ""}. This ${d.year ? "part" : "request"} needs ${formatNumber(d.needed ?? 0)}.`,
   comment_required: () => "Enter a comment to say why you are rejecting this request.",
   comment_too_long: () => "Comment must be 500 characters or fewer",
   note_too_long: () => "Note must be 500 characters or fewer",
@@ -353,7 +403,7 @@ const MESSAGES: Record<LeaveMessageKey, (d: MessageDetails) => string> = {
   record_overlap: (d) =>
     `${d.firstName} already has leave on ${formatRequestDates(d.start ?? "", d.end ?? "", false)}. Choose other dates.`,
   record_over_balance: (d) =>
-    `${d.firstName} has ${formatNumber(d.available ?? 0)} ${d.typeName} ${d.available === 1 ? "day" : "days"} available${d.year ? ` in ${d.year}` : ""}. This needs ${formatNumber(d.needed ?? 0)}.`,
+    `${d.firstName} has ${formatNumber(d.available ?? 0)} ${d.typeName} ${d.available === 1 ? "day" : "days"} left${d.year ? ` in ${d.year}` : ""}. This needs ${formatNumber(d.needed ?? 0)}.`,
   record_person_exited: (d) => `${d.firstName} has exited. Leave can't be recorded.`,
   not_found: () => "We can't find this request.",
   no_access: () => "You don't have access to this",
