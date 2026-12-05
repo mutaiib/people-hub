@@ -393,6 +393,8 @@ earlier the same day.
    once, never moves what is already on screen, and stays off when animations are off.
 7. Given a phone (390 px), then every main screen fits its content without long empty stretches,
    fixed bars don't cover content, and every control works with a thumb.
+   Small dialogs open as sheets from the bottom with Cancel and the main button side by side, and
+   More lists only the pages the tab bar lacks, plus My profile and Switch user.
 8. Given an approver ticks two or more requests and presses **Approve selected**, then a dialog
    lists each person, their dates and days, and asks "Approve N requests?" before anything is
    saved. After approving, the notice offers **Undo**, which undoes each one under the same rule as
@@ -405,8 +407,13 @@ earlier the same day.
 10. Given a phone, then Biscuit is sized for it: a tap opens the chat, a drag moves him without
     scrolling the page or opening the chat, he never covers the bottom bar or a main button, his
     bubble fits on screen, and the chat fills the screen with the box above the keyboard.
+    A quick swipe on him scrolls the page and a hold of about 0.3 s lifts him to drag; while the
+    page scrolls he tucks half off the edge. The assistant page has no pet at any width.
 11. Given a phone, then each card shows one main fact and one main action at a glance. Extra
     detail moves behind "+ N more" or a link, and legends that only the desktop needs are dropped.
+    Lists show a name and one quiet line per row; the rest is one tap away on the row's page. On
+    Home, My tasks lists the next three by due date with no week switch, and the month grid becomes
+    a "See calendar" link to My leave (an exception to Story 11 check 32, phones only).
 12. Nothing that changes data or settings can be triggered from a link: Biscuit's look is set only on
     My profile (no `?pet=`), and Reset demo data opens its confirm only by a click. The demo is not
     indexed by search engines (`/robots.txt` disallows all), and the Biscuit lab answers "not found"
