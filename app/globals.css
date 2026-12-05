@@ -220,3 +220,54 @@ form .astryx-field [data-variant="detached"][data-type] {
 
 /* Guidelines pass: a disclosure's trigger (such as "Past holidays") is a full 32 px target, not just its line of text. */
 .astryx-collapsible-trigger { min-height: 2rem; }
+
+/* Top loading line (check 39): a thin grainy-navy line over the main area while a page loads.
+   Fixed, so nothing moves. The skeleton shapes get the same soft navy shimmer. */
+.ph-top-loader {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0;
+}
+.ph-top-loader-bar {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background-image: url('/grain-tile.svg'), linear-gradient(90deg, var(--ph-navy) 0%, var(--ph-navy) 55%, color-mix(in srgb, var(--ph-navy) 45%, white) 100%);
+  background-size: 180px 180px, 100% 100%;
+  box-shadow: 0 2px 10px rgba(24, 48, 122, 0.35);
+  border-radius: 0 2px 2px 0;
+}
+.ph-top-loader[data-state="idle"] { visibility: hidden; }
+.ph-skeleton { position: relative; overflow: hidden; }
+@keyframes ph-line-shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(400%); }
+}
+@keyframes ph-skeleton-shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ph-top-loader-bar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 25%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+    animation: ph-line-shimmer 1.6s ease-in-out infinite;
+  }
+  .ph-skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, var(--ph-navy-tint), transparent);
+    animation: ph-skeleton-shimmer 1.8s ease-in-out infinite;
+  }
+}

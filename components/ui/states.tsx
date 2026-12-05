@@ -28,29 +28,29 @@ export function PageLoading({ shape }: { shape: Shape }) {
         <VisuallyHidden as="div" role="status">
           {UI_TEXT.loading}
         </VisuallyHidden>
-        <Skeleton width={120} height={16} />
-        <Skeleton width={240} height={32} index={1} />
-        {shape === "switch-list" ? <Skeleton width={200} height={32} index={2} /> : null}
+        <Skeleton className="ph-skeleton" width={120} height={16} />
+        <Skeleton className="ph-skeleton" width={240} height={32} index={1} />
+        {shape === "switch-list" ? <Skeleton className="ph-skeleton" width={200} height={32} index={2} /> : null}
         {shape === "cards-list" ? (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             {[0, 1, 2].map((i) => (
-              <Skeleton key={i} height={120} index={i + 2} />
+              <Skeleton className="ph-skeleton" key={i} height={120} index={i + 2} />
             ))}
           </div>
         ) : null}
         {shape === "home" ? (
           <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[2fr_1fr]">
             <VStack gap={4}>
-              <Skeleton height={174} index={2} />
-              <Skeleton height={153} index={3} />
+              <Skeleton className="ph-skeleton" height={174} index={2} />
+              <Skeleton className="ph-skeleton" height={153} index={3} />
             </VStack>
             <VStack gap={4}>
-              <Skeleton height={246} index={4} />
-              <Skeleton height={207} index={5} />
+              <Skeleton className="ph-skeleton" height={246} index={4} />
+              <Skeleton className="ph-skeleton" height={207} index={5} />
             </VStack>
           </div>
         ) : (
-          ROWS[shape].map((height, i) => <Skeleton key={i} height={height} index={i + 3} />)
+          ROWS[shape].map((height, i) => <Skeleton className="ph-skeleton" key={i} height={height} index={i + 3} />)
         )}
       </VStack>
     </div>
@@ -64,10 +64,10 @@ export function FormLoading() {
       <VisuallyHidden as="div" role="status">
         {UI_TEXT.loading}
       </VisuallyHidden>
-      <Skeleton width={260} height={30} />
-      <Skeleton width={300} height={16} index={1} />
-      <Skeleton height={28} index={2} />
-      <Skeleton height={28} index={3} />
+      <Skeleton className="ph-skeleton" width={260} height={30} />
+      <Skeleton className="ph-skeleton" width={300} height={16} index={1} />
+      <Skeleton className="ph-skeleton" height={28} index={2} />
+      <Skeleton className="ph-skeleton" height={28} index={3} />
     </VStack>
   );
 }
