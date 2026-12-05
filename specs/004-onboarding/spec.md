@@ -40,7 +40,7 @@ a red PRD line of 5 December 2026. Where the two differ, 006 holds.
   Admin. The contact-details task can't be reopened: saving the contact form does it. Each reopen
   and its log entry are saved together. The message after it offers Undo, which puts the mark
   back as it was (same person, same date) while the reopen is still the latest change to the
-  checklist (Story 12, check 14). This changes FR-014 again.
+  checklist (Story 12, check 17). This changes FR-014 again.
 - **HR's approvals on Home** show only requests from people with no manager and from HR's own
   team. HR can still open every waiting request (Story 8, check 6). This changes the fourth
   clarification, FR-022 and Story 3, scenario 16. "Off this week" still covers the whole company.
