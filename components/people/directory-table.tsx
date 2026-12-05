@@ -30,18 +30,16 @@ type Props = {
   rows: Row[];
   /** What was searched, so an empty answer can repeat it. */
   searched: string | null;
-  /** A department filter is on: its name is the same on every row, so the column is left out. */
-  hasDepartmentFilter: boolean;
   /** Today in the company's zone, so a coming date reads "Joins" and a past one "Joined". */
   today: string;
 };
 
-export function DirectoryTable({ rows, searched, hasDepartmentFilter, today }: Props) {
+export function DirectoryTable({ rows, searched, today }: Props) {
   if (rows.length === 0) {
     return (
       <NoResults
         title={searched ? DIRECTORY_TEXT.noMatch(searched) : DIRECTORY_TEXT.noMatchFilters}
-        action={<Button label={searched ? DIRECTORY_TEXT.clearSearch : DIRECTORY_TEXT.clearFilters} href="/people" variant="secondary" />}
+        action={<Button label={DIRECTORY_TEXT.clearSearchAndFilters} href="/people" variant="secondary" />}
       />
     );
   }
@@ -53,12 +51,12 @@ export function DirectoryTable({ rows, searched, hasDepartmentFilter, today }: P
         inCard
         caption={DIRECTORY_TEXT.caption}
         columns={[
-          { key: "name", label: columns.name, isMain: true },
-          { key: "jobTitle", label: columns.jobTitle },
-          ...(hasDepartmentFilter ? [] : [{ key: "department", label: columns.department }]),
-          { key: "manager", label: columns.manager },
-          { key: "joined", label: columns.joined },
-          { key: "status", label: columns.status },
+          { key: "name", label: columns.name, isMain: true, width: "19%" },
+          { key: "jobTitle", label: columns.jobTitle, width: "17%" },
+          { key: "department", label: columns.department, width: "13%" },
+          { key: "manager", label: columns.manager, width: "16%" },
+          { key: "joined", label: columns.joined, width: "16%" },
+          { key: "status", label: columns.status, width: "19%" },
         ]}
         rows={rows}
         rowKey={(row) => row.id}

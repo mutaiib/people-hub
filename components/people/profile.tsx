@@ -6,6 +6,7 @@ import {
 } from "@astryxdesign/core/MetadataList";
 import { Text } from "@astryxdesign/core/Text";
 import { Grid } from "@astryxdesign/core/Grid";
+import { PersonAvatar } from "@/components/ui/person";
 import { SectionCard } from "@/components/ui/section-card";
 import {
   COMMON_TEXT,
@@ -71,12 +72,15 @@ export function Profile({ person, contact, onLeaveIds, exitDetails }: Props) {
             {person.directReports.length === 0 ? (
               PROFILE_TEXT.noReports
             ) : (
-              <HStack gap={2} wrap="wrap" vAlign="center">
+              <HStack gap={4} wrap="wrap" vAlign="center">
                 {person.directReports.map((report) => (
-                  <span key={report.id}>
-                    <TextLink href={`/people/${report.id}`}>{report.fullName}</TextLink>
-                    {onLeaveIds?.includes(report.id) ? <Text type="supporting"> · {COMMON_TEXT.onLeave}</Text> : null}
-                  </span>
+                  <HStack key={report.id} gap={2} vAlign="center">
+                    <PersonAvatar name={report.fullName} size="md" />
+                    <span>
+                      <TextLink href={`/people/${report.id}`}>{report.fullName}</TextLink>
+                      {onLeaveIds?.includes(report.id) ? <Text type="supporting"> · {COMMON_TEXT.onLeave}</Text> : null}
+                    </span>
+                  </HStack>
                 ))}
               </HStack>
             )}

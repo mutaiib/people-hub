@@ -104,6 +104,8 @@ export const ONBOARDING_TEXT = {
 
 /** One person's checklist: /onboarding/[id] */
 export const CHECKLIST_TEXT = {
+  /** Names the progress bar for a screen reader; its value reads "5 of 8 done". */
+  progressLabel: "Checklist progress",
   backToOnboarding: "Back to Onboarding",
   backToHome: "Back to Home",
   exitedLine: (fullName: string) => `${firstName(fullName)} has left the company. Their checklist can't change.`,

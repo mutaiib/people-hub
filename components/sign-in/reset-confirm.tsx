@@ -25,12 +25,22 @@ export function ResetConfirm({ startOpen = false }: { startOpen?: boolean }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
+  /** Closing the dialog also drops ?step=reset, so the address matches what is on screen. */
+  function setOpen(open: boolean) {
+    setIsOpen(open);
+    if (open) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("step") !== "reset") return;
+    url.searchParams.delete("step");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }
+
   function reset() {
     startTransition(async () => {
       const state = await resetDemoData();
       if (state.formError) {
         setProblem(errorText(state));
-        setIsOpen(false);
+        setOpen(false);
       }
     });
   }
@@ -55,7 +65,7 @@ export function ResetConfirm({ startOpen = false }: { startOpen?: boolean }) {
       </HStack>
       <AlertDialog
         isOpen={isOpen}
-        onOpenChange={setIsOpen}
+        onOpenChange={setOpen}
         title={RESET_TEXT.confirm}
         description={`${RESET_TEXT.what} ${RESET_TEXT.removed}`}
         actionLabel={RESET_TEXT.submit}
