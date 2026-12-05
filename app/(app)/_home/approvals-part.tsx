@@ -48,7 +48,7 @@ export async function ApprovalsPart({ grant }: { grant: Grant }) {
               start: <PersonAvatar name={row.fullName} size="md" />,
               middle: (
                 <VStack gap={0}>
-                  <HStack gap={2} wrap="wrap" vAlign="baseline">
+                  <HStack gap={2} wrap="wrap" vAlign="center">
                     <span className="whitespace-nowrap">
                       <TextLink href={withFrom(`/people/${row.employeeId}`, "home")}>{row.fullName}</TextLink>
                     </span>
