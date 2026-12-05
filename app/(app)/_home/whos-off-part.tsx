@@ -48,8 +48,11 @@ export async function WhosOffPart({ grant, today }: { grant: Grant; today: strin
         </VStack>
       )}
       {people.length > SHOWN ? (
-        <span className="mt-2 inline-block" title={people.slice(SHOWN).map((p) => p.fullName).join(", ")}>
-          <Text type="supporting" hasTabularNumbers>{`+ ${people.length - SHOWN}`}</Text>
+        <span className="mt-2 inline-block">
+          <TextLink href="/my-leave?tab=calendar&who=team">
+            <span aria-hidden="true">{`+ ${people.length - SHOWN}`}</span>
+            <span className="sr-only">{WHOS_OFF_TEXT.moreNames(people.slice(SHOWN).map((p) => p.fullName))}</span>
+          </TextLink>
         </span>
       ) : null}
     </SectionCard>

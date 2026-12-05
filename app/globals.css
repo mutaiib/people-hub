@@ -23,6 +23,7 @@ body {
 }
 .ph-fade-in { animation: ph-fade-in 180ms ease-out both; }
 @media (prefers-reduced-motion: reduce) {
+  .ph-fade-in,
   .ph-persona-in { animation: none; }
 }
 
@@ -146,7 +147,7 @@ form .astryx-field [data-variant="detached"][data-type] {
   .ph-count-in { animation: ph-count-in 150ms ease-out both; }
   .ph-ring-fill { animation: ph-ring-fill 600ms ease-out both; }
   .ph-banner-in { animation: ph-notice-in 160ms ease-out both; }
-  dialog[open] { animation: ph-dialog-in 160ms ease-out both; }
+  dialog[open]:has(.ph-action-dialog) { animation: ph-dialog-in 160ms ease-out both; }
 
   /* Buttons already press to 0.98 in Astryx (its :active rule), so nothing is added for them. */
 

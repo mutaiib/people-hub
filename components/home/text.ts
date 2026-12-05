@@ -36,6 +36,8 @@ export const MY_LEAVE_PART_TEXT = {
 
 /** Home's "Who's off" card: today only (006 Story 11 check 38). */
 export const WHOS_OFF_TEXT = {
+  /** Read aloud for the "+ N" link: the names it stands for. */
+  moreNames: (names: string[]) => `Also off: ${names.join(", ")}. Open the team calendar.`,
   noOne: "No one off this week",
   halfDay: "(half day)",
   openLabel: "Open the leave calendar",
