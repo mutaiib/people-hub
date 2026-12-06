@@ -44,12 +44,12 @@ export function NewHiresTable({ rows, showManager, emptyText }: Props) {
       inCard
       caption={ONBOARDING_TEXT.caption}
       columns={[
-        { key: "name", label: columns.newHire, isMain: true, width: showManager ? "16%" : "19%" },
+        { key: "name", label: columns.newHire, isMain: true, width: showManager ? "20%" : "23%" },
         { key: "join", label: columns.startDate, width: "16%" },
         ...(showManager ? [{ key: "manager", label: columns.manager, width: "14%", isWide: true }] : []),
         { key: "progress", label: columns.progress, width: showManager ? "15%" : "18%" },
         { key: "status", label: columns.overdue, width: "14%" },
-        { key: "waiting", label: columns.waitingOn, width: showManager ? "25%" : "33%" },
+        { key: "waiting", label: columns.waitingOn, width: showManager ? "21%" : "29%" },
       ]}
       rows={rows}
       rowKey={(row) => row.employeeId}
@@ -81,10 +81,10 @@ export function NewHiresTable({ rows, showManager, emptyText }: Props) {
         switch (key) {
           case "name":
             return (
-              // A long name wraps between words, as on My team, never cut (006 Story 12 check 26).
+              // A name stays on one line at 1024 px and up (Story 12 check 41); its column has the room.
               <HStack gap={2} vAlign="center">
                 <PersonAvatar name={row.fullName} size="md" />
-                <span className="min-w-0">
+                <span className="min-w-0 md:whitespace-nowrap">
                   <TextLink href={withFrom(`/onboarding/${row.employeeId}`, "onboarding")}>{row.fullName}</TextLink>
                 </span>
               </HStack>

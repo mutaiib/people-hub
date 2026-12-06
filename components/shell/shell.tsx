@@ -1,6 +1,8 @@
 import { HStack } from "@astryxdesign/core/HStack";
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { Divider } from "@astryxdesign/core/Divider";
+import { PageLookProvider } from "@/components/ui/page-look";
+import type { PageLook } from "@/components/ui/page-look-for";
 import { SideNavHeading } from "@astryxdesign/core/SideNav";
 import { SideRail } from "@/components/shell/side-rail";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -23,6 +25,10 @@ type Props = {
   sections: Section[];
   /** Start in the phone layout, top bar included (components/shell/phone-first.ts). */
   phoneFirst?: boolean;
+  /** Start with the menu as its rail of icons, on a tablet (components/shell/phone-first.ts). */
+  railFirst?: boolean;
+  /** Which loading outlines fit this person's pages (components/ui/page-look-for.ts). */
+  look?: PageLook;
   children: React.ReactNode;
 };
 
@@ -56,6 +62,8 @@ export function Shell({
   profileHref,
   sections,
   phoneFirst = false,
+  railFirst = false,
+  look = "employee",
   children,
 }: Props) {
   const hasPet = sections.some((section) => section.id === "assistant");
@@ -64,6 +72,7 @@ export function Shell({
       mobileNav={{ defaultIsMobile: phoneFirst }}
       sideNav={
         <SideRail
+          startsAsRail={railFirst}
           header={
             <div className="ph-brand-band">
               <SideNavHeading heading="PeopleHub" />
@@ -88,7 +97,7 @@ export function Shell({
     >
       <TopLoader />
       <ScrollReset />
-      {children}
+      <PageLookProvider look={look}>{children}</PageLookProvider>
       <BottomNav sections={sections} role={role} />
       {hasPet ? <PetGate firstName={fullName.trim().split(/\s+/)[0] ?? ""} /> : null}
     </AppShell>

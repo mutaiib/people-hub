@@ -9,6 +9,8 @@ type Props = {
   title: string;
   /** The number beside the title: "Waiting for your approval · 6". */
   count?: number;
+  /** A different number on a phone, where the card lists something else (Home's My tasks has no tabs there). */
+  phoneCount?: number;
   /** The page the card opens: the title becomes its link. */
   href?: string;
   /** Names where `href` goes, spoken and shown as a tooltip: "Open My leave". Required with `href`. */
@@ -21,7 +23,7 @@ type Props = {
 };
 
 /** A white card with a title (a link when `href` is given) and its count. The one frame of a part of a screen. */
-export function SectionCard({ title, count, href, linkLabel, aside, tools, children }: Props) {
+export function SectionCard({ title, count, phoneCount, href, linkLabel, aside, tools, children }: Props) {
   const link = href && linkLabel ? { href, label: linkLabel } : undefined;
   return (
     <Card padding={4}>
@@ -46,7 +48,14 @@ export function SectionCard({ title, count, href, linkLabel, aside, tools, child
               {count !== undefined ? (
                 <Text as="span" type="supporting" hasTabularNumbers>
                   {" · "}
-                  <AnimatedCount value={count} />
+                  {phoneCount !== undefined && phoneCount !== count ? (
+                    <>
+                      <span className="md:hidden"><AnimatedCount value={phoneCount} /></span>
+                      <span className="max-md:hidden"><AnimatedCount value={count} /></span>
+                    </>
+                  ) : (
+                    <AnimatedCount value={count} />
+                  )}
                 </Text>
               ) : null}
             </Text>
