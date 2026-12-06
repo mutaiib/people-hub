@@ -984,7 +984,6 @@ form .astryx-field [data-variant="detached"][data-type] { margin-top: 0.25rem; }
 .ph-pet-bubble .astryx-chat-composer > div:focus-within {
   box-shadow: inset 0 0 0 1px var(--ph-navy), 0 0 0 3px color-mix(in srgb, var(--ph-navy) 22%, transparent);
 }
-.ph-pet-bubble .astryx-chat-composer-input [contenteditable] { min-height: 1.5rem; line-height: 1.5rem; padding-block: 0.625rem; }
 .ph-pet-bubble .astryx-chat-send-button {
   width: 2.25rem;
   height: 2.25rem;
@@ -1933,6 +1932,24 @@ thead .astryx-table-row:hover, thead .astryx-table-row:hover > th { background-c
 /* The box's words start where a bubble's words start, 16 px in from the shared edge. */
 .ph-ask .astryx-chat-composer-input > [aria-hidden="true"],
 .ph-ask .astryx-chat-composer-input [contenteditable] { padding-inline: var(--spacing-2); }
+/* One tidy composer (check 39, T204): the box and its send button share one row. A single line is
+   as tall as the button, with the hint and the typed words centred on it, so the button lines up
+   with them; as the question grows to more lines, the box grows and the button stays on the last
+   line. --ph-send is the button's height: 32 px on the page, 36 px in the bubble, 44 px on a phone. */
+.ph-ask { --ph-send: 2rem; }
+.ph-pet-bubble, .ph-pet-bubble .ph-ask { --ph-send: 2.25rem; }
+@media (max-width: 767px) { .ph-ask, .ph-pet-bubble, .ph-pet-bubble .ph-ask { --ph-send: 2.75rem; } }
+.ph-ask .astryx-chat-composer > div:has(.astryx-chat-composer-input) { flex-direction: row; align-items: flex-end; }
+.ph-ask .astryx-chat-composer > div:has(.astryx-chat-composer-input) > div:has(> .astryx-chat-composer-input) { flex: 1 1 auto; min-width: 0; }
+.ph-ask .astryx-chat-composer > div:has(.astryx-chat-composer-input) > div:last-child { flex: none; min-height: 0; }
+.ph-ask .astryx-chat-composer > div:has(.astryx-chat-composer-input) > div:last-child > div:empty { display: none; }
+.ph-ask .astryx-chat-composer-input > [aria-hidden="true"],
+.ph-ask .astryx-chat-composer-input [contenteditable],
+.ph-pet-bubble .astryx-chat-composer-input [contenteditable] {
+  min-height: 1.5rem;
+  line-height: 1.5rem;
+  padding-block: calc((var(--ph-send) - 1.5rem) / 2);
+}
 /* A touch screen has no hover, so each message shows its time there. */
 @media (hover: none) { .ph-ask .ph-msg-time { opacity: 0.7; } }
 /* The box's part of the dock is solid, so a message scrolled down behind it never shows through
