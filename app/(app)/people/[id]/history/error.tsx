@@ -1,0 +1,7 @@
+"use client";
+
+import { PageError } from "@/components/ui/states";
+
+export default function ErrorPage({ retry }: { error: unknown; retry: () => void }) {
+  return <PageError retry={retry} />;
+}

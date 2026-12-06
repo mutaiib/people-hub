@@ -98,3 +98,12 @@ export function parseLogFilters(raw: Record<string, string | string[] | undefine
     page: parsePage(firstText(raw.page)),
   };
 }
+
+/**
+ * A person's History tab (006 Story 12 check 41, T205): the log's rows about that person, as the
+ * log's "About" filter lists them. `aboutId` is the page's target from employeeTarget(), never the
+ * address; only the page number is read from the address.
+ */
+export function historyFilters(aboutId: string, raw: Record<string, string | string[] | undefined>): LogFilters {
+  return { actorId: null, aboutId, kind: null, from: null, to: null, page: parsePage(firstText(raw.page)) };
+}

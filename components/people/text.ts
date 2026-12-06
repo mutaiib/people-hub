@@ -135,8 +135,11 @@ export const PROFILE_TEXT = {
   editButton: "Edit details",
   exitButton: "Record exit",
   editContactButton: "Edit my contact details",
-  // The Activity log about this person (006 Story 10 check 11; DA-2).
-  historyButton: "Change history",
+  // A person's tabs (006 Story 12 check 41): the History tab is the Activity log about them.
+  tabs: { label: "About this person", profile: "Profile", leave: "Leave", history: "History" },
+  historyCrumb: "History",
+  historyTitle: (fullName: string) => `${fullName}'s history`,
+  historyEmpty: "No changes yet",
   jobDetails: "Details",
   workEmail: "Work email",
   role: "Access",

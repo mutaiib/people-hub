@@ -24,10 +24,12 @@ type Props = {
   total: number;
   pageSize: number;
   timeZone: string;
+  /** A list that is about one thing by design (a person's History): its own empty line, no "clear". */
+  emptyTitle?: string;
 };
 
 /** The log, newest first. It only shows: nothing here changes or removes an entry. */
-export function LogTable({ entries, page, hasOlder, filters, total, pageSize, timeZone }: Props) {
+export function LogTable({ entries, page, hasOlder, filters, total, pageSize, timeZone, emptyTitle }: Props) {
   const isFiltered = [filters.actorId, filters.aboutId, filters.kind, filters.from, filters.to].some(
     (value) => value !== null,
   );
@@ -43,7 +45,9 @@ export function LogTable({ entries, page, hasOlder, filters, total, pageSize, ti
   return (
     <VStack gap={3}>
       {entries.length === 0 ? (
-        isFiltered ? (
+        emptyTitle ? (
+          <EmptyList title={emptyTitle} icon="clock" />
+        ) : isFiltered ? (
           <NoResults
             title={ACTIVITY_TEXT.noMatch}
             action={
