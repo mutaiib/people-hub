@@ -4,6 +4,7 @@
 
 import { LABELS, firstName } from "@/components/leave/text";
 import { formatDate } from "@/components/ui/format";
+import { VOCAB } from "@/components/ui/text";
 import { COMMON_TEXT } from "@/components/people/text";
 import { templateTaskKey, type OnboardingMessageKey, type TemplateTaskKey } from "@/lib/domain/onboarding";
 import type { OnboardingOwner } from "@/lib/types";
@@ -30,9 +31,9 @@ export function stepsLeftText(done: number, total: number): string {
   return left === 1 ? "1 step to go" : `${left} steps to go`;
 }
 
-/** Both dates are YYYY-MM-DD. */
+/** Both dates are YYYY-MM-DD. "Joined Fri 4 Dec", as on the person page, with no "on" (owner audit, 6 Dec 2026). */
 export function joinLine(joinDate: string, today: string): string {
-  return `${joinDate > today ? "Joins" : "Joined"} on ${formatDate(joinDate)}`;
+  return `${VOCAB.joined(joinDate, today)} ${formatDate(joinDate)}`;
 }
 
 /**

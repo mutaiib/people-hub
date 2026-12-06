@@ -1,5 +1,7 @@
 // The words every screen shares: its loading, error and "back" text.
 
+import { formatNumber } from "@/components/ui/format";
+
 export const UI_TEXT = {
   loading: "Loading",
   tryAgain: "Try again",
@@ -73,6 +75,19 @@ export const CALENDAR_TEXT = {
 } as const;
 
 /** The words of the leave strips (`leave-strip.tsx`). */
+/** The tip on a leave meter or ring (owner audit, 6 Dec 2026): only the parts that aren't zero. */
+export const METER_TEXT = {
+  /** "Casual: 6 of 6 left", "Annual: 14 of 18 left, 1 waiting, 3 used". */
+  tip: (name: string, left: number, pending: number, used: number, allocated: number) =>
+    [
+      `${name}: ${formatNumber(left)} of ${formatNumber(allocated)} left`,
+      pending > 0 ? `${formatNumber(pending)} waiting` : null,
+      used > 0 ? `${formatNumber(used)} used` : null,
+    ]
+      .filter(Boolean)
+      .join(", "),
+} as const;
+
 export const STRIP_TEXT = {
   /** A day of a person's own leave with no type given. */
   yourLeave: "Your leave",

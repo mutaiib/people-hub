@@ -17,10 +17,12 @@ type Props = {
   cancelLabel: string;
   /** What the person is told before they confirm. */
   children: React.ReactNode;
+  /** `destructive` when the step removes or ends something (Cancel request, End leave): a solid danger button (Story 12 check 24). */
+  variant?: "primary" | "destructive";
 };
 
 /** The "are you sure" step with one button. The server decides again whether the change may happen. */
-export function ConfirmForm({ action, submitLabel, from, pendingLabel = "Working…", cancelLabel, children }: Props) {
+export function ConfirmForm({ action, submitLabel, from, pendingLabel = "Working…", cancelLabel, children, variant = "primary" }: Props) {
   const [state, formAction] = useActionState(action, {});
 
   // Pressing the button again would only repeat the refusal, so the message is all that is left. The
@@ -40,6 +42,7 @@ export function ConfirmForm({ action, submitLabel, from, pendingLabel = "Working
           submitLabel={submitLabel}
           pendingLabel={pendingLabel}
           cancelLabel={cancelLabel}
+          variant={variant}
           closesDialog
         />
       </VStack>

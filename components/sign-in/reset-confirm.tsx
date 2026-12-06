@@ -60,6 +60,8 @@ export function ResetConfirm() {
         description={`${RESET_TEXT.what} ${RESET_TEXT.removed}`}
         actionLabel={RESET_TEXT.submit}
         cancelLabel={RESET_TEXT.cancel}
+        // The solid danger button (the theme's destructive); "Keep the data" is a bordered secondary (Story 12 check 24).
+        actionVariant="destructive"
         onAction={reset}
         isActionLoading={isPending}
       />
