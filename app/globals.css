@@ -267,6 +267,8 @@ form .astryx-field [data-variant="detached"][data-type] { margin-top: 0.25rem; }
 .astryx-app-shell-header .ph-brand-band { height: 2rem; padding-right: 0; }
 .astryx-app-shell-header .ph-brand-band::before { display: none; }
 .ph-brand-band, .ph-brand-band * { color: #fff; }
+/* The folded rail (768 to 1100 px) has no name to sit behind: no haze, so no strip (check 41). */
+@media (min-width: 768px) and (max-width: 1100px) { .ph-brand-band::before { display: none; } }
 .astryx-side-nav-item[aria-current="page"] {
   background-color: var(--ph-navy-tint);
   color: var(--ph-navy);
@@ -559,6 +561,10 @@ form .astryx-field [data-variant="detached"][data-type] { margin-top: 0.25rem; }
   .astryx-segmented-control-item { min-width: 2.75rem !important; }
   /* A tick box's real input is an invisible layer over the drawn box: it grows to 44 px, centred. */
   input[type="checkbox"][style], input[type="checkbox"] { width: 2.75rem !important; height: 2.75rem !important; }
+  /* The small info and calendar icons: the button itself is 40 px on a phone, the icon the same
+     size in the same place (the margin takes back what the padding adds), check 41. */
+  .ph-tap-24 button,
+  .astryx-date-input button[aria-label="Open calendar"] { box-sizing: border-box; min-width: 2.5rem !important; min-height: 2.5rem !important; margin: -0.5rem; }
   .ph-link :is(a, button),
   .ph-see-all a,
   .ph-tap-24 button,
@@ -673,7 +679,9 @@ form .astryx-field [data-variant="detached"][data-type] { margin-top: 0.25rem; }
   :root:has(.ph-form-bar) { --ph-pet-gap: calc(var(--ph-bottom-nav-h, 0px) + 4.375rem + 12px); }
   /* Room under every page for the pet, so the last row, a pager or a calendar corner scrolls clear
      of it. A spacer after the page, not padding: the form's pinned bar keeps its place on the tab bar. */
-  #astryx-app-shell-main:has(> .ph-pet-spot, > .ph-pet-room)::after { content: ""; display: block; height: calc(var(--ph-pet-room) - var(--ph-bottom-nav-h, 0px)); }
+  /* Hidden: it draws nothing, and an unseen box never counts as moving when the page under it
+     arrives taller than its loading shapes (check 41: the phone's bottom shift). */
+  #astryx-app-shell-main:has(> .ph-pet-spot, > .ph-pet-room)::after { content: ""; display: block; visibility: hidden; height: calc(var(--ph-pet-room) - var(--ph-bottom-nav-h, 0px)); }
   /* While the page scrolls the pet slides half off its edge (pet.tsx), so it never sits on a button. */
   .ph-pet-spot[data-tuck="right"] { translate: 60% 0; }
   .ph-pet-spot[data-tuck="left"] { translate: -60% 0; }
@@ -1558,24 +1566,23 @@ html:is([data-pet-look="pup"], [data-pet-look="corgi"], [data-pet-look="orb"], [
 .ph-pet-spot[data-away] .pet-closed { opacity: 1; }
 .ph-pet-zzz {
   position: fixed;
-  bottom: calc(var(--ph-pet-gap) - 12px);
-  left: calc(100vw - 4.25rem);
+  /* A whole small pill in the pet's corner, not a tab cut by the window's edge (check 41). */
+  bottom: var(--ph-pet-gap);
+  left: calc(100vw - var(--ph-pet-inset) - 3.5rem - env(safe-area-inset-right));
   z-index: 30;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
   width: 3.5rem;
-  height: 2.75rem;
-  padding: 0 0 0.25rem;
+  height: 2.5rem;
+  padding: 0;
   border: 0;
-  border-radius: 1.375rem 1.375rem 0 0;
+  border-radius: 9999px;
   background: #fff;
   color: var(--ph-navy);
-  box-shadow: 0 -2px 10px rgba(8, 18, 56, 0.14), 0 0 0 1px rgba(24, 48, 122, 0.1);
+  box-shadow: 0 2px 10px rgba(8, 18, 56, 0.14), 0 0 0 1px rgba(24, 48, 122, 0.1);
   cursor: pointer;
 }
-/* On a computer the pet's gap is 16 px, and the zzz tab still sits on the bottom edge. */
-@media (min-width: 768px) { .ph-pet-zzz { bottom: calc(var(--ph-pet-gap) - 16px); } }
 .ph-pet-zzz:focus-visible { outline: 2px solid var(--focus-outline-color); outline-offset: 2px; }
 .ph-pet-zzz, .ph-pet-zzz:hover, .ph-pet-zzz:active { min-width: 0; min-height: 0; }
 .ph-pet-zzz:hover { background: var(--ph-navy-tint); }
@@ -1721,7 +1728,7 @@ html:is([data-pet-look="pup"], [data-pet-look="corgi"], [data-pet-look="orb"], [
   .ph-pet-spot[data-away-move] { transition: translate 420ms cubic-bezier(0.5, 0, 0.75, 0) 220ms, visibility 0s linear 640ms; }
   .ph-pet-spot[data-wake-move] { transition: translate 520ms cubic-bezier(0.34, 1.25, 0.64, 1), visibility 0s; }
   .ph-pet-spot[data-away-move] .pet-lid-up { transition-duration: 200ms; }
-  @keyframes ph-pet-zzz-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  @keyframes ph-pet-zzz-in { from { transform: translateY(0.75rem); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
   @keyframes ph-pet-zzz-float { 0%, 100% { transform: translateY(0); opacity: 0.55; } 50% { transform: translateY(-2px); opacity: 1; } }
   .ph-pet-zzz { animation: ph-pet-zzz-in 320ms cubic-bezier(0.34, 1.4, 0.64, 1) 560ms both; transition: background-color 150ms ease-out; }
   .ph-pet-zzz :is(.ph-pet-zzz-a, .ph-pet-zzz-b, .ph-pet-zzz-c) { animation: ph-pet-zzz-float 2.4s ease-in-out infinite; }
@@ -1829,11 +1836,11 @@ form .astryx-field-status span:has(> .astryx-field-status-icon) { height: 1rem !
   .ph-phone-row .ph-row-action, .ph-phone-row-line a, .ph-phone-row-line button { position: relative; z-index: 1; }
   .ph-request-row .ph-avatar { align-self: start; }
   /* Approve and Reject: one compact row under the details, starting at the text's left edge.
-     The buttons are 36 px tall; an invisible layer keeps each tap area at 44 px. */
+     The buttons are 40 px tall (check 41); an invisible layer keeps each tap area at 44 px. */
   .ph-row-action .astryx-stack { justify-content: flex-start !important; }
   /* Leave rings: three even columns from the card's left edge to its right, so no ring wraps alone. */
   .ph-ring-row > .astryx-stack { display: grid !important; grid-template-columns: repeat(3, auto); justify-content: space-between; column-gap: 0.5rem; }
-  .ph-row-action .astryx-button:not(dialog *) { min-height: 2.25rem !important; height: 2.25rem; position: relative; }
+  .ph-row-action .astryx-button:not(dialog *) { min-height: 2.5rem !important; height: 2.5rem; position: relative; }
   .ph-row-action .astryx-button:not(dialog *)::after {
     content: "";
     position: absolute;
