@@ -38,6 +38,12 @@ off-screen, and what the This device card holds. The pictures are retaken when a
 the screens, on freshly loaded sample data, with no empty state, error or loading placeholder in
 view. Section 7: a gate run costs about 8 US cents.
 
+**Amended 6 Dec 2026 (006, v1.2.4).** The README opens with the sign-in page's tagline, "People,
+leave and onboarding in one calm place." The new hire part shows two pictures: the checklist and
+the leave policy dialog over the new hire's Home (`docs/screens/policy-dialog.png`). It says that
+every task opens and finishes where you are, and the HR part names a person's History tab. The
+README carries no video link.
+
 ## Rules
 
 - Plain language, with the `plain-language` skill: short sentences, everyday words.

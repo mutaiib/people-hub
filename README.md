@@ -1,5 +1,7 @@
 # PeopleHub
 
+**People, leave and onboarding in one calm place.**
+
 PeopleHub is an HR app for a company of 50 to 500 people: one place for the people list, leave,
 onboarding and a log of every change, with a small helper for leave questions: Orange, a ginger
 cat (or Biscuit, if you pick another look).
@@ -15,9 +17,10 @@ checklist.
 ### As HR (Priya Nair)
 
 - **Keep the people list.** Add, edit and exit employees. Everyone has a job title, department,
-  manager and role. People lists everyone A to Z with their manager. Type a name or work email and
-  the list narrows as you type. Filter by department or status, and download the matches as a CSV
-  file. An **Org chart** view shows everyone under their manager.
+  manager and role. People lists everyone A to Z with their manager and status; someone who has
+  left shows the day and the reason. Type a name or work email and the list narrows as you type.
+  Filter by department or status, and download the matches as a CSV file. An **Org chart** view
+  shows everyone under their manager.
 - **Exit someone safely.** You pick why they are leaving and their last working day. The exit
   screen first says what happens to their leave and open tasks. PeopleHub won't exit someone who
   still has direct reports, and you can move all of them to one new manager in one step. Both
@@ -31,11 +34,12 @@ checklist.
   due date. If the join date is more than 30 days ago, you choose: a new hire (with a checklist) or
   someone already working here.
 - **See every change.** The Activity log says who changed what and when, with the values before
-  and after. Filter it by who did it, who it was about, the kind of change and dates.
+  and after. Filter it by who did it, who it was about, the kind of change and dates. A person's
+  page has a **History** tab beside **Profile** and **Leave**, with the changes about that person.
 
 | | |
 |---|---|
-| ![People, A to Z with each person's manager](docs/screens/people.png) | ![A profile with its reporting line](docs/screens/profile.png) |
+| ![People, A to Z with each person's manager](docs/screens/people.png) | ![A person's page: Profile, Leave and History tabs, and the reporting line](docs/screens/profile.png) |
 | ![Onboarding: each new hire's progress and what they wait on](docs/screens/onboarding.png) | ![The Activity log](docs/screens/activity-log.png) |
 
 ### As a manager (Arjun Mehta)
@@ -62,7 +66,9 @@ checklist.
 
 - **Check your days.** **My leave** shows the days left in each leave type, the waiting and used
   days, and how the number is worked out. Someone who joins during the year gets days only for the
-  months left.
+  months left. Your requests sit under four tabs: **Waiting**, **Coming**, **Closed** (leave that
+  has ended, and any cancelled or rejected request) and **Calendar**. **Leave policy** opens the
+  policy.
 - **Apply for leave.** The calendar marks weekends, company holidays by name, and days you already
   booked. You see the number of working days before you send. A half day counts as 0.5. Days you
   already booked, and end dates past your balance, can't be picked. Leave across New Year is saved
@@ -73,18 +79,22 @@ checklist.
 
 | | |
 |---|---|
-| ![My leave: days left per type, then your requests](docs/screens/my-leave.png) | ![Apply for leave: 3 working days, with Christmas Day not counted](docs/screens/apply-leave.png) |
+| ![My leave: days left per type, then your requests by tab](docs/screens/my-leave.png) | ![Apply for leave: 3 working days, with Christmas Day not counted](docs/screens/apply-leave.png) |
 
 ### As a new hire (Kabir Das)
 
-- Home welcomes you and shows how far through your checklist you are, and your next task.
-- Tick your own tasks as you finish them. Two tasks open right where you are, in a dialog: "Read
-  the leave policy" shows the policy, with **I've read it** to tick it and a link to ask Orange
-  about it; the contact task opens your phone and emergency contact, and saving them does the task.
-  A task ticked by mistake can be undone from the message, or reopened later.
+- Home's **Your first weeks** card shows how far through your checklist you are and names your
+  next task, with **Go to task**.
+- Every task opens and finishes where you are, on Home or on My checklist. "Read the leave policy"
+  opens the policy in a dialog over the page, with **I've read it** to tick it and **Questions? Ask
+  Orange** to open the chat. The contact task opens your phone and emergency contact, and saving
+  them does the task. The task ticks in place and the page stays put. A task ticked by mistake can
+  be undone from the message, or reopened later.
 - When the last task is done, your status changes to Active.
 
-![Kabir's checklist, with Orange saying hello](docs/screens/checklist.png)
+| | |
+|---|---|
+| ![Kabir's checklist, with Orange saying hello](docs/screens/checklist.png) | ![The leave policy, opened from Kabir's Home](docs/screens/policy-dialog.png) |
 
 ### On a phone
 
@@ -102,6 +112,8 @@ their main columns, so no word breaks in half.
 
 - After an action, a message says what happened. It moves nothing on the page. One with **Undo**
   stays until you close it.
+- A last step that removes or undoes something (Exit, Reject, Cancel request, Reset demo data) is
+  a solid red button, with a plain way out beside it.
 - A click, a switch or a filter never moves what is already on screen. A tab, a switch or a
   filter lower down a page keeps your place; a new page opens at its top.
 - On Home, a handwritten note beside your name gives your job title and team. It writes itself in
@@ -153,11 +165,12 @@ pet off. That includes the HR assistant page and its answers.
 - **Send it for a nap.** Double-click or double-tap the pet and it naps off-screen. A small "zzz"
   stays at the bottom edge; click or tap it to wake the pet. The nap is kept on this device, so
   the pet stays away on every page until you wake it.
-- **It gets tired, then naps.** After 30 seconds with nothing going on, it dozes with a "z" and
-  wakes with a stretch. Now and then it yawns or sneezes. Small talk ("hi", "how are you",
-  "thanks") gets one friendly line back in the look's own voice: Orange says "Mew", Pup and Corgi
-  say "Woof". Each person gets five of these every ten minutes. After that the pet says it is
-  exhausted and looks tired until your next real question. Every look has its own tired pose.
+- **It dozes.** After 30 seconds with nothing going on, it dozes with a "z" and wakes with a
+  stretch. Now and then it yawns or sneezes.
+- **It gets tired.** Small talk ("hi", "how are you", "thanks") gets one friendly line back in the
+  look's own voice: Orange says "Mew", Pup and Corgi say "Woof". Each person gets five of these
+  every ten minutes. After that the pet says it is exhausted and looks tired until your next real
+  question. Every look has its own tired pose.
 - **Questions left.** The chat shows how many questions you have left this hour, under the box.
   Each person gets 20 an hour. At zero, Send is off and the line says when you can ask again.
   Asking "what can you do?" and small talk don't count.
@@ -238,7 +251,7 @@ the app since the last reset. Pick a person, then press **Continue as** and thei
 | Arjun Mehta | Manager of a team of 8 | Approve a leave request, see who's off |
 | Sara Khan | Employee on Arjun's team | Check your days left, apply for leave, ask Orange |
 | Vikram Rao | Manager with no manager | Apply for leave and see that HR approves it |
-| Kabir Das | New hire on Arjun's team | Tick your own onboarding tasks |
+| Kabir Das | New hire on Arjun's team | Finish your onboarding tasks from Home |
 | Meera Iyer | Manager with 12 direct reports | See a larger team's approvals and profiles |
 
 ### Five-minute walkthrough
@@ -247,7 +260,7 @@ the app since the last reset. Pick a person, then press **Continue as** and thei
    days you have. Then apply for 2 days of annual leave in the coming week.
 2. Switch user to **Arjun**. Sara's request is on Home. Approve it. On a day of her leave, Sara
    shows under **Who's off** and on her profile.
-3. Switch user to **Priya**. Add a new engineer and open the new checklist. Then open the
+3. Switch user to **Priya**. Add a new engineer: their new checklist opens. Then open the
    Activity log. It shows the leave request, the approval and the new employee.
 
 ## Tests and evals
