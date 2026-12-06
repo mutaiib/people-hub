@@ -88,10 +88,11 @@ describe("describeEntry", () => {
     ["leave_type.create", "leave_type", ANNUAL, "Priya Nair added the leave type Annual"],
     ["leave_type.edit", "leave_type", ANNUAL, "Priya Nair edited the leave type Annual"],
     ["onboarding.complete_task", "onboarding_task", TASK, "Priya Nair completed \u201cRead the leave policy\u201d for Sara Khan"],
-    ["onboarding.undo_task", "onboarding_task", TASK, "Priya Nair undid \u201cRead the leave policy\u201d for Sara Khan"],
+    // An Undo of a tick reopens the task (owner audit, 6 Dec 2026: "undid" read oddly).
+    ["onboarding.undo_task", "onboarding_task", TASK, "Priya Nair reopened \u201cRead the leave policy\u201d for Sara Khan"],
     // 006 Story 12 check 17 (owner, 5 Dec 2026).
     ["onboarding.reopen_task", "onboarding_task", TASK, "Priya Nair reopened \u201cRead the leave policy\u201d for Sara Khan"],
-    ["onboarding.undo_reopen", "onboarding_task", TASK, "Priya Nair marked \u201cRead the leave policy\u201d done again for Sara Khan"],
+    ["onboarding.undo_reopen", "onboarding_task", TASK, "Priya Nair marked \u201cRead the leave policy\u201d as done for Sara Khan"],
   ])("writes %s as one sentence about a record", (action, entityType, entityId, sentence) => {
     expect(describeRow({ action, entityType, entityId }).sentence).toBe(sentence);
   });
@@ -165,6 +166,7 @@ describe("describeEntry", () => {
       sentence: "Priya Nair edited Sara Khan\u2019s details",
       about: "Sara Khan",
       changes: [{ label: "Job title", before: "Engineer", after: "Senior Engineer" }],
+      details: [{ label: "Job title", before: "Engineer", after: "Senior Engineer" }],
     });
   });
 
@@ -399,5 +401,60 @@ describe("describeEntry: Reset demo data names no person", () => {
     const result = describeRow({ action: "demo.reset", entityType: "demo_data", entityId: GONE });
     expect(result.sentence).toBe("The demo data was reset");
     expect(result.who).toBe("");
+  });
+});
+
+// Owner audit, 6 Dec 2026 (006 Story 12 check 20): Show details lists only what the sentence doesn't say.
+describe("describeEntry: the details add only what the sentence doesn't say", () => {
+  const leaveRow = (action: string, before: Record<string, unknown> | null, after: Record<string, unknown> | null) =>
+    describeRow({ action, entityType: "leave_request", entityId: REQUEST, before, after });
+
+  it("an application keeps the reason and the type, not the person, dates or status", () => {
+    const result = leaveRow("leave.apply", null, {
+      employee_id: SARA, leave_type_id: ANNUAL, start_date: "2026-12-08", end_date: "2026-12-09", half_day: false, reason: "Family visit", status: "pending",
+    });
+    expect(result.details).toEqual([
+      { label: "Leave type", before: null, after: "Annual" },
+      { label: "Reason", before: null, after: "Family visit" },
+    ]);
+  });
+
+  it("an approval with no note has nothing more to say", () => {
+    const result = leaveRow("leave.approve", { status: "pending", decision_comment: null }, { status: "approved", decision_comment: null, decided_by: ARJUN });
+    expect(result.details).toEqual([]);
+  });
+
+  it("a rejection shows its comment as the one new value", () => {
+    const result = leaveRow("leave.reject", { status: "pending", decision_comment: null }, { status: "rejected", decision_comment: "Release week." });
+    expect(result.details).toEqual([{ label: "Comment", before: null, after: "Release week." }]);
+  });
+
+  it("an early end keeps the end date it changed", () => {
+    const result = leaveRow("leave.end_early", { end_date: "2026-12-11" }, { end_date: "2026-12-09" });
+    expect(result.details).toEqual([{ label: "End date", before: "Fri 11 Dec", after: "Wed 9 Dec" }]);
+  });
+
+  it("an add leaves out the name the sentence already gives", () => {
+    const result = describeRow({ action: "employee.create", after: { full_name: "Sara Khan", job_title: "Engineer", status: "onboarding" } });
+    expect(result.details.map(({ label }) => label)).toEqual(["Job title", "Status"]);
+  });
+
+  it("a ticked task has nothing more to say; the last one says the new status", () => {
+    const tick = (after: Record<string, unknown>, before: Record<string, unknown>) =>
+      describeRow({ action: "onboarding.complete_task", entityType: "onboarding_task", entityId: TASK, before, after });
+    expect(tick({ done_by: SARA, done_at: "2026-12-04T08:35:00.000Z" }, { done_by: null, done_at: null }).details).toEqual([]);
+    expect(tick({ done_by: SARA, employee_status: "active" }, { done_by: null, employee_status: "onboarding" }).details).toEqual([
+      { label: "Status", before: "Onboarding", after: "Active" },
+    ]);
+  });
+
+  it("a removed holiday keeps its date, not the name the sentence gives", () => {
+    const result = describeRow({ action: "holiday.delete", entityType: "holiday", entityId: GONE, before: { name: "Founders Day", holiday_date: "2027-01-26" } });
+    expect(result.details).toEqual([{ label: "Date", before: "Tue 26 Jan 2027", after: null }]);
+  });
+
+  it("an action it can't name keeps what it is about", () => {
+    const result = describeRow({ action: "something.new", entityType: "employee", entityId: SARA, after: { some_key: "x" } });
+    expect(result.details[0]).toEqual({ label: "About", before: null, after: "Sara Khan" });
   });
 });

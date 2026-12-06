@@ -12,13 +12,12 @@ import { ACTIVITY_TEXT } from "@/components/activity/text";
 
 /**
  * The detail of one change, one click away. It opens over the page, so nothing on screen moves.
- * Each line reads "Label: before → after", or the one value there is.
+ * Each line reads "Label: before → after", or the one value there is. It lists only what the
+ * sentence doesn't say (`entry.details`); with nothing more to say there is no button at all.
  */
 export function LogDetails({ entry, isCompact = false }: { entry: Described; /** On a phone row: a small icon button at the row's right. */ isCompact?: boolean }) {
-  const lines = [
-    entry.about ? { label: ACTIVITY_TEXT.aboutDetail, before: null, after: entry.about } : null,
-    ...entry.changes,
-  ].filter((line) => line !== null);
+  const lines = entry.details;
+  if (lines.length === 0) return null;
   return (
     <Popover
       label={ACTIVITY_TEXT.detailsFor(entry.sentence)}

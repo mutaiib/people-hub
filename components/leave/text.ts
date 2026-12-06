@@ -56,7 +56,7 @@ export const BALANCE_TEXT = {
   daysLeft: "days left",
   ofLine: (allocated: number | null, pending: number) =>
     allocated === null
-      ? pending > 0 ? `${formatNumber(pending)} waiting` : "No yearly limit"
+      ? pending > 0 ? `${formatNumber(pending)} waiting` : ""
       : pending > 0 ? `of ${formatNumber(allocated)} · ${formatNumber(pending)} waiting` : `of ${formatNumber(allocated)}`,
   whyLabel: "How this is worked out",
   noTypes: "There are no leave types yet.",
@@ -114,7 +114,8 @@ export const MY_LEAVE_TEXT = {
 export const REQUEST_GROUP_TEXT = {
   waiting: { heading: "Waiting", empty: "Nothing waiting for a decision." },
   coming: { heading: "Coming", empty: "No leave coming up." },
-  past: { heading: "Past", empty: "No past leave." },
+  // Leave that has ended, and cancelled or rejected requests (owner audit, 6 Dec 2026).
+  closed: { heading: "Closed", empty: "No closed requests." },
 };
 
 /** The year switch on My leave and a person's leave. */
@@ -275,12 +276,10 @@ export const APPROVALS_TEXT = {
   notEnough: (short: number) => `Not enough days: ${formatDays(short)} short`,
   // The balance in the Approve and Reject dialogs (006 Story 12 check 28).
   /**
-   * The dialogs' balance line (v1.2.1, 006 Story 12 check 28): the days left on the person's own
-   * card. Approve: "Sara has 11 days of Annual left, with this request taken off." Reject adds what
-   * it is after: "…; 13 after this."
+   * The Approve dialog's balance line (v1.2.1, 006 Story 12 check 28): the days left on the person's
+   * own card, "Sara has 11 days of Annual left, with this request taken off." Reject's is REJECT_TEXT.balance.
    */
-  balance: (first: string, typeName: string, has: number, after: number | null) =>
-    `${first} has ${formatDays(has)} of ${typeName} left${after === null ? ", with this request taken off." : `; ${formatNumber(after)} after this.`}`,
+  balance: (first: string, typeName: string, has: number) => `${first} has ${formatDays(has)} of ${typeName} left, with this request taken off.`,
   approve: "Approve",
   reject: "Reject",
   /** The spoken name of the arrow beside the Home card title. */
@@ -303,6 +302,15 @@ export const HR_APPROVALS_TEXT = {
   allCaption: "All waiting requests",
   allEmpty: "Nothing waiting",
 };
+
+/**
+ * Approvals' line under its title (owner audit, 6 Dec 2026; 006 Story 12 check 15): it counts
+ * requests and the people who sent them, so it never seems to disagree with the calendar, which
+ * counts people in its month. "3 requests from 2 people".
+ */
+export function waitingRequestsText(requests: number, people: number): string {
+  return `${requests} ${requests === 1 ? "request" : "requests"} from ${people} ${people === 1 ? "person" : "people"}`;
+}
 
 /** The count over HR's "all" list. */
 export function allWaitingCount(n: number): string {
@@ -366,9 +374,15 @@ export const REJECT_TEXT = {
   title: (first: string) => `Reject ${first}'s request?`,
   reason: (reason: string | null) => `Reason: ${reason ?? LABELS.noReason}`,
   comment: (first: string) => `Comment for ${first}`,
-  commentHelp: (first: string) => `Required. ${first} will see this.`,
-  /** One line that says what happens next. Nothing was taken from the balance, so they keep the days (v1.2.1). */
-  next: (first: string) => `${first} keeps these days. ${first} sees your comment.`,
+  commentHelp: "Required.",
+  /**
+   * What happens next, naming the person once (owner audit, 6 Dec 2026): the days left on their card
+   * and what they are if rejected (nothing was taken, so they keep the days), then who sees the comment.
+   */
+  balance: (first: string, typeName: string, has: number, after: number) =>
+    `${first} has ${formatNumber(has)} ${typeName} ${has === 1 ? "day" : "days"} left, and ${formatNumber(after)} if you reject this. They'll see your comment.`,
+  /** The same for a type with no yearly limit. */
+  seesComment: (first: string) => `${first} will see your comment.`,
   submit: "Reject",
 };
 

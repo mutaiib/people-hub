@@ -269,6 +269,7 @@ const TODAYS = [
   ["a Thursday", "2026-12-03"],
   ["a Friday", "2026-12-11"],
   ["a Saturday", "2026-12-05"],
+  ["a Sunday", "2026-12-06"],
   ["a day in the last week of the year", "2026-12-30"],
 ] as const;
 
@@ -463,6 +464,34 @@ describe.each(TODAYS)("the sample data fills every screen, today %s (%s)", (_wha
     expect(own.some((r) => r.status === "approved" && r.start_date > today), "coming").toBe(true);
     expect(own.some((r) => r.status === "pending" && r.start_date >= today), "waiting").toBe(true);
     expect(own.some((r) => r.status === "approved" && r.end_date < today), "past").toBe(true);
+  });
+
+  // Owner audit, 6 Dec 2026 (006 Story 12 check 31): no demo date on a weekend or a company holiday.
+  it("puts no join date, exit date, task due date or leave date on a weekend or a company holiday", () => {
+    const holidays = holidaySet(company);
+    const off = (date: string | null) => date !== null && !isWorkingDay(date, holidays);
+    expect(company.employees.filter((e) => off(e.join_date)).map((e) => `${e.full_name} joins ${e.join_date}`)).toEqual([]);
+    expect(company.employees.filter((e) => off(e.exit_date)).map((e) => `${e.full_name} leaves ${e.exit_date}`)).toEqual([]);
+    expect(company.onboarding_tasks.filter((t) => off(t.due_date)).map((t) => `${t.title} due ${t.due_date}`)).toEqual([]);
+    expect(company.leave_requests.filter((r) => off(r.start_date) || off(r.end_date)).map((r) => r.id)).toEqual([]);
+  });
+
+  it("keeps a past date past and a coming one coming when it moves off a weekend", () => {
+    // The new hires who joined before today have still joined, and the one who joins next week has not.
+    const hires = company.employees.filter((e) => e.status === "onboarding").map((e) => e.join_date);
+    expect(hires.filter((date) => date <= today)).toHaveLength(4);
+    expect(hires.filter((date) => date > today)).toHaveLength(1);
+    expect(company.employees.filter((e) => e.exit_date !== null && e.exit_date >= today)).toEqual([]);
+  });
+
+  it("gives the first person in the People list leave of their own, past and coming", () => {
+    // The People list is in name order; it hides no one who is still here.
+    const first = company.employees
+      .filter((e) => e.status !== "exited")
+      .sort((a, b) => (a.full_name < b.full_name ? -1 : a.full_name > b.full_name ? 1 : 0))[0];
+    const own = company.leave_requests.filter((r) => r.employee_id === first.id);
+    expect(own.some((r) => r.status === "approved" && r.end_date < today), `${first.full_name}: past`).toBe(true);
+    expect(own.some((r) => r.status === "approved" && r.start_date > today), `${first.full_name}: coming`).toBe(true);
   });
 
   it("keeps the six sign-in users, their roles and their teams", () => {

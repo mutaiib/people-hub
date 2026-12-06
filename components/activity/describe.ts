@@ -1,7 +1,7 @@
 // Turns one activity log row into words (contracts/changes.md section 4; contracts/routes.md,
 // "About", "Field labels" and "Values"; spec FR-038, FR-039; DA-2). Pure.
 
-import { ABOUT_TEXT, HIDDEN_KEYS, VALUE_TEXT, fieldLabel, logKindLabel, previousText } from "@/components/activity/text";
+import { ABOUT_TEXT, ACTIVITY_TEXT, HIDDEN_KEYS, VALUE_TEXT, fieldLabel, logKindLabel, previousText } from "@/components/activity/text";
 import { formatDateTime } from "@/components/ui/format";
 import { REQUEST_STATUS_LABELS } from "@/components/leave/text";
 import { formatDate, formatRequestDates, formatShortDate, formatShortRange } from "@/components/ui/format";
@@ -20,6 +20,11 @@ export type Described = {
   sentence: string;
   about: string;
   changes: { label: string; before: string | null; after: string | null }[];
+  /**
+   * What Show details lists: only the facts the sentence doesn't already say (owner audit, 6 Dec
+   * 2026; 006 Story 12 check 20). Empty when there is nothing more, and then there is no Show details.
+   */
+  details: { label: string; before: string | null; after: string | null }[];
 };
 
 const PERSON_KEYS = new Set(["manager_id", "employee_id", "decided_by", "done_by"]);
@@ -99,7 +104,7 @@ function aboutText(row: LogRow, names: LogNames, timeZone: string): string {
  * One line per field: the keys of `after`, then those only `before` has. A value that is the same
  * on both sides is shown once, as `after`: it names what the entry is about and is not a change.
  */
-function changeLines(row: LogRow, names: LogNames, timeZone: string): Described["changes"] {
+function changeLines(row: LogRow, names: LogNames, timeZone: string): { key: string; line: Described["changes"][number] }[] {
   const before = row.before ?? {};
   const after = row.after ?? {};
   const keys = new Set([...Object.keys(after), ...Object.keys(before)]);
@@ -110,7 +115,7 @@ function changeLines(row: LogRow, names: LogNames, timeZone: string): Described[
       const was = Object.hasOwn(before, key) ? valueText(key, before[key], row, names, timeZone) : null;
       const is = Object.hasOwn(after, key) ? valueText(key, after[key], row, names, timeZone) : null;
       const same = was !== null && is !== null && JSON.stringify(before[key]) === JSON.stringify(after[key]);
-      return { label: fieldLabel(key), before: same ? null : was, after: is };
+      return { key, line: { label: fieldLabel(key), before: same ? null : was, after: is } };
     });
 }
 
@@ -196,8 +201,10 @@ function sentenceText(row: LogRow, names: LogNames, timeZone: string, who: strin
       // Their own task, by id: two people may share a name (code review, 5 Dec 2026).
       const isOwn = task.employeeId === row.actorId;
       const quoted = `\u201c${task.title}\u201d`;
-      if (row.action === "onboarding.undo_reopen") return `${who} marked ${quoted} done again${isOwn ? "" : ` for ${owner}`}`;
-      const verb = row.action === "onboarding.undo_task" ? "undid" : row.action === "onboarding.reopen_task" ? "reopened" : "completed";
+      // An Undo of a tick opens the task again, so it reads as a reopen; an Undo of a reopen marks it
+      // done (owner audit, 6 Dec 2026: "undid" and "done again" read oddly).
+      if (row.action === "onboarding.undo_reopen") return `${who} marked ${quoted} as done${isOwn ? "" : ` for ${owner}`}`;
+      const verb = row.action === "onboarding.complete_task" ? "completed" : "reopened";
       // A new hire's own task reads without "for" their own name (006 Story 12 check 32).
       if (isOwn) return `${who} ${verb} ${quoted}`;
       return `${who} ${verb} ${quoted} for ${owner}`;
@@ -210,19 +217,49 @@ function sentenceText(row: LogRow, names: LogNames, timeZone: string, who: strin
   }
 }
 
+/** A leave request's own facts, which its sentence already gives ("Sara Khan's leave on Tue 8 – Wed 9 Dec"). */
+const LEAVE_SENTENCE_KEYS = new Set(["employee_id", "start_date", "end_date", "half_day"]);
+/** Actions whose verb already says the request's new status ("approved", "applied for"). */
+const STATUS_IN_VERB = new Set(["leave.apply", "leave.record", "leave.approve", "leave.reject", "leave.cancel", "leave.undo_approve"]);
+
+/**
+ * The lines of Show details: the facts the sentence doesn't already say. "About" goes when the
+ * sentence names the record; a leave request's person and dates go unless they changed; a status the
+ * verb says goes; an empty value goes, and an empty value before a first one shows only the new one;
+ * a single value the sentence quotes (a name) goes.
+ */
+function detailLines(row: LogRow, sentence: string, fallback: boolean, about: string, changes: ReturnType<typeof changeLines>): Described["details"] {
+  const lines: Described["details"] = fallback ? [{ label: ACTIVITY_TEXT.aboutDetail, before: null, after: about }] : [];
+  changes.forEach(({ key, line }) => {
+    const changed = line.before !== null && line.after !== null;
+    if (row.entityType === "leave_request" && !changed && LEAVE_SENTENCE_KEYS.has(key)) return;
+    if (key === "status" && STATUS_IN_VERB.has(row.action)) return;
+    const was = line.before === VALUE_TEXT.empty ? null : line.before;
+    const is = line.after === VALUE_TEXT.empty ? null : line.after;
+    if (was === null && is === null) return;
+    const single = was === null || is === null ? (is ?? was) : null;
+    if (!fallback && single !== null && sentence.includes(single)) return;
+    lines.push({ label: line.label, before: was, after: is });
+  });
+  return lines;
+}
+
 export function describeEntry(row: LogRow, names: LogNames, timeZone: string): Described {
   // A reset names no person: its stored actor is only a placeholder (006 Story 12 check 20).
   const who = row.action === "demo.reset" ? "" : (find(names.employees, row.actorId) ?? VALUE_TEXT.unknownPerson);
   const what = logKindLabel(row.action);
   const about = aboutText(row, names, timeZone);
+  const sentence = sentenceText(row, names, timeZone, who, what, about);
+  const changes = changeLines(row, names, timeZone);
   return {
     id: row.id,
     when: formatDateTime(row.createdAt, timeZone),
     whenIso: row.createdAt,
     who,
     what,
-    sentence: sentenceText(row, names, timeZone, who, what, about),
+    sentence,
     about,
-    changes: changeLines(row, names, timeZone),
+    changes: changes.map(({ line }) => line),
+    details: detailLines(row, sentence, sentence === `${who}: ${what}`, about, changes),
   };
 }

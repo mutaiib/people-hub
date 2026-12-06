@@ -26,6 +26,8 @@ export function RemoveHolidayForm({ action, holidayDate }: Props) {
           submitLabel={REMOVE_HOLIDAY_TEXT.submit}
           pendingLabel={PENDING_TEXT.remove}
           cancelLabel={REMOVE_HOLIDAY_TEXT.cancel}
+          // Removing is the last step: the solid danger button (Story 12 check 24). Undo follows.
+          variant="destructive"
           closesDialog
           problems={state.formError ? [messageText(state.formError)] : []}
           answer={state}

@@ -47,7 +47,7 @@ export default async function ActivityLogPage({
       />
       {/* The filters and the pager drive the log: it dims while it loads (check 35). */}
       <PendingRegion>
-        <LogTable entries={entries} page={filters.page} hasOlder={log.hasOlder} filters={filters} timeZone={timeZone} total={log.total} pageSize={ACTIVITY_PAGE_SIZE} />
+        <LogTable entries={entries} page={filters.page} hasOlder={log.hasOlder} filters={filters} total={log.total} pageSize={ACTIVITY_PAGE_SIZE} />
       </PendingRegion>
     </Page>
   );

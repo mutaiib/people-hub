@@ -62,7 +62,6 @@ export default async function PersonHistoryPage({ params, searchParams }: { para
           page={filters.page}
           hasOlder={log.hasOlder}
           filters={filters}
-          timeZone={timeZone}
           total={log.total}
           pageSize={PAGE_SIZE}
           emptyTitle={PROFILE_TEXT.historyEmpty}
