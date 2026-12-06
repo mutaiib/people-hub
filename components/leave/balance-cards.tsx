@@ -15,7 +15,11 @@ import {
 } from "@/components/ui/format";
 import type { Card as Balance, DaysGiven } from "@/lib/domain/leave-balance";
 
-/** One compact card per leave type: the days left, a meter of the days left, waiting and used, and one grey line. */
+/**
+ * One compact card per leave type: the days left, a meter of the days left, waiting and used, and one
+ * grey line. Each card keeps its own height: opening one card's Details grows only that card (the
+ * grid aligns its cards to the top; owner audit, 6 Dec 2026).
+ */
 export function BalanceCards({ cards }: { cards: Balance[] }) {
   const today = companyToday();
   if (cards.length === 0) return <Text as="p">{BALANCE_TEXT.noTypes}</Text>;
@@ -43,12 +47,16 @@ export function BalanceCards({ cards }: { cards: Balance[] }) {
                   <Text type="supporting">{BALANCE_TEXT.daysLeft}</Text>
                 )}
               </HStack>
-              <Text as="p" type="supporting">
+              {/* Unpaid says "No limit" once (owner audit, 6 Dec 2026): its line and the meter's room
+                  stay empty, so its Details sits level with the other cards'. */}
+              <Text as="p" type="supporting" className="min-h-[1lh]">
                 {BALANCE_TEXT.ofLine(card.allocated, card.pending)}
               </Text>
               {card.allocated !== null && card.allocated > 0 ? (
                 <LeaveMeter name={card.name} allocated={card.allocated} used={card.used} pending={card.pending} />
-              ) : null}
+              ) : (
+                <span aria-hidden="true" className="block h-2" />
+              )}
               <div className="ph-tap-btn">
               <Collapsible
                 defaultIsOpen={false}

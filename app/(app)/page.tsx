@@ -17,7 +17,7 @@ import { HOME_TEXT, MY_TASKS_TEXT } from "@/components/home/text";
 import { MyRequestsPart } from "@/app/(app)/_home/my-requests-part";
 import { HolidaysPart } from "@/app/(app)/_home/holidays-part";
 import { WhosOffPart } from "@/app/(app)/_home/whos-off-part";
-import { DIRECTORY_TEXT, firstName, titleWithDepartment } from "@/components/people/text";
+import { DIRECTORY_TEXT, titleWithDepartment } from "@/components/people/text";
 import { MY_LEAVE_NOTICES, MY_LEAVE_TEXT } from "@/components/leave/text";
 import { NoAccess } from "@/components/no-access";
 import { Notice } from "@/components/ui/notice";
@@ -87,13 +87,14 @@ export default async function HomePage({
   const firstTask = myTasks?.[0];
   // The new hire's own policy and contact tasks open in a dialog here (Story 12 check 40).
   const places = myTasks?.some((task) => task.own) ? await readTaskPlaces(myTasks.filter((task) => task.own), user.id) : null;
-  // "Open next task": the task's dialog, else where it is done, else its checklist.
+  // "Go to task": the task's dialog, else where it is done, else its checklist.
   const openFirst = (task: NonNullable<typeof firstTask>) =>
     (task.own && taskOpener(task, places, { variant: "primary", label: MY_TASKS_TEXT.openTask, canComplete: true })) || (
       <Button label={MY_TASKS_TEXT.openTask} href={(task.own && taskHref(task)) || `/onboarding/${task.employeeId}`} variant="primary" />
     );
   // A new hire's Welcome names the next task with its button, so My tasks leaves that task out (check 38).
-  const welcomeTask = progress?.nextTitle && firstTask?.title === progress.nextTitle ? firstTask : undefined;
+  // It is the new hire's own task with that title, wherever My tasks sorts it (Story 12 check 41).
+  const welcomeTask = progress?.nextTitle ? myTasks?.find((task) => task.own && task.title === progress.nextTitle) : undefined;
   const listedTasks = welcomeTask ? (myTasks ?? []).filter((task) => task.taskId !== welcomeTask.taskId) : (myTasks ?? []);
   let action: React.ReactNode = null;
   if (addGate.ok) {
@@ -167,7 +168,7 @@ export default async function HomePage({
           ) : null}
           {progress ? (
             <Part heading={headings.welcome} isSelfFramed className="order-2 lg:order-none">
-              <WelcomePart firstName={firstName(user.fullName)} progress={progress} nextAction={welcomeTask ? openFirst(welcomeTask) : undefined} />
+              <WelcomePart progress={progress} nextAction={welcomeTask ? openFirst(welcomeTask) : undefined} />
             </Part>
           ) : null}
           {/* Who's off comes before My tasks (owner, 5 Dec); My leave sits on the right for those who see both. */}

@@ -4,15 +4,24 @@ import { REQUEST_GROUP_TEXT } from "@/components/leave/text";
 
 type TableProps = Pick<React.ComponentProps<typeof RequestTable>, "waitingFor" | "rowAction"> & { showCancel?: boolean };
 
-export type RequestGroup = "waiting" | "coming" | "past";
+export type RequestGroup = "waiting" | "coming" | "closed";
 
-/** A person's requests split into waiting, coming (soonest first) and past (latest first). */
-export function splitRequests(requests: RequestRow[], today: string) {
+/**
+ * A person's requests split into waiting, coming (soonest first) and closed (latest first): leave
+ * that has ended, and every cancelled or rejected request whatever its dates, so a closed request
+ * for dates ahead never reads as past (owner audit, 6 Dec 2026).
+ */
+export function splitRequests(requests: RequestRow[], today: string): Record<RequestGroup, RequestRow[]> {
   const byStart = (a: RequestRow, b: RequestRow) => a.startDate.localeCompare(b.startDate);
   const coming = requests.filter((r) => r.status === "approved" && r.endDate >= today).sort(byStart);
   const waiting = requests.filter((r) => r.status === "pending").sort(byStart);
-  const past = requests.filter((r) => !coming.includes(r) && !waiting.includes(r)).sort((a, b) => byStart(b, a));
-  return { coming, waiting, past };
+  const closed = requests.filter((r) => !coming.includes(r) && !waiting.includes(r)).sort((a, b) => byStart(b, a));
+  return { coming, waiting, closed };
+}
+
+/** The tab the requests open on with no `?tab=`: the first with something in it, else Coming. */
+export function firstTabWithRows(split: Record<RequestGroup, RequestRow[]>): RequestGroup {
+  return (["waiting", "coming", "closed"] as const).find((group) => split[group].length > 0) ?? "coming";
 }
 
 /**

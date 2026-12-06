@@ -2,7 +2,7 @@
 // Shared by a hire's checklist page and the new hire's own checklist on /onboarding (check 39 QA).
 
 import { Notice } from "@/components/ui/notice";
-import { undoReopenAction, undoTaskAction } from "@/app/(app)/onboarding/actions";
+import { TaskLandingNotice } from "@/components/onboarding/task-notice";
 import { NOTICE_TEXT, messageText } from "@/components/onboarding/text";
 import type { OnboardingMessageKey } from "@/lib/domain/onboarding";
 
@@ -50,13 +50,7 @@ export function readNotice(
 ): React.ReactNode {
   const value = params.notice;
   if (value === "reopened" && reopened) {
-    return (
-      <Notice
-        text={NOTICE_TEXT.reopened(reopened.title)}
-        tone="success"
-        undo={{ label: NOTICE_TEXT.undo, action: undoReopenAction, fields: { task: reopened.taskId } }}
-      />
-    );
+    return <TaskLandingNotice notice="reopened" taskId={reopened.taskId} title={reopened.title} />;
   }
   if (value === "reopen_undone") return <Notice text={NOTICE_TEXT.reopen_undone()} tone="neutral" />;
   if (value === "reopen_refused") {
@@ -64,16 +58,11 @@ export function readNotice(
     return <Notice text={messageText(REOPEN_REFUSALS.includes(why) ? why : "task_not_found", { fullName })} tone="neutral" />;
   }
   if (value === "done" || value === "all_done") {
-    return (
-      <Notice
-        text={value === "done" ? NOTICE_TEXT.done(fullName, taskTitle) : NOTICE_TEXT.all_done(fullName)}
-        tone="success"
-        undo={
-          undoTaskId
-            ? { label: NOTICE_TEXT.undo, action: undoTaskAction, fields: { task: undoTaskId } }
-            : undefined
-        }
-      />
+    // With Undo when the task is known (the new hire's own last task lands here), else words only.
+    return undoTaskId ? (
+      <TaskLandingNotice notice={value} taskId={undoTaskId} title={taskTitle} hireName={fullName} />
+    ) : (
+      <Notice text={value === "done" ? NOTICE_TEXT.done(fullName, taskTitle) : NOTICE_TEXT.all_done(fullName)} tone="success" />
     );
   }
   if (value === "added") return <Notice text={NOTICE_TEXT.added(fullName)} tone="success" />;

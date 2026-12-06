@@ -4,6 +4,7 @@ import { useId } from "react";
 import { Text } from "@astryxdesign/core/Text";
 import { formatNumber } from "@/components/ui/format";
 import { METER } from "@/components/ui/leave-meter";
+import { METER_TEXT } from "@/components/ui/text";
 
 // Sizes (check 39): 72 px compact, 84 px in a narrow column, 96 px in a wide card.
 // The ring is drawn once at 72 and scaled, so its stroke grows with it.
@@ -21,8 +22,7 @@ export const DONUT_TEXT = {
   waiting: "Waiting for approval",
   waitingCount: (days: number) => `${formatNumber(days)} waiting`,
   used: "Used",
-  tip: (name: string, left: number, pending: number, used: number, allocated: number) =>
-    `${name}: ${formatNumber(left)} left, ${formatNumber(pending)} waiting, ${formatNumber(used)} used, of ${formatNumber(allocated)} days`,
+  tip: METER_TEXT.tip,
 } as const;
 
 /** "Annual: 16 of 18 days left, 2 waiting": the spoken text of one ring. */

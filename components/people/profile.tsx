@@ -51,11 +51,8 @@ export function Profile({ person, contact, onLeaveIds, exitDetails }: Props) {
       <SectionCard title={PROFILE_TEXT.jobDetails}>
         <MetadataList>
           <MetadataListItem label={PROFILE_TEXT.workEmail}>
-            {/* Wraps only after the "@", never mid-word (check 39). */}
-            <span className="break-normal">
-              {person.workEmail.split("@")[0]}@<wbr />
-              {person.workEmail.split("@").slice(1).join("@")}
-            </span>
+            {/* Wraps only after the "@" or before a dot, never mid-word (check 39; owner audit, 6 Dec 2026). */}
+            <span className="break-normal [overflow-wrap:normal]">{emailWithBreaks(person.workEmail)}</span>
           </MetadataListItem>
           <MetadataListItem label={PROFILE_TEXT.role}>{ROLE_LABELS[person.role]}</MetadataListItem>
           {person.status === "exited" && person.exitDate ? (
@@ -143,4 +140,9 @@ function ExitDetails({ exitDate, details }: { exitDate: string; details?: { reas
       {details?.note ? <MetadataListItem label={PROFILE_TEXT.exitNote}>{details.note}</MetadataListItem> : null}
     </>
   );
+}
+
+/** A work email that may wrap only after its "@" or before a dot: "aarav.bose@" / "peoplehub" / ".example". */
+function emailWithBreaks(email: string): React.ReactNode[] {
+  return email.split(/(?<=@)|(?=\.)/).flatMap((part, i) => (i === 0 ? [part] : [<wbr key={i} />, part]));
 }

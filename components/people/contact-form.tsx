@@ -7,8 +7,10 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { formProblems } from "@/components/people/employee-form";
+import { useToast } from "@astryxdesign/core/Toast";
+import { useActionDialogClose } from "@/components/ui/action-dialog";
 import { FormActions, useAnswerCount, useFixing, useRequiredCheck } from "@/components/ui/form";
-import { COMMON_TEXT, CONTACT_TASK_TEXT, FIELD_TEXT, messageText } from "@/components/people/text";
+import { COMMON_TEXT, CONTACT_TASK_TEXT, FIELD_TEXT, messageText, noticeText } from "@/components/people/text";
 
 type Props = {
   action: (previous: FormState, formData: FormData) => Promise<FormState>;
@@ -32,7 +34,19 @@ const TASK_REQUIRED: Record<string, string> = {
 
 /** A person's own phone and emergency contact. The server checks every value. */
 export function ContactForm({ action, initial, submitLabel = COMMON_TEXT.saveChanges, inDialog = false, forTask = false }: Props) {
-  const [state, formAction] = useActionState(action, { values: initial, fieldErrors: {} });
+  const showToast = useToast();
+  const closeDialog = useActionDialogClose();
+  // A save from the contact task stays on its page (check 40, T204): the answer carries the notice,
+  // shown here as the app's usual toast, and the dialog closes. Both happen before the refreshed
+  // page arrives, which may no longer hold this task's dialog. A save from My profile redirects.
+  const [state, formAction] = useActionState(async (previous: FormState, formData: FormData) => {
+    const next = await action(previous, formData);
+    if (next?.saved) {
+      showToast({ body: noticeText(next.saved, ""), uniqueID: `contact-${Date.now()}`, isAutoHide: true, autoHideDuration: 6000 });
+      closeDialog?.();
+    }
+    return next;
+  }, { values: initial, fieldErrors: {} });
   const attempt = useAnswerCount(state);
   const { errors, onSubmit } = useRequiredCheck(forTask ? TASK_REQUIRED : {});
   const answer = Object.keys(errors).length > 0 ? errors : state;

@@ -6,6 +6,7 @@ import { PROFILE_LINK_TEXT } from "@/components/leave/text";
 import { NoAccess } from "@/components/no-access";
 import { ONBOARDING_LINK_TEXT } from "@/components/onboarding/text";
 import { PersonPage } from "@/components/people/person-page";
+import { personTabs } from "@/app/(app)/people/[id]/person-tabs";
 import { MoreMenu } from "@/components/ui/more-menu";
 import { Profile } from "@/components/people/profile";
 import { readFrom, withFrom } from "@/components/ui/crumbs";
@@ -80,20 +81,18 @@ export default async function ProfilePage({
   const ownContactGate = await authorize("employee.edit_own_contact", target);
   const leaveGate = await authorize("leave.view", target);
   const onboardingGate = await authorize("onboarding.view", target);
-  const historyGate = await authorize("activity_log.view", { kind: "none" });
+  const tabs = await personTabs(target, from);
   const profileHref = `/people/${target.employeeId}`;
-  const leaveHref = leaveGate.user.id === target.employeeId ? "/my-leave" : `${profileHref}/leave`;
   // The page's one main action comes first and is the only primary button: Edit for HR, My profile
   // for the person themselves, else Leave. The rest are normal secondary buttons.
   const buttons: { label: string; href: string }[] = [
     editGate.ok && !isExited ? { label: PROFILE_TEXT.editButton, href: withFrom(`${profileHref}/edit`, from) } : null,
     ownContactGate.ok ? { label: PROFILE_TEXT.editContactButton, href: "/my-profile?edit=contact" } : null,
-    // Leave is a link on every profile, where leave.view allows it (check 38); the leave page's breadcrumbs lead back.
-    leaveGate.ok ? { label: PROFILE_LINK_TEXT.viewLeave, href: leaveGate.user.id === target.employeeId ? leaveHref : withFrom(leaveHref, from) } : null,
+    // Someone else's leave is a tab (Story 12 check 41); your own is My leave, a link here.
+    leaveGate.ok && leaveGate.user.id === target.employeeId ? { label: PROFILE_LINK_TEXT.viewLeave, href: "/my-leave" } : null,
     onboardingGate.ok && person.status === "onboarding"
       ? { label: ONBOARDING_LINK_TEXT.viewChecklist, href: withFrom(`/onboarding/${target.employeeId}`, from) }
       : null,
-    historyGate.ok ? { label: PROFILE_TEXT.historyButton, href: `/activity-log?about=${target.employeeId}` } : null,
   ].filter((button) => button !== null);
   // Record exit sits in "More" beside Edit and History, only when the guard allows it (006 Story 11 check 37).
   const moreItems = exitGate.ok && !isExited ? [{ label: PROFILE_TEXT.exitButton, href: withFrom(`${profileHref}/exit`, from) }] : [];
@@ -121,6 +120,7 @@ export default async function ProfilePage({
       person={person}
       from={from}
       active="profile"
+      tabs={tabs}
       notice={<NoticeToast tone="success" text={notice ? noticeText(notice, firstName(person.fullName)) : undefined} />}
       action={buttons.length > 0 || moreItems.length > 0 ? actions : undefined}
     >

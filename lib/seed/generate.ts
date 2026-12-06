@@ -157,6 +157,18 @@ function momentOn(date: string, hour: number): string {
 
 const HOLIDAY_DATES = new Set([...HOLIDAYS_2026, ...HOLIDAYS_2027].map((h) => h.holiday_date));
 
+/**
+ * A demo date moved off a weekend or company holiday (owner audit, 6 Dec 2026; 006 Story 12 check
+ * 31): from `today` on, to the next working day; before it, back to the working day before, so a
+ * past join, exit or due date never turns into a coming one.
+ */
+export function onWorkingDay(date: string, today: string): string {
+  const step = date < today ? -1 : 1;
+  let day = date;
+  while (!isWorkingDay(day)) day = addDays(day, step);
+  return day;
+}
+
 function isWorkingDay(date: string): boolean {
   const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
   return weekday !== 0 && weekday !== 6 && !HOLIDAY_DATES.has(date);
@@ -297,7 +309,7 @@ export function generateCompany({ size, today }: { size: number; today: string }
       manager_id: person.manager_id,
       role: person.role,
       status: "active",
-      join_date: addDays(today, -between(150, 2000)),
+      join_date: onWorkingDay(addDays(today, -between(150, 2000)), today),
       exit_date: null,
       exit_reason: null,
       exit_note: null,
@@ -376,17 +388,17 @@ export function generateCompany({ size, today }: { size: number; today: string }
   const onboarding = [kabir, ...teamMembers.slice(-4)];
   onboarding.forEach((hire, i) => {
     hire.status = "onboarding";
-    hire.join_date = addDays(today, ONBOARDING_PLANS[i].joinOffset);
+    hire.join_date = onWorkingDay(addDays(today, ONBOARDING_PLANS[i].joinOffset), today);
   });
   // A new hire who finished their checklist last week, and so became Active.
   const finished = teamMembers.at(-8)!;
-  finished.join_date = addDays(today, FINISHED_JOIN_OFFSET);
+  finished.join_date = onWorkingDay(addDays(today, FINISHED_JOIN_OFFSET), today);
   teamMembers.slice(-7, -4).forEach((leaver, i) => {
     leaver.status = "exited";
-    leaver.exit_date = addDays(today, EXIT_OFFSETS[i]);
+    leaver.exit_date = onWorkingDay(addDays(today, EXIT_OFFSETS[i]), today);
     leaver.exit_reason = EXITS[i].reason;
     leaver.exit_note = EXITS[i].note;
-    leaver.join_date = addDays(leaver.exit_date, -between(200, 1500));
+    leaver.join_date = onWorkingDay(addDays(leaver.exit_date, -between(200, 1500)), today);
   });
 
   const leaveTypes: LeaveTypeRow[] = LEAVE_TYPES.map((type, i) => ({
@@ -446,7 +458,7 @@ export function generateCompany({ size, today }: { size: number; today: string }
     ({ hr: priya.id, it: secondHr.id, manager: hire.manager_id!, new_hire: hire.id })[owner];
   const checklistFor = (hire: EmployeeRow, isDone: (index: number, due: string) => boolean) =>
     TEMPLATE_TASKS.map((task, i): OnboardingTaskRow => {
-      const due = addDays(hire.join_date, task.due_offset_days);
+      const due = onWorkingDay(addDays(hire.join_date, task.due_offset_days), today);
       const done = isDone(i, due);
       // Done on its due date, or yesterday when that is later than yesterday; the last task of the
       // one who finished was done two days ago, so the log shows it in the last week.
@@ -746,6 +758,16 @@ function planLeave({
     const [status, code, offset, length] = kinds[i];
     plan(person, status, code, offset, length);
   });
+
+  // 6. The first person in the People list (name order, everyone who hasn't left) has leave of
+  // their own, past and coming, so the list's first row opens on something (owner audit, 6 Dec
+  // 2026). Last, so every request above keeps its id.
+  const first = employees
+    .filter((e) => e.status !== "exited")
+    .sort((a, b) => (a.full_name < b.full_name ? -1 : a.full_name > b.full_name ? 1 : 0))[0];
+  const approvedOf = (person: EmployeeRow) => requests.filter((r) => r.employee_id === person.id && r.status === "approved");
+  if (first && !approvedOf(first).some((r) => r.end_date < today)) plan(first, "approved", "annual", -26, 2);
+  if (first && !approvedOf(first).some((r) => r.start_date > today)) plan(first, "approved", "casual", 17, 1);
 
   return requests;
 }

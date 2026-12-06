@@ -7,22 +7,20 @@ import { SectionCard } from "@/components/ui/section-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 
 /**
- * A new hire's Home: a welcome and how far through the checklist they are, as a bar with the same
- * facts in words ("Your first weeks: 5 of 8 done") and the next task named.
+ * A new hire's Home: "Your first weeks", how far through the checklist they are, as a bar with the
+ * same facts in words ("5 of 8 done"), and the next task named with "Go to task".
  */
 export function WelcomePart({
-  firstName,
   progress,
   nextAction,
 }: {
-  firstName: string;
-  /** "Open next task": the task's dialog (check 40), or a link to where it is done. */
+  /** "Go to task": the task's dialog (check 40), or a link to where it is done. */
   nextAction?: React.ReactNode;
   progress: { done: number; total: number; nextTitle: string | null; nextOverdue: boolean };
 }) {
   const { done, total, nextTitle, nextOverdue } = progress;
   return (
-    <SectionCard title={WELCOME_TEXT.heading(firstName)}>
+    <SectionCard title={WELCOME_TEXT.heading}>
       <VStack gap={4}>
         <Text as="p" weight="medium" hasTabularNumbers>
           {WELCOME_TEXT.progress(done, total)}

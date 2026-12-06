@@ -64,7 +64,8 @@ export default async function PeoplePage({
         action={
           addGate.ok ? (
             <HStack gap={2} vAlign="center" wrap="wrap">
-              <Button label={DIRECTORY_TEXT.downloadCsv} href="/people/export" variant="secondary" />
+              {/* A plain link (as="a"): a file, so the page never fetches it ahead (owner audit, 6 Dec 2026). */}
+              <Button label={DIRECTORY_TEXT.downloadCsv} href="/people/export" as="a" variant="secondary" />
               <Button label={DIRECTORY_TEXT.addButton} href="/people/new" variant="primary" />
             </HStack>
           ) : undefined
@@ -129,7 +130,8 @@ export default async function PeoplePage({
             </Text>
           ) : null}
           {addGate.ok ? (
-            <Button label={DIRECTORY_TEXT.downloadCsv} href={exportHref} variant="secondary" isDisabled={total === 0} aria-describedby={total === 0 ? "csv-off-reason" : undefined} />
+            // A plain link (as="a"), not Next's: a file, so the page never fetches it ahead (owner audit, 6 Dec 2026).
+            <Button label={DIRECTORY_TEXT.downloadCsv} href={exportHref} as="a" variant="secondary" isDisabled={total === 0} aria-describedby={total === 0 ? "csv-off-reason" : undefined} />
           ) : null}
           {addGate.ok ? <Button label={DIRECTORY_TEXT.addButton} href="/people/new" variant="primary" /> : null}
         </HStack>

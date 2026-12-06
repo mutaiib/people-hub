@@ -26,7 +26,8 @@ const SHOWN = 3;
 /**
  * Home, "My tasks": the open tasks this person may mark done, behind one switch, This week | Next
  * week (006 Story 11 check 38). A late task shows in This week with its Overdue badge. The count in
- * the title is the tasks in the two views. The choice is in the address (`?tasks=`).
+ * the title is the open week's tasks; on a phone, with no switch, all of them (Story 12 check 41).
+ * The choice is in the address (`?tasks=`).
  */
 export function MyTasksPart({ tasks, selected, places = null }: { tasks: Task[]; selected?: string; places?: TaskPlaces | null }) {
   const { columns, spans } = MY_TASKS_TEXT;
@@ -88,17 +89,9 @@ export function MyTasksPart({ tasks, selected, places = null }: { tasks: Task[];
       </>
     );
   };
-  // Both weeks sit in one grid cell and the hidden one keeps its space, so the card is always as
-  // tall as the longer week and switching moves nothing below it (check 15, QA of check 39).
-  const list = (
-    <div className="hidden md:grid">
-      {SPAN_KEYS.map((span) => (
-        <div key={span} className={`[grid-area:1/1] ${span === shown ? "" : "invisible"}`} aria-hidden={span !== shown} inert={span !== shown}>
-          {listFor(span)}
-        </div>
-      ))}
-    </div>
-  );
+  // Only the open week is drawn, so the card is as tall as its rows (Story 12 check 41). The other
+  // week loads with the switch, which dims the list meanwhile.
+  const list = <div className="hidden md:block">{listFor(shown)}</div>;
 
   const choices = SPAN_KEYS.map((key) => ({ value: key, label: spans[key] }));
 
@@ -129,7 +122,8 @@ export function MyTasksPart({ tasks, selected, places = null }: { tasks: Task[];
   return (
     <SectionCard
       title={HOME_TEXT.headings.myTasks}
-      count={total}
+      count={groups[shown].length}
+      phoneCount={total}
       href="/onboarding"
       linkLabel={HOME_TEXT.openOnboarding}
       tools={

@@ -1,6 +1,14 @@
 import { nonced } from "@/tests/helpers/nonce";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { addEmployeeAction, editOwnContactAction, exitEmployeeAction, moveReportsAction, undoMoveAction, type FormState } from "@/app/(app)/people/actions";
+import {
+  addEmployeeAction,
+  editOwnContactAction,
+  exitEmployeeAction,
+  moveReportsAction,
+  saveContactInPlaceAction,
+  undoMoveAction,
+  type FormState,
+} from "@/app/(app)/people/actions";
 import type { Grant } from "@/lib/auth/guard";
 
 // Add employee's server action (006 spec R-1 and Story 1 check 1; plan task T018).
@@ -412,6 +420,102 @@ describe("editOwnContactAction", () => {
     mocks.editOwnContact.mockResolvedValue({ ok: false, fieldErrors: { phone: "phone_invalid" } });
     const outcome = await save({ phone: "x", emergencyContact: "2" });
     expect(outcome).toEqual({ returned: { values: { phone: "x", emergencyContact: "2" }, fieldErrors: { phone: "phone_invalid" } } });
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+});
+
+// Save contact details from the new hire's contact task (006 Story 12 check 40, T204). The dialog
+// stays on the page it was opened on: the same guard and the same save as from My profile, but no
+// redirect. The pages refresh and the notice comes back as form state. Only the last open task lands
+// on the finished checklist, as marking the last task does. Nothing in the post picks an address.
+describe("saveContactInPlaceAction", () => {
+  const ME = NEW_ID;
+  const TARGET = { kind: "employee", employeeId: ME, managerId: null };
+  const ME_USER = { id: ME, fullName: "Kabir Das", role: "employee", status: "onboarding", managerId: null };
+
+  async function save(values: Record<string, string>, id: unknown = ME): Promise<{ returned: FormState } | { rejected: unknown }> {
+    try {
+      return { returned: await saveContactInPlaceAction(id as string, EMPTY, form(values)) };
+    } catch (error) {
+      return { rejected: error };
+    }
+  }
+
+  beforeEach(() => {
+    mocks.employeeTarget.mockResolvedValue(TARGET);
+    mocks.authorize.mockResolvedValue({ ok: true, user: ME_USER, grant: GRANT });
+    mocks.editOwnContact.mockResolvedValue({ ok: true, employeeId: ME, changed: true, contactTask: "done" });
+  });
+
+  it("asks the guard for employee.edit_own_contact on the posted person before the save, then saves the two fields only", async () => {
+    await save({ phone: "+91 98765 43210", emergencyContact: "Asha", employeeId: "someone-else", role: "hr_admin" });
+
+    expect(mocks.employeeTarget).toHaveBeenCalledWith(ME);
+    expect(mocks.authorize).toHaveBeenCalledTimes(1);
+    expect(mocks.authorize).toHaveBeenCalledWith("employee.edit_own_contact", TARGET);
+    expect(mocks.editOwnContact).toHaveBeenCalledTimes(1);
+    expect(mocks.editOwnContact).toHaveBeenCalledWith(GRANT, { phone: "+91 98765 43210", emergencyContact: "Asha" });
+    expect(mocks.authorize.mock.invocationCallOrder[0]).toBeLessThan(mocks.editOwnContact.mock.invocationCallOrder[0]);
+  });
+
+  it("the task done: no redirect; the pages refresh and the task-done notice comes back", async () => {
+    const outcome = await save({ phone: "1", emergencyContact: "2" });
+
+    expect(mocks.redirect).not.toHaveBeenCalled();
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
+    expect(outcome).toEqual({ returned: { values: { phone: "1", emergencyContact: "2" }, fieldErrors: {}, saved: "contact_task_done" } });
+  });
+
+  it.each([
+    [{ ok: true, employeeId: ME, changed: true }, "contact_saved"],
+    [{ ok: true, employeeId: ME, changed: false }, "contact_unchanged"],
+  ])("no task done (%j): stays, with %s", async (result, notice) => {
+    mocks.editOwnContact.mockResolvedValue(result);
+    const outcome = await save({ phone: "1", emergencyContact: "2" });
+    expect(mocks.redirect).not.toHaveBeenCalled();
+    expect(outcome).toEqual({ returned: { values: { phone: "1", emergencyContact: "2" }, fieldErrors: {}, saved: notice } });
+  });
+
+  it("the last open task: lands on the finished checklist, as marking the last task does", async () => {
+    mocks.editOwnContact.mockResolvedValue({ ok: true, employeeId: ME, changed: true, contactTask: "all_done" });
+    const outcome = await save({ phone: "1", emergencyContact: "2" });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
+    expect(mocks.redirect).toHaveBeenCalledWith(`/onboarding/${ME}?notice=all_done`);
+    expect(outcome).toHaveProperty("rejected");
+  });
+
+  it.each([["next", "https://example.com"], ["from", "/people"], ["redirect", "//evil.test"], ["back", "my_profile"]])(
+    "a posted %s (%j) is never read: the answer is the same",
+    async (name, value) => {
+      const outcome = await save({ phone: "1", emergencyContact: "2", [name]: value });
+      expect(mocks.redirect).not.toHaveBeenCalled();
+      expect(outcome).toEqual({ returned: { values: { phone: "1", emergencyContact: "2" }, fieldErrors: {}, saved: "contact_task_done" } });
+    },
+  );
+
+  it("refused by the guard: no_access as form state; nothing saved, refreshed or redirected", async () => {
+    mocks.authorize.mockResolvedValue({ ok: false, user: ME_USER });
+    const outcome = await save({ phone: "1", emergencyContact: "2" });
+    expect(outcome).toEqual({ returned: { values: { phone: "1", emergencyContact: "2" }, fieldErrors: {}, formError: "no_access" } });
+    expect(mocks.editOwnContact).not.toHaveBeenCalled();
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it.each([["unknown id", "nobody"], ["an id that is not text", 42]])("%s: not_found, and the guard is not asked", async (_label, id) => {
+    mocks.employeeTarget.mockResolvedValue(null);
+    const outcome = await save({ phone: "1", emergencyContact: "2" }, id);
+    if (typeof id !== "string") expect(mocks.employeeTarget).toHaveBeenCalledWith("");
+    expect(outcome).toEqual({ returned: { values: { phone: "1", emergencyContact: "2" }, fieldErrors: {}, formError: "not_found" } });
+    expect(mocks.authorize).not.toHaveBeenCalled();
+    expect(mocks.editOwnContact).not.toHaveBeenCalled();
+  });
+
+  it("a field error stays in the dialog as form state: nothing refreshed, no redirect, no notice", async () => {
+    mocks.editOwnContact.mockResolvedValue({ ok: false, fieldErrors: { phone: "phone_invalid" } });
+    const outcome = await save({ phone: "x", emergencyContact: "2" });
+    expect(outcome).toEqual({ returned: { values: { phone: "x", emergencyContact: "2" }, fieldErrors: { phone: "phone_invalid" } } });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
     expect(mocks.redirect).not.toHaveBeenCalled();
   });
 });

@@ -54,6 +54,8 @@ export function RejectForm({ action, first, from, approve = false }: Props) {
           submitLabel={approve ? APPROVE_TEXT.submit : REJECT_TEXT.submit}
           pendingLabel={approve ? PENDING_TEXT.approve : PENDING_TEXT.reject}
           cancelLabel={approve ? APPROVE_TEXT.cancel : REJECT_TEXT.cancel}
+          // Rejecting is the last step and can't be taken back: the solid danger button (Story 12 check 24).
+          variant={approve ? "primary" : "destructive"}
           closesDialog
           problems={fixing.open(leaveProblems(state, { comment: approve ? APPROVE_TEXT.note(first) : REJECT_TEXT.comment(first) }))}
           answer={state}
@@ -71,7 +73,7 @@ function Comment({ state, first, approve, fixed }: { state: DecisionState; first
     <FormLayout defaultOptionality={approve ? "optional" : "required"}>
       <TextArea
         label={approve ? APPROVE_TEXT.note(first) : REJECT_TEXT.comment(first)}
-        description={approve ? APPROVE_TEXT.noteHelp(first) : REJECT_TEXT.commentHelp(first)}
+        description={approve ? APPROVE_TEXT.noteHelp(first) : REJECT_TEXT.commentHelp}
         htmlName="comment"
         value={comment}
         onChange={setComment}

@@ -10,6 +10,7 @@ import {
   lateLine,
   waitingText,
   waitingOnLine,
+  joinLine,
 } from "./text";
 
 describe("messageText", () => {
@@ -134,5 +135,13 @@ describe("waitingOnLine", () => {
     expect(waitingOnLine(["new_hire"], "Add contact details", people)).toBe("Kabir Das · Add contact details");
     expect(waitingOnLine(["it"], null, people)).toBe("IT");
     expect(waitingOnLine([], "x", people)).toBeNull();
+  });
+});
+
+// Owner audit, 6 Dec 2026: one way to say a join date, as the person page does.
+describe("joinLine", () => {
+  it("says Joined or Joins with the date, with no \"on\"", () => {
+    expect(joinLine("2026-12-04", "2026-12-06")).toMatch(/^Joined \w{3} 4 Dec/);
+    expect(joinLine("2026-12-14", "2026-12-06")).toMatch(/^Joins \w{3} 14 Dec/);
   });
 });

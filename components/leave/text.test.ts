@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APPLY_TEXT, APPROVALS_TEXT, MESSAGE_KEYS, messageText, REJECT_TEXT, workingDaysLine } from "./text";
+import { APPLY_TEXT, APPROVALS_TEXT, MESSAGE_KEYS, messageText, REJECT_TEXT, waitingRequestsText, workingDaysLine } from "./text";
 
 describe("messageText", () => {
   it("has text for every message key", () => {
@@ -47,15 +47,28 @@ describe("the leave type options of the apply form", () => {
 // v1.2.1 (006 Story 12 check 28): the dialogs' days left are the person's own card's.
 describe("the Approve and Reject dialogs' balance line", () => {
   it("Approve: the card's number, with this request taken off", () => {
-    expect(APPROVALS_TEXT.balance("Sara", "Annual", 11, null)).toBe("Sara has 11 days of Annual left, with this request taken off.");
+    expect(APPROVALS_TEXT.balance("Sara", "Annual", 11)).toBe("Sara has 11 days of Annual left, with this request taken off.");
   });
 
-  it("Reject: the card's number and what it is after", () => {
-    expect(APPROVALS_TEXT.balance("Sara", "Annual", 11, 13)).toBe("Sara has 11 days of Annual left; 13 after this.");
-    expect(APPROVALS_TEXT.balance("Isha", "Casual", 1, 1.5)).toBe("Isha has 1 day of Casual left; 1.5 after this.");
+  // Owner audit, 6 Dec 2026: the person's name once, and no pronoun the app can't know.
+  it("Reject: the card's number and what it is if rejected, naming the person once", () => {
+    expect(REJECT_TEXT.balance("Zoya", "Casual", 4, 6)).toBe("Zoya has 4 Casual days left, and 6 if you reject this. They'll see your comment.");
+    expect(REJECT_TEXT.balance("Isha", "Casual", 1, 1.5)).toBe("Isha has 1 Casual day left, and 1.5 if you reject this. They'll see your comment.");
   });
 
-  it("Reject says the person keeps the days: nothing was taken", () => {
-    expect(REJECT_TEXT.next("Isha")).toBe("Isha keeps these days. Isha sees your comment.");
+  it("Reject with no yearly limit says only who sees the comment", () => {
+    expect(REJECT_TEXT.seesComment("Isha")).toBe("Isha will see your comment.");
+  });
+
+  it("the comment's help doesn't name the person again", () => {
+    expect(REJECT_TEXT.commentHelp).toBe("Required.");
+  });
+});
+
+// Owner audit, 6 Dec 2026 (006 Story 12 check 15): Approvals says what its count counts.
+describe("Approvals' count line", () => {
+  it("counts the requests and the people who sent them", () => {
+    expect(waitingRequestsText(3, 2)).toBe("3 requests from 2 people");
+    expect(waitingRequestsText(1, 1)).toBe("1 request from 1 person");
   });
 });

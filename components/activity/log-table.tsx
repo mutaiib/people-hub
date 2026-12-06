@@ -2,9 +2,7 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { TextLink } from "@/components/ui/link";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import { Timestamp } from "@astryxdesign/core/Timestamp";
 import { DataList } from "@/components/ui/data-list";
-import { DateLocale } from "@/components/ui/date-field";
 import { ListPager } from "@/components/ui/list-pager";
 import { LogDetails } from "@/components/activity/log-details";
 import { PersonAvatar } from "@/components/ui/person";
@@ -23,27 +21,33 @@ type Props = {
   /** Every change that matches, not the page. */
   total: number;
   pageSize: number;
-  timeZone: string;
+  /** A list that is about one thing by design (a person's History): its own empty line, no "clear". */
+  emptyTitle?: string;
 };
 
 /** The log, newest first. It only shows: nothing here changes or removes an entry. */
-export function LogTable({ entries, page, hasOlder, filters, total, pageSize, timeZone }: Props) {
+export function LogTable({ entries, page, hasOlder, filters, total, pageSize, emptyTitle }: Props) {
   const isFiltered = [filters.actorId, filters.aboutId, filters.kind, filters.from, filters.to].some(
     (value) => value !== null,
   );
   const { columns } = ACTIVITY_TEXT;
-  // When a change was made: day first, in the company's time zone, like every other date in the
-  // app ("5 Dec 2026, 21:18"). The same text on the server and in the browser (Story 12 check 22).
+  // When a change was made, in the company's time zone, in the app's one short date with the time:
+  // "Sat 5 Dec, 21:18", the year only when it isn't this year (Story 12 check 22, owner audit of
+  // 6 Dec 2026). Worked out on the server, so the browser shows the same text. Never broken over two lines.
   const when = (entry: Described) => (
-    <DateLocale>
-      <Timestamp value={entry.whenIso} format="date_time" timezoneID={timeZone} />
-    </DateLocale>
+    <time dateTime={entry.whenIso} className="whitespace-nowrap">
+      <Text type="supporting" hasTabularNumbers>
+        {entry.when}
+      </Text>
+    </time>
   );
 
   return (
     <VStack gap={3}>
       {entries.length === 0 ? (
-        isFiltered ? (
+        emptyTitle ? (
+          <EmptyList title={emptyTitle} icon="clock" />
+        ) : isFiltered ? (
           <NoResults
             title={ACTIVITY_TEXT.noMatch}
             action={
@@ -72,7 +76,7 @@ export function LogTable({ entries, page, hasOlder, filters, total, pageSize, ti
                     <PersonAvatar name={entry.who} size="md" />
                   ) : (
                     // No person (a reset from the sign-in page): an icon in the avatar's place.
-                    <span aria-hidden="true" className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-background-gray)]">
+                    <span aria-hidden="true" className="ph-avatar-slot inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--color-background-gray)]">
                       <AppIcon name="history" size="sm" color="secondary" />
                     </span>
                   )}

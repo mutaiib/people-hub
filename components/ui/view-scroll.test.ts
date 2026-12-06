@@ -5,8 +5,8 @@ const here = { pathname: "/my-leave", search: "?tab=coming" };
 
 describe("keepsScroll", () => {
   it("keeps the scroll for a tab on the same page", () => {
-    expect(keepsScroll("/my-leave?tab=past", here)).toBe(true);
-    expect(keepsScroll("?tab=past", here)).toBe(true);
+    expect(keepsScroll("/my-leave?tab=closed", here)).toBe(true);
+    expect(keepsScroll("?tab=closed", here)).toBe(true);
     expect(keepsScroll("/my-leave", here)).toBe(true);
   });
 

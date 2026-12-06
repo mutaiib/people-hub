@@ -11,6 +11,7 @@ import { policyBlocks } from "@/components/onboarding/policy-text";
 import { messageText, POLICY_TASK_TEXT } from "@/components/onboarding/text";
 import { DEFAULT_LOOK, openPetChat, type PetLook, petNameFor, readLook, subscribeLook } from "@/components/shell/pet-look";
 import { ActionDialog, useActionDialogClose } from "@/components/ui/action-dialog";
+import { useTaskNotice } from "@/components/onboarding/task-notice";
 import { InlineBanner } from "@/components/ui/banner";
 import { TextLink } from "@/components/ui/link";
 
@@ -81,7 +82,18 @@ function PolicyText({ documents }: { documents: PolicyDocument[] }) {
  * ends. On a phone the button comes first, full width in thumb reach, and the link under it.
  */
 function Footer({ complete, taskTitle }: { complete: Props["complete"]; taskTitle: string }) {
-  const [state, formAction] = useActionState(complete ?? noTask, {});
+  const show = useTaskNotice({ title: taskTitle });
+  const close = useActionDialogClose();
+  // "I've read it" finishes where the person is (006 Story 12 check 41, T205): the dialog closes and
+  // the notice with Undo shows; a refusal stays in the dialog.
+  const [state, formAction] = useActionState(async (previous: CompleteState, formData: FormData) => {
+    const next = await (complete ?? noTask)(previous, formData);
+    if (next?.notice) {
+      show(next);
+      close?.();
+    }
+    return next;
+  }, {});
   return (
     <VStack gap={3}>
       {/* A refusal (the task was done meanwhile, the person left) shows here; the dialog stays. */}

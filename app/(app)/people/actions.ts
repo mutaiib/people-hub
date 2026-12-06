@@ -31,7 +31,12 @@ export type FormState = {
   formError?: MessageKey;
   /** What each message needs, keyed by message key, as the refusal gave it (B6). */
   names?: Extract<ChangeResult, { ok: false }>["names"];
+  /** A contact save that stayed on its page: the notice to show (006 Story 12 check 40). */
+  saved?: ContactNotice;
 };
+
+/** The notices a contact save that stays on its page shows (components/people/text.ts, noticeText). */
+export type ContactNotice = "contact_saved" | "contact_task_done" | "contact_unchanged";
 
 /** The fields on the add form (contracts/routes.md "Add employee"). Phone and emergency contact are not on it. */
 const ADD_FIELDS = [
@@ -263,37 +268,77 @@ export async function undoMoveAction(employeeId: string, formData: FormData): Pr
 const CONTACT_FIELDS = ["phone", "emergencyContact"] as const satisfies readonly FieldName[];
 
 /**
- * A person edits their own phone and emergency contact (contracts/routes.md "Edit my contact
- * details" and "Actions"). On success, goes back to My profile, which holds the form, with the
- * "contact saved" notice, or "unchanged" when nothing changed. My profile binds `employeeId`, but anyone can post
- * here with any value in its place, so it is used only to ask employeeTarget() who the person is;
- * the guard then allows this action only on the signed-in person themselves. Only the two contact
- * fields are read from the post.
+ * The save both contact actions share: the guard, then editOwnContact. The page binds `employeeId`,
+ * but anyone can post here with any value in its place, so it is used only to ask employeeTarget()
+ * who the person is; the guard then allows this only on the signed-in person themselves. Only the
+ * two contact fields are read from the post. A refusal comes back as the form's state.
+ */
+async function saveOwnContact(
+  employeeId: unknown,
+  formData: FormData,
+): Promise<{ refused: FormState } | { values: FormState["values"]; result: Extract<ChangeResult, { ok: true }> }> {
+  // Not signed in: the guard sends the visitor to /sign-in. A posted id that is not text matches
+  // nobody, so it gets the same answer as an unknown id.
+  const target = await employeeTarget(typeof employeeId === "string" ? employeeId : "");
+  const values = readFields(formData, CONTACT_FIELDS);
+  if (!target) return { refused: { values, fieldErrors: {}, formError: "not_found" } };
+  const gate = await authorize("employee.edit_own_contact", target);
+  if (!gate.ok) return { refused: { values, fieldErrors: {}, formError: "no_access" } };
+
+  // No id goes in: editOwnContact acts on the person in the grant.
+  const result = await editOwnContact(gate.grant, { phone: values.phone, emergencyContact: values.emergencyContact });
+  if (!result.ok) return { refused: refused(values, result) };
+  return { values, result };
+}
+
+/** The notice for a contact save, or "all_done" when it finished the new hire's last task (Story 10 check 15). */
+function contactNotice(result: Extract<ChangeResult, { ok: true }>): ContactNotice | "contact_all_done" {
+  if (!result.changed) return "contact_unchanged";
+  if (result.contactTask === undefined) return "contact_saved";
+  return result.contactTask === "all_done" ? "contact_all_done" : "contact_task_done";
+}
+
+/**
+ * A person edits their own phone and emergency contact on My profile (contracts/routes.md "Edit my
+ * contact details" and "Actions"). On success, goes back to My profile, which holds the form, with
+ * the "contact saved" notice, or "unchanged" when nothing changed. When the save also did the new
+ * hire's contact-details task, the notice says so (Story 10 check 15).
  */
 export async function editOwnContactAction(
   employeeId: string,
   _previous: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  // Not signed in: the guard sends the visitor to /sign-in. A posted id that is not text matches
-  // nobody, so it gets the same answer as an unknown id.
-  const target = await employeeTarget(typeof employeeId === "string" ? employeeId : "");
-  const values = readFields(formData, CONTACT_FIELDS);
-  if (!target) return { values, fieldErrors: {}, formError: "not_found" };
-  const gate = await authorize("employee.edit_own_contact", target);
-  if (!gate.ok) return { values, fieldErrors: {}, formError: "no_access" };
-
-  // No id goes in: editOwnContact acts on the person in the grant.
-  const result = await editOwnContact(gate.grant, { phone: values.phone, emergencyContact: values.emergencyContact });
-  if (!result.ok) return refused(values, result);
+  const saved = await saveOwnContact(employeeId, formData);
+  if ("refused" in saved) return saved.refused;
 
   // The old contact page is removed (006 Story 11 check 18, T134): the form is on My profile, so a
-  // save always goes back there, and no `from` is read. When the save also did the new hire's
-  // contact-details task, the notice says so (Story 10 check 15).
+  // save always goes back there, and no `from` is read.
   // redirect() works by throwing, so it stays outside any try block.
   revalidatePath("/", "layout");
-  const back = "/my-profile";
-  if (!result.changed) redirect(withNonce(`${back}?notice=contact_unchanged`));
-  const notice = result.contactTask === undefined ? "contact_saved" : `contact_${result.contactTask === "all_done" ? "all_done" : "task_done"}`;
-  redirect(withNonce(`${back}?notice=${notice}`));
+  redirect(withNonce(`/my-profile?notice=${contactNotice(saved.result)}`));
+}
+
+/**
+ * The same save from the new hire's contact task, in its dialog on Home or a checklist (006 Story 12
+ * check 40, T204). It stays on that page: the pages refresh in place and the notice comes back as
+ * the form's state, so the dialog closes and the task ticks where it is. The same guard and the same
+ * save as editOwnContactAction. Nothing in the post picks where to go. The save that finishes the
+ * last open task lands on the finished checklist, as marking the last task does
+ * (completeTaskAction): the new hire is Active then, and My checklist no longer shows them a list.
+ */
+export async function saveContactInPlaceAction(
+  employeeId: string,
+  _previous: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const saved = await saveOwnContact(employeeId, formData);
+  if ("refused" in saved) return saved.refused;
+
+  revalidatePath("/", "layout");
+  const notice = contactNotice(saved.result);
+  // The address uses the id as stored, from the save, not the text that was posted.
+  // redirect() works by throwing, so it stays outside any try block.
+  if (notice === "contact_all_done") redirect(`/onboarding/${saved.result.employeeId}?notice=all_done`);
+  return { values: saved.values, fieldErrors: {}, saved: notice };
 }
