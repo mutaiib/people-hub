@@ -198,6 +198,9 @@ earlier the same day.
     controls keep their place, and counts, help lines and messages appear in space kept for them.
     For example, on Approvals the counts sit in the switch ("For you · 0", "All waiting · 4"), and
     the line under the title shows whether or not the list is empty. (§6; owner, 5 Dec 2026)
+    Nothing moves as a page loads either, at phone and computer widths: the bars, the pet and the
+    page's parts draw in their final place, and a loading outline is the size of what replaces it
+    (owner, 6 Dec 2026; layout shift under 0.01).
 16. Given any role opens **Home**, then Home is that role's dashboard: the facts DA-1 lists, shown as
     pictures where a picture reads faster than words. No separate dashboard page. (DA-1; owner,
     5 Dec 2026: "a dashboard and visual representations, e.g. leaves on Home")
@@ -617,8 +620,13 @@ earlier the same day.
     - A quiet link, "Questions? Ask Orange" (the pet's name for the look, check 37), closes the
       dialog and opens the pet's chat. With the pet off, it opens the HR assistant page.
     - Anyone can read the same dialog from **My leave** ("Leave policy"), without the button.
-    - The new hire's contact task opens its contact dialog the same way, on the page it shows on;
-      saving does the task and lands on My profile with its notice, as before. Every other task
+    - The new hire's contact task opens its contact dialog the same way, on the page it shows on.
+      Saving does the task as before and stays on that page (owner, 6 Dec 2026: a task opens and
+      finishes where you are): the dialog closes, the usual notice shows ("Contact details saved.
+      That onboarding task is done too."), and the checklist and Home update where they are, so the
+      task ticks and "Next for you" moves on. A problem with a value shows in the dialog. When the
+      save finishes the last open task, it lands on the finished checklist, as marking the last task
+      does. Saving from My profile lands on My profile with its notice, as before. Every other task
       is ticked in place by whoever owns it (HR Admins tick the IT tasks: there is no IT sign-in),
       with the same notice and Undo; a task the viewer can't tick shows no button.
     - Only a click opens the dialog: no address opens it or marks the task. The HR assistant page is
