@@ -141,7 +141,8 @@ function FragmentWithLabel({ label, children }: { label?: string; children: Reac
   return (
     <>
       {label ? (
-        <div className="basis-full pt-2">
+        // The row starts 4 px left of the page (-ml-1, for the ring); the words start where the people do.
+        <div className="basis-full pl-1 pt-2">
           <Text type="supporting">{label}</Text>
         </div>
       ) : null}

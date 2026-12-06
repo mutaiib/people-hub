@@ -98,7 +98,7 @@ export function LeaveCalendar({
             return (
               <DayTip
                 key={date}
-                lines={dayLines(date, today, day)}
+                lines={dayLines(date, today, day, { people: hasAvatars })}
                 isFocusable
                 roving={date === stop ? "stop" : "arrow"}
                 date={date}
@@ -185,8 +185,8 @@ export function LeaveCalendar({
 }
 
 /**
- * The key under Home's small month, where a day's leave is a bar with no words: solid is off, light
- * is waiting, grey is a company holiday. It always shows, so nothing moves when the month changes.
+ * The key under Home's small month, where a day's leave is a bar with no words: solid is off,
+ * striped is waiting, grey is a company holiday. It always shows, so nothing moves when the month changes.
  */
 function CompactKey() {
   return (
@@ -196,7 +196,7 @@ function CompactKey() {
         <Text type="supporting">{CALENDAR_TEXT.keyApproved}</Text>
       </span>
       <span className="flex items-center gap-1">
-        <span aria-hidden="true" className="inline-block h-1.5 w-4 rounded-sm bg-[color-mix(in_srgb,var(--color-accent)_35%,transparent)]" />
+        <span aria-hidden="true" className="ph-waiting-stripes inline-block h-1.5 w-4 rounded-sm" />
         <Text type="supporting">{CALENDAR_TEXT.keyWaiting}</Text>
       </span>
       <span className="flex items-center gap-1">

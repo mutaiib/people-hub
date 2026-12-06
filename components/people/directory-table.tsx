@@ -1,4 +1,5 @@
 import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { DataList } from "@/components/ui/data-list";
@@ -8,7 +9,7 @@ import { PersonCell } from "@/components/ui/person";
 import { TextLink } from "@/components/ui/link";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { NoResults } from "@/components/ui/states";
-import { COMMON_TEXT, DIRECTORY_TEXT, exitLine } from "@/components/people/text";
+import { COMMON_TEXT, DIRECTORY_TEXT, exitListLine, exitListParts } from "@/components/people/text";
 import type { ExitReason } from "@/lib/domain/exit-input";
 import type { EmployeeStatus } from "@/lib/types";
 
@@ -51,12 +52,13 @@ export function DirectoryTable({ rows, searched, today }: Props) {
         inCard
         caption={DIRECTORY_TEXT.caption}
         columns={[
-          { key: "name", label: columns.name, isMain: true, width: "21%" },
-          { key: "jobTitle", label: columns.jobTitle, width: "22%" },
-          { key: "department", label: columns.department, width: "13%", isWide: true },
-          { key: "manager", label: columns.manager, width: "17%", isWide: true },
-          { key: "joined", label: columns.joined, width: "15%" },
-          { key: "status", label: columns.status, width: "12%" },
+          { key: "name", label: columns.name, isMain: true, width: "20%" },
+          { key: "jobTitle", label: columns.jobTitle, width: "20%" },
+          { key: "department", label: columns.department, width: "12%", isWide: true },
+          { key: "manager", label: columns.manager, width: "16%", isWide: true },
+          { key: "joined", label: columns.joined, width: "14%" },
+          // Wide enough for "Exited  Left 30 Sept 2025" on one line (Story 12 check 26).
+          { key: "status", label: columns.status, width: "18%" },
         ]}
         rows={rows}
         rowKey={(row) => row.id}
@@ -64,7 +66,7 @@ export function DirectoryTable({ rows, searched, today }: Props) {
         // join date are on the profile, one tap away (Story 12 check 11).
         phone={{
           line: (row) =>
-            row.status === "exited" && row.exitDate ? exitLine(row.exitDate, row.exitReason, today) : [row.jobTitle, row.departmentName].filter(Boolean).join(" · "),
+            row.status === "exited" && row.exitDate ? exitListLine(row.exitDate, row.exitReason, today) : [row.jobTitle, row.departmentName].filter(Boolean).join(" · "),
           end: (row) => (row.status === "active" ? null : <StatusBadge kind="employee" status={row.status} />),
         }}
         renderCell={(row, key) => {
@@ -84,13 +86,23 @@ export function DirectoryTable({ rows, searched, today }: Props) {
             case "joined":
               return `${row.joinDate > today ? `${VOCAB.joined(row.joinDate, today)} ` : ""}${formatDate(row.joinDate)}`;
             default:
-              // An Exited person also says when they left and why, as their profile does.
-              return row.status === "exited" && row.exitDate ? (
-                <VStack gap={1}>
-                  <StatusBadge kind="employee" status={row.status} />
-                  <Text type="supporting">{exitLine(row.exitDate, row.exitReason, today)}</Text>
-                </VStack>
-              ) : (
+              // An Exited person also says when they left and why, as their profile does: the badge
+              // and the day on one line, why on the next (Story 12 check 26).
+              if (row.status === "exited" && row.exitDate) {
+                const { left, why } = exitListParts(row.exitDate, row.exitReason, today);
+                return (
+                  <VStack gap={1}>
+                    <HStack gap={2} vAlign="center" wrap="wrap">
+                      <StatusBadge kind="employee" status={row.status} />
+                      <span className="whitespace-nowrap">
+                        <Text type="supporting">{left}</Text>
+                      </span>
+                    </HStack>
+                    {why ? <Text type="supporting">{why}</Text> : null}
+                  </VStack>
+                );
+              }
+              return (
                 <StatusBadge kind="employee" status={row.status} />
               );
           }

@@ -37,7 +37,7 @@ export function taskOpener(task: Task, places: TaskPlaces | null, options: { var
     );
   }
   if (key === "contact_details" && places?.contact) {
-    // Saving the form does the task, as on My profile (Story 10 check 15).
+    // Saving the form does the task, as on My profile (Story 10 check 15), and stays on this page (T204).
     return (
       <ContactDialog
         title={MY_PROFILE_TEXT.editContact}

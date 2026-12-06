@@ -81,7 +81,8 @@ const FRAME_MS = 1000 / 60;
 function boundsFor(spot: HTMLElement, offset: PetOffset): PetBounds {
   const box = spot.getBoundingClientRect();
   const isPhone = window.innerWidth < 768;
-  return { homeLeft: box.left - offset.dx, homeTop: box.top - offset.dy, minLeft: 12, minTop: isPhone ? 64 : 12 };
+  // 20 px from the left edge: the pet's hops and wags reach past its box (T204), so it is never cut off.
+  return { homeLeft: box.left - offset.dx, homeTop: box.top - offset.dy, minLeft: 20, minTop: isPhone ? 64 : 20 };
 }
 
 /** Inside this many px the pet leans toward the pointer, up to PULL_MAX px. */
@@ -869,9 +870,11 @@ export function Pet({ firstName }: { firstName: string }) {
     dialog.dataset.v = isTop ? "below" : "above";
     dialog.style.left = isLeft ? `${Math.max(16, box.left)}px` : "auto";
     dialog.style.right = isLeft ? "auto" : `${Math.max(16, window.innerWidth - box.right)}px`;
-    dialog.style.top = isTop ? `${box.bottom + 16}px` : "auto";
-    dialog.style.bottom = isTop ? "auto" : `${window.innerHeight - box.top + 16}px`;
-    const room = isTop ? window.innerHeight - box.bottom - 32 : box.top - 32;
+    // 24 px between the pet's box and the bubble: the tail and a perked ear both fit, so no part of
+    // the pet tucks under the open bubble (T204).
+    dialog.style.top = isTop ? `${box.bottom + 24}px` : "auto";
+    dialog.style.bottom = isTop ? "auto" : `${window.innerHeight - box.top + 24}px`;
+    const room = isTop ? window.innerHeight - box.bottom - 40 : box.top - 40;
     dialog.style.height = `${Math.max(320, Math.min(BUBBLE_MAX_PX, room))}px`;
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LOG_KINDS, parseLogFilters } from "@/lib/domain/activity";
+import { LOG_KINDS, historyFilters, parseLogFilters } from "@/lib/domain/activity";
 
 // The log's kinds and its filters (contracts/changes.md section 1, "activity.ts"; spec FR-037,
 // FR-040, FR-047; DA-2).
@@ -116,6 +116,34 @@ describe("parseLogFilters", () => {
 
     it("takes the first item of an array: ['3', '9'] gives 3", () => {
       expect(parseLogFilters({ page: ["3", "9"] }).page).toBe(3);
+    });
+  });
+});
+
+// A person's History tab (006 Story 12 check 41, T205): the log's rows about that person. The person
+// is the page's target (from employeeTarget, never the address); only the page number comes from the
+// address. Every other filter is off, so History lists exactly what the log's "About" filter lists.
+describe("historyFilters", () => {
+  const PERSON = "0d9e8f7a-6b5c-4d3e-8f2a-1b0c9d8e7f6a";
+
+  it("is the log filtered to the person, page 1", () => {
+    expect(historyFilters(PERSON, {})).toEqual({ actorId: null, aboutId: PERSON, kind: null, from: null, to: null, page: 1 });
+  });
+
+  it("reads only the page from the address", () => {
+    expect(historyFilters(PERSON, { page: "3" }).page).toBe(3);
+    expect(historyFilters(PERSON, { page: "0" }).page).toBe(1);
+    expect(historyFilters(PERSON, { page: ["2", "5"] }).page).toBe(2);
+  });
+
+  it("ignores every other filter the address names, the person included", () => {
+    expect(historyFilters(PERSON, { about: ACTOR, actor: ACTOR, kind: "leave.apply", from: "2026-01-01", to: "2026-01-31", page: "2" })).toEqual({
+      actorId: null,
+      aboutId: PERSON,
+      kind: null,
+      from: null,
+      to: null,
+      page: 2,
     });
   });
 });

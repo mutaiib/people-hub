@@ -289,6 +289,7 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
         <VStack gap={0}>
           <FormLayout defaultOptionality="required">
             <FormGroup title={APPLY_TEXT.groupDates}>
+              <div className="ph-type-field">
               <Selector
                 label={APPLY_TEXT.leaveType}
                 htmlName={"leaveTypeId" satisfies LeaveField}
@@ -304,10 +305,13 @@ function Fields({ state, leaveTypes, available, taken, holidays, thisYear, recor
                 status={status("leaveTypeId")}
                 width="100%"
               />
+              </div>
               {/* The days left and the last date that fits, over the dates so an open calendar never
                   covers it. Two lines of room at every width (the longest hint wraps even on a
-                  computer), so a new hint never moves the dates (v1.2.1). */}
-              <div className="-mt-2 mb-3 flex min-h-[2lh] items-start gap-1.5">
+                  computer), so a new hint never moves the dates (v1.2.1). The hint and the leave
+                  type's problem share one slot between the type and the dates, the words centred in
+                  it, so the space above and below is even (owner audit, 6 Dec 2026; globals.css). */}
+              <div className="ph-type-hint flex items-center gap-1.5">
                 <Text as="p" type="supporting" id={hintId} hasTabularNumbers>
                   <span key={hint} className="ph-summary-value">
                     {hint}

@@ -1,5 +1,5 @@
 import "server-only";
-import { editOwnContactAction } from "@/app/(app)/people/actions";
+import { saveContactInPlaceAction } from "@/app/(app)/people/actions";
 import type { TaskPlaces } from "@/components/onboarding/task-opener";
 import { readPolicy } from "@/app/(app)/assistant/policy";
 import { authorize, employeeTarget } from "@/lib/auth/guard";
@@ -11,6 +11,7 @@ import type { OnboardingOwner } from "@/lib/types";
 // its dialog, and their contact details for the contact dialog. Each read asks the guard as before:
 // the policy with assistant.read_policy (every role), the contact with employee.edit_own_contact
 // (only the person themselves). Read only when such a task is open, so other pages read nothing new.
+// The contact dialog posts saveContactInPlaceAction: same guard and save as My profile, no redirect.
 
 type OpenTask = { owner: OnboardingOwner; sortOrder: number; doneBy?: string | null };
 
@@ -31,7 +32,8 @@ async function readContact(userId: string): Promise<TaskPlaces["contact"]> {
   const contact = gate.ok ? await getContact(gate.grant) : null;
   if (!contact) return null;
   return {
-    action: editOwnContactAction.bind(null, target.employeeId),
+    // Saved from the task, the dialog stays on the page it opened on (check 40, T204).
+    action: saveContactInPlaceAction.bind(null, target.employeeId),
     initial: { phone: contact.phone ?? "", emergencyContact: contact.emergencyContact ?? "" },
   };
 }

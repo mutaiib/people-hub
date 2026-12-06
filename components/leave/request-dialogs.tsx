@@ -72,16 +72,29 @@ export function NotEnoughDays({ leftAfter }: { leftAfter: number | null | undefi
 /**
  * The person's balance for the request's type (006 Story 12 check 28), the same days left as their
  * own balance card (v1.2.1): Approve "Sara has 11 days of Annual left, with this request taken
- * off."; Reject "…; 13 after this." Nothing for a type with no limit or below zero. Approve shows
- * "Not enough days" instead when the approval would be refused.
+ * off." Nothing for a type with no limit or below zero. Approve shows "Not enough days" instead
+ * when the approval would be refused.
  */
-function BalanceLine({ request, afterThis }: { request: RequestFacts; afterThis: boolean }) {
-  if (afterThis && request.leftAfter !== null && request.leftAfter !== undefined && request.leftAfter < 0) return null;
-  const days = decisionDaysLeft(request.available ?? null, request.workingDays, afterThis ? "approve" : "reject");
+function BalanceLine({ request }: { request: RequestFacts }) {
+  if (request.leftAfter !== null && request.leftAfter !== undefined && request.leftAfter < 0) return null;
+  const days = decisionDaysLeft(request.available ?? null, request.workingDays, "approve");
   if (days === null) return null;
   return (
     <Text as="p" hasTabularNumbers>
-      {APPROVALS_TEXT.balance(firstName(request.fullName), request.typeName, days.left, days.after)}
+      {APPROVALS_TEXT.balance(firstName(request.fullName), request.typeName, days.left)}
+    </Text>
+  );
+}
+
+/**
+ * What a rejection leaves, naming the person once (owner audit, 6 Dec 2026): "Zoya has 4 Casual days
+ * left, and 6 if you reject this. They'll see your comment." With no limit, only who sees the comment.
+ */
+function RejectLine({ request, first }: { request: RequestFacts; first: string }) {
+  const days = decisionDaysLeft(request.available ?? null, request.workingDays, "reject");
+  return (
+    <Text as="p" hasTabularNumbers>
+      {days === null || days.after === null ? REJECT_TEXT.seesComment(first) : REJECT_TEXT.balance(first, request.typeName, days.left, days.after)}
     </Text>
   );
 }
@@ -105,8 +118,7 @@ export function RejectDialog({ request, from }: { request: RequestFacts; from: D
             </Text>
             <Summary request={request} withReason />
           </VStack>
-          <BalanceLine request={request} afterThis={false} />
-          <Text as="p">{REJECT_TEXT.next(first)}</Text>
+          <RejectLine request={request} first={first} />
           <RejectForm action={rejectLeaveAction.bind(null, request.requestId)} first={first} from={from} />
         </VStack>
       </ActionDialog>
@@ -147,7 +159,7 @@ export function ApproveDialog({ request, from, opened }: { request: RequestFacts
             </Text>
             <Summary request={request} withReason />
           </VStack>
-          <BalanceLine request={request} afterThis />
+          <BalanceLine request={request} />
           <NotEnoughDays leftAfter={request.leftAfter} />
           <RejectForm action={approveLeaveAction.bind(null, request.requestId)} first={first} from={from} approve />
         </VStack>
@@ -222,6 +234,7 @@ export function CancelDialog({ request, from, forFirst }: { request: RequestFact
           from={from}
           pendingLabel={PENDING_TEXT.cancel}
           cancelLabel={CANCEL_TEXT.keep}
+          variant="destructive"
         >
           <Text as="p">{forFirst ? CANCEL_TEXT.textFor(forFirst) : CANCEL_TEXT.text}</Text>
         </ConfirmForm>
@@ -245,6 +258,7 @@ export function EndDialog({ request, from, forFirst }: { request: RequestFacts; 
           submitLabel={END_TEXT.submit}
           cancelLabel={END_TEXT.keep}
           from={from}
+          variant="destructive"
         >
           <Text as="p">
             {END_TEXT.confirm(forFirst)} {END_TEXT.undoNote}

@@ -19,6 +19,7 @@ import { COMMON_TEXT } from "@/components/people/text";
 import { BalancesSection } from "@/components/leave/balances-section";
 import { RequestsView } from "@/components/leave/requests-view";
 import { PersonPage } from "@/components/people/person-page";
+import { personTabs } from "@/app/(app)/people/[id]/person-tabs";
 import { Notice } from "@/components/ui/notice";
 import { readFrom, withFrom } from "@/components/ui/crumbs";
 import { authorize, employeeTarget, leaveRequestTarget } from "@/lib/auth/guard";
@@ -153,6 +154,7 @@ export default async function PersonLeavePage({
       person={person}
       from={from}
       active="leave"
+      tabs={await personTabs(target, from)}
       notice={notice}
       action={recordGate.ok ? <Button label={PERSON_LEAVE_TEXT.recordButton} href={withFrom(`${profileHref}/leave/record`, from)} variant="primary" /> : undefined}
     >

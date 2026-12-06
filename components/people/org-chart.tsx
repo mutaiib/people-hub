@@ -15,7 +15,7 @@ function toItem(node: OrgNode<OrgChartRow>, depth: number): TreeListItemData {
   const { person } = node;
   return {
     id: person.id,
-    startContent: <PersonAvatar name={person.fullName} size="sm" />,
+    startContent: <PersonAvatar name={person.fullName} size="md" />,
     label: <TextLink href={withFrom(`/people/${person.id}`, "people")}>{person.fullName}</TextLink>,
     description: node.teamCount > 0 ? `${person.jobTitle} · ${ORG_TEXT.inTeam(node.teamCount)}` : person.jobTitle,
     children: node.children.length > 0 ? node.children.map((child) => toItem(child, depth + 1)) : undefined,
@@ -29,7 +29,7 @@ export function OrgChart({ rows }: { rows: OrgChartRow[] }) {
   if (items.length === 0) return <PeopleEmpty title={ORG_TEXT.empty} />;
   return (
     <Card>
-      <div className="overflow-x-auto">
+      <div className="ph-org-chart overflow-x-auto">
         <div className="min-w-max">
           <TreeList items={items} variant="lineGuides" density="balanced" aria-label={ORG_TEXT.treeLabel} />
         </div>

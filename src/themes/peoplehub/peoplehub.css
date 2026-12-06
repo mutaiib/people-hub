@@ -454,8 +454,8 @@
   }
 
   .astryx-button[data-variant="destructive"] {
-    background-color: var(--color-error-muted);
-    color: var(--color-on-error-muted);
+    background-color: var(--color-error);
+    color: var(--color-on-error);
   }
 
   .astryx-button {

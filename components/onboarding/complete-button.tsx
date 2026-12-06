@@ -1,11 +1,11 @@
 "use client";
 
-import { createContext, useActionState, useContext, useEffect } from "react";
+import { createContext, useActionState, useContext } from "react";
 import { useFormStatus } from "react-dom";
 import type { CompleteState } from "@/app/(app)/onboarding/actions";
 import { Button } from "@astryxdesign/core/Button";
-import { useToast } from "@astryxdesign/core/Toast";
-import { CHECKLIST_TEXT, messageText } from "@/components/onboarding/text";
+import { CHECKLIST_TEXT } from "@/components/onboarding/text";
+import { useTaskNotice } from "@/components/onboarding/task-notice";
 
 type Look = "tick" | "primary";
 
@@ -19,26 +19,27 @@ export function PrimaryLook({ children }: { children: React.ReactNode }) {
 
 type Props = {
   action: (previous: CompleteState, formData: FormData) => Promise<CompleteState>;
-  /** The task's title, for the screen reader label. */
+  /** The task's title, for the screen reader label and the notice. */
   title: string;
+  /** The new hire's name, for "All tasks are done. Kabir is now Active." */
+  hireName?: string;
 };
 
 /**
  * "Mark as done" for one task. It posts at once. As a tick it fills navy and draws its check while
- * the action posts; as a button it keeps its label and width. A refusal shows as a toast, so
- * nothing in the row moves.
+ * the action posts; as a button it keeps its label and width. The answer, a refusal or the notice
+ * with Undo, shows as a toast, so nothing in the row moves and the page stays where it is.
  */
-export function CompleteButton({ action, title }: Props) {
+export function CompleteButton({ action, title, hireName }: Props) {
   const look = useContext(LookContext);
-  const [state, formAction] = useActionState(action, {});
-  const showToast = useToast();
-
-  useEffect(() => {
-    if (!state.formError) return;
-    return showToast({ body: messageText(state.formError, state.details), uniqueID: `complete-${title}-${state.formError}` });
-    // One toast for each answer.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state]);
+  const show = useTaskNotice({ title, hireName });
+  // The answer shows as a toast where the person is, with Undo (006 Story 12 check 41, T205). It is
+  // shown before the refreshed page arrives, which no longer holds this button.
+  const [, formAction] = useActionState(async (previous: CompleteState, formData: FormData) => {
+    const next = await action(previous, formData);
+    show(next);
+    return next;
+  }, {});
 
   return (
     <form action={formAction}>

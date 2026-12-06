@@ -4,6 +4,7 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { Tooltip } from "@astryxdesign/core/Tooltip";
 import { formatNumber } from "@/components/ui/format";
+import { METER_TEXT } from "@/components/ui/text";
 
 /** "16 left of 18": the number that sits beside a meter. */
 export function leftOfText(left: number, allocated: number): string {
@@ -33,7 +34,7 @@ export function LeaveMeter({
   size?: "default" | "small";
 }) {
   const left = Math.max(0, allocated - used - pending);
-  const summary = `${name}: ${formatNumber(left)} left, ${formatNumber(pending)} waiting, ${formatNumber(used)} used, of ${formatNumber(allocated)}`;
+  const summary = METER_TEXT.tip(name, left, pending, used, allocated);
   const meter = (
     <Tooltip content={summary}>
       <div

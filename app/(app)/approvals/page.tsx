@@ -13,6 +13,7 @@ import {
   HR_APPROVALS_TEXT,
   SELECTED_NOTICE_TEXT,
   waitingCount,
+  waitingRequestsText,
 } from "@/components/leave/text";
 import { NoAccess } from "@/components/no-access";
 import { Switch } from "@/components/ui/switch";
@@ -90,8 +91,9 @@ export default async function ApprovalsPage({
     />
   );
 
-  // The help line always shows (a no-break space when empty, so its line is the same height), so the list filling or emptying moves nothing.
-  const help = rows.length > 0 ? (all ? allWaitingCount : waitingCount)(rows.length) : "\u00a0";
+  // The help line always shows (a no-break space when empty, so its line is the same height), so the
+  // list filling or emptying moves nothing. It counts requests and people (owner audit, 6 Dec 2026).
+  const help = rows.length > 0 ? waitingRequestsText(rows.length, new Set(rows.map((row) => row.employeeId)).size) : "\u00a0";
 
   return (
     <Page title={APPROVALS_TEXT.title} help={help} notice={notice}>

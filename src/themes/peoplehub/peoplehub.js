@@ -363,8 +363,8 @@ export const peoplehubTheme = {
     },
     "button": {
       "variant:destructive": {
-        "backgroundColor": "var(--color-error-muted)",
-        "color": "var(--color-on-error-muted)"
+        "backgroundColor": "var(--color-error)",
+        "color": "var(--color-on-error)"
       },
       "base": {
         "--radius-element": "8px"

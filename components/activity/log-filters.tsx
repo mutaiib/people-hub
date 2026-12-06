@@ -25,8 +25,11 @@ type Props = {
 /**
  * The filter form: a plain GET form to /activity-log, so the filters live in the address. It runs
  * in the browser only because Astryx fields hold their value in React state. The caller gives it a
- * new key for each set of filters, so the fields start from the current address. From 768 px the
- * fields sit in a row; on a phone they sit behind one Filters button that says how many are on.
+ * new key for each set of filters, so the fields start from the current address. From 1024 px the
+ * fields sit in three columns: who, about and kind, then the two dates and the buttons, so no field
+ * is ever alone on a row. The kind column is a little wider, so the longest kind of change shows in
+ * full. On a tablet the kind takes a row of its own, with the two dates paired under it (owner
+ * audit, 6 Dec 2026). On a phone they sit behind one Filters button that says how many are on.
  */
 export function LogFilters({ actors, people, filters }: Props) {
   // The database writes ids in lower case; an address may not.
@@ -79,8 +82,8 @@ export function LogFilters({ actors, people, filters }: Props) {
         onChange={setKind}
         width={width}
       />
-      <DateField label={ACTIVITY_TEXT.from} name="from" value={from} onChange={setFrom} max={to || undefined} width={width === "100%" ? "100%" : 185} />
-      <DateField label={ACTIVITY_TEXT.to} name="to" value={to} onChange={setTo} min={from || undefined} width={width === "100%" ? "100%" : 185} />
+      <DateField label={ACTIVITY_TEXT.from} name="from" value={from} onChange={setFrom} max={to || undefined} width={width} />
+      <DateField label={ACTIVITY_TEXT.to} name="to" value={to} onChange={setTo} min={from || undefined} width={width} />
     </>
   );
 
@@ -90,10 +93,8 @@ export function LogFilters({ actors, people, filters }: Props) {
       <div className="hidden md:block">
         <form method="get" action="/activity-log" aria-label={ACTIVITY_TEXT.filterLegend} onSubmit={apply}>
           <Card padding={3}>
-            <VStack gap={3}>
-              <HStack gap={3} wrap="wrap" vAlign="end">
-                {fields(190)}
-              </HStack>
+            <div className="grid grid-cols-2 items-end gap-3 [&>*:nth-child(3)]:col-span-2 lg:grid-cols-[1fr_1fr_1.4fr] lg:[&>*:nth-child(3)]:col-span-1">
+              {fields("100%")}
               <HStack gap={2} vAlign="center">
                 <ApplyButton label={ACTIVITY_TEXT.apply} isPending={isPending} />
                 {/* Keeps its place when there is nothing to clear, so the row never shifts. */}
@@ -101,7 +102,7 @@ export function LogFilters({ actors, people, filters }: Props) {
                   <Button label={ACTIVITY_TEXT.clear} href="/activity-log" variant="ghost" />
                 </div>
               </HStack>
-            </VStack>
+            </div>
           </Card>
         </form>
       </div>

@@ -3,7 +3,7 @@
 export const HOME_TEXT = {
   headings: {
     approvals: "Waiting for your approval",
-    welcome: "Welcome",
+    welcome: "Your first weeks",
     myTasks: "My tasks",
     myLeave: "My leave",
     daysLeft: "Days left",
@@ -31,8 +31,9 @@ export const MY_TASKS_TEXT = {
   /** An empty week whose other week has tasks says where they are (owner, 5 Dec). */
   elsewhere: { week: (n: number) => `${n} due next week`, next: (n: number) => `${n} due this week` },
   spans: { week: "This week", next: "Next week" },
-  /** The main button of a new hire's Home: says what it opens; the task's name sits in the welcome card. */
-  openTask: "Open next task",
+  /** The main button of a new hire's Home: the task's name sits in Your first weeks. One name for this
+   * action everywhere, as on the checklist (Story 12 check 41). */
+  openTask: "Go to task",
 };
 
 /** Home's "My leave" card (Story 11 check 32). */
@@ -52,10 +53,10 @@ export const WHOS_OFF_TEXT = {
   openLabel: "Open the leave calendar",
 };
 
-/** A new hire's welcome on Home (006 Story 11 check 10). */
+/** A new hire's progress card on Home (006 Story 11 check 10). Not a second "Welcome" under the greeting (Story 12 check 41). */
 export const WELCOME_TEXT = {
-  heading: (firstName: string) => `Welcome, ${firstName}`,
-  progress: (done: number, total: number) => `Your first weeks: ${done} of ${total} done`,
+  heading: "Your first weeks",
+  progress: (done: number, total: number) => `${done} of ${total} done`,
   next: (title: string) => `Next: ${title}`,
   barLabel: "Your checklist",
 };
