@@ -481,6 +481,11 @@ earlier the same day.
     lists what happens, with Cancel focused first and Exit in the danger colour. The last working day
     starts on the last working day on or before today (a weekend or company holiday steps back).
     The exit page's "no access" message says why, as the other refusals do. (FR-019)
+    The page's **Exit employee** and the dialog's **Exit Ananya** are solid danger buttons (white
+    words on full red), with Cancel a plain secondary button beside them. No label on the person
+    page, the exit page or Move all ends in "…", and no name, title or date there is cut short
+    with "…": each has room to show in full. The person page's **More** is a menu button the same
+    height and weight as the buttons beside it. (owner, 6 Dec 2026, after the tour video)
 25. Given a form shows a problem under a field, then the problem clears as soon as that field is
     filled in, and the count under the buttons ("2 fields need attention") goes down with it. The
     problem line sits clear of the field's focus ring.
@@ -490,6 +495,9 @@ earlier the same day.
     A date stays whole; a range breaks only at its dash. A long name wraps between words in a list;
     where it must stay on one line (Home's onboarding card) it ends in "…" and shows in full on
     hover. Phones (under 768 px) are check 7.
+    At every width, the People list's Status for someone who left fits on at most two lines: the
+    "Exited" badge, then "Left 7 Sep 2026 · Contract ended" (no weekday), and never runs past the
+    list's right edge. (owner, 6 Dec 2026)
 27. Given a checklist, then "Next for you" is the viewer's own open task, overdue first, then the
     soonest due (when they have none, "Next" is the soonest due). The new hire's Home says when
     their next task is overdue. A tick the person can't press says who ticks it ("Arjun Mehta ticks
@@ -586,6 +594,9 @@ earlier the same day.
       a pick never moves the page), and on a computer a message (toast) stops short of the pet's
       corner, so neither hides behind the other.
     - Nothing moves with reduced motion or "Play animations" off, and no move shifts the page.
+    - The pet is never cut off: in every look and mood (a hop, a wag, listening, a cheer) its ears,
+      paws and tail stay whole and inside the window with a small margin, at 1440 and 390 px, and
+      none of it pokes out under the open chat. (owner, 6 Dec 2026, after the tour video)
 38. Biscuit can nap out of the way (owner, 5 Dec 2026). Given the pet, then a double click or double
     tap sends it to sleep off-screen: its eyes close and it sinks below the bottom edge. Only a small
     "zzz" tab stays at the bottom edge under where it was, above a phone's tab bar or a form's
@@ -604,6 +615,11 @@ earlier the same day.
     softly as they scroll under it, so none looks cut off. On a phone the header's line under the
     name fits on one line ("Your leave, holidays and policy"). A message's time sits at the end of
     its last line: on hover with a mouse, always on a touch screen.
+    The box to type in reads as one tidy composer (owner, 6 Dec 2026, after the tour video): the
+    hint ("Ask Orange about your leave…") and typed words start at the box's inner left edge, the
+    send button lines up with the line being typed, and "17 questions left this hour" starts at
+    the box's left edge. The same in the pet's chat and on the HR assistant page, at 1440 and
+    390 px, and nothing moves when typing starts or the count changes.
 40. The leave policy opens in a dialog (owner, 6 Dec 2026: "when clicking on task new hire it opens
     hr assistant… very bad ux ui"). Given the new hire's "Read the leave policy" task, when they
     click it on Home (Open next task, or its title under My tasks) or on My checklist (Go to task,
@@ -632,6 +648,8 @@ earlier the same day.
     - Only a click opens the dialog: no address opens it or marks the task. The HR assistant page is
       the chat only; an old link to it with `?topic=leave_policy` opens the plain chat.
     - Opening and closing the dialog moves nothing behind it.
+    - The dialog reads well at 1440 and 390 px: the title once, lines of a comfortable length,
+      "I've read it" a solid main button and "Questions? Ask Orange" clearly a quiet link.
 
 Throughout Story 12: prevent the mistake rather than refuse it. An action that commits several
 things, or is hard to undo, asks first or offers Undo, and a disabled button says why, next to it.
