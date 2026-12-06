@@ -407,6 +407,8 @@ earlier the same day.
    changes what is shown and leaves the screen where it is: it never jumps back to the top (owner,
    5 Dec). Turning a list's page starts the next page from its top, and moving to another page opens
    it at its top.
+   The org chart shows each person with a medium avatar, and its open and close arrows are 24 px
+   with a 40 px hit area (owner audit, 6 Dec 2026).
 8. Given an approver ticks two or more requests and presses **Approve selected**, then a dialog
    lists each person, their dates and days, and asks "Approve N requests?" before anything is
    saved. After approving, the notice offers **Undo**, which undoes each one under the same rule as
@@ -418,6 +420,9 @@ earlier the same day.
    server check on Send is unchanged. (LV-2)
    The hint over the dates keeps room for two lines at every width, so picking a date never moves
    the Start and End fields (v1.2.1).
+   Owner audit (6 Dec 2026): the hint sits just over the dates it is about; Half day is a plain
+   tick box, greyed while it can't be used; in the date picker the picked day is solid blue with
+   white words (4.5:1 or more), on a weekend too.
 10. Given a phone, then Biscuit is sized for it: a tap opens the chat, a drag moves him without
     scrolling the page or opening the chat, he never covers the bottom bar or a main button, his
     bubble fits on screen, and the chat fills the screen with the box above the keyboard.
@@ -430,6 +435,8 @@ earlier the same day.
     Lists show a name and one quiet line per row; the rest is one tap away on the row's page. On
     Home, My tasks lists the next three by due date with no week switch, and the month grid becomes
     a "See calendar" link to My leave (an exception to Story 11 check 32, phones only).
+    On My leave and a person's leave, opening one balance card's Details grows only that card, and
+    Unpaid says "No limit" once (owner audit, 6 Dec 2026).
 12. Nothing that changes data or settings can be triggered from a link: Biscuit's look is set only on
     My profile (no `?pet=`), and Reset demo data opens its confirm only by a click. The demo is not
     indexed by search engines (`/robots.txt` disallows all). The Biscuit lab, a page for trying
@@ -449,6 +456,11 @@ earlier the same day.
     A calendar of people counts the same way: "3 people off · 2 waiting", where only someone with
     approved leave that month is off. The count is never cut off: on a narrow calendar it sits on
     its own line under the month's name (v1.2.1).
+    Owner audit (6 Dec 2026): Home's small month draws waiting days as a striped bar, like its key,
+    so Off, Waiting and Holiday differ by more than colour. On one person's own calendar a day with
+    nothing on it says only its date, never "No one off". Approvals says what each count counts:
+    the list's line counts requests and the people who sent them ("3 requests from 2 people"), and
+    the calendar counts people in its month.
 16. Following a next-step link in Biscuit's chat shrinks the chat back to Biscuit and keeps the
     conversation. Home's My tasks keeps its "For" and "Due" columns at fixed widths. My team shows
     "Starts Mon 14 Dec" for someone whose join date is still ahead, on a phone too (v1.2.1).
@@ -468,10 +480,15 @@ earlier the same day.
 20. Given the Activity log, then a reset reads "The demo data was reset" with no person or avatar,
     and the "Who did it" filter never lists or matches it. The stored actor stays the sample HR
     Admin, because the column can't be empty without a migration.
+    A change's details list only the facts its sentence doesn't already say; a change with nothing
+    more to say has no Show details. On a phone the reset row's time lines up with the other rows
+    (owner audit, 6 Dec 2026).
 21. Given any date field, then a typed date reads day first in the app's locale (en-GB):
     "07/12/2026" is 7 December, as "14/12/2026" is 14 December.
 22. Given the Activity log, then each change's time reads day first in the company's time zone,
     like every other date in the app ("5 Dec 2026, 21:18"), never month first or in UTC.
+    Since 6 Dec 2026 (owner audit) the time reads like the app's other dates: "Sat 5 Dec, 21:18",
+    with the year only when it isn't this year.
 23. Given HR moves a leaving person's team on Record exit, then **Move all N people** first opens a
     dialog, "Move N people to Meera Iyer?", that lists each name; nothing moves before Move. The
     notice after it says "N people now report to Meera Iyer" and offers **Undo**, which moves each
@@ -486,9 +503,15 @@ earlier the same day.
     page, the exit page or Move all ends in "…", and no name, title or date there is cut short
     with "…": each has room to show in full. The person page's **More** is a menu button the same
     height and weight as the buttons beside it. (owner, 6 Dec 2026, after the tour video)
+    Every last step that removes or undoes something is a solid danger button: Reject in the Reject
+    dialog, Cancel request, Remove holiday and Reset demo data, as well as Exit. The button that only
+    opens such a dialog stays secondary, and the way out beside the danger button ("Keep the data",
+    "Keep request") is a secondary button with a visible border (owner audit, 6 Dec 2026).
 25. Given a form shows a problem under a field, then the problem clears as soon as that field is
     filled in, and the count under the buttons ("2 fields need attention") goes down with it. The
     problem line sits clear of the field's focus ring.
+    A problem under a field keeps clear space before the next field or group heading, and a form's
+    card ends close under its buttons, with no empty band (owner audit, 6 Dec 2026).
 26. Given a tablet (768 to 1100 px), then names, dates and statuses never break mid-word: the menu
     becomes a rail of icons (each keeps its name on hover and for screen readers), and lists drop
     their lower-value columns (People: Department and Manager; Onboarding and Approvals: Manager).
@@ -498,6 +521,9 @@ earlier the same day.
     At every width, the People list's Status for someone who left fits on at most two lines: the
     "Exited" badge, then "Left 7 Sep 2026 · Contract ended" (no weekday), and never runs past the
     list's right edge. (owner, 6 Dec 2026)
+    At 1024 px the Activity log's filters sit in even rows with no field alone on a row, every
+    "Kind of change" choice shows in full, and a change's time stays on one line. A work email
+    wraps only at its "@" or a dot, never mid-word (owner audit, 6 Dec 2026).
 27. Given a checklist, then "Next for you" is the viewer's own open task, overdue first, then the
     soonest due (when they have none, "Next" is the soonest due). The new hire's Home says when
     their next task is overdue. A tick the person can't press says who ticks it ("Arjun Mehta ticks
@@ -511,6 +537,9 @@ earlier the same day.
     request's too) taken off: Approve says "Sara has 11 days of Annual left, with this request taken
     off"; Reject says "Sara has 11 days of Annual left; 13 after this" and "Sara keeps these days"
     (v1.2.1).
+    Since 6 Dec 2026 (owner audit) Reject names the person once: "Sara has 11 Annual days left,
+    and 13 if you reject this. They'll see your comment." Download CSV is a plain download link, so
+    the People page never fetches the file ahead of a click.
 29. A screen reader hears each control's own name: optional fields aren't announced as required,
     each holiday's Edit and Remove name the holiday, two requests from one person differ by their
     dates, the selected department chip is announced as pressed, and calendar days can be reached
@@ -521,11 +550,20 @@ earlier the same day.
     ("1–10 of 135"). On Leave settings, each tab's Add button sits in the same place. The sample
     people have a phone number and emergency contact, except the new hire whose task is to add them.
     On that task, the contact form says both are needed to finish the task.
-32. Wording: "cancelled their leave" when someone cancels their own; "reopened … for a decision" rather than "undid the approval" (a task's Undo still reads "undid", so it differs from check 17's Reopen);
+    After a reset, the first person in the People list has past and coming leave of their own, and no
+    join date, exit date, task due date or leave date falls on a weekend or company holiday: a date
+    from the reset day on moves on to the next working day, and an earlier one back to the working
+    day before it, so past things stay past (owner audit, 6 Dec 2026).
+32. Wording: "cancelled their leave" when someone cancels their own; "reopened … for a decision" rather than "undid the approval" (a task's Undo reads "reopened", like check 17's Reopen, and an Undo of a reopen "marked … as done", since 6 Dec 2026);
     "You can't send yet" with the reason beside it; "Left in 2026 after this"; a request's dates
     say when the leave starts ("started 4 days ago"), so they don't read as when it was sent; the done notice names the task; the Reject comment is marked required; a
     title already naming the department isn't followed by it again ("Head of People", not "Head of
     People · People").
+    Owner audit (6 Dec 2026): a meter's tip names only the parts that aren't zero ("Casual: 6 of 6
+    left", "Annual: 14 of 18 left, 1 waiting, 3 used"); a join date reads "Joined Fri 4 Dec"
+    everywhere, with no "on". The third tab of a person's requests is **Closed**: leave that has
+    ended, and every cancelled or rejected request whatever its dates, so nothing in it reads as
+    still to come under "Past". The requests open on the first tab that has something in it.
 33. Owner's pass (5 Dec 2026): a button in Biscuit's chat never shows a scrollbar of its own; a
     search or filter row keeps no empty problem line under its fields, so the list sits close under
     it; a table's header row never greys on hover; and Home's role note writes itself in like ink,
