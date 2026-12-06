@@ -78,6 +78,8 @@ button[data-date][data-ph-mark~="booked"]::after { border-radius: 1px; }
    keyboard takes (action-dialog.tsx), so the sheet and its fields sit right above it. */
 @media (max-width: 767px) {
   .ph-action-dialog button[aria-label*="lose" i] { min-width: 2.75rem; min-height: 2.75rem; }
+  /* The 44 px close button and the one-line title share a centre line (T204). */
+  .ph-action-dialog div:has(> div > button[aria-label*="lose" i]) { align-items: center; }
   dialog:has(.ph-action-dialog) {
     --x-top: auto !important;
     --x-bottom: var(--ph-keyboard, 0px) !important;
