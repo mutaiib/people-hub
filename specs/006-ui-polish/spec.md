@@ -651,6 +651,29 @@ earlier the same day.
     - The dialog reads well at 1440 and 390 px: the title once, lines of a comfortable length,
       "I've read it" a solid main button and "Questions? Ask Orange" clearly a quiet link.
 
+41. Audit before the 4K video (owner, 6 Dec 2026: "just finish"):
+    - Every task finishes where you are. "Mark as done" (Home, a checklist), "I've read it", "Reopen"
+      and their Undo keep the page, its address and its scroll; the task ticks in place and the
+      notice offers Undo as before. When a new hire finishes their own last task they become
+      Active, and only then they land on their finished checklist, as with the contact task.
+    - Nothing moves as a page loads at 1024 px either: the menu draws as the rail it will be. The
+      folded rail shows no strip where the app name was. On a phone the onboarding list and a
+      person's page don't shift at the bottom.
+    - The pet never covers a button, link, badge or pager once the page is scrolled to its end, at
+      1440, 1024 and 390 px; the nap's zzz tab shows whole at the bottom edge.
+    - Home: My tasks is as tall as its rows; its count is the open tab's count. The new hire's
+      card is "Your first weeks" (not a second "Welcome" under the greeting), it names the next
+      task, and My tasks leaves that task out. The same action has one name: "Go to task".
+    - Loading outlines are the size of what replaces them, on each role's Home, My leave, People,
+      Approvals and the checklist.
+    - The Onboarding list keeps a name on one line, at 1440 and 1024 px.
+    - A person's History is a tab beside Profile and Leave under the one header (check 35 of
+      Story 11): it lists the Activity log rows about that person, to the same people the Activity
+      log's filter for that person shows them to (HR). "Change history" no longer leaves the page.
+    - On a phone, Approve and Reject on Home and the small info and calendar icons have a 40 px or
+      larger tap area, with no change to how they look on a computer.
+    - Sign-in: "Added by HR" lines up with the row of people above it.
+
 Throughout Story 12: prevent the mistake rather than refuse it. An action that commits several
 things, or is hard to undo, asks first or offers Undo, and a disabled button says why, next to it.
 
