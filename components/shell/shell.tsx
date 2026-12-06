@@ -21,6 +21,8 @@ type Props = {
   /** The signed-in person's own profile. */
   profileHref: string;
   sections: Section[];
+  /** Start in the phone layout, top bar included (components/shell/phone-first.ts). */
+  phoneFirst?: boolean;
   children: React.ReactNode;
 };
 
@@ -53,11 +55,13 @@ export function Shell({
   role,
   profileHref,
   sections,
+  phoneFirst = false,
   children,
 }: Props) {
   const hasPet = sections.some((section) => section.id === "assistant");
   return (
     <AppShell
+      mobileNav={{ defaultIsMobile: phoneFirst }}
       sideNav={
         <SideRail
           header={

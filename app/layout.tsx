@@ -4,6 +4,7 @@ import "./globals.css";
 import { Providers } from "./providers";
 import { MOTION_EARLY_SCRIPT, PET_EARLY_SCRIPT } from "@/components/shell/device-settings";
 import { DateFavicon } from "@/components/shell/date-favicon";
+import { PHONE_EARLY_SCRIPT } from "@/components/shell/phone-first";
 
 export const metadata: Metadata = {
   title: { template: "%s · PeopleHub", default: "PeopleHub" },
@@ -18,6 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: MOTION_EARLY_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: PET_EARLY_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: PHONE_EARLY_SCRIPT }} />
       </head>
       <body>
         <DateFavicon />
