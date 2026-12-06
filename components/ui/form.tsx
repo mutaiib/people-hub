@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
@@ -150,11 +150,12 @@ export function FormActions({
   // In a dialog each field already shows its problem in its own kept line, and focus moves to the
   // first one, so the line above the buttons names no fields: the buttons never move (check 39).
   const listed = inDialog ? [] : fields;
-  // Always drawn, so a line appearing moves nothing above it. A screen reader hears each answer.
-  // In a dialog it keeps no height: each field already keeps its own error line, and two empty
-  // lines stacked read as a gap above the buttons.
+  // Always drawn, so a screen reader hears each answer. It sits under the buttons, so a line
+  // appearing moves nothing above it. It keeps no height while it is empty, so a form's card ends
+  // close under its buttons (owner audit, 6 Dec 2026: an empty band of about 50 px).
+  const hasWords = shown !== "" || listed.length > 0 || others.length > 0;
   const line = (
-    <div ref={slot} className={`flex flex-col gap-1 ${inDialog ? "" : "min-h-6"}`} aria-live="polite">
+    <div ref={slot} className="flex flex-col gap-1" aria-live="polite">
       <Text as="p" type="supporting" id={id}>
         {shown}
       </Text>
@@ -164,8 +165,9 @@ export function FormActions({
             <ProblemLine>
               {UI_TEXT.fieldsNeedAttention(listed.length)}{" "}
               {listed.map((field, index) => (
-                <span key={field.fieldId}>
-                  {index > 0 ? ", " : null}
+                // The comma stays with its link, so a line never starts with one (owner audit, 6 Dec 2026).
+                <Fragment key={field.fieldId}>
+                <span className="whitespace-nowrap">
                   <Link
                     href={`#${field.fieldId}`}
                     onClick={(event) => {
@@ -176,7 +178,10 @@ export function FormActions({
                   >
                     {field.label}
                   </Link>
+                  {index < listed.length - 1 ? "," : null}
                 </span>
+                {index < listed.length - 1 ? " " : null}
+                </Fragment>
               ))}
             </ProblemLine>
           ) : null}
@@ -217,7 +222,9 @@ export function FormActions({
           {cancelHref ? <Button label={cancelLabel} href={cancelHref} variant="secondary" /> : null}
         </div>
       </div>
-      <div className="mt-2">{line}</div>
+      {/* Empty, it is taken out of the flow (still there for a screen reader), so a stack's gap
+          adds no band under the buttons. */}
+      <div className={hasWords ? "mt-2" : "absolute"}>{line}</div>
     </>
   );
 }
