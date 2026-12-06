@@ -297,6 +297,20 @@
       "thing": "--text-supporting-size",
       "value": "14px",
       "source": "token"
+    },
+    {
+      "thing": "background-color",
+      "value": "var(--color-error)",
+      "source": "property",
+      "on": "button",
+      "when": "variant:destructive"
+    },
+    {
+      "thing": "color",
+      "value": "var(--color-on-error)",
+      "source": "property",
+      "on": "button",
+      "when": "variant:destructive"
     }
   ],
   "lifted": [],

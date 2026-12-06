@@ -119,7 +119,7 @@ export const DIRECTORY_TEXT = {
 /** Profile: /people/[id] */
 export const PROFILE_TEXT = {
   editButton: "Edit details",
-  exitButton: "Record exit\u2026",
+  exitButton: "Record exit",
   editContactButton: "Edit my contact details",
   // The Activity log about this person (006 Story 10 check 11; DA-2).
   historyButton: "Change history",
