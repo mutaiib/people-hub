@@ -1,6 +1,6 @@
 // Screen text for the People screens, word for word from specs/002-people/contracts/routes.md.
 
-import { formatShortDate } from "@/components/ui/format";
+import { formatDayMonth, formatShortDate } from "@/components/ui/format";
 import { VOCAB } from "@/components/ui/text";
 import type { MessageKey } from "@/lib/domain/employee-input";
 import type { ExitReason } from "@/lib/domain/exit-input";
@@ -37,6 +37,20 @@ export function exitWhen(exitDate: string, reason: ExitReason | null, today: str
 /** "Left on Fri 4 Dec · Let go", for an Exited person on People (006 Story 11 check 36). */
 export function exitLine(exitDate: string, reason: ExitReason | null, today: string): string {
   return `Left on ${exitWhen(exitDate, reason, today)}`;
+}
+
+/**
+ * The People list's short form (006 Story 12 check 26, T204): "Left 4 Dec" (the year when it is not
+ * this year, no weekday) and why on its own, so Status fits on two lines beside the badge.
+ */
+export function exitListParts(exitDate: string, reason: ExitReason | null, today: string): { left: string; why: string | null } {
+  return { left: `Left ${formatDayMonth(exitDate, today)}`, why: reason === null ? null : (EXIT_REASON_LABELS[reason] ?? reason) };
+}
+
+/** "Left 4 Dec · Let go": the People list's line on a phone. */
+export function exitListLine(exitDate: string, reason: ExitReason | null, today: string): string {
+  const { left, why } = exitListParts(exitDate, reason, today);
+  return why === null ? left : `${left} \u00b7 ${why}`;
 }
 
 /** The first word of the full name. */

@@ -30,8 +30,11 @@ describe("DirectoryTable", () => {
       }),
     );
 
-    expect(html).toContain("Left on Fri 4 Dec · Let go");
-    expect(html).toContain("Left on Mon 30 Jun 2025<");
+    // Short, so Status fits two lines: the badge and the day, then why (006 Story 12 check 26).
+    expect(html).toContain("Left 4 Dec<");
+    expect(html).toContain(">Let go<");
+    expect(html).toContain("Left 30 Jun 2025<");
+    expect(html).not.toContain("Left on");
   });
 
   it("gives no such line to someone who has not exited", () => {
@@ -42,7 +45,7 @@ describe("DirectoryTable", () => {
         today: "2026-12-05",
       }),
     );
-    expect(html).not.toContain("Left on");
+    expect(html).not.toContain("Left ");
   });
 
   it("offers one way out when nothing matches", () => {

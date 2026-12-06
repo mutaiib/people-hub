@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { directoryHelp, exitLine, exitWhen, MESSAGE_KEYS, messageText, worksHere } from "./text";
+import { directoryHelp, exitLine, exitListLine, exitListParts, exitWhen, MESSAGE_KEYS, messageText, worksHere } from "./text";
 
 describe("messageText", () => {
   it("has text for every message key", () => {
@@ -65,6 +65,23 @@ describe("directoryHelp", () => {
     [40, true, "40 people match"],
   ])("%i, filtered %s → %s", (n, filtered, text) => {
     expect(directoryHelp(n, filtered)).toBe(text);
+  });
+});
+
+// 006 Story 12 check 26 (T204): the People list's short form, no weekday, so Status fits two lines.
+describe("exitListParts", () => {
+  it("gives the day without its weekday, and why on its own", () => {
+    expect(exitListParts("2026-12-04", "contract_ended", "2026-12-05")).toEqual({ left: "Left 4 Dec", why: "Contract ended" });
+  });
+  it("adds the year when it is not this year", () => {
+    expect(exitListParts("2025-06-30", "retired", "2026-12-05")).toEqual({ left: "Left 30 Jun 2025", why: "Retired" });
+  });
+  it("an exit saved before the reason was asked has no why", () => {
+    expect(exitListParts("2025-06-30", null, "2026-12-05")).toEqual({ left: "Left 30 Jun 2025", why: null });
+  });
+  it("the phone line joins both", () => {
+    expect(exitListLine("2026-12-04", "let_go", "2026-12-05")).toBe("Left 4 Dec · Let go");
+    expect(exitListLine("2025-06-30", null, "2026-12-05")).toBe("Left 30 Jun 2025");
   });
 });
 
