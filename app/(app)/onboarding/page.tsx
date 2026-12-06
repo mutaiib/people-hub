@@ -143,7 +143,7 @@ export default async function OnboardingPage({
                     // The contact task is done by the contact form, as on /onboarding/[id]: its
                     // title and the Next card link there (check 39). The server refuses a mark too.
                     task.doneBy === null && completable.has(task.taskId) && templateTaskKey(task) !== "contact_details" ? (
-                      <CompleteButton action={completeTaskAction.bind(null, task.taskId)} title={task.title} />
+                      <CompleteButton action={completeTaskAction.bind(null, task.taskId)} title={task.title} hireName={own.person.fullName} />
                     ) : null
                 : undefined
             }

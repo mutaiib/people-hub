@@ -27,7 +27,7 @@ function UndoForm({ undo }: { undo: NonNullable<Props["undo"]> }) {
 }
 
 /** The address without its one-time parameters, put in place without a reload (006 Story 12 check 30). */
-function dropOneTime() {
+export function dropOneTime() {
   const url = new URL(window.location.href);
   const kept = withoutOneTime(url.searchParams);
   if (kept.toString() === url.searchParams.toString()) return;

@@ -146,7 +146,7 @@ export default async function ChecklistPage({
                 // (006 Story 10 check 15). The server refuses a mark too. Its title and the Next
                 // card link to the form (check 39), so its tick is the quiet circle.
                 if (templateTaskKey(task) === "contact_details") return null;
-                return <CompleteButton action={completeTaskAction.bind(null, task.taskId)} title={task.title} />;
+                return <CompleteButton action={completeTaskAction.bind(null, task.taskId)} title={task.title} hireName={person.fullName} />;
               }
             : undefined
         }
